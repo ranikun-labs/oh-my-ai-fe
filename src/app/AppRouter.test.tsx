@@ -4,9 +4,18 @@ import { MemoryRouter } from 'react-router';
 import { AppRouter } from '@/app/AppRouter';
 
 describe('application router', () => {
-  it('redirects root to the Korean public home', async () => {
+  it('renders the beta landing at root without redirecting', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
+        <AppRouter />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: /맡기면 일하고/ })).toBeInTheDocument();
+  });
+
+  it('keeps the Korean public foundation home on its locale route', async () => {
+    render(
+      <MemoryRouter initialEntries={['/ko']}>
         <AppRouter />
       </MemoryRouter>,
     );

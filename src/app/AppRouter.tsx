@@ -1,17 +1,20 @@
-import { Navigate, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
 
 import { AppShell } from '@/components/layout/AppShell';
+import { BetaLayout } from '@/components/layout/BetaLayout';
 import { PublicLayout } from '@/components/layout/PublicLayout';
 import { TabLayout } from '@/components/layout/TabLayout';
 import {
   APP_BASE,
   APP_ROUTE_PATHS,
-  DEFAULT_LOCALE,
+  BETA_ROUTE_PATHS,
   PUBLIC_ROUTE_PATHS,
-  buildPublicHomePath,
   toRelativeUnder,
 } from '@/constants/routes';
 import { AppHomePage } from '@/pages/AppHomePage';
+import { BetaApplyPage } from '@/pages/beta/BetaApplyPage';
+import { BetaLandingPage } from '@/pages/beta/BetaLandingPage';
+import { ConnectPage } from '@/pages/beta/ConnectPage';
 import { AppNotFoundPage } from '@/pages/AppNotFoundPage';
 import { ItemDetailPage } from '@/pages/ItemDetailPage';
 import { ItemsPage } from '@/pages/ItemsPage';
@@ -23,7 +26,11 @@ import { PublicNotFoundPage } from '@/pages/public/PublicNotFoundPage';
 export function AppRouter() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate replace to={buildPublicHomePath(DEFAULT_LOCALE)} />} />
+      <Route element={<BetaLayout />}>
+        <Route index element={<BetaLandingPage />} />
+        <Route path={BETA_ROUTE_PATHS.connect} element={<ConnectPage />} />
+        <Route path={BETA_ROUTE_PATHS.beta} element={<BetaApplyPage />} />
+      </Route>
       <Route path={PUBLIC_ROUTE_PATHS.localeHome} element={<PublicLayout />}>
         <Route index element={<PublicHomePage />} />
         <Route
