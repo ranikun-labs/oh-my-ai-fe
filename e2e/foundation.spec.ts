@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('public routes and locale switch', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/ko');
   await expect(page).toHaveURL('/ko');
   await expect(page.locator('h1')).toHaveCount(1);
   await page.getByRole('link', { name: '기능 보기' }).click();

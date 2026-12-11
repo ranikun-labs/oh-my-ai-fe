@@ -11,6 +11,13 @@ export const PUBLIC_ROUTE_PATHS = {
   features: '/:locale/features',
 } as const;
 
+// 무료 Beta 임시 홈페이지 경로(후보, 브랜드 미승인). 공개 웹 `/:locale` 규약과 별도로 둔다.
+export const BETA_ROUTE_PATHS = {
+  landing: '/',
+  connect: '/connect',
+  beta: '/beta',
+} as const;
+
 export const APP_BASE = '/app';
 export const APP_ROUTE_PATHS = {
   home: APP_BASE,
