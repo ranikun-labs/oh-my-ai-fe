@@ -95,7 +95,8 @@ FE 처리: 2xx는 "접수됨" 안내 하나로 처리하고, 4xx는 입력 오�
 - 예약 순서(확정, Foundation 정본 §3.11.7): 초대 소비 성공 → reserveSignup 실행 → 예약 확정 뒤에만 티켓 쿠키 전달. reserveSignup이 실패하거나 응답이 유실돼도 초대를 되살리지 않는다.
 
 - 이동 방식: continue_signup이면 FE가 SHARED_IDENTITY_AUTH_URL로 이동한다. 이때 티켓을 Identity에 넘기는 방법(쿠키를 서버끼리 교환할지, 일회용 handoff를 쓸지)이 미정이다.
-- 가입 멱등성과 신청당 계정 1개(B-M03): Identity shared_signup 계약 제안이 있으나 미정이다.
+- shared_signup: 계약은 확정됐다(Foundation 정본 §3.11, 병합됨). 구현은 미완료다(BE #452 병합 전).
+- 가입 멱등성과 신청당 계정 1개(B-M03): 계약 항목으로는 정해졌지만 구현 검증은 미정이다.
 - 세션 방식(cookie/token)과 자격 조회 API: 미정. 자격 조건은 계약 §3.10을 따른다(ACTIVE + devAiAccess=GRANTED).
 
 ## 6. OAuth 동의·연결 (MCP 클라이언트가 주체)
@@ -119,13 +120,13 @@ FE 처리: 2xx는 "접수됨" 안내 하나로 처리하고, 4xx는 입력 오�
 
 ### 7.2 연결 해제 (흐름 확정, 경로·Origin 값 미정)
 
-- 흐름(확정, Foundation 정본 §10.2.b): (1) 브라우저가 OAuth Lambda의 해제 시작 경로로 최상위 이동한다. Lambda가 해제 interaction을 만들고, 브라우저 결합 쿠키 `__Host-devai_bind`를 발급하거나 재사용해 bindingHash를 계산한다. (2) 브라우저가 Core에 해제 요청(bindingHash, interactionUid, clientId, disconnectKey)을 보낸다. Core가 Bearer 인증과 CSRF 검증 뒤 purpose = disconnect 1회용 Handoff를 기록한다. (3) 브라우저가 Lambda 해제 엔드포인트에 nonce를 보낸다. Lambda가 bindingHash 조건으로 1회만 consume한 뒤 해제한다. 요청 본문의 accountId·clientId는 받지 않는다.
+- 흐름(확정, Foundation 정본 §10.2.b, 링크: https://github.com/ranikun-labs/harness-foundation-docs/blob/0c5e164/docs/contracts/backend-service-foundation/platform-v2-auth-contract.md): (1) 브라우저가 OAuth Lambda의 해제 시작 경로로 최상위 이동한다. Lambda가 해제 interaction을 만들고, 브라우저 결합 쿠키 `__Host-devai_bind`를 발급하거나 재사용해 bindingHash를 계산한다. (2) 브라우저가 Core에 해제 요청(bindingHash, interactionUid, clientId, disconnectKey)을 보낸다. Core가 Bearer 인증과 CSRF 검증 뒤 purpose = disconnect 1회용 Handoff를 기록한다. (3) 브라우저가 OAuth Lambda 해제 엔드포인트에 nonce와 interactionUid를 POST 본문으로 보낸다. Lambda가 bindingHash 조건으로 1회만 consume한 뒤 해제한다. 요청 본문의 accountId·clientId는 받지 않는다. 이 흐름의 시작 지점은 이 항목 하나다.
 - 화면 상태(확정, Owner 결정): 진행 중 / 완료(논리적 폐기 확인 후에만) / 미완료(실패·타임아웃·응답 유실·결과 미확정). 마커 기록, 요청 성공, HTTP 200만으로는 완료로 표시하지 않는다.
 - 재시도(확정): 같은 disconnectKey로 다시 시도하면 해제 시작 경로부터 다시 진행한다(새 interaction, 쿠키 재사용, 새 bindingHash, 새 Handoff). nonce는 재사용하지 않는다. 키 매핑으로 해제는 한 번만 확정된다.
 - 근거: https://github.com/ranikun-labs/harness-foundation-docs/blob/0c5e164/docs/contracts/backend-service-foundation/platform-v2-auth-contract.md (§10.2.b, 계약 전문은 복사하지 않는다)
 - 미정: Origin·경로 값, 쿠키 도메인(Foundation D-4, 실측 필요), 서버 간 인증(D-2). 아래 응답 코드는 Foundation 확정 전까지 제안이다.
 
-- FE 첫 요청 대상은 OAuth Lambda가 아니라 Core(Identity Bearer 인증)다. 정확한 경로·흐름·응답은 계약 PR을 따른다(미정). disconnectKey 생성·보관·재사용 규칙은 아래 확정 내용 그대로다.
+- disconnectKey 생성·보관·재사용 규칙은 아래 확정 내용 그대로다.
 - 확정(#100): disconnectKey는 FE가 첫 요청 전에 생성하고, 재시도할 때 같은 키를 쓴다. 키는 계정·client 범위에 묶인다. 같은 키의 최초 확정은 원자적으로 1회만 일어난다. 식별할 수 없으면 거부한다(fail-closed). 정상 재동의 뒤 생긴 새 Family는 보존한다.
 - (미정: 계약 PR 확정 후 갱신) 응답(제안): 200 {state:"disconnected"}, 202 {state:"disconnecting"}(처리 중이며 상태 조회로 다시 확인), 400(키 없음·형식 오류), 401(세션 없음), 409(키 범위 불일치). FE는 202와 응답 유실 시 §7.1로 다시 확인한다.
 - 활성화 차단 조건: Foundation #100(fcc0423) §10.2.a의 P1~P4 전부를 참조한다(내용은 복사하지 않는다). 하나라도 미해결이면 해제는 활성화하지 않는다.
