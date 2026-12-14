@@ -28,4 +28,15 @@ describe('origin format checks', () => {
     expect(parseMcpServerUrl('https://mcp.example.test/mcp#f')).toBeNull();
     expect(parseMcpServerUrl('http://mcp.example.test/mcp')).toBeNull();
   });
+
+  it('rejects an MCP URL that contains # or @ anywhere in the raw value', () => {
+    expect(parseMcpServerUrl('https://mcp.example.test/mcp?x=a@b')).toBeNull();
+    expect(parseMcpServerUrl('https://mcp.example.test/a#b')).toBeNull();
+    expect(parseMcpServerUrl('https://mcp.example.test/a@b')).toBeNull();
+  });
+
+  it('rejects an MCP URL whose normalized href differs from the raw value', () => {
+    expect(parseMcpServerUrl('https://MCP.example.test/mcp')).toBeNull();
+    expect(parseMcpServerUrl('https://mcp.example.test:443/mcp')).toBeNull();
+  });
 });

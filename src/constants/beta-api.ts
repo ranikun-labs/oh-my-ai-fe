@@ -79,3 +79,8 @@ export function resolveBetaOrigins(
 }
 
 export const BETA_ORIGINS = resolveBetaOrigins(import.meta.env);
+
+// 연결 해제 경로 두 개(m1). 시작 경로(최상위 이동)와 해제 요청 경로(OAuth Lambda)를 나눈다.
+// 실제 값은 Foundation 계약 PR 확정 전까지 null이다. null이면 해제 호출을 하지 않는다.
+export const DISCONNECT_START_PATH: string | null = null;
+export const DISCONNECT_COMPLETE_PATH: string | null = null;

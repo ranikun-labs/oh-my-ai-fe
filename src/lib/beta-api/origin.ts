@@ -22,7 +22,22 @@ export function parseMcpServerUrl(value: string | null): string | null {
     if (url.protocol !== 'https:') return null;
     if (url.username || url.password) return null;
     if (url.hash) return null;
-    return value;
+    // m3: 원문에 '#'나 '@'가 있으면 거부하고, 정규화된 href가 원문과 같아야 한다.
+    if (value.includes('#') || value.includes('@')) return null;
+    return url.href === value ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+// Identity 가입 주소 등 https 절대 주소 확인(NOTE). userinfo와 fragment를 거부하고, 원문과 href가 같아야 한다.
+export function parseHttpsHref(value: string | null): string | null {
+  if (!value) return null;
+  if (value.includes('#') || value.includes('@')) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:') return null;
+    return url.href === value ? value : null;
   } catch {
     return null;
   }

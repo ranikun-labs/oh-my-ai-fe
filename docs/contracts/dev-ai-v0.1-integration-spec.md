@@ -27,6 +27,9 @@ V0.1은 실제 사용자가 DEV 환경에서 이 흐름을 끝까지 통과해�
 - 환경: V0.1은 DEV 하나로 E2E를 한다. stage/prod 분리는 후속 로드맵이다.
 - 기능 스위치(확정): OAUTH_MCP_AUTH, BETA_PUBLIC_API(FE BETA_PUBLIC_API_ENABLED)는 모든 활성화 Gate를 통과하고 Owner가 활성화를 승인할 때까지 OFF다. 켜는 주체는 Owner 승인 뒤 MCP Main이다.
 - 미정: BETA_PUBLIC_API의 서버 env 이름, Beta 테이블·SES·허용 Origin env 이름. 연결 PR에서 정한다.
+- Origin 확정(MCP 확정, RPL-519): FE https://devai.ranikunlabs.com · Beta API https://api.devai.ranikunlabs.com · MCP https://mcp.devai.ranikunlabs.com/mcp · OAuth issuer는 null(미정).
+  - CORS: Beta API는 FE Origin 한 개와 정확히 일치할 때만 허용하고 credentials를 포함한다. FE fetch는 credentials: 'include'로 보낸다. CSRF 검증은 유지한다.
+  - 코드 상수와 env 기본값은 이 값으로 바꾸지 않는다. 빌드 주입 값으로만 넣고, 기능 스위치 OFF 동안 호출은 0건이다.
 - 도메인 우선 구성안(Owner 위임, RPL-519, 제안): FE https://devai.ranikunlabs.com · Beta API https://api.devai.ranikunlabs.com · OAuth https://oauth.devai.ranikunlabs.com · MCP https://mcp.devai.ranikunlabs.com/mcp.
   - TLS 비용 때문에 1단계 이름(예: devai-api)으로 바뀔 수 있다. 최종값은 Infra 확인 뒤 정한다.
 - 클라이언트 변수명(확정): VITE_APP_ORIGIN, VITE_BETA_API_ORIGIN, VITE_OAUTH_ISSUER_ORIGIN, VITE_MCP_SERVER_URL. 값은 빌드 시 주입하고 저장소에 값을 쓰지 않는다. 값이 비어 있으면 null로 처리한다.
@@ -74,6 +77,8 @@ FE 처리: 2xx는 "접수됨" 안내 하나로 처리하고, 4xx는 입력 오�
 
 ## 5. 가입·로그인·이용 자격
 
+- D-2 영향(확정): FE는 reserveSignup과 getSignupState를 직접 호출하지 않는다. 초대 수락은 200 {status:"accepted"}와 HttpOnly 쿠키만 처리한다. FE는 쿠키를 읽거나 저장하지 않는다.
+
 ### 5.1 가입 상태 조회 (제안, 신규 엔드포인트 1개)
 
 수락 응답이 유실됐거나 새로고침 뒤 FE가 처리 결과를 알 수 없을 때 서버의 정본 상태를 확인하는 경로다.
@@ -110,7 +115,7 @@ FE 처리: 2xx는 "접수됨" 안내 하나로 처리하고, 4xx는 입력 오�
 
 ## 7. 연결 상태·해제 (해제 흐름은 Owner 결정 반영, 경로 값은 미정)
 
-> 상태: 해제 인증은 'Core 인증(Identity Bearer) → 일회용 Handoff → OAuth Lambda 해제' 방식을 우선 채택(Owner 2026-12-14). 실제 경로·요청 형식·응답은 Identity의 foundation 계약 PR 확정 전까지 미정.
+> 상태: 해제 흐름은 'Lambda 해제 시작 → Core → Lambda 해제' 순서다(Owner 2026-12-14, 정본은 §7.2의 Foundation §10.2.b). 시작 경로와 해제 경로 값은 Foundation 계약 PR 확정 전까지 미정이며, 코드에서는 null 상수 두 개로 둔다. 실제 요청 형식·응답은 미정.
 
 ### 7.1 연결 상태 조회 (미정: Core 인증 경로 조사 중)
 
@@ -119,6 +124,11 @@ FE 처리: 2xx는 "접수됨" 안내 하나로 처리하고, 4xx는 입력 오�
 - 첫 MCP 호출 확인: V0.1에서는 FE에 노출하지 않는다. E2E에서 서버 로그 지표로 확인한다.
 
 ### 7.2 연결 해제 (흐름 확정, 경로·Origin 값 미정)
+
+- 'null로 두고 완료 진입을 막는 값'(RPL-464에서 확정): 해제 시작 경로(DISCONNECT_START_PATH), 해제 경로(DISCONNECT_COMPLETE_PATH), 논리적 폐기 확인 필드명(REVOCATION_FIELD), D-4 쿠키 도메인. 필드명이 정해지기 전에는 어떤 응답도 '완료'가 되지 않는다.
+
+- 명시(Owner 결정, m2): §7.1 연결 상태 조회 결과만으로는 '완료'를 표시하지 않는다. 완료는 §7.2의 응답에서 논리적 폐기가 확인된 경우에만 표시한다.
+- 명시(m2): 완료되지 않았으면(미완료·진행 중 포함) §10.2.b 재시작 경로(해제 시작 경로부터, 같은 disconnectKey)로 다시 시도한다. 조회 결과로 다른 경로를 타지 않는다.
 
 - 흐름(확정, Foundation 정본 §10.2.b, 링크: https://github.com/ranikun-labs/harness-foundation-docs/blob/0c5e164/docs/contracts/backend-service-foundation/platform-v2-auth-contract.md): (1) 브라우저가 OAuth Lambda의 해제 시작 경로로 최상위 이동한다. Lambda가 해제 interaction을 만들고, 브라우저 결합 쿠키 `__Host-devai_bind`를 발급하거나 재사용해 bindingHash를 계산한다. (2) 브라우저가 Core에 해제 요청(bindingHash, interactionUid, clientId, disconnectKey)을 보낸다. Core가 Bearer 인증과 CSRF 검증 뒤 purpose = disconnect 1회용 Handoff를 기록한다. (3) 브라우저가 OAuth Lambda 해제 엔드포인트에 nonce와 interactionUid를 POST 본문으로 보낸다. Lambda가 bindingHash 조건으로 1회만 consume한 뒤 해제한다. 요청 본문의 accountId·clientId는 받지 않는다. 이 흐름의 시작 지점은 이 항목 하나다.
 - 화면 상태(확정, Owner 결정): 진행 중 / 완료(논리적 폐기 확인 후에만) / 미완료(실패·타임아웃·응답 유실·결과 미확정). 마커 기록, 요청 성공, HTTP 200만으로는 완료로 표시하지 않는다.
