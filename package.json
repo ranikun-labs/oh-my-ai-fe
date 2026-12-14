@@ -1,6 +1,7 @@
 {
   "name": "react-product-foundation",
   "private": true,
+  "license": "UNLICENSED",
   "version": "0.0.0",
   "description": "A minimal, localized React product foundation for web and Capacitor-ready apps.",
   "type": "module",
