@@ -20,6 +20,7 @@ V0.1은 실제 사용자가 DEV 환경에서 이 흐름을 끝까지 통과해�
 | SHARED_IDENTITY_AUTH_URL (sharedIdentityAuthUrl) | Identity 가입·로그인 진입 | 미정 (Identity 확인 필요) |
 - 제안: 모든 Origin은 같은 등록 도메인 아래 HTTPS 하위 도메인으로 둔다(같은 site). 그래야 beta_signup_ticket 쿠키(SameSite=Lax)가 FE의 credentials 요청에 실린다.
 - CORS(제안): Beta API는 APP_ORIGIN 1개만 허용하고 Access-Control-Allow-Credentials: true를 쓴다. FE는 credentials: 'include'로 요청한다. *는 금지한다.
+- 미검증: Origin 검사만으로 CSRF 방어가 끝났다고 보지 않는다. 실제 쿠키 속성·인증 방식(세션 쿠키/Bearer)과 함께 연결 PR에서 검증해야 한다.
 - 환경: V0.1은 DEV 하나로 E2E를 한다. stage/prod 분리는 후속 로드맵이다.
 - 기능 스위치(확정): OAUTH_MCP_AUTH, BETA_PUBLIC_API(FE BETA_PUBLIC_API_ENABLED)는 모든 활성화 Gate를 통과하고 Owner가 활성화를 승인할 때까지 OFF다. 켜는 주체는 Owner 승인 뒤 MCP Main이다.
 - 미정: BETA_PUBLIC_API의 서버 env 이름, Beta 테이블·SES·허용 Origin env 이름. 연결 PR에서 정한다.
@@ -76,11 +77,12 @@ FE 처리: 2xx는 "접수됨" 안내 하나로 처리하고, 4xx는 입력 오�
 - FE /connect 역할: MCP 서버 URL과 Claude 연결 방법을 안내한다. OAuth 흐름은 Claude가 진행한다.
 
 ## 7. 연결 상태·해제 (해제 진입점은 Owner 확인 필요)
-### 7.1 연결 상태 조회 (제안)
+> 상태: 미정 — 해제를 처리하는 OAuth Lambda가 Core에 접근하지 못해 Identity Bearer 세션을 검증할 수 없다. Core 인증 + 내부 위임 경로 조사 중. 아래 7.1·7.2는 동작하지 않는 설계 초안이다.
+### 7.1 연결 상태 조회 (미정: Core 인증 경로 조사 중)
 - GET {OAUTH_ISSUER_ORIGIN}/connect/status, Identity 로그인 세션으로 인증한다.
 - 응답: {state: "not_connected" | "connected" | "disconnecting"}. "만료"는 not_connected에 포함한다.
 - 첫 MCP 호출 확인: V0.1에서는 FE에 노출하지 않는다. E2E에서 서버 로그 지표로 확인한다.
-### 7.2 연결 해제 (계약 확정, 진입점 제안)
+### 7.2 연결 해제 (계약 확정, 진입점 미정: Core 인증 경로 조사 중)
 - 제안: POST {OAUTH_ISSUER_ORIGIN}/connect/disconnect, Identity 로그인 세션으로 인증하고 CSRF를 위해 Origin을 검사한다. 본문은 {disconnectKey}다.
 - 확정(#100): disconnectKey는 FE가 첫 요청 전에 생성하고, 재시도할 때 같은 키를 쓴다. 키는 계정·client 범위에 묶인다. 같은 키의 최초 확정은 원자적으로 1회만 일어난다. 식별할 수 없으면 거부한다(fail-closed). 정상 재동의 뒤 생긴 새 Family는 보존한다.
 - 응답(제안): 200 {state:"disconnected"}, 202 {state:"disconnecting"}(처리 중이며 상태 조회로 다시 확인), 400(키 없음·형식 오류), 401(세션 없음), 409(키 범위 불일치). FE는 202와 응답 유실 시 §7.1로 다시 확인한다.
@@ -141,8 +143,8 @@ FE 처리: 2xx는 "접수됨" 안내 하나로 처리하고, 4xx는 입력 오�
   - 쿠키 전용 POST이므로 서버 Origin 검사(CSRF) 필수, 응답 Cache-Control: no-store.
   - 오류(4xx·5xx 포함)를 FE가 어떻게 다룰지 고정 필요. FE 제안: 4xx = invalid와 동일, 5xx·네트워크 = 1회 재시도 후 invalid 안내.
   - 쿠키 Path=/beta가 /beta/signup/state를 포함함을 확인.
-- §7.1 연결 상태: 동의. FE는 disconnecting일 때 짧은 간격으로 최대 3회 다시 조회하고, 이후 "처리 중, 잠시 후 다시 확인" 안내로 멈춘다(무한 폴링 금지). Identity 세션 쿠키가 OAUTH_ISSUER_ORIGIN 요청에 실리는지 §5.2 결정에 의존.
-- §7.2 해제: 응답 코드 집합에 동의. FE 요구:
+- (§7 미정 상태 기준, 설계 확정 후 재검토) §7.1 연결 상태: 동의. FE는 disconnecting일 때 짧은 간격으로 최대 3회 다시 조회하고, 이후 "처리 중, 잠시 후 다시 확인" 안내로 멈춘다(무한 폴링 금지). Identity 세션 쿠키가 OAUTH_ISSUER_ORIGIN 요청에 실리는지 §5.2 결정에 의존.
+- (§7 미정 상태 기준, 설계 확정 후 재검토) §7.2 해제: 응답 코드 집합에 동의. FE 요구:
   - disconnectKey는 새로고침 후 재시도에도 같은 키를 써야 하므로 sessionStorage에 계정·client 범위로 저장한다(FE 구현 예정, 미구현).
   - 409는 "다시 로그인 후 시도" 안내, 400은 FE 버그로 보고 일반 오류 안내, 401은 로그인 이동.
   - 202·응답 유실 → §7.1로 확인.
