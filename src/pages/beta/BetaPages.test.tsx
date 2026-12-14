@@ -77,6 +77,19 @@ describe('beta landing readiness states', () => {
     spy.mockRestore();
   });
 
+  it('shows login as preparing when no Shared Identity URL is configured', () => {
+    renderAt('/login');
+    expect(screen.getByRole('button', { name: '로그인 준비 중' })).toBeDisabled();
+    expect(screen.queryByRole('link', { name: /Shared Identity로 계속/ })).toBeNull();
+  });
+
+  it('lists dev AI availability as guidance, not a live status', () => {
+    renderAt('/status');
+    expect(screen.getByRole('table')).toBeVisible();
+    expect(screen.getByRole('row', { name: /Local Harness 사용 가능/ })).toBeVisible();
+    expect(screen.getByText(/실시간 상태가 아니에요/)).toBeVisible();
+  });
+
   it('keeps OAuth consent and disconnect actions disabled with 503 guidance', () => {
     const { unmount } = renderAt('/oauth/consent');
     expect(screen.getByRole('button', { name: '허용하기 · 준비 중' })).toBeDisabled();
