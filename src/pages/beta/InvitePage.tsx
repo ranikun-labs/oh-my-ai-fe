@@ -1,25 +1,51 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
+import { BETA_PUBLIC_API_ENABLED } from '@/constants/beta-api';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
-import { resolveInviteState } from '@/pages/beta/inviteState';
 import { setReferrerPolicy } from '@/lib/referrer-policy';
+import {
+  isAcceptReady,
+  parseInviteHash,
+  readInviteToken,
+  resolveInviteState,
+  storeInviteToken,
+} from '@/pages/beta/inviteState';
 
-// `/invite/:token` 초대 확인. 상태는 유효·무효 두 가지뿐이다(판정은 inviteState.ts).
-// 토큰은 화면에 표시하거나 로그에 남기지 않는다. 진입 즉시 주소창에서 토큰을 지운다.
-// 확인(GET)과 수락(POST 1회 소비)은 별도 동작이다. 수락 버튼은 API가 열릴 때까지 비활성이다.
+// `/invite#t=<token>` 초대 확인. 상태는 유효·무효 두 가지뿐이다(판정은 inviteState.ts).
+// 진입하면 토큰을 주소창에서 지우고 sessionStorage로 옮긴다. 새로고침해도 거기서 다시 읽는다.
+// 확인(GET)과 수락(POST 1회 소비)은 별도 동작이다. 수락은 API가 열리기 전까지 비활성이다.
+// 예전 주소 `/invite/:token`도 같은 방식으로 처리한다.
 export function InvitePage() {
-  const { token } = useParams();
-  const state = resolveInviteState(token);
+  const { token: pathToken } = useParams();
+  // 첫 렌더에서 토큰 보관 여부를 정한다(URL·sessionStorage 읽기만 한다). 쓰기는 아래 effect에서 한다.
+  const [tokenPresent] = useState<boolean>(
+    () =>
+      parseInviteHash(window.location.hash) !== null ||
+      pathToken !== undefined ||
+      readInviteToken() !== null,
+  );
 
-  // 이 화면에서만 Referrer를 보내지 않는다. 토큰이 URL에 남아 외부로 새지 않도록 한다.
+  // 이 화면에서만 Referrer를 보내지 않는다.
   useEffect(() => setReferrerPolicy('no-referrer'), []);
 
   useEffect(() => {
-    if (token !== undefined) {
+    const incoming = parseInviteHash(window.location.hash) ?? pathToken ?? null;
+    if (incoming !== null) {
+      storeInviteToken(incoming);
+    }
+    if (
+      incoming !== null ||
+      window.location.pathname !== BETA_ROUTE_PATHS.inviteHome ||
+      window.location.hash
+    ) {
       window.history.replaceState(null, '', BETA_ROUTE_PATHS.inviteHome);
     }
-  }, [token]);
+  }, [pathToken]);
+
+  const state = resolveInviteState(tokenPresent);
+  // 유효 문구와 수락 버튼은 같은 조건으로만 켜진다.
+  const acceptReady = isAcceptReady(state, BETA_PUBLIC_API_ENABLED);
 
   return (
     <div className="beta-section">
@@ -38,7 +64,7 @@ export function InvitePage() {
             </p>
             <p>링크가 잘렸거나 이미 사용됐거나 기간이 지났을 수 있어요. 문의 채널로 알려 주세요.</p>
           </div>
-        ) : state === 'valid' ? (
+        ) : acceptReady ? (
           <p className="beta-alert" role="status">
             유효한 초대예요. 아래에서 수락할 수 있어요.
           </p>
@@ -61,10 +87,10 @@ export function InvitePage() {
         <button
           type="button"
           className="beta-btn beta-btn-primary"
-          disabled
+          disabled={!acceptReady}
           aria-describedby="accept-note"
         >
-          초대 수락 · 준비 중
+          {acceptReady ? '초대 수락' : '초대 수락 · 준비 중'}
         </button>
         <p id="accept-note" className="beta-note">
           수락 API가 열리면 활성화돼요. 지금은 아무 요청도 보내지 않아요.

@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router';
+import { Navigate, Route, Routes } from 'react-router';
 
 import { AppShell } from '@/components/layout/AppShell';
 import { BetaLayout } from '@/components/layout/BetaLayout';
@@ -7,7 +7,9 @@ import { TabLayout } from '@/components/layout/TabLayout';
 import {
   APP_BASE,
   APP_ROUTE_PATHS,
+  BETA_LEGACY_ROUTE_PATHS,
   BETA_ROUTE_PATHS,
+  buildConnectSectionPath,
   PUBLIC_ROUTE_PATHS,
   toRelativeUnder,
 } from '@/constants/routes';
@@ -18,8 +20,7 @@ import { BetaResultPage } from '@/pages/beta/BetaResultPage';
 import { ConnectPage } from '@/pages/beta/ConnectPage';
 import { InvitePage } from '@/pages/beta/InvitePage';
 import { LoginPage } from '@/pages/beta/LoginPage';
-import { OAuthConsentPage, OAuthDisconnectPage } from '@/pages/beta/OAuthPages';
-import { StatusPage } from '@/pages/beta/StatusPage';
+import { OAuthConsentPage } from '@/pages/beta/OAuthPages';
 import { AppNotFoundPage } from '@/pages/AppNotFoundPage';
 import { ItemDetailPage } from '@/pages/ItemDetailPage';
 import { ItemsPage } from '@/pages/ItemsPage';
@@ -39,9 +40,15 @@ export function AppRouter() {
         <Route path={BETA_ROUTE_PATHS.inviteHome} element={<InvitePage />} />
         <Route path={BETA_ROUTE_PATHS.invite} element={<InvitePage />} />
         <Route path={BETA_ROUTE_PATHS.login} element={<LoginPage />} />
-        <Route path={BETA_ROUTE_PATHS.status} element={<StatusPage />} />
+        <Route
+          path={BETA_LEGACY_ROUTE_PATHS.status}
+          element={<Navigate to={buildConnectSectionPath('availability')} replace />}
+        />
         <Route path={BETA_ROUTE_PATHS.oauthConsent} element={<OAuthConsentPage />} />
-        <Route path={BETA_ROUTE_PATHS.oauthDisconnect} element={<OAuthDisconnectPage />} />
+        <Route
+          path={BETA_LEGACY_ROUTE_PATHS.oauthDisconnect}
+          element={<Navigate to={buildConnectSectionPath('disconnect')} replace />}
+        />
       </Route>
       <Route path={PUBLIC_ROUTE_PATHS.localeHome} element={<PublicLayout />}>
         <Route index element={<PublicHomePage />} />

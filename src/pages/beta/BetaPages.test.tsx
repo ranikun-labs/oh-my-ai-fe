@@ -12,6 +12,11 @@ function renderAt(path: string) {
 }
 
 describe('beta landing readiness states', () => {
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
+
   it('shows login as disabled with a preparing label and no fake sign-in', () => {
     renderAt('/');
     const login = screen.getByRole('button', { name: /로그인/ });
@@ -83,11 +88,47 @@ describe('beta landing readiness states', () => {
     expect(screen.queryByRole('link', { name: /Shared Identity로 계속/ })).toBeNull();
   });
 
-  it('lists dev AI availability as guidance, not a live status', () => {
+  it('redirects the old /status address to the availability section of /connect', () => {
     renderAt('/status');
-    expect(screen.getByRole('table')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Remote MCP 연결' })).toBeVisible();
+    expect(document.getElementById('availability')).not.toBeNull();
     expect(screen.getByRole('row', { name: /Local Harness 사용 가능/ })).toBeVisible();
     expect(screen.getByText(/실시간 상태가 아니에요/)).toBeVisible();
+  });
+
+  it('redirects the old /oauth/disconnect address to the disconnect section of /connect', () => {
+    renderAt('/oauth/disconnect');
+    expect(screen.getByRole('heading', { name: 'Remote MCP 연결' })).toBeVisible();
+    expect(document.getElementById('disconnect')).not.toBeNull();
+    expect(screen.getByRole('button', { name: '연결 해제 · 준비 중' })).toBeDisabled();
+    expect(screen.getByText(/401/)).toBeVisible();
+  });
+
+  it('shows the four-way support badges on the landing without naming the MCP tool', () => {
+    renderAt('/');
+    expect(screen.getByText('일부 지원')).toBeVisible();
+    expect(screen.getByText('향후 예정')).toBeVisible();
+    expect(screen.getAllByText('공개 Local Harness에서 지원').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Beta(V0.1)에서 제공 예정').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/knowledge_resolve/)).toBeNull();
+  });
+
+  it('keeps the invite state unknown and the token in session storage after a hash link', () => {
+    window.history.replaceState(null, '', '/invite#t=hash-token-9');
+    const spy = vi.spyOn(window.history, 'replaceState');
+    renderAt('/invite');
+    expect(spy).toHaveBeenCalledWith(null, '', '/invite');
+    expect(window.sessionStorage.getItem('omai.beta.inviteToken')).toBe('hash-token-9');
+    expect(screen.queryByText('링크를 쓸 수 없습니다.')).toBeNull();
+    expect(screen.getByRole('button', { name: '초대 수락 · 준비 중' })).toBeDisabled();
+    spy.mockRestore();
+  });
+
+  it('re-reads the stored token after a refresh instead of marking the link invalid', () => {
+    window.sessionStorage.setItem('omai.beta.inviteToken', 'stored-token-7');
+    renderAt('/invite');
+    expect(screen.queryByText('링크를 쓸 수 없습니다.')).toBeNull();
+    expect(window.sessionStorage.getItem('omai.beta.inviteToken')).toBe('stored-token-7');
   });
 
   it('keeps OAuth consent and disconnect actions disabled with 503 guidance', () => {
@@ -102,7 +143,7 @@ describe('beta landing readiness states', () => {
 
   it('lists client support statuses exactly as the Beta contract states them', () => {
     renderAt('/connect');
-    const table = screen.getByRole('table');
+    const table = screen.getAllByRole('table')[0];
     expect(
       within(table).getByRole('row', { name: /Claude 웹 문서상 가능 · 미검증/ }),
     ).toBeVisible();
@@ -120,9 +161,9 @@ describe('beta landing readiness states', () => {
     );
     expect(screen.getByRole('link', { name: '연결 해제 방법 보기' })).toHaveAttribute(
       'href',
-      '/oauth/disconnect',
+      '/connect#disconnect',
     );
-    expect(screen.getByText(/knowledge_resolve/)).toBeVisible();
+    expect(screen.getByText(/문서 찾기 도구 1개를 연결해요/)).toBeVisible();
   });
 
   it('labels connection states as guidance, not as a live connection', () => {

@@ -20,10 +20,23 @@ export const BETA_ROUTE_PATHS = {
   inviteHome: '/invite',
   invite: '/invite/:token',
   login: '/login',
-  status: '/status',
   oauthConsent: '/oauth/consent',
+} as const;
+
+// 합쳐진 예전 경로. 이 주소로 들어오면 /connect의 해당 섹션으로 보낸다.
+export const BETA_LEGACY_ROUTE_PATHS = {
+  status: '/status',
   oauthDisconnect: '/oauth/disconnect',
 } as const;
+
+// /connect 안의 섹션 id. 예전 경로 리다이렉트와 내부 링크가 같은 값을 쓴다.
+export const BETA_CONNECT_SECTIONS = {
+  availability: 'availability',
+  disconnect: 'disconnect',
+} as const;
+
+export const buildConnectSectionPath = (section: keyof typeof BETA_CONNECT_SECTIONS) =>
+  `${BETA_ROUTE_PATHS.connect}#${BETA_CONNECT_SECTIONS[section]}`;
 
 export const APP_BASE = '/app';
 export const APP_ROUTE_PATHS = {

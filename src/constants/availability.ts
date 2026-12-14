@@ -77,50 +77,67 @@ export const CONNECTION_STATE_GUIDE: readonly string[] = [
   '실패·만료: 연결이 끊겨 다시 연결해야 하는 상태',
 ];
 
-// 랜딩의 기능 소개 카드(F1~F6). 문구 원천은 Confluence 전략 기록이다.
-// 배지 값은 아직 Owner 확정 전 임시값이다. 카드 문구·배지는 이 배열에서만 바꾼다.
+// 랜딩의 기능 소개 카드(F1~F6)와 제공 구분.
+// 문구 원천은 Confluence 전략 기록이다. 아래 매핑은 Owner 확정 전 임시값이며, 결정은 Owner가 한다.
+// 근거는 oh-my-ai 레포의 Local Harness 스킬(skills/*/SKILL.md)이다. 근거가 없는 기능은 "향후 예정"으로 둔다.
+export type FeatureSupport = 'local' | 'beta_planned' | 'partial' | 'future';
+
+export const FEATURE_SUPPORT_LABEL: Record<FeatureSupport, string> = {
+  local: '공개 Local Harness에서 지원',
+  beta_planned: 'Beta(V0.1)에서 제공 예정',
+  partial: '일부 지원',
+  future: '향후 예정',
+};
+
 export interface FeaturePreviewCard {
   id: 'F1' | 'F2' | 'F3' | 'F4' | 'F5' | 'F6';
   title: string;
   example: string;
-  badge: string;
+  support: readonly FeatureSupport[];
 }
 
 export const FEATURE_PREVIEW_CARDS: readonly FeaturePreviewCard[] = [
   {
+    // 근거: engineering-communication-ko (결과를 한국어로 정리해 보고)
     id: 'F1',
     title: '한국어 커뮤니케이션 품질',
     example: '결과 쉽게 정리해 줘',
-    badge: 'Local Harness에서 사용 가능',
+    support: ['local'],
   },
   {
+    // 근거(①): project-context (설계·결정 맥락 저장·재개) + Jira-first 점검(기존 이슈 확인 advisory)
+    // 근거(②): Remote MCP 문서 찾기 도구(Beta 제공 예정). 이 근거가 빠지면 ①만 남긴다.
     id: 'F2',
     title: 'AI 업무 파악',
     example: '기존 이슈와 설계 찾아 줘',
-    badge: 'Local Harness 사용 가능 · Beta MCP 조회는 확인 중',
+    support: ['local', 'beta_planned'],
   },
   {
+    // 근거: dev-main-flow (승인된 개발 작업의 구현·테스트·검수 절차)
     id: 'F3',
     title: 'AI 작업 실행·검수',
     example: '이 업무 처리하고 검수해 줘',
-    badge: '예정',
+    support: ['local'],
   },
   {
+    // 근거: adaptive-goal-closure (명시 호출로 승인된 목표를 이어서 진행)
     id: 'F4',
     title: '목표까지 연속 진행',
     example: '목표까지 이어서 진행해 줘',
-    badge: '예정',
+    support: ['local'],
   },
   {
+    // 근거: AI별 adapter(Claude Code·Codex 설치 안내). ChatGPT 웹은 지원 안 함이므로 "일부 지원".
     id: 'F5',
     title: '여러 AI 환경 연동',
     example: '여러 AI 환경에서 사용해 줘',
-    badge: '예정',
+    support: ['partial'],
   },
   {
+    // 근거 없음: 전체 업무 상황과 다음 결정을 한 번에 브리핑하는 스킬이 없다(batch-report는 하위 결과 종합용).
     id: 'F6',
     title: '통합 업무 브리핑',
     example: '전체 업무 상황과 다음 결정 알려 줘',
-    badge: '예정',
+    support: ['future'],
   },
 ];

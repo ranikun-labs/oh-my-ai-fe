@@ -16,8 +16,7 @@ export function OAuthConsentPage() {
           Claude에 문서 찾기 도구 연결 허용
         </h1>
         <p className="beta-lead">
-          이 단계에서 Claude가 oh-my-ai의 문서 찾기 도구(
-          <code className="beta-code">knowledge_resolve</code>) 1개를 쓸 수 있게 허용해요.
+          이 단계에서 Claude가 oh-my-ai의 문서 찾기 도구 1개를 쓸 수 있게 허용해요.
         </p>
         <ul className="beta-list">
           <li>허용되는 범위: 문서 찾기 1개뿐이에요.</li>
@@ -34,29 +33,6 @@ export function OAuthConsentPage() {
         </div>
       </section>
       <ServiceErrorGuidance kind="unavailable" />
-    </div>
-  );
-}
-
-export function OAuthDisconnectPage() {
-  return (
-    <div className="beta-section">
-      <section aria-labelledby="disconnect-title" className="beta-panel">
-        <span className="beta-pill">연결 해제</span>
-        <h1 id="disconnect-title" className="beta-h2">
-          Claude 연결 해제
-        </h1>
-        <p className="beta-lead">
-          연결을 해제하면 Claude에서 문서 찾기 도구를 더 이상 호출할 수 없어요.
-        </p>
-        <p className="beta-note">
-          해제 실행은 로그인 연결이 열린 뒤 이 화면에서 할 수 있어요. 지금은 실행할 수 없어요.
-        </p>
-        <button type="button" className="beta-btn beta-btn-second" disabled={!oauthReady}>
-          연결 해제 · 준비 중
-        </button>
-      </section>
-      <ServiceErrorGuidance kind="unauthorized" />
     </div>
   );
 }
