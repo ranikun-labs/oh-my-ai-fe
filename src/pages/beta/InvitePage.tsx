@@ -6,6 +6,7 @@ import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { setReferrerPolicy } from '@/lib/referrer-policy';
 import {
+  canStoreInviteToken,
   isAcceptReady,
   parseInviteHash,
   readInviteToken,
@@ -19,9 +20,11 @@ import {
 // 예전 주소 `/invite/:token`은 제거했다(발급 이력 0건 확인). 그 경로는 404로 보내고 토큰을 읽지 않는다.
 export function InvitePage() {
   // 첫 렌더에서 토큰 보관 여부를 정한다(URL·sessionStorage 읽기만 한다). 쓰기는 아래 effect에서 한다.
-  const [tokenPresent] = useState<boolean>(
-    () => parseInviteHash(window.location.hash) !== null || readInviteToken() !== null,
-  );
+  // 해시 토큰이면 저장할 수 있는지(종결되지 않았는지)로 판단한다. 종결된 토큰은 "링크를 쓸 수 없습니다"로 간다.
+  const [tokenPresent] = useState<boolean>(() => {
+    const hashToken = parseInviteHash(window.location.hash);
+    return hashToken !== null ? canStoreInviteToken(hashToken) : readInviteToken() !== null;
+  });
 
   // 이 화면에서만 Referrer를 보내지 않는다.
   useEffect(() => setReferrerPolicy('no-referrer'), []);

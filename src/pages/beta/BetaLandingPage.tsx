@@ -73,8 +73,8 @@ export function BetaLandingPage() {
               <span className="beta-status beta-status-preparing">외부 개발자 3~5명 대상</span>
             </div>
             <p>
-              설치 없이 문서 찾기 도구 1개를 Claude에서 쓰는 Private Beta예요. 초대받은 개발자만
-              신청할 수 있어요.
+              설치 없이 문서 찾기 도구 1개를 Claude에서 쓰는 기능을 Private Beta로 제공할
+              예정이에요. 연결 준비 중이며, 초대받은 개발자만 신청할 수 있어요.
             </p>
             <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
               연결 안내 보기
@@ -125,8 +125,8 @@ export function BetaLandingPage() {
           <article className="beta-card">
             <h3 className="beta-h3">Remote MCP</h3>
             <p>
-              Claude에 연결해 문서 찾기 도구를 쓰는 기능이에요. Private Beta 기간에는 초대받은
-              계정만 연결할 수 있어요.
+              Claude에 연결해 문서 찾기 도구를 쓰는 기능으로, 연결 준비 중이에요. Private Beta
+              기간에는 초대받은 계정만 연결하도록 계획하고 있어요.
             </p>
           </article>
         </div>

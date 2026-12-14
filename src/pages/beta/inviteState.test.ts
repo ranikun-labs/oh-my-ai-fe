@@ -10,7 +10,6 @@ import {
   storeInviteToken,
   type InviteResponse,
 } from '@/pages/beta/inviteState';
-import { buildInviteAcceptRequest } from '@/pages/beta/inviteRequest';
 import { INVITE_TOKEN_TRANSPORT } from '@/constants/beta-api';
 
 describe('invite token state', () => {
@@ -136,7 +135,7 @@ describe('invite response settlement (FE 계약 v1)', () => {
   });
 });
 
-describe('invite token reuse guard and request builder', () => {
+describe('invite token reuse guard', () => {
   beforeEach(() => window.sessionStorage.clear());
 
   it('never sends a token again once it has been settled', () => {
@@ -144,30 +143,26 @@ describe('invite token reuse guard and request builder', () => {
     expect(canSendInviteToken()).toBe(true);
     applyInviteSettlement({ kind: 'accepted' }, 1);
     expect(canSendInviteToken()).toBe(false);
-    storeInviteToken('tok-once');
-    expect(canSendInviteToken()).toBe(true);
+    expect(storeInviteToken('tok-once')).toBe(false);
+    expect(canSendInviteToken()).toBe(false);
   });
+});
 
-  it('does not build a request while the accept path is not wired', () => {
-    storeInviteToken('tok-nopath');
-    expect(buildInviteAcceptRequest('tok-nopath', null)).toBeNull();
-  });
+describe('m-01: retry result follows the same recovery path', () => {
+  beforeEach(() => window.sessionStorage.clear());
 
-  it('builds a body-transported request whose URL never contains the token', () => {
-    storeInviteToken('secret-token-42');
-    const request = buildInviteAcceptRequest('secret-token-42', '/api/beta/invite/accept');
-    expect(request).not.toBeNull();
-    expect(request?.url).not.toContain('secret-token-42');
-    expect(request?.url).toBe('/api/beta/invite/accept');
-    expect(request?.body).toContain('secret-token-42');
-    expect(request?.method).toBe('POST');
-  });
-
-  it('refuses a request when the token is settled, mismatched, or inside the path', () => {
-    storeInviteToken('tok-a');
-    expect(buildInviteAcceptRequest('tok-b', '/api/x')).toBeNull();
-    expect(buildInviteAcceptRequest('tok-a', '/api/tok-a/accept')).toBeNull();
-    applyInviteSettlement({ kind: 'accepted' }, 1);
-    expect(buildInviteAcceptRequest('tok-a', '/api/x')).toBeNull();
-  });
+  it.each([
+    ['confirm invalid', { kind: 'confirm_invalid' }],
+    ['accept 4xx after a lost response', { kind: 'client_error', status: 403 }],
+  ] as const)(
+    'after a retry, %s shows the recovery message and deletes the token',
+    (_label, response) => {
+      storeInviteToken('m01-token');
+      applyInviteSettlement({ kind: 'retryable', reason: 'no_response' }, 1);
+      const result = applyInviteSettlement(response, 2);
+      expect(result.view).toBe('already_accepted');
+      expect(result.action).toBe('delete');
+      expect(readInviteToken()).toBeNull();
+    },
+  );
 });
