@@ -1,14 +1,13 @@
 import { Link } from 'react-router';
 
-import { BETA_APPLICATION_AVAILABILITY } from '@/constants/availability';
+import { BETA_PUBLIC_API_ENABLED } from '@/constants/beta-api';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { applyResultMessage, resolveApplyResultView } from '@/pages/beta/applyResult';
 
-// 신청 결과 화면이 쓰는 유일한 접수 문구. 가입 여부·중복 신청 여부는 드러내지 않는다.
-export const APPLY_RECEIVED_MESSAGE = '접수되었습니다';
-
-// `/beta/result` 신청 결과 안내. 접수 API가 열리기 전에는 "접수되었습니다"를 표시하지 않는다(가짜 성공 금지).
+// `/beta/result` 신청 결과 안내. 제출 결과를 전달받는 경로가 아직 없으므로 지금은 항상 "확인 불가"다.
+// 상태 결정 로직은 applyResult.ts에 있고, 여기서는 표시만 한다.
 export function BetaResultPage() {
-  const received = BETA_APPLICATION_AVAILABILITY === 'available';
+  const view = resolveApplyResultView(BETA_PUBLIC_API_ENABLED, null);
   return (
     <div className="beta-section">
       <section aria-labelledby="result-title" className="beta-panel">
@@ -17,9 +16,7 @@ export function BetaResultPage() {
           신청 결과
         </h1>
         <p className="beta-lead" role="status">
-          {received
-            ? APPLY_RECEIVED_MESSAGE
-            : '신청 접수 API가 아직 열리지 않아서 접수 여부를 표시할 수 없어요.'}
+          {applyResultMessage(view)}
         </p>
       </section>
 
