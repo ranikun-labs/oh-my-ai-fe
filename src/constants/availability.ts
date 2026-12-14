@@ -9,9 +9,19 @@ export const BETA_APPLICATION_AVAILABILITY: FeatureAvailability = 'preparing';
 // Shared Identity 연동 계약이 확인되지 않았다. 로그인은 비활성으로 둔다.
 export const LOGIN_AVAILABILITY: FeatureAvailability = 'preparing';
 
+// Shared Identity 가입·로그인 주소. 값이 없으면 /login은 "준비 중"으로 둔다.
+export const SHARED_IDENTITY_AUTH_URL: string | null = null;
+
+// 초대 확인·수락 API와 OAuth 로그인은 현재 503을 돌려준다(연동 전).
+export const INVITE_API_AVAILABILITY: FeatureAvailability = 'preparing';
+export const OAUTH_AVAILABILITY: FeatureAvailability = 'preparing';
+
+// 연결 상태 원격 서버는 유휴 후 깨어나는 데 약 2분이 걸리고, 준비 중에는 503을 돌려준다.
+export const MCP_COLD_START_MINUTES = 2;
+
 export const LOCAL_HARNESS_DOCS_URL = 'https://github.com/ranikun-labs/oh-my-ai#readme';
 
-export type ClientSupportStatus = 'checking' | 'unconfirmed' | 'unsupported';
+export type ClientSupportStatus = 'documented' | 'unconfirmed' | 'blocked';
 
 export interface ClientSupportRow {
   client: string;
@@ -20,17 +30,43 @@ export interface ClientSupportRow {
 
 // Beta에서 원격 도구는 문서 찾기(knowledge_resolve) 1개만 제공한다.
 export const CLIENT_SUPPORT_ROWS: readonly ClientSupportRow[] = [
-  { client: 'Claude 웹', status: 'checking' },
-  { client: 'Claude Code', status: 'checking' },
+  { client: 'Claude 웹', status: 'documented' },
+  { client: 'Claude Code', status: 'documented' },
   { client: 'Codex', status: 'unconfirmed' },
-  { client: 'ChatGPT 웹', status: 'unsupported' },
+  { client: 'ChatGPT 웹', status: 'blocked' },
 ];
 
 export const CLIENT_SUPPORT_LABEL: Record<ClientSupportStatus, string> = {
-  checking: '확인 중',
-  unconfirmed: '확인 필요',
-  unsupported: '지원 안 함',
+  documented: '문서상 가능 · 미검증',
+  unconfirmed: '확인 안 됨',
+  blocked: '차단',
 };
+
+// Dev AI 가용성 표. 실제 상태 API가 없으므로 값은 현재 확인된 사실만 적는다.
+export interface DevAiAvailabilityRow {
+  item: string;
+  status: FeatureAvailability | 'unconfirmed';
+  note: string;
+}
+
+export const DEV_AI_AVAILABILITY_ROWS: readonly DevAiAvailabilityRow[] = [
+  { item: 'Local Harness', status: 'available', note: '문서대로 내 컴퓨터에 설치해 쓸 수 있어요.' },
+  {
+    item: '무료 베타 신청',
+    status: BETA_APPLICATION_AVAILABILITY,
+    note: '신청 API 연동 전이라 접수하지 않아요.',
+  },
+  {
+    item: 'Shared Identity 로그인',
+    status: LOGIN_AVAILABILITY,
+    note: '로그인 연동 계약 확인 전이에요.',
+  },
+  {
+    item: 'Remote MCP 서버',
+    status: 'unconfirmed',
+    note: '유휴 후 약 2분 깨어나며, 준비 중에는 503이 나올 수 있어요.',
+  },
+];
 
 // 연결 상태 설명. 실제 연결 상태를 보여주는 것이 아니라 "이런 단계가 있다"는 안내다.
 export const CONNECTION_STATE_GUIDE: readonly string[] = [

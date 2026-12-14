@@ -179,9 +179,14 @@
   white-space: nowrap;
 }
 
-.beta-status-checking {
+.beta-status-documented {
   color: var(--beta-warning-fg);
   background: var(--beta-warning-bg);
+}
+
+.beta-status-available {
+  color: var(--beta-success-fg);
+  background: var(--beta-success-bg);
 }
 
 .beta-status-unconfirmed {
@@ -189,7 +194,7 @@
   background: var(--beta-neutral-bg);
 }
 
-.beta-status-unsupported {
+.beta-status-blocked {
   color: var(--beta-danger-fg);
   background: var(--beta-danger-bg);
 }
@@ -197,6 +202,63 @@
 .beta-status-preparing {
   color: var(--beta-info-fg);
   background: var(--beta-info-bg);
+}
+
+.beta-form {
+  display: grid;
+  gap: var(--beta-space-16);
+  max-width: 480px;
+}
+
+.beta-field {
+  display: grid;
+  gap: var(--beta-space-8);
+}
+
+.beta-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--beta-strong);
+}
+
+.beta-input {
+  width: 100%;
+  min-height: var(--beta-touch-min);
+  padding: var(--beta-space-8) var(--beta-space-12);
+  border: 1px solid var(--beta-line);
+  border-radius: var(--beta-radius-control);
+  background: var(--beta-card);
+  font: inherit;
+  color: var(--beta-strong);
+}
+
+.beta-input:disabled,
+.beta-input[readonly] {
+  background: var(--beta-neutral-bg);
+  color: var(--beta-tertiary);
+}
+
+textarea.beta-input {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.beta-alert {
+  border-radius: var(--beta-radius-control);
+  padding: var(--beta-space-12) var(--beta-space-16);
+  font-size: 14px;
+  color: var(--beta-body);
+  background: var(--beta-info-bg);
+}
+
+.beta-alert-warn {
+  color: var(--beta-warning-fg);
+  background: var(--beta-warning-bg);
+}
+
+.beta-alert-danger {
+  color: var(--beta-danger-fg);
+  background: var(--beta-danger-bg);
 }
 
 .beta-hero {
