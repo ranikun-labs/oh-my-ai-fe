@@ -42,5 +42,6 @@ describe('route contract', () => {
     expect(buildInvitePath('a/b c')).toBe('/invite/a%2Fb%20c');
     expect(BETA_ROUTE_PATHS.invite).toBe('/invite/:token');
     expect(BETA_ROUTE_PATHS.betaResult).toBe('/beta/result');
+    expect(BETA_ROUTE_PATHS.inviteHome).toBe('/invite');
   });
 });

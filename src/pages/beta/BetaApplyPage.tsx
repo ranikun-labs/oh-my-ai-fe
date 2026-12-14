@@ -43,6 +43,19 @@ export function BetaApplyPage() {
             />
           </div>
           <div className="beta-field">
+            <label htmlFor="apply-name" className="beta-label">
+              이름
+            </label>
+            <input
+              id="apply-name"
+              name="name"
+              type="text"
+              className="beta-input"
+              autoComplete="name"
+              disabled={preparing}
+            />
+          </div>
+          <div className="beta-field">
             <label htmlFor="apply-purpose" className="beta-label">
               사용 목적
             </label>

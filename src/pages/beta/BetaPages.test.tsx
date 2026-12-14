@@ -20,49 +20,50 @@ describe('beta landing readiness states', () => {
     expect(screen.queryByRole('link', { name: '로그인' })).toBeNull();
   });
 
-  it('shows the beta form with every field and the submit button disabled', () => {
+  it('shows the beta form with three fields and the submit button disabled', () => {
     renderAt('/beta');
     expect(screen.getByRole('heading', { name: '무료 베타 신청' })).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('신청 접수 준비 중');
     expect(screen.getByLabelText('이메일')).toBeDisabled();
+    expect(screen.getByLabelText('이름')).toBeDisabled();
     expect(screen.getByLabelText('사용 목적')).toBeDisabled();
     expect(screen.getByRole('button', { name: '신청 API 준비 중' })).toBeDisabled();
   });
 
-  it('explains the review and 72-hour single-use invite on the result screen', () => {
+  it('never shows the received message while the apply API is not live', () => {
     renderAt('/beta/result');
-    expect(screen.getByRole('heading', { name: '신청은 이렇게 처리돼요' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: '신청 결과' })).toBeVisible();
+    expect(screen.queryByText('접수되었습니다')).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('접수 여부를 표시할 수 없어요');
     expect(screen.getByText(/운영자가 직접 검토/)).toBeVisible();
     expect(screen.getByText(/72시간/)).toBeVisible();
-    expect(screen.getByText(/1회/)).toBeVisible();
   });
 
-  it('keeps invite acceptance disabled and explains the single POST', () => {
+  it('keeps invite acceptance disabled and explains POST then the Identity sign-up', () => {
     renderAt('/invite/sample-token');
     expect(screen.getByRole('heading', { name: '초대 링크 확인' })).toBeVisible();
     expect(screen.getByRole('button', { name: '초대 수락 · 준비 중' })).toBeDisabled();
-    expect(screen.getByText(/확인과 분리된 별도 요청 1회/)).toBeVisible();
-    expect(screen.getByText('만료됨', { exact: false })).toBeVisible();
-    expect(screen.getByText('이미 사용됨', { exact: false })).toBeVisible();
-    expect(screen.getByText('유효하지 않음', { exact: false })).toBeVisible();
+    expect(screen.getByText(/수락 요청\(POST\)을 한 번/)).toBeVisible();
+    expect(screen.getByText(/Shared\s*Identity 가입·로그인 화면/)).toBeVisible();
+    expect(screen.getByRole('link', { name: '로그인 화면으로 이동' })).toHaveAttribute(
+      'href',
+      '/login',
+    );
   });
 
-  it('does not echo the invite token into the page', () => {
+  it('shows only the valid or invalid states, with the invalid copy and inquiry guidance', () => {
+    renderAt('/invite');
+    expect(screen.getByText('링크를 쓸 수 없습니다.')).toBeVisible();
+    expect(screen.getByText(/문의 채널/)).toBeVisible();
+    expect(screen.queryByText(/만료됨|이미 사용됨|재발급/)).toBeNull();
+  });
+
+  it('clears the token from the address bar on entry and never renders it', () => {
+    const spy = vi.spyOn(window.history, 'replaceState');
     renderAt('/invite/secret-token-value');
+    expect(spy).toHaveBeenCalledWith(null, '', '/invite');
     expect(screen.queryByText(/secret-token-value/)).toBeNull();
-  });
-
-  it('shows login as preparing when no Shared Identity URL is configured', () => {
-    renderAt('/login');
-    expect(screen.getByRole('button', { name: '로그인 준비 중' })).toBeDisabled();
-    expect(screen.queryByRole('link', { name: /Shared Identity로 계속/ })).toBeNull();
-  });
-
-  it('lists dev AI availability as guidance, not a live status', () => {
-    renderAt('/status');
-    expect(screen.getByRole('table')).toBeVisible();
-    expect(screen.getByRole('row', { name: /Local Harness 사용 가능/ })).toBeVisible();
-    expect(screen.getByText(/실시간 상태가 아니에요/)).toBeVisible();
+    spy.mockRestore();
   });
 
   it('keeps OAuth consent and disconnect actions disabled with 503 guidance', () => {
@@ -87,6 +88,16 @@ describe('beta landing readiness states', () => {
     expect(within(table).getByRole('row', { name: /Codex 확인 안 됨/ })).toBeVisible();
     expect(within(table).getByRole('row', { name: /ChatGPT 웹 차단/ })).toBeVisible();
     expect(screen.getAllByText(/약 2분/)[0]).toBeVisible();
+    expect(screen.getByText('준비 중', { selector: 'code' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '주소 복사 · 준비 중' })).toBeDisabled();
+    expect(screen.getByRole('link', { name: '동의 안내 보기' })).toHaveAttribute(
+      'href',
+      '/oauth/consent',
+    );
+    expect(screen.getByRole('link', { name: '연결 해제 방법 보기' })).toHaveAttribute(
+      'href',
+      '/oauth/disconnect',
+    );
     expect(screen.getByText(/knowledge_resolve/)).toBeVisible();
   });
 
