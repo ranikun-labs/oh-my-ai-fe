@@ -33,3 +33,49 @@ export const INVITE_TOKEN_TRANSPORT = 'body' as const;
 // 승인된 API Origin(고정). 값이 정해지기 전까지 null이라 요청 빌더는 아무 요청도 만들지 않는다.
 // 허용 목적지는 이 Origin과 위 inviteCheckPath·inviteAcceptPath 두 경로뿐이다.
 export const BETA_API_ORIGIN: string | null = null;
+
+// 빌드 시 주입되는 Origin 변수 이름(확정, RPL-519). 값은 저장소에 쓰지 않고 `.env.example`에는 이름만 둔다.
+export const BETA_ORIGIN_ENV_KEYS = {
+  app: 'VITE_APP_ORIGIN',
+  betaApi: 'VITE_BETA_API_ORIGIN',
+  oauthIssuer: 'VITE_OAUTH_ISSUER_ORIGIN',
+  mcpServer: 'VITE_MCP_SERVER_URL',
+} as const;
+
+export type BetaOriginEnv = Partial<
+  Record<(typeof BETA_ORIGIN_ENV_KEYS)[keyof typeof BETA_ORIGIN_ENV_KEYS], string>
+>;
+
+export interface ResolvedBetaOrigins {
+  appOrigin: string | null;
+  betaApiOrigin: string | null;
+  oauthIssuerOrigin: string | null;
+  mcpServerUrl: string | null;
+}
+
+// 값을 https 절대 URL로만 받는다. 비었거나 형식이 틀리면 null(fail-closed). 기본값으로 가짜 도메인을 넣지 않는다.
+function readHttpsUrl(value: string | undefined): string | null {
+  const trimmed = value?.trim() ?? '';
+  if (trimmed === '') return null;
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === 'https:' ? trimmed : null;
+  } catch {
+    return null;
+  }
+}
+
+// Beta API 호출 대상은 기능 스위치가 ON일 때만 살아 있다. 스위치가 OFF면 값이 있어도 null이라 호출 빌더가 요청을 만들지 못한다.
+export function resolveBetaOrigins(
+  env: BetaOriginEnv,
+  apiEnabled: boolean = BETA_PUBLIC_API_ENABLED,
+): ResolvedBetaOrigins {
+  return {
+    appOrigin: readHttpsUrl(env[BETA_ORIGIN_ENV_KEYS.app]),
+    betaApiOrigin: apiEnabled ? readHttpsUrl(env[BETA_ORIGIN_ENV_KEYS.betaApi]) : null,
+    oauthIssuerOrigin: readHttpsUrl(env[BETA_ORIGIN_ENV_KEYS.oauthIssuer]),
+    mcpServerUrl: readHttpsUrl(env[BETA_ORIGIN_ENV_KEYS.mcpServer]),
+  };
+}
+
+export const BETA_ORIGINS = resolveBetaOrigins(import.meta.env);
