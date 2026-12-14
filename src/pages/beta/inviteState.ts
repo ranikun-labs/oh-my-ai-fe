@@ -6,7 +6,7 @@
 // - 링크 형식은 `/invite#t=<token>`이다. 토큰이 해시에 있으면 서버로 전송되지 않는다.
 // - 화면에 들어오면 즉시 주소창에서 토큰을 지우고 sessionStorage에 옮긴다. 새로고침해도 여기서 다시 읽는다.
 // - 탭끼리 동기화하지 않는다(BroadcastChannel, storage 이벤트를 쓰지 않는다). 탭마다 독립이다.
-// - 토큰 원문은 활성 중에만 sessionStorage에 둔다. 종결 기록과 요청 횟수 기록에는 SHA-256 식별값만 남긴다.
+// - 토큰 원문은 활성 중에만 sessionStorage에 둔다. 종결 기록과 요청 상태 기록에는 SHA-256 식별값만 남긴다.
 //
 // 종결 규칙
 // - 확인 무효, 수락 성공, 수락 4xx(403 포함)는 즉시 토큰을 지우고 종결 기록(해시)을 남긴다.
@@ -15,15 +15,21 @@
 // - 종결된 토큰은 같은 토큰을 다시 저장해도 되살아나지 않는다.
 // - 종결 기록을 남기지 못했거나 원문을 지우지 못하면 정상 종결로 보지 않는다. 이 페이지 실행 동안 요청을 막는다(blocked).
 //
-// 상한 정책(M-01, M-02)
-// - 종결 기록과 요청 횟수 기록은 최대 MAX_INVITE_RECORDS개다. 상한에 도달하면 오래된 기록을 지우지 않는다.
-// - 상한에 도달하면 새 토큰은 저장하지 않는다(fail closed). 사용자에게는 "새 탭에서 다시 열어 주세요"를 보여준다.
-// - 기록을 밀어내면 이미 종결된 토큰이 다시 살아나거나 재시도 횟수가 초기화되므로 밀어내지 않는다.
+// 요청 상태 전이(작업별: 확인 confirm, 수락 accept. 토큰 해시마다 따로 둔다)
+//   idle --begin--> inflight --settle(retryable)--> retryable --begin--> retry_inflight --settle(retryable)--> exhausted
+//                      |                                  |                    |
+//                      +--settle(그 밖의 응답)--> done      +                    +--settle(그 밖의 응답)--> done
+// - idle은 기록이 없는 상태다. done과 exhausted는 끝 상태라 더 요청을 만들지 않는다.
+// - begin은 요청을 만들기 전에 상태를 먼저 쓴다. 쓰기에 실패하면 요청을 만들지 않는다.
+// - 토큰 하나에 inflight나 retry_inflight인 작업이 있으면 다른 작업도 시작하지 않는다(중복·동시 요청 차단).
+// - 새로고침 뒤 inflight가 남아 있으면 자동 재시도도 자동 성공도 하지 않는다. 처리 상태를 확인할 수 없다고 보고 차단한다.
+// - 확인이 성공(done)해도 수락이 끝난 것으로 보지 않는다. 수락은 자기 상태로만 판단한다.
+// - 상태 기록이 깨졌으면(JSON 파싱 실패, 스키마 불일치) 초기화하지 않고 모든 요청을 막는다(fail closed).
 //
-// 요청 횟수 규칙(M-02)
-// - 확인은 최초 1회 + 재시도 1회까지 요청을 만든다. 수락의 두 번째 요청은 첫 요청 결과가 재시도 가능한 실패로 기록됐을 때만 만든다.
-// - 횟수는 요청을 만드는 순간 기록한다.
-// - 이 횟수는 FE 재시도 제한일 뿐이다. 서버의 일회용 소비(수락 1회)와 다른 장치다.
+// 상한 정책
+// - 종결 기록과 상태 기록은 최대 MAX_INVITE_RECORDS개다. 상한에 도달하면 오래된 기록을 지우지 않는다.
+// - 상한에 도달하면 새 토큰은 저장하지 않는다(fail closed). 사용자에게는 "새 탭에서 다시 열어 주세요"를 보여준다.
+// - 이 횟수 제한은 FE 재시도 제한일 뿐이다. 서버의 일회용 소비(수락 1회)와 다른 장치다.
 
 import { sha256Hex } from '@/lib/sha256';
 
@@ -42,6 +48,16 @@ export type InviteAttempt = 1 | 2;
 
 export type InviteOp = 'confirm' | 'accept';
 
+// 작업 하나의 요청 상태. idle(기록 없음)은 타입에 넣지 않는다.
+export type OpPhase = 'inflight' | 'done' | 'retryable' | 'retry_inflight' | 'exhausted';
+
+export interface OpRecord {
+  phase: OpPhase;
+  id: string;
+}
+
+export type RequestRecords = Record<string, Partial<Record<InviteOp, OpRecord>>>;
+
 export type InviteView =
   'valid' | 'invalid' | 'accepted' | 'retry' | 'retry_exhausted' | 'already_accepted' | 'blocked';
 
@@ -53,15 +69,22 @@ export interface InviteSettlement {
   canRetry: boolean;
 }
 
-// 저장 기록을 남길 수 없는 경우 이 페이지 실행 동안 차단할 토큰 해시 목록.
-const blockedDigests = new Set<string>();
-
 export const MAX_INVITE_RECORDS = 20;
-export const MAX_REQUESTS_PER_OP = 2; // 최초 1회 + 재시도 1회
 
 const STORAGE_KEY = 'omai.beta.inviteToken';
 const SETTLED_KEY = 'omai.beta.inviteSettled';
-const BUDGET_KEY = 'omai.beta.inviteBudget';
+const REQUESTS_KEY = 'omai.beta.inviteRequests';
+
+const OPS: readonly string[] = ['confirm', 'accept'];
+const PHASES: readonly string[] = ['inflight', 'done', 'retryable', 'retry_inflight', 'exhausted'];
+const DIGEST_PATTERN = /^[0-9a-f]{64}$/;
+
+// 저장 기록을 남길 수 없는 경우 이 페이지 실행 동안 차단할 토큰 해시 목록.
+const blockedDigests = new Set<string>();
+// 저장된 토큰을 읽지 못한 경우 어떤 토큰인지 알 수 없다. 그래서 이 페이지 실행 전체를 차단한다(fail closed).
+let pageBlocked = false;
+
+const BLOCKED_SETTLEMENT: InviteSettlement = { action: 'keep', view: 'blocked', canRetry: false };
 
 // 토큰이 없으면 무효다. 토큰이 있을 때 확인 API(BETA_API_ENDPOINTS.inviteCheckPath)가 연결 전이면 확인 불가(null)다.
 // `tokenPresent`가 null이면 아직 확인 중이다.
@@ -122,17 +145,20 @@ export function applyInviteSettlement(
     : decideInviteSettlement(response, attempt);
   if (decided.action !== 'delete') return decided;
 
-  const token = readInviteToken();
-  if (token === null) {
-    clearInviteToken();
-    return decided;
+  // 읽기 실패와 "토큰 없음"을 구분한다. 읽기가 실패했는데 정상 종결을 돌려주지 않는다.
+  const stored = readStoredToken();
+  if (!stored.ok) {
+    pageBlocked = true;
+    return BLOCKED_SETTLEMENT;
   }
+  if (stored.value === null) return decided;
+  const token = stored.value;
   const digest = sha256Hex(token);
   const recorded = markInviteSettled(token);
   const cleared = clearInviteToken();
   if (!recorded || !cleared) {
     blockedDigests.add(digest);
-    return { action: 'keep', view: 'blocked', canRetry: false };
+    return BLOCKED_SETTLEMENT;
   }
   return decided;
 }
@@ -202,6 +228,7 @@ function markInviteSettled(token: string): boolean {
 export type InviteStoreBlock = 'settled' | 'unavailable' | null;
 
 export function inviteStoreBlock(token: string): InviteStoreBlock {
+  if (pageBlocked) return 'unavailable';
   const digest = sha256Hex(token);
   if (blockedDigests.has(digest)) return 'unavailable';
   const list = readList(SETTLED_KEY);
@@ -225,12 +252,20 @@ export function readInviteToken(): string | null {
   return raw === undefined ? null : raw;
 }
 
+// 토큰이 없는 것(ok, null)과 읽기에 실패한 것(not ok)을 구분한다.
+function readStoredToken(): { ok: true; value: string | null } | { ok: false } {
+  const raw = readRaw(STORAGE_KEY);
+  if (raw === undefined) return { ok: false };
+  return { ok: true, value: raw };
+}
+
 export function clearInviteToken(): boolean {
   return writeRaw(STORAGE_KEY, null);
 }
 
 // 보낼 수 있는 조건: 저장된 토큰이 있고, 종결되지 않았고, 차단되지 않았고, 저장소를 읽을 수 있다.
 export function canSendInviteToken(): boolean {
+  if (pageBlocked) return false;
   const token = readInviteToken();
   if (token === null) return false;
   const digest = sha256Hex(token);
@@ -238,64 +273,163 @@ export function canSendInviteToken(): boolean {
   return isSettledDigest(digest) === false;
 }
 
-// 요청 횟수 기록. 토큰 해시와 작업(확인/수락)별로 센다. 새로고침·재저장으로 초기화되지 않는다.
-// 기록 상한에 도달했는데 새 토큰이면 거부한다(오래된 기록을 지우지 않는다). 기록을 쓸 수 없어도 false다.
-export function consumeInviteRequestBudget(token: string, op: InviteOp): boolean {
-  const raw = readRaw(BUDGET_KEY);
-  if (raw === undefined) return false;
-  let records: Record<string, Partial<Record<InviteOp, number>> & { acceptRetryable?: boolean }> =
-    {};
-  if (raw !== null) {
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        records = parsed as typeof records;
-      }
-    } catch {
-      return false;
-    }
-  }
-  const digest = sha256Hex(token);
-  const known = Object.prototype.hasOwnProperty.call(records, digest);
-  if (!known && Object.keys(records).length >= MAX_INVITE_RECORDS) return false;
-  const entry = known ? records[digest] : {};
-  const used = entry[op] ?? 0;
-  if (used >= MAX_REQUESTS_PER_OP) return false;
-  // 수락의 두 번째 요청은 첫 요청이 재시도 가능한 실패로 기록된 경우에만 만든다.
-  if (op === 'accept' && used >= 1 && entry.acceptRetryable !== true) return false;
-  const next = {
-    ...records,
-    [digest]: {
-      ...entry,
-      [op]: used + 1,
-      acceptRetryable: op === 'accept' ? false : entry.acceptRetryable,
-    },
-  };
-  return writeRaw(BUDGET_KEY, JSON.stringify(next));
+// ---- 요청 상태 기록 ----
+
+type LoadedRecords = { ok: true; records: RequestRecords } | { ok: false };
+
+function isOpRecord(value: unknown): value is OpRecord {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record);
+  return (
+    keys.every((key) => key === 'id' || key === 'phase') &&
+    typeof record.id === 'string' &&
+    record.id.length > 0 &&
+    typeof record.phase === 'string' &&
+    PHASES.includes(record.phase)
+  );
 }
 
-// 요청 결과를 횟수 기록에 남긴다. 수락 결과가 재시도 가능한 실패일 때만 두 번째 수락을 허용한다.
-// 실제 전송 루프는 아직 없다. 응답을 처리하는 Slice가 이 함수를 호출한다.
-export function recordInviteOutcome(
+// 상태 기록을 읽는다. 없으면 빈 기록, 읽을 수 없거나 깨졌으면 ok:false(요청 차단).
+// 깨진 기록을 지우거나 고쳐 쓰지 않는다.
+function loadRecords(): LoadedRecords {
+  const raw = readRaw(REQUESTS_KEY);
+  if (raw === undefined) return { ok: false };
+  if (raw === null) return { ok: true, records: {} };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { ok: false };
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ok: false };
+  for (const [digest, entry] of Object.entries(parsed as Record<string, unknown>)) {
+    if (!DIGEST_PATTERN.test(digest)) return { ok: false };
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return { ok: false };
+    for (const [op, record] of Object.entries(entry as Record<string, unknown>)) {
+      if (!OPS.includes(op) || !isOpRecord(record)) return { ok: false };
+    }
+  }
+  return { ok: true, records: parsed as RequestRecords };
+}
+
+function writeRecords(records: RequestRecords): boolean {
+  return writeRaw(REQUESTS_KEY, JSON.stringify(records));
+}
+
+function isInFlight(phase: OpPhase): boolean {
+  return phase === 'inflight' || phase === 'retry_inflight';
+}
+
+function hasOwn(records: RequestRecords, digest: string): boolean {
+  return Object.prototype.hasOwnProperty.call(records, digest);
+}
+
+function newRequestId(): string {
+  const random = new Uint32Array(2);
+  globalThis.crypto.getRandomValues(random);
+  return `${Date.now().toString(36)}-${random[0].toString(36)}-${random[1].toString(36)}`;
+}
+
+export interface BegunAttempt {
+  id: string;
+  tokenHash: string;
+  attempt: InviteAttempt;
+}
+
+// 요청을 시작한다. 상태를 먼저 쓰고, 쓰기에 성공했을 때만 요청 ID를 돌려준다.
+// 거부 조건: 기록을 읽을 수 없음, 같은 토큰에 진행 중인 작업이 있음, 이 작업이 done·exhausted임,
+// 첫 요청 결과가 재시도 가능하지 않음(idle도 retryable도 아님), 기록 상한 초과, 쓰기 실패.
+export function beginInviteAttempt(token: string, op: InviteOp): BegunAttempt | null {
+  if (pageBlocked) return null;
+  const loaded = loadRecords();
+  if (!loaded.ok) return null;
+  const digest = sha256Hex(token);
+  const records = loaded.records;
+  const known = hasOwn(records, digest);
+  if (!known && Object.keys(records).length >= MAX_INVITE_RECORDS) return null;
+  const entry = known ? records[digest] : {};
+  const busy = Object.values(entry).some((record) => record && isInFlight(record.phase));
+  if (busy) return null;
+  const current = entry[op];
+  let phase: OpPhase;
+  let attempt: InviteAttempt;
+  if (current === undefined) {
+    phase = 'inflight';
+    attempt = 1;
+  } else if (current.phase === 'retryable') {
+    phase = 'retry_inflight';
+    attempt = 2;
+  } else {
+    return null;
+  }
+  const id = newRequestId();
+  const next: RequestRecords = { ...records, [digest]: { ...entry, [op]: { phase, id } } };
+  if (!writeRecords(next)) return null;
+  return { id, tokenHash: digest, attempt };
+}
+
+// 응답을 상태에 반영한다. 요청 ID와 phase가 맞을 때만 기록을 바꾼다.
+export function settleInviteAttempt(
   token: string,
   op: InviteOp,
+  requestId: string,
   response: InviteResponse,
 ): boolean {
-  if (op !== 'accept') return true;
-  const raw = readRaw(BUDGET_KEY);
-  if (raw === undefined || raw === null) return false;
-  let records: Record<string, Partial<Record<InviteOp, number>> & { acceptRetryable?: boolean }>;
-  try {
-    records = JSON.parse(raw) as typeof records;
-  } catch {
-    return false;
-  }
+  const loaded = loadRecords();
+  if (!loaded.ok) return false;
   const digest = sha256Hex(token);
-  const entry = records[digest];
-  if (!entry) return false;
-  const next = {
-    ...records,
-    [digest]: { ...entry, acceptRetryable: response.kind === 'retryable' },
+  const entry = loaded.records[digest];
+  const current = entry?.[op];
+  if (!entry || !current || current.id !== requestId || !isInFlight(current.phase)) return false;
+  let phase: OpPhase = 'done';
+  if (response.kind === 'retryable') {
+    phase = current.phase === 'inflight' ? 'retryable' : 'exhausted';
+  }
+  const next: RequestRecords = {
+    ...loaded.records,
+    [digest]: { ...entry, [op]: { phase, id: requestId } },
   };
-  return writeRaw(BUDGET_KEY, JSON.stringify(next));
+  return writeRecords(next);
+}
+
+// 이 토큰에 처리 상태를 확인할 수 없는 작업이 남아 있는지. 기록이 깨졌어도 확인할 수 없음이다.
+// 새로고침으로 inflight가 남은 경우도 여기 걸린다. 자동으로 풀지 않는다.
+export function inviteRequestHold(token: string): 'unknown' | null {
+  const loaded = loadRecords();
+  if (!loaded.ok) return 'unknown';
+  const entry = loaded.records[sha256Hex(token)] ?? {};
+  return Object.values(entry).some((record) => record && isInFlight(record.phase))
+    ? 'unknown'
+    : null;
+}
+
+export type RequestSettlement =
+  | { applied: true; settlement: InviteSettlement }
+  | { applied: false; reason: 'token_changed' | 'unknown_request' | 'record_failed' };
+
+// 요청을 시작한 시점의 토큰 해시와 요청 ID가 지금 상태와 맞을 때만 응답을 반영한다.
+// 저장된 토큰이 다르면 아무것도 지우거나 종결하지 않는다(다른 토큰 보존).
+// 화면 연결은 API 연결 Slice에서 한다. 이 함수는 그때 쓸 계약이다.
+export function applySettlementForRequest(
+  requestHash: string,
+  requestId: string,
+  op: InviteOp,
+  response: InviteResponse,
+): RequestSettlement {
+  const token = readInviteToken();
+  if (token === null || sha256Hex(token) !== requestHash) {
+    return { applied: false, reason: 'token_changed' };
+  }
+  const loaded = loadRecords();
+  if (!loaded.ok) return { applied: false, reason: 'unknown_request' };
+  const current = loaded.records[requestHash]?.[op];
+  if (!current || current.id !== requestId || !isInFlight(current.phase)) {
+    return { applied: false, reason: 'unknown_request' };
+  }
+  const attempt: InviteAttempt = current.phase === 'retry_inflight' ? 2 : 1;
+  if (!settleInviteAttempt(token, op, requestId, response)) {
+    return { applied: false, reason: 'record_failed' };
+  }
+  return { applied: true, settlement: applyInviteSettlement(response, attempt) };
 }

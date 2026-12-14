@@ -156,6 +156,17 @@ describe('beta landing readiness states', () => {
     spy.mockRestore();
   });
 
+  it('shows the blocked guidance when the hash token cannot be stored', () => {
+    window.history.replaceState(null, '', '/invite#t=r03-token');
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    renderAt('/invite');
+    spy.mockRestore();
+    expect(screen.getByText('이 링크는 이 탭에서 열 수 없어요.')).toBeVisible();
+    expect(screen.getByText('새 탭에서 다시 열어 주세요.')).toBeVisible();
+  });
+
   it('re-reads the stored token after a refresh instead of marking the link invalid', () => {
     window.sessionStorage.setItem('omai.beta.inviteToken', 'stored-token-7');
     renderAt('/invite');

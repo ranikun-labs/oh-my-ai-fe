@@ -7,7 +7,7 @@ import {
 import {
   applyInviteSettlement,
   readInviteToken,
-  recordInviteOutcome,
+  settleInviteAttempt,
   storeInviteToken,
 } from '@/pages/beta/inviteState';
 
@@ -66,6 +66,25 @@ describe('M-01: settled token stays dead after re-storing', () => {
     expect(buildInviteAcceptRequest('dead-token-1')).toBeNull();
   });
 
+  it('refuses a settled token even when the approved destinations are set (N-01)', () => {
+    storeInviteToken('n01-token');
+    applyInviteSettlement({ kind: 'confirm_invalid' }, 1);
+    expect(buildInviteConfirmRequest('n01-token')).toBeNull();
+    expect(buildInviteAcceptRequest('n01-token')).toBeNull();
+    expect(storeInviteToken('n01-token')).toBe(false);
+  });
+
+  it('refuses a token whose settlement could not be recorded, even with approved destinations (N-01)', () => {
+    storeInviteToken('n01-blocked');
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    const result = applyInviteSettlement({ kind: 'accepted' }, 1);
+    spy.mockRestore();
+    expect(result.view).toBe('blocked');
+    expect(buildInviteAcceptRequest('n01-blocked')).toBeNull();
+  });
+
   it('accepts a genuinely new token after an older one was settled', () => {
     storeInviteToken('dead-token-2');
     applyInviteSettlement({ kind: 'confirm_invalid' }, 1);
@@ -74,39 +93,45 @@ describe('M-01: settled token stays dead after re-storing', () => {
   });
 });
 
-describe('M-02: retry budget enforced at request creation', () => {
+const REQUESTS_KEY = 'omai.beta.inviteRequests';
+
+describe('M-02: request state gates every request at the builder', () => {
   beforeEach(() => window.sessionStorage.clear());
 
-  it('builds at most two confirm requests (first + one retry), the third is null', () => {
+  it('refuses a second confirm while the first is in flight', () => {
     storeInviteToken('budget-token-1');
-    expect(buildInviteConfirmRequest('budget-token-1')).not.toBeNull();
     expect(buildInviteConfirmRequest('budget-token-1')).not.toBeNull();
     expect(buildInviteConfirmRequest('budget-token-1')).toBeNull();
   });
 
-  it('builds the second accept only after a retryable first outcome, and never a third', () => {
+  it('refuses a retry before the first accept outcome is recorded', () => {
     storeInviteToken('budget-token-2');
     expect(buildInviteAcceptRequest('budget-token-2')).not.toBeNull();
     expect(buildInviteAcceptRequest('budget-token-2')).toBeNull();
-    recordInviteOutcome('budget-token-2', 'accept', { kind: 'retryable', reason: 'no_response' });
-    expect(buildInviteAcceptRequest('budget-token-2')).not.toBeNull();
-    recordInviteOutcome('budget-token-2', 'accept', { kind: 'retryable', reason: 'no_response' });
-    expect(buildInviteAcceptRequest('budget-token-2')).toBeNull();
   });
 
-  it('keeps the confirm and accept budgets independent', () => {
+  it('allows one accept retry after a retryable outcome, then refuses a third', () => {
     storeInviteToken('budget-token-3');
-    buildInviteAcceptRequest('budget-token-3');
-    expect(buildInviteConfirmRequest('budget-token-3')).not.toBeNull();
-    expect(buildInviteConfirmRequest('budget-token-3')).not.toBeNull();
-    expect(buildInviteConfirmRequest('budget-token-3')).toBeNull();
+    const first = buildInviteAcceptRequest('budget-token-3');
+    if (!first) throw new Error('first accept refused');
+    settleInviteAttempt('budget-token-3', 'accept', first.id, {
+      kind: 'retryable',
+      reason: 'no_response',
+    });
+    const second = buildInviteAcceptRequest('budget-token-3');
+    if (!second) throw new Error('retry refused');
+    expect(second.attempt).toBe(2);
+    settleInviteAttempt('budget-token-3', 'accept', second.id, {
+      kind: 'retryable',
+      reason: 'no_response',
+    });
+    expect(buildInviteAcceptRequest('budget-token-3')).toBeNull();
   });
 
-  it('keeps the budget after a module reload (refresh) and after re-storing the same token', async () => {
+  it('keeps an in-flight request on hold after a module reload (refresh)', async () => {
     storeInviteToken('budget-token-4');
     const first = await import('@/pages/beta/inviteRequest');
-    first.buildInviteConfirmRequest('budget-token-4');
-    first.buildInviteConfirmRequest('budget-token-4');
+    expect(first.buildInviteConfirmRequest('budget-token-4')).not.toBeNull();
     vi.resetModules();
     const reloaded = await import('@/pages/beta/inviteRequest');
     const state = await import('@/pages/beta/inviteState');
@@ -114,22 +139,48 @@ describe('M-02: retry budget enforced at request creation', () => {
     expect(reloaded.buildInviteConfirmRequest('budget-token-4')).toBeNull();
   });
 
-  it('builds no request when sessionStorage throws', () => {
+  it('a finished confirm does not block the accept', () => {
     storeInviteToken('budget-token-5');
+    const confirm = buildInviteConfirmRequest('budget-token-5');
+    if (!confirm) throw new Error('confirm refused');
+    settleInviteAttempt('budget-token-5', 'confirm', confirm.id, { kind: 'confirm_valid' });
+    expect(buildInviteAcceptRequest('budget-token-5')).not.toBeNull();
+  });
+
+  it('a corrupt request state blocks every request and is not overwritten', () => {
+    storeInviteToken('budget-token-6');
+    const raw = '{"broken": ';
+    window.sessionStorage.setItem(REQUESTS_KEY, raw);
+    expect(buildInviteConfirmRequest('budget-token-6')).toBeNull();
+    expect(buildInviteAcceptRequest('budget-token-6')).toBeNull();
+    expect(window.sessionStorage.getItem(REQUESTS_KEY)).toBe(raw);
+  });
+
+  it('builds no request when sessionStorage throws', () => {
+    storeInviteToken('budget-token-7');
     const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked');
     });
-    expect(buildInviteAcceptRequest('budget-token-5')).toBeNull();
+    expect(buildInviteAcceptRequest('budget-token-7')).toBeNull();
     spy.mockRestore();
   });
 
-  it('builds no request when the budget record cannot be written', () => {
-    storeInviteToken('budget-token-6');
+  it('sends no request when the request state cannot be written first', () => {
+    storeInviteToken('budget-token-8');
     const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('quota');
     });
-    expect(buildInviteAcceptRequest('budget-token-6')).toBeNull();
+    expect(buildInviteAcceptRequest('budget-token-8')).toBeNull();
     spy.mockRestore();
+    expect(window.sessionStorage.getItem(REQUESTS_KEY)).toBeNull();
+  });
+
+  it('a fresh token is still processed normally: confirm, then accept', () => {
+    storeInviteToken('fresh-normal-1');
+    const confirm = buildInviteConfirmRequest('fresh-normal-1');
+    if (!confirm) throw new Error('confirm refused');
+    settleInviteAttempt('fresh-normal-1', 'confirm', confirm.id, { kind: 'confirm_valid' });
+    expect(buildInviteAcceptRequest('fresh-normal-1')).not.toBeNull();
   });
 });
 
