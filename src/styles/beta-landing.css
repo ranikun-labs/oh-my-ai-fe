@@ -420,6 +420,22 @@ textarea.beta-input {
     padding: var(--beta-space-8) var(--beta-space-16);
   }
 
+  /* 375px에서 헤더 항목이 겹치거나 줄바꿈되지 않도록, 항목 단위로만 줄을 나눈다. */
+  .beta-nav {
+    flex-wrap: wrap;
+    row-gap: var(--beta-space-8);
+  }
+
+  .beta-nav-logo,
+  .beta-nav .beta-link,
+  .beta-nav .beta-btn {
+    white-space: nowrap;
+  }
+
+  .beta-nav .beta-link {
+    padding: 0 var(--beta-space-8);
+  }
+
   .beta-panel,
   .beta-card {
     padding: var(--beta-space-24);
