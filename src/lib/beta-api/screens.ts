@@ -1,26 +1,23 @@
-import type { SignupState } from '@/lib/beta-api/client';
+// 수락 성공 뒤 다음 단계(Identity 가입)와 실패 안내 문구. 주소가 null이면 '준비 중'이다.
+export type AcceptedView = { kind: 'go'; href: string } | { kind: 'preparing' };
 
-// 가입 상태 5개 값을 화면 5종으로 1:1 매핑한다. 서로 합치지 않는다.
-export type SignupView =
-  | { kind: 'not_found' }
-  | { kind: 'continue'; href: string | null }
-  | { kind: 'wait' }
-  | { kind: 'login' }
-  | { kind: 'unknown' };
+export function acceptedView(identitySignupHref: string | null): AcceptedView {
+  return identitySignupHref ? { kind: 'go', href: identitySignupHref } : { kind: 'preparing' };
+}
 
-// authUrl이 null이면 '가입 이동'은 준비 중으로 둔다(Identity 주소는 미정).
-export function signupStateView(state: SignupState, authUrl: string | null): SignupView {
-  switch (state) {
-    case 'none':
-      return { kind: 'not_found' };
-    case 'not_started':
-      return { kind: 'continue', href: authUrl };
-    case 'in_progress':
-      return { kind: 'wait' };
-    case 'completed':
-      return { kind: 'login' };
-    case 'unknown':
-      return { kind: 'unknown' };
+// 실패는 상태 코드별 안내 문구만 쓴다. 이미 사용된 토큰을 따로 구분하지 않는다.
+export function acceptFailureCopy(status: number): string {
+  switch (status) {
+    case 404:
+      return '지금은 초대를 받을 수 없어요. 준비되면 다시 안내할게요.';
+    case 403:
+      return '이 화면에서는 요청할 수 없어요. 초대 메일의 링크로 다시 열어 주세요.';
+    case 405:
+    case 413:
+    case 415:
+      return '요청을 처리할 수 없어요.';
+    default:
+      return '링크를 쓸 수 없어요. 문의 채널로 알려 주세요.';
   }
 }
 

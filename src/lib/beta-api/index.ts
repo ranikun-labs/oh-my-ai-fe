@@ -8,4 +8,5 @@ export const betaApi = createBetaApiClient({
   enabled: BETA_PUBLIC_API_ENABLED,
 });
 
+// 수락 뒤 이동할 Identity 가입 주소. 미정이라 null이며, null이면 화면은 '준비 중'을 표시한다.
 export const SHARED_IDENTITY_AUTH_URL: string | null = BETA_API_ENDPOINTS.sharedIdentityAuthUrl;
