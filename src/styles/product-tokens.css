@@ -1,0 +1,20 @@
+/* 제품 전용 후보 토큰(Intro 시각 방향). 공통 Foundation 토큰과 Radius 계약은 바꾸지 않는다. 후보, 미승인. */
+.beta-landing {
+  --product-paper: #f6f6f1;
+  --product-green: #216247;
+  --product-dark: #162e25;
+  --product-lime: #e0f4a5;
+  --product-ink: #172520;
+  --product-muted: #53645c;
+  --product-line: #dce3dc;
+
+  /* 기존 beta 토큰(beta-landing.css)이 이 값을 참조한다. 본문 대비 4.5:1 이상 확인. */
+  --beta-bg: var(--product-paper);
+  --beta-strong: var(--product-ink);
+  --beta-body: var(--product-ink);
+  --beta-secondary: var(--product-muted);
+  --beta-tertiary: var(--product-muted);
+  --beta-line: var(--product-line);
+  --beta-accent: var(--product-green);
+  --beta-violet-soft: #e6efe6;
+}

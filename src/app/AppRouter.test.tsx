@@ -10,7 +10,7 @@ describe('application router', () => {
         <AppRouter />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('heading', { level: 1, name: /맡기면 일하고/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /AI를 더 쉽게/ })).toBeInTheDocument();
   });
 
   it('keeps the Korean public foundation home on its locale route', async () => {

@@ -12,17 +12,16 @@ export function LoginPage() {
   return (
     <div className="beta-section">
       <section aria-labelledby="login-title" className="beta-panel">
-        <span className="beta-pill">Shared Identity</span>
+        <span className="beta-pill">계정</span>
         <h1 id="login-title" className="beta-h2">
           로그인
         </h1>
         <p className="beta-lead">
-          계정 가입과 로그인은 공용 인증(Shared Identity)에서 처리해요. 이 화면은 그곳으로 가는
-          입구예요.
+          계정 가입과 로그인은 공용 계정 서비스에서 처리해요. 이 화면은 그곳으로 가는 입구예요.
         </p>
         {authUrl ? (
           <a className="beta-btn beta-btn-primary" href={authUrl} rel="noopener noreferrer">
-            Shared Identity로 계속하기
+            계정 서비스로 계속하기
           </a>
         ) : (
           <button type="button" className="beta-btn beta-btn-primary" disabled>

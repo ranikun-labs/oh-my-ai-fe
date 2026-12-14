@@ -32,7 +32,7 @@ describe('beta landing readiness states', () => {
     expect(screen.getByLabelText('이메일')).toBeDisabled();
     expect(screen.getByLabelText('이름')).toBeDisabled();
     expect(screen.getByLabelText('사용 목적')).toBeDisabled();
-    expect(screen.getByRole('button', { name: '신청 API 준비 중' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '신청 준비 중' })).toBeDisabled();
   });
 
   it('never shows the received message while the apply API is not live', () => {
@@ -45,12 +45,12 @@ describe('beta landing readiness states', () => {
     expect(screen.getByText(/72시간/)).toBeVisible();
   });
 
-  it('keeps invite acceptance disabled and explains POST then the Identity sign-up', () => {
+  it('keeps invite acceptance disabled and explains the single use and the sign-up step', () => {
     renderAt('/invite');
     expect(screen.getByRole('heading', { name: '초대 링크 확인' })).toBeVisible();
     expect(screen.getByRole('button', { name: '초대 수락 · 준비 중' })).toBeDisabled();
-    expect(screen.getByText(/수락 요청\(POST\)을 한 번/)).toBeVisible();
-    expect(screen.getByText(/Shared\s*Identity 가입·로그인 화면/)).toBeVisible();
+    expect(screen.getByText(/초대가 1회 사용돼요/)).toBeVisible();
+    expect(screen.getByText(/가입·로그인 화면으로 이어져요/)).toBeVisible();
     expect(screen.getByRole('link', { name: '로그인 화면으로 이동' })).toHaveAttribute(
       'href',
       '/login',
@@ -91,10 +91,10 @@ describe('beta landing readiness states', () => {
     expect(screen.getByText('페이지를 찾을 수 없습니다')).toBeVisible();
   });
 
-  it('shows login as preparing when no Shared Identity URL is configured', () => {
+  it('shows login as preparing when no account service URL is configured', () => {
     renderAt('/login');
     expect(screen.getByRole('button', { name: '로그인 준비 중' })).toBeDisabled();
-    expect(screen.queryByRole('link', { name: /Shared Identity로 계속/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /계정 서비스로 계속/ })).toBeNull();
   });
 
   it('redirects the old /status address to the availability section of /connect', () => {
@@ -110,7 +110,7 @@ describe('beta landing readiness states', () => {
     expect(screen.getByRole('heading', { name: 'Remote MCP 연결' })).toBeVisible();
     expect(document.getElementById('disconnect')).not.toBeNull();
     expect(screen.getByRole('button', { name: '연결 해제 · 준비 중' })).toBeDisabled();
-    expect(screen.getByText(/401/)).toBeVisible();
+    expect(screen.getByText(/다시 연결이 필요해요/)).toBeVisible();
   });
 
   it('shows the four-way support badges on the landing without naming the MCP tool', () => {
@@ -140,14 +140,14 @@ describe('beta landing readiness states', () => {
     expect(window.sessionStorage.getItem('omai.beta.inviteToken')).toBe('stored-token-7');
   });
 
-  it('keeps OAuth consent and disconnect actions disabled with 503 guidance', () => {
+  it('keeps consent and disconnect actions disabled with server-preparing guidance', () => {
     const { unmount } = renderAt('/oauth/consent');
     expect(screen.getByRole('button', { name: '허용하기 · 준비 중' })).toBeDisabled();
-    expect(screen.getByText(/503/)).toBeVisible();
+    expect(screen.getByText(/서버가 준비 중이에요/)).toBeVisible();
     unmount();
     renderAt('/oauth/disconnect');
     expect(screen.getByRole('button', { name: '연결 해제 · 준비 중' })).toBeDisabled();
-    expect(screen.getByText(/401/)).toBeVisible();
+    expect(screen.getByText(/다시 연결이 필요해요/)).toBeVisible();
   });
 
   it('lists client support statuses exactly as the Beta contract states them', () => {

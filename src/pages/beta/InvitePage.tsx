@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 import { BETA_PUBLIC_API_ENABLED } from '@/constants/beta-api';
+import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { setReferrerPolicy } from '@/lib/referrer-policy';
 import {
@@ -45,7 +46,12 @@ export function InvitePage() {
 
   return (
     <div className="beta-section">
+      <JourneyStepper current={2} />
       <section aria-labelledby="invite-title" className="beta-panel">
+        <p className="beta-state">
+          <strong>현재 상태: 초대 확인 전</strong>
+          다음 행동: 링크가 유효한지 확인한 뒤 수락 버튼을 눌러요.
+        </p>
         <span className="beta-pill">초대 확인</span>
         <h1 id="invite-title" className="beta-h2">
           초대 링크 확인
@@ -66,7 +72,7 @@ export function InvitePage() {
           </p>
         ) : (
           <p className="beta-alert beta-alert-warn" role="status">
-            초대 확인 API가 아직 연결되지 않아서 이 초대가 유효한지 지금은 알 수 없어요.
+            초대 확인이 아직 열리지 않아서 이 초대가 유효한지 지금은 알 수 없어요.
           </p>
         )}
       </section>
@@ -76,9 +82,8 @@ export function InvitePage() {
           수락
         </h2>
         <p>
-          수락 버튼을 누르면 수락 요청(POST)을 한 번 보내 초대를 1회 사용해요. 그 뒤 기존 Shared
-          Identity 가입·로그인 화면으로 이어져요. 한 번 수락하면 같은 링크로는 다시 들어갈 수
-          없어요.
+          수락 버튼을 누르면 초대가 1회 사용돼요. 그 뒤 가입·로그인 화면으로 이어져요. 한 번
+          수락하면 같은 링크로는 다시 들어갈 수 없어요.
         </p>
         <button
           type="button"
@@ -89,7 +94,7 @@ export function InvitePage() {
           {acceptReady ? '초대 수락' : '초대 수락 · 준비 중'}
         </button>
         <p id="accept-note" className="beta-note">
-          수락 API가 열리면 활성화돼요. 지금은 아무 요청도 보내지 않아요.
+          수락 기능이 열리면 활성화돼요. 지금은 아무 요청도 보내지 않아요.
         </p>
       </section>
 

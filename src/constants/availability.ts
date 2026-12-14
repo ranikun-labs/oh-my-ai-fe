@@ -54,17 +54,17 @@ export const DEV_AI_AVAILABILITY_ROWS: readonly DevAiAvailabilityRow[] = [
   {
     item: '무료 베타 신청',
     status: BETA_APPLICATION_AVAILABILITY,
-    note: '신청 API 연동 전이라 접수하지 않아요.',
+    note: '접수가 아직 열리지 않아서 신청 내용을 받지 않아요.',
   },
   {
-    item: 'Shared Identity 로그인',
+    item: '가입·로그인',
     status: LOGIN_AVAILABILITY,
-    note: '로그인 연동 계약 확인 전이에요.',
+    note: '로그인 연결이 아직 준비되지 않았어요.',
   },
   {
     item: 'Remote MCP 서버',
     status: 'unconfirmed',
-    note: '유휴 후 약 2분 깨어나며, 준비 중에는 503이 나올 수 있어요.',
+    note: '잠시 쉬었다가 깨어나는 데 약 2분 걸리고, 준비 중에는 잠시 뒤 다시 시도해야 해요.',
   },
 ];
 
