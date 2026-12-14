@@ -5,6 +5,9 @@ import { BETA_PUBLIC_API_ENABLED } from '@/constants/beta-api';
 import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { setReferrerPolicy } from '@/lib/referrer-policy';
+import { betaApi, SHARED_IDENTITY_AUTH_URL } from '@/lib/beta-api';
+import { acceptedView, acceptFailureCopy, type AcceptedView } from '@/lib/beta-api/screens';
+import type { AcceptResult } from '@/lib/beta-api/client';
 import {
   inviteRequestHold,
   inviteStoreBlock,
@@ -68,6 +71,16 @@ export function InvitePage() {
   const state = resolveInviteState(tokenPresent);
   // 유효 문구와 수락 버튼은 같은 조건으로만 켜진다.
   const acceptReady = isAcceptReady(state, BETA_PUBLIC_API_ENABLED);
+  // 수락 결과. 성공은 서버가 accepted를 돌려준 때만이다. 실패는 '무효' 문구 하나로 보여 준다.
+  const [accept, setAccept] = useState<AcceptResult | null>(null);
+  const [next, setNext] = useState<AcceptedView | null>(null);
+  async function handleAccept() {
+    const token = readInviteToken();
+    if (!acceptReady || !token) return;
+    const outcome = await betaApi.acceptInvite(token);
+    setAccept(outcome);
+    if (outcome.kind === 'accepted') setNext(acceptedView(SHARED_IDENTITY_AUTH_URL));
+  }
 
   return (
     <div className="beta-section">
@@ -129,9 +142,25 @@ export function InvitePage() {
           className="beta-btn beta-btn-primary"
           disabled={!acceptReady}
           aria-describedby="accept-note"
+          onClick={handleAccept}
         >
           {acceptReady ? '초대 수락' : '초대 수락 · 준비 중'}
         </button>
+        {accept?.kind === 'failed' ? (
+          <p className="beta-alert beta-alert-danger" role="status">
+            {acceptFailureCopy()}
+          </p>
+        ) : null}
+
+        {next?.kind === 'go' ? (
+          <a className="beta-btn beta-btn-primary" href={next.href}>
+            가입 화면으로 이동
+          </a>
+        ) : next?.kind === 'preparing' ? (
+          <p className="beta-note" role="status">
+            가입 화면 주소는 준비 중이에요.
+          </p>
+        ) : null}
         <p id="accept-note" className="beta-note">
           수락 기능이 열리면 활성화돼요. 지금은 아무 요청도 보내지 않아요.
         </p>

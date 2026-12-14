@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 
 import { BETA_APPLICATION_AVAILABILITY, LOCAL_HARNESS_DOCS_URL } from '@/constants/availability';
 import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { betaApi } from '@/lib/beta-api';
+import type { ApplyResult } from '@/lib/beta-api/client';
 import {
   APPLY_FIELDS,
   CONSENT_TEXT,
@@ -18,6 +20,20 @@ export function BetaApplyPage() {
   const preparing = BETA_APPLICATION_AVAILABILITY === 'preparing';
   // 필수 동의 체크박스. 기본값은 해제이며, 동의하지 않으면 제출 버튼을 켜지 않는다.
   const [consent, setConsent] = useState(false);
+  const [result, setResult] = useState<ApplyResult | null>(null);
+  // 제출 결과는 서버 응답만 반영한다. received일 때만 접수로 보여 준다.
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (preparing || !consent) return;
+    const data = new FormData(event.currentTarget);
+    const next = await betaApi.submitApply({
+      email: String(data.get('email') ?? ''),
+      name: String(data.get('name') ?? ''),
+      introduction: String(data.get('introduction') ?? ''),
+      consent,
+    });
+    setResult(next);
+  }
   return (
     <div className="beta-section">
       <JourneyStepper current={2} />
@@ -42,7 +58,7 @@ export function BetaApplyPage() {
           className="beta-form"
           aria-label="무료 베타 신청 양식"
           noValidate
-          onSubmit={(event) => event.preventDefault()}
+          onSubmit={handleSubmit}
         >
           {APPLY_FIELDS.map((field) => (
             <div className="beta-field" key={field.id}>
@@ -96,6 +112,7 @@ export function BetaApplyPage() {
           >
             신청 준비 중
           </button>
+          {result ? <ApplyResultNote result={result} /> : null}
         </form>
         <p className="beta-note">{MAIL_PURPOSE_TEXT}</p>
         <p className="beta-note">신청 후 결과는 결과 안내 화면에서 확인하는 방법을 볼 수 있어요.</p>
@@ -124,5 +141,20 @@ export function BetaApplyPage() {
         </div>
       </section>
     </div>
+  );
+}
+
+// 신청 결과 안내. 접수는 서버가 received를 돌려줄 때만 보여 준다.
+function ApplyResultNote({ result }: { result: ApplyResult }) {
+  const copy: Record<ApplyResult['kind'], string> = {
+    received: '신청이 접수됐어요. 검토 후 초대 링크를 보내드려요.',
+    input_error: '입력 내용을 확인해 주세요.',
+    retryable: '지금은 접수할 수 없어요. 잠시 후 다시 시도해 주세요.',
+    unavailable: '신청 접수 준비 중이에요.',
+  };
+  return (
+    <p className="beta-note" role="status">
+      {copy[result.kind]}
+    </p>
   );
 }
