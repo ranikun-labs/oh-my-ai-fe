@@ -599,3 +599,12 @@ textarea.beta-input {
     padding: 0;
   }
 }
+
+/* 히어로 오른쪽 정적 정보 블록. 장식 그래픽 없이 사용 방식 두 가지만 보여준다. */
+.beta-hero-aside {
+  display: grid;
+  gap: var(--beta-space-16);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
