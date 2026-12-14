@@ -159,7 +159,7 @@ export function ConnectPage() {
           이 표는 운영자가 직접 관리하는 값이에요. 실시간 상태가 아니에요.
         </p>
         <div style={{ overflowX: 'auto' }}>
-          <table className="beta-table">
+          <table className="beta-table beta-avail-table">
             <caption className="beta-sr-only">항목별 가용성 상태</caption>
             <thead>
               <tr>

@@ -1,5 +1,10 @@
-import { BETA_API_ENDPOINTS } from '@/constants/beta-api';
-import { canSendInviteToken, readInviteToken } from '@/pages/beta/inviteState';
+import { BETA_API_ENDPOINTS, BETA_API_ORIGIN } from '@/constants/beta-api';
+import {
+  canSendInviteToken,
+  consumeInviteRequestBudget,
+  readInviteToken,
+  type InviteOp,
+} from '@/pages/beta/inviteState';
 
 // 초대 요청 빌더. 확인과 수락 모두 POST이고, 토큰은 요청 본문 {token}으로만 보낸다.
 // 토큰은 URL 경로나 쿼리에 넣지 않는다(INVITE_TOKEN_TRANSPORT = 'body').
@@ -10,36 +15,71 @@ export interface InviteRequest {
   body: string;
 }
 
-// 공통 빌더. 요청을 만들 수 없으면 null이다.
-// - 경로가 아직 정해지지 않았다(null, 현재 상태).
-// - 토큰이 비었거나, 저장된 토큰과 다르다.
-// - 이미 종결된 토큰이다(재사용 방지).
-// - 경로에 토큰이 들어가는 요청은 만들지 않는다.
-function buildTokenBodyRequest(token: string, path: string | null): InviteRequest | null {
-  if (!path || !token) return null;
-  if (path.includes(token)) return null;
+// 허용 목적지 목록. 고정 Origin과 고정 경로 두 개만 허용한다. 범용 URL 검사기가 아니다.
+export interface InviteDestinations {
+  origin: string | null;
+  paths: Record<InviteOp, string | null>;
+}
+
+export const APPROVED_INVITE_DESTINATIONS: InviteDestinations = {
+  origin: BETA_API_ORIGIN,
+  paths: {
+    confirm: BETA_API_ENDPOINTS.inviteCheckPath,
+    accept: BETA_API_ENDPOINTS.inviteAcceptPath,
+  },
+};
+
+const ORIGIN_PATTERN = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*(:\d{2,5})?$/;
+// 쿼리(?), 프래그먼트(#), 퍼센트 인코딩(%), 상대 경로 기호를 허용하지 않는다.
+const PATH_PATTERN = /^\/[A-Za-z0-9_\-/]+$/;
+
+// 허용 목적지 URL. 조건을 하나라도 어기면 null이다.
+export function allowedInviteUrl(op: InviteOp, destinations: InviteDestinations): string | null {
+  const origin = destinations.origin;
+  const path = destinations.paths[op];
+  if (!origin || !path) return null;
+  if (!ORIGIN_PATTERN.test(origin)) return null;
+  if (!PATH_PATTERN.test(path)) return null;
+  return origin + path;
+}
+
+// 공통 빌더. 아래 조건을 모두 통과해야 요청을 만든다.
+// - 허용 목적지가 있다(Origin과 경로가 승인된 값이다).
+// - 저장된 토큰과 같고, 종결되지 않았다.
+// - 요청 횟수 예산이 남아 있다(최초 1회 + 재시도 1회). 예산은 여기서 소비한다.
+// 서버의 일회용 소비(수락 1회)와 이 횟수 제한은 서로 다른 장치다.
+function buildInviteRequest(
+  op: InviteOp,
+  token: string,
+  destinations: InviteDestinations,
+): InviteRequest | null {
+  if (!token) return null;
+  const url = allowedInviteUrl(op, destinations);
+  if (!url) return null;
+  if (url.includes(token)) return null;
   if (readInviteToken() !== token) return null;
   if (!canSendInviteToken()) return null;
+  if (!consumeInviteRequestBudget(token, op)) return null;
   return {
     method: 'POST',
-    url: path,
+    url,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token }),
   };
 }
 
-// 초대 확인 요청. 상태를 바꾸지 않는다(확인만 한다). 경로는 확인 경로 상수를 쓴다.
+// 초대 확인 요청. 상태를 바꾸지 않는다(확인만 한다).
 export function buildInviteConfirmRequest(
   token: string,
-  path: string | null = BETA_API_ENDPOINTS.inviteCheckPath,
+  destinations: InviteDestinations = APPROVED_INVITE_DESTINATIONS,
 ): InviteRequest | null {
-  return buildTokenBodyRequest(token, path);
+  return buildInviteRequest('confirm', token, destinations);
 }
 
-// 초대 수락 요청. 수락은 1회만 소비된다. 경로는 수락 경로 상수를 쓴다.
+// 초대 수락 요청. 서버에서 1회만 소비된다.
 export function buildInviteAcceptRequest(
   token: string,
-  path: string | null = BETA_API_ENDPOINTS.inviteAcceptPath,
+  destinations: InviteDestinations = APPROVED_INVITE_DESTINATIONS,
 ): InviteRequest | null {
-  return buildTokenBodyRequest(token, path);
+  return buildInviteRequest('accept', token, destinations);
 }
