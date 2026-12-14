@@ -13,9 +13,16 @@
 // - 네트워크 오류·5xx·응답 없음은 토큰을 유지하고 재시도를 1회 허용한다.
 // - 재시도 뒤 무효 또는 4xx는 "이미 수락됐을 수 있습니다" 복구 안내로 보낸다.
 // - 종결된 토큰은 같은 토큰을 다시 저장해도 되살아나지 않는다.
+// - 종결 기록을 남기지 못했거나 원문을 지우지 못하면 정상 종결로 보지 않는다. 이 페이지 실행 동안 요청을 막는다(blocked).
+//
+// 상한 정책(M-01, M-02)
+// - 종결 기록과 요청 횟수 기록은 최대 MAX_INVITE_RECORDS개다. 상한에 도달하면 오래된 기록을 지우지 않는다.
+// - 상한에 도달하면 새 토큰은 저장하지 않는다(fail closed). 사용자에게는 "새 탭에서 다시 열어 주세요"를 보여준다.
+// - 기록을 밀어내면 이미 종결된 토큰이 다시 살아나거나 재시도 횟수가 초기화되므로 밀어내지 않는다.
 //
 // 요청 횟수 규칙(M-02)
-// - 확인과 수락 각각 최초 1회 + 재시도 1회까지만 요청을 만든다. 횟수는 요청을 만드는 순간 기록한다.
+// - 확인은 최초 1회 + 재시도 1회까지 요청을 만든다. 수락의 두 번째 요청은 첫 요청 결과가 재시도 가능한 실패로 기록됐을 때만 만든다.
+// - 횟수는 요청을 만드는 순간 기록한다.
 // - 이 횟수는 FE 재시도 제한일 뿐이다. 서버의 일회용 소비(수락 1회)와 다른 장치다.
 
 import { sha256Hex } from '@/lib/sha256';
@@ -36,7 +43,7 @@ export type InviteAttempt = 1 | 2;
 export type InviteOp = 'confirm' | 'accept';
 
 export type InviteView =
-  'valid' | 'invalid' | 'accepted' | 'retry' | 'retry_exhausted' | 'already_accepted';
+  'valid' | 'invalid' | 'accepted' | 'retry' | 'retry_exhausted' | 'already_accepted' | 'blocked';
 
 export interface InviteSettlement {
   // delete: 토큰을 지우고 종결 기록을 남긴다. keep: 토큰을 유지한다.
@@ -45,6 +52,9 @@ export interface InviteSettlement {
   // 재시도 버튼을 보여줄 수 있는지(1회 허용)
   canRetry: boolean;
 }
+
+// 저장 기록을 남길 수 없는 경우 이 페이지 실행 동안 차단할 토큰 해시 목록.
+const blockedDigests = new Set<string>();
 
 export const MAX_INVITE_RECORDS = 20;
 export const MAX_REQUESTS_PER_OP = 2; // 최초 1회 + 재시도 1회
@@ -100,6 +110,7 @@ export function decideInviteSettlement(
 // 재시도 뒤 무효 응답(확인 무효, 4xx)은 같은 복구 안내로 바꾸고 토큰을 지운다.
 // 실제 수락 여부를 알 수 없으므로 성공이나 실패로 단정하지 않는 문구를 쓴다.
 // 계정이 있는지 없는지는 드러내지 않는다.
+// 종결 기록이나 원문 삭제에 실패하면 정상 종결이 아니라 blocked로 돌린다.
 export function applyInviteSettlement(
   response: InviteResponse,
   attempt: InviteAttempt,
@@ -109,10 +120,19 @@ export function applyInviteSettlement(
   const decided: InviteSettlement = retryAfterInvalid
     ? { action: 'delete', view: 'already_accepted', canRetry: false }
     : decideInviteSettlement(response, attempt);
-  if (decided.action === 'delete') {
-    const token = readInviteToken();
-    if (token !== null) markInviteSettled(token);
+  if (decided.action !== 'delete') return decided;
+
+  const token = readInviteToken();
+  if (token === null) {
     clearInviteToken();
+    return decided;
+  }
+  const digest = sha256Hex(token);
+  const recorded = markInviteSettled(token);
+  const cleared = clearInviteToken();
+  if (!recorded || !cleared) {
+    blockedDigests.add(digest);
+    return { action: 'keep', view: 'blocked', canRetry: false };
   }
   return decided;
 }
@@ -160,24 +180,39 @@ function readList(key: string): string[] | undefined {
   }
 }
 
-// 종결 기록(해시) 목록. 최근 MAX_INVITE_RECORDS개만 남긴다.
+// 종결 기록(해시) 목록. 상한에 도달하면 지우지 않고 새 기록을 거부한다.
 function isSettledDigest(digest: string): boolean | undefined {
   const list = readList(SETTLED_KEY);
   if (list === undefined) return undefined;
   return list.includes(digest);
 }
 
-function markInviteSettled(token: string): void {
+// 종결 기록을 남긴다. 성공했을 때만 true다.
+function markInviteSettled(token: string): boolean {
   const digest = sha256Hex(token);
-  const list = readList(SETTLED_KEY) ?? [];
-  const next = [...list.filter((x) => x !== digest), digest].slice(-MAX_INVITE_RECORDS);
-  writeRaw(SETTLED_KEY, JSON.stringify(next));
+  const list = readList(SETTLED_KEY);
+  if (list === undefined) return false;
+  if (list.includes(digest)) return true;
+  if (list.length >= MAX_INVITE_RECORDS) return false;
+  return writeRaw(SETTLED_KEY, JSON.stringify([...list, digest]));
 }
 
-// 이 토큰을 저장해도 되는지. 종결된 토큰이거나 저장소를 쓸 수 없으면 false다.
+// 토큰을 저장하지 못하는 이유. null이면 저장할 수 있다.
+// settled: 이미 종결된 토큰, unavailable: 기록 상한·저장소 실패·이 실행 중 차단됨.
+export type InviteStoreBlock = 'settled' | 'unavailable' | null;
+
+export function inviteStoreBlock(token: string): InviteStoreBlock {
+  const digest = sha256Hex(token);
+  if (blockedDigests.has(digest)) return 'unavailable';
+  const list = readList(SETTLED_KEY);
+  if (list === undefined) return 'unavailable';
+  if (list.includes(digest)) return 'settled';
+  if (list.length >= MAX_INVITE_RECORDS) return 'unavailable';
+  return null;
+}
+
 export function canStoreInviteToken(token: string): boolean {
-  const settled = isSettledDigest(sha256Hex(token));
-  return settled === false;
+  return inviteStoreBlock(token) === null;
 }
 
 export function storeInviteToken(token: string): boolean {
@@ -190,23 +225,26 @@ export function readInviteToken(): string | null {
   return raw === undefined ? null : raw;
 }
 
-export function clearInviteToken(): void {
-  writeRaw(STORAGE_KEY, null);
+export function clearInviteToken(): boolean {
+  return writeRaw(STORAGE_KEY, null);
 }
 
-// 보낼 수 있는 조건: 저장된 토큰이 있고, 종결되지 않았고, 저장소를 읽을 수 있다.
+// 보낼 수 있는 조건: 저장된 토큰이 있고, 종결되지 않았고, 차단되지 않았고, 저장소를 읽을 수 있다.
 export function canSendInviteToken(): boolean {
   const token = readInviteToken();
   if (token === null) return false;
-  return isSettledDigest(sha256Hex(token)) === false;
+  const digest = sha256Hex(token);
+  if (blockedDigests.has(digest)) return false;
+  return isSettledDigest(digest) === false;
 }
 
 // 요청 횟수 기록. 토큰 해시와 작업(확인/수락)별로 센다. 새로고침·재저장으로 초기화되지 않는다.
-// 기록을 쓸 수 없으면 false다(요청을 만들지 않는다).
+// 기록 상한에 도달했는데 새 토큰이면 거부한다(오래된 기록을 지우지 않는다). 기록을 쓸 수 없어도 false다.
 export function consumeInviteRequestBudget(token: string, op: InviteOp): boolean {
   const raw = readRaw(BUDGET_KEY);
   if (raw === undefined) return false;
-  let records: Record<string, Partial<Record<InviteOp, number>>> = {};
+  let records: Record<string, Partial<Record<InviteOp, number>> & { acceptRetryable?: boolean }> =
+    {};
   if (raw !== null) {
     try {
       const parsed: unknown = JSON.parse(raw);
@@ -218,13 +256,46 @@ export function consumeInviteRequestBudget(token: string, op: InviteOp): boolean
     }
   }
   const digest = sha256Hex(token);
-  const entry = records[digest] ?? {};
+  const known = Object.prototype.hasOwnProperty.call(records, digest);
+  if (!known && Object.keys(records).length >= MAX_INVITE_RECORDS) return false;
+  const entry = known ? records[digest] : {};
   const used = entry[op] ?? 0;
   if (used >= MAX_REQUESTS_PER_OP) return false;
-  const next = { ...records, [digest]: { ...entry, [op]: used + 1 } };
-  const keys = Object.keys(next);
-  for (const key of keys.slice(0, Math.max(0, keys.length - MAX_INVITE_RECORDS))) {
-    delete next[key];
+  // 수락의 두 번째 요청은 첫 요청이 재시도 가능한 실패로 기록된 경우에만 만든다.
+  if (op === 'accept' && used >= 1 && entry.acceptRetryable !== true) return false;
+  const next = {
+    ...records,
+    [digest]: {
+      ...entry,
+      [op]: used + 1,
+      acceptRetryable: op === 'accept' ? false : entry.acceptRetryable,
+    },
+  };
+  return writeRaw(BUDGET_KEY, JSON.stringify(next));
+}
+
+// 요청 결과를 횟수 기록에 남긴다. 수락 결과가 재시도 가능한 실패일 때만 두 번째 수락을 허용한다.
+// 실제 전송 루프는 아직 없다. 응답을 처리하는 Slice가 이 함수를 호출한다.
+export function recordInviteOutcome(
+  token: string,
+  op: InviteOp,
+  response: InviteResponse,
+): boolean {
+  if (op !== 'accept') return true;
+  const raw = readRaw(BUDGET_KEY);
+  if (raw === undefined || raw === null) return false;
+  let records: Record<string, Partial<Record<InviteOp, number>> & { acceptRetryable?: boolean }>;
+  try {
+    records = JSON.parse(raw) as typeof records;
+  } catch {
+    return false;
   }
+  const digest = sha256Hex(token);
+  const entry = records[digest];
+  if (!entry) return false;
+  const next = {
+    ...records,
+    [digest]: { ...entry, acceptRetryable: response.kind === 'retryable' },
+  };
   return writeRaw(BUDGET_KEY, JSON.stringify(next));
 }

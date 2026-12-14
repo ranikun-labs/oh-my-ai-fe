@@ -6,7 +6,7 @@ import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { setReferrerPolicy } from '@/lib/referrer-policy';
 import {
-  canStoreInviteToken,
+  inviteStoreBlock,
   isAcceptReady,
   parseInviteHash,
   readInviteToken,
@@ -18,13 +18,19 @@ import {
 // 진입하면 토큰을 주소창에서 지우고 sessionStorage로 옮긴다. 새로고침해도 거기서 다시 읽는다.
 // 확인(POST, 본문 {token}, 상태를 바꾸지 않음)과 수락(POST 1회 소비)은 별도 동작이다. 수락은 API가 열리기 전까지 비활성이다.
 // 예전 주소 `/invite/:token`은 제거했다(발급 이력 0건 확인). 그 경로는 404로 보내고 토큰을 읽지 않는다.
+// TODO(API 연결 Slice 필수 수용 조건): 초대 응답을 처리할 때는 요청에 쓴 토큰의 해시가
+// 지금 sessionStorage에 저장된 토큰과 같을 때만 종결한다. 다르면 응답을 버린다.
 export function InvitePage() {
   // 첫 렌더에서 토큰 보관 여부를 정한다(URL·sessionStorage 읽기만 한다). 쓰기는 아래 effect에서 한다.
-  // 해시 토큰이면 저장할 수 있는지(종결되지 않았는지)로 판단한다. 종결된 토큰은 "링크를 쓸 수 없습니다"로 간다.
-  const [tokenPresent] = useState<boolean>(() => {
+  // 해시 토큰이면 저장할 수 있는지로 판단한다. 종결된 토큰은 "링크를 쓸 수 없습니다"로 간다.
+  // 기록 상한이나 저장소 실패로 저장할 수 없으면 "새 탭에서 다시 열어 주세요"로 보낸다.
+  const [entry] = useState<{ present: boolean; blocked: boolean }>(() => {
     const hashToken = parseInviteHash(window.location.hash);
-    return hashToken !== null ? canStoreInviteToken(hashToken) : readInviteToken() !== null;
+    if (hashToken === null) return { present: readInviteToken() !== null, blocked: false };
+    const block = inviteStoreBlock(hashToken);
+    return { present: block === null, blocked: block === 'unavailable' };
   });
+  const tokenPresent = entry.present;
 
   // 이 화면에서만 Referrer를 보내지 않는다.
   useEffect(() => setReferrerPolicy('no-referrer'), []);
@@ -62,7 +68,14 @@ export function InvitePage() {
         <p className="beta-lead">
           이 화면을 여는 것만으로는 초대가 사용되지 않아요. 초대 상태를 확인하기만 해요.
         </p>
-        {state === 'invalid' ? (
+        {entry.blocked ? (
+          <div className="beta-alert beta-alert-danger" role="status">
+            <p>
+              <strong>이 링크는 이 탭에서 열 수 없어요.</strong>
+            </p>
+            <p>새 탭에서 다시 열어 주세요.</p>
+          </div>
+        ) : state === 'invalid' ? (
           <div className="beta-alert beta-alert-danger" role="status">
             <p>
               <strong>링크를 쓸 수 없습니다.</strong>
