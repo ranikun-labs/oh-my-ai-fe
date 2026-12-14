@@ -8,6 +8,7 @@ import {
   LOCAL_HARNESS_DOCS_URL,
   MCP_COLD_START_MINUTES,
 } from '@/constants/availability';
+import { BETA_API_ENDPOINTS } from '@/constants/beta-api';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 
 // `/connect` MCP 연결 안내. 실제 연결 상태 API가 없으므로 모든 상태 설명은 "안내"다. 후보, 미승인.
@@ -49,6 +50,36 @@ export function ConnectPage() {
           서버가 쉬고 있다가 깨어나는 데 약 {MCP_COLD_START_MINUTES}분 걸릴 수 있어요. 그동안 503이
           나오면 잠시 뒤 다시 시도하세요.
         </p>
+      </section>
+
+      <section aria-labelledby="onboard-title" className="beta-panel">
+        <h2 id="onboard-title" className="beta-h3">
+          연결 순서
+        </h2>
+        <ol className="beta-list">
+          <li>
+            서버 주소 복사
+            <p className="beta-field">
+              <code className="beta-code">{BETA_API_ENDPOINTS.mcpServerUrl ?? '준비 중'}</code>
+            </p>
+            <button type="button" className="beta-btn beta-btn-second" disabled>
+              주소 복사 · 준비 중
+            </button>
+          </li>
+          <li>
+            OAuth 동의: 허용 범위(문서 찾기 1개)를 확인하고 허용해요.{' '}
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.oauthConsent}>
+              동의 안내 보기
+            </Link>
+          </li>
+          <li>
+            연결 해제: 더 이상 쓰지 않을 때 Claude에서 도구 연결을 끊어요.{' '}
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.oauthDisconnect}>
+              연결 해제 방법 보기
+            </Link>
+          </li>
+        </ol>
+        <p className="beta-note">서버 주소와 OAuth 로그인은 아직 준비 중이에요.</p>
       </section>
 
       <section aria-labelledby="support-title" className="beta-panel">

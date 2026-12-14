@@ -1,19 +1,19 @@
+import { BETA_PUBLIC_API_ENABLED } from '@/constants/beta-api';
+
 // 무료 Beta 임시 홈페이지의 준비 상태 원본. 실제 API(신청·로그인·연결 상태)가 생기면 이 파일의 값만 교체한다.
 // 지금은 API가 없으므로 모든 값은 "준비 중"·"안내"다. 가짜 성공 상태를 만들지 않는다.
 
 export type FeatureAvailability = 'preparing' | 'available';
 
 // 무료 Beta 신청 API가 아직 없다(RPL-464). 신청 폼을 가짜로 제출하지 않는다.
-export const BETA_APPLICATION_AVAILABILITY: FeatureAvailability = 'preparing';
+export const BETA_APPLICATION_AVAILABILITY: FeatureAvailability = BETA_PUBLIC_API_ENABLED
+  ? 'available'
+  : 'preparing';
 
 // Shared Identity 연동 계약이 확인되지 않았다. 로그인은 비활성으로 둔다.
 export const LOGIN_AVAILABILITY: FeatureAvailability = 'preparing';
 
-// Shared Identity 가입·로그인 주소. 값이 없으면 /login은 "준비 중"으로 둔다.
-export const SHARED_IDENTITY_AUTH_URL: string | null = null;
-
 // 초대 확인·수락 API와 OAuth 로그인은 현재 503을 돌려준다(연동 전).
-export const INVITE_API_AVAILABILITY: FeatureAvailability = 'preparing';
 export const OAUTH_AVAILABILITY: FeatureAvailability = 'preparing';
 
 // 연결 상태 원격 서버는 유휴 후 깨어나는 데 약 2분이 걸리고, 준비 중에는 503을 돌려준다.

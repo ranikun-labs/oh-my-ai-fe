@@ -1,12 +1,14 @@
 import { Link } from 'react-router';
 
-import { LOGIN_AVAILABILITY, SHARED_IDENTITY_AUTH_URL } from '@/constants/availability';
-import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { ServiceErrorGuidance } from '@/components/beta/ServiceErrorGuidance';
+import { BETA_API_ENDPOINTS } from '@/constants/beta-api';
+import { LOGIN_AVAILABILITY } from '@/constants/availability';
+import { BETA_ROUTE_PATHS } from '@/constants/routes';
 
-// `/login` Shared Identity 가입·로그인 진입. 주소 상수가 없으면 준비 중 버튼만 보여준다.
+// `/login` Shared Identity 가입·로그인 진입. 주소가 정해지지 않으면(null) 준비 중 버튼만 보여준다.
 export function LoginPage() {
-  const authUrl = LOGIN_AVAILABILITY === 'available' ? SHARED_IDENTITY_AUTH_URL : null;
+  const authUrl =
+    LOGIN_AVAILABILITY === 'available' ? BETA_API_ENDPOINTS.sharedIdentityAuthUrl : null;
   return (
     <div className="beta-section">
       <section aria-labelledby="login-title" className="beta-panel">

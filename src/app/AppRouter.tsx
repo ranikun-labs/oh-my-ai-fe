@@ -36,6 +36,7 @@ export function AppRouter() {
         <Route path={BETA_ROUTE_PATHS.connect} element={<ConnectPage />} />
         <Route path={BETA_ROUTE_PATHS.beta} element={<BetaApplyPage />} />
         <Route path={BETA_ROUTE_PATHS.betaResult} element={<BetaResultPage />} />
+        <Route path={BETA_ROUTE_PATHS.inviteHome} element={<InvitePage />} />
         <Route path={BETA_ROUTE_PATHS.invite} element={<InvitePage />} />
         <Route path={BETA_ROUTE_PATHS.login} element={<LoginPage />} />
         <Route path={BETA_ROUTE_PATHS.status} element={<StatusPage />} />

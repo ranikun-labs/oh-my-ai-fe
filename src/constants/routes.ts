@@ -17,6 +17,7 @@ export const BETA_ROUTE_PATHS = {
   connect: '/connect',
   beta: '/beta',
   betaResult: '/beta/result',
+  inviteHome: '/invite',
   invite: '/invite/:token',
   login: '/login',
   status: '/status',
