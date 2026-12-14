@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 
-import { LOCAL_HARNESS_DOCS_URL } from '@/constants/availability';
+import { FEATURE_PREVIEW_CARDS, LOCAL_HARNESS_DOCS_URL } from '@/constants/availability';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 
 // 공개 랜딩(`/`). 후보 시안 B(home.html) 구조를 옮겼다. 후보, 미승인.
@@ -83,6 +83,28 @@ export function BetaLandingPage() {
             </g>
           </svg>
         </div>
+      </section>
+
+      <section className="beta-section" aria-labelledby="features-title">
+        <h2 id="features-title" className="beta-h2">
+          이런 일을 맡길 수 있어요
+        </h2>
+        <p className="beta-note">배지는 현재 제공 상태이고, 예시 요청은 기능 소개용 문구예요.</p>
+        <ul className="beta-ways beta-feature-list">
+          {FEATURE_PREVIEW_CARDS.map((card) => (
+            <li key={card.id} className="beta-card" aria-labelledby={`feature-${card.id}`}>
+              <div className="beta-row">
+                <h3 id={`feature-${card.id}`} className="beta-h3">
+                  {card.id} {card.title}
+                </h3>
+              </div>
+              <p>
+                예시 요청: <code className="beta-code">{card.example}</code>
+              </p>
+              <span className="beta-status beta-status-preparing">{card.badge}</span>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="beta-section" aria-labelledby="ways-title">
