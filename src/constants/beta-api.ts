@@ -25,3 +25,7 @@ export const BETA_API_ENDPOINTS: BetaApiEndpoints = {
   oauthConsentPath: null,
   oauthDisconnectPath: null,
 };
+
+// 초대 토큰 전송 방식(FE 계약 v1). 토큰은 URL 경로나 쿼리에 넣지 않고 요청 본문으로만 보낸다.
+// 이유: URL은 서버 접근 로그·브라우저 기록·Referer에 남을 수 있다.
+export const INVITE_TOKEN_TRANSPORT = 'body' as const;

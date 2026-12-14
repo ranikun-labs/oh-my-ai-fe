@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 
 // 첫 연결까지의 6단계 여정. 현재 화면이 어느 단계인지 보여준다. 단계 이름은 사용자가 이해하는 말로 쓴다.
-export const JOURNEY_STEPS = [
+const JOURNEY_STEPS = [
   { step: 1, label: '소개', to: BETA_ROUTE_PATHS.landing },
   { step: 2, label: '베타 신청·초대', to: BETA_ROUTE_PATHS.beta },
   { step: 3, label: '가입·로그인', to: BETA_ROUTE_PATHS.login },
