@@ -314,6 +314,12 @@ textarea.beta-input {
   flex-wrap: wrap;
 }
 
+.beta-feature-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
 .beta-ways {
   display: grid;
   grid-template-columns: 1fr 1fr;

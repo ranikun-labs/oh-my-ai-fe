@@ -76,3 +76,51 @@ export const CONNECTION_STATE_GUIDE: readonly string[] = [
   '첫 호출 확인됨: 실제로 도구가 호출되어 연결이 끝난 상태',
   '실패·만료: 연결이 끊겨 다시 연결해야 하는 상태',
 ];
+
+// 랜딩의 기능 소개 카드(F1~F6). 문구 원천은 Confluence 전략 기록이다.
+// 배지 값은 아직 Owner 확정 전 임시값이다. 카드 문구·배지는 이 배열에서만 바꾼다.
+export interface FeaturePreviewCard {
+  id: 'F1' | 'F2' | 'F3' | 'F4' | 'F5' | 'F6';
+  title: string;
+  example: string;
+  badge: string;
+}
+
+export const FEATURE_PREVIEW_CARDS: readonly FeaturePreviewCard[] = [
+  {
+    id: 'F1',
+    title: '한국어 커뮤니케이션 품질',
+    example: '결과 쉽게 정리해 줘',
+    badge: 'Local Harness에서 사용 가능',
+  },
+  {
+    id: 'F2',
+    title: 'AI 업무 파악',
+    example: '기존 이슈와 설계 찾아 줘',
+    badge: 'Local Harness 사용 가능 · Beta MCP 조회는 확인 중',
+  },
+  {
+    id: 'F3',
+    title: 'AI 작업 실행·검수',
+    example: '이 업무 처리하고 검수해 줘',
+    badge: '예정',
+  },
+  {
+    id: 'F4',
+    title: '목표까지 연속 진행',
+    example: '목표까지 이어서 진행해 줘',
+    badge: '예정',
+  },
+  {
+    id: 'F5',
+    title: '여러 AI 환경 연동',
+    example: '여러 AI 환경에서 사용해 줘',
+    badge: '예정',
+  },
+  {
+    id: 'F6',
+    title: '통합 업무 브리핑',
+    example: '전체 업무 상황과 다음 결정 알려 줘',
+    badge: '예정',
+  },
+];
