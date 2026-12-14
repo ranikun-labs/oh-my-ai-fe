@@ -35,6 +35,7 @@ describe('beta landing readiness states', () => {
     expect(screen.getByRole('heading', { name: '신청 결과' })).toBeVisible();
     expect(screen.queryByText('접수되었습니다')).toBeNull();
     expect(screen.getByRole('status')).toHaveTextContent('접수 여부를 표시할 수 없어요');
+    expect(screen.queryByText(/잠시 후 다시 시도/)).toBeNull();
     expect(screen.getByText(/운영자가 직접 검토/)).toBeVisible();
     expect(screen.getByText(/72시간/)).toBeVisible();
   });
@@ -56,6 +57,16 @@ describe('beta landing readiness states', () => {
     expect(screen.getByText('링크를 쓸 수 없습니다.')).toBeVisible();
     expect(screen.getByText(/문의 채널/)).toBeVisible();
     expect(screen.queryByText(/만료됨|이미 사용됨|재발급/)).toBeNull();
+  });
+
+  it('sets a no-referrer policy only while the invite screen is mounted', () => {
+    const { unmount } = renderAt('/invite/abc');
+    expect(document.head.querySelector('meta[name="referrer"]')).toHaveAttribute(
+      'content',
+      'no-referrer',
+    );
+    unmount();
+    expect(document.head.querySelector('meta[name="referrer"]')).toBeNull();
   });
 
   it('clears the token from the address bar on entry and never renders it', () => {

@@ -2,21 +2,18 @@ import { useEffect } from 'react';
 import { Link, useParams } from 'react-router';
 
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { resolveInviteState } from '@/pages/beta/inviteState';
+import { setReferrerPolicy } from '@/lib/referrer-policy';
 
-// `/invite/:token` 초대 확인. 상태는 유효·무효 두 가지뿐이다.
+// `/invite/:token` 초대 확인. 상태는 유효·무효 두 가지뿐이다(판정은 inviteState.ts).
 // 토큰은 화면에 표시하거나 로그에 남기지 않는다. 진입 즉시 주소창에서 토큰을 지운다.
 // 확인(GET)과 수락(POST 1회 소비)은 별도 동작이다. 수락 버튼은 API가 열릴 때까지 비활성이다.
-export type InviteState = 'valid' | 'invalid';
-
-// 토큰이 없으면 무효다. 토큰이 있으면 확인 API(BETA_API_ENDPOINTS.inviteCheckPath) 연결 전이라 확인 불가(null)다.
-export function resolveInviteState(token: string | undefined): InviteState | null {
-  if (!token) return 'invalid';
-  return null;
-}
-
 export function InvitePage() {
   const { token } = useParams();
   const state = resolveInviteState(token);
+
+  // 이 화면에서만 Referrer를 보내지 않는다. 토큰이 URL에 남아 외부로 새지 않도록 한다.
+  useEffect(() => setReferrerPolicy('no-referrer'), []);
 
   useEffect(() => {
     if (token !== undefined) {
