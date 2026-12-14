@@ -5,7 +5,6 @@ import {
   buildAppItemDetailPath,
   buildAppItemsPath,
   buildAppSettingsPath,
-  buildInvitePath,
   buildPublicFeaturesPath,
   buildPublicHomePath,
   isSupportedLocale,
@@ -38,9 +37,8 @@ describe('route contract', () => {
     expect(isSupportedLocale('fr')).toBe(false);
   });
 
-  it('encodes an invite token exactly once and keeps the beta routes fixed', () => {
-    expect(buildInvitePath('a/b c')).toBe('/invite/a%2Fb%20c');
-    expect(BETA_ROUTE_PATHS.invite).toBe('/invite/:token');
+  it('keeps the beta invite route on the hash form only', () => {
+    expect('invite' in BETA_ROUTE_PATHS).toBe(false);
     expect(BETA_ROUTE_PATHS.betaResult).toBe('/beta/result');
     expect(BETA_ROUTE_PATHS.inviteHome).toBe('/invite');
   });

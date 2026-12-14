@@ -18,7 +18,6 @@ export const BETA_ROUTE_PATHS = {
   beta: '/beta',
   betaResult: '/beta/result',
   inviteHome: '/invite',
-  invite: '/invite/:token',
   login: '/login',
   oauthConsent: '/oauth/consent',
 } as const;
@@ -48,7 +47,6 @@ export const APP_ROUTE_PATHS = {
 
 export const buildPublicHomePath = (locale: Locale) => `/${locale}`;
 export const buildPublicFeaturesPath = (locale: Locale) => `/${locale}/features`;
-export const buildInvitePath = (token: string) => `/invite/${encodeURIComponent(token)}`;
 export const buildAppHomePath = () => APP_ROUTE_PATHS.home;
 export const buildAppItemsPath = () => APP_ROUTE_PATHS.items;
 export const buildAppItemDetailPath = (id: string) =>
