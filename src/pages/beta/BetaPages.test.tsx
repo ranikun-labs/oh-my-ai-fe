@@ -46,7 +46,7 @@ describe('beta landing readiness states', () => {
   });
 
   it('keeps invite acceptance disabled and explains POST then the Identity sign-up', () => {
-    renderAt('/invite/sample-token');
+    renderAt('/invite');
     expect(screen.getByRole('heading', { name: '초대 링크 확인' })).toBeVisible();
     expect(screen.getByRole('button', { name: '초대 수락 · 준비 중' })).toBeDisabled();
     expect(screen.getByText(/수락 요청\(POST\)을 한 번/)).toBeVisible();
@@ -65,7 +65,7 @@ describe('beta landing readiness states', () => {
   });
 
   it('sets a no-referrer policy only while the invite screen is mounted', () => {
-    const { unmount } = renderAt('/invite/abc');
+    const { unmount } = renderAt('/invite');
     expect(document.head.querySelector('meta[name="referrer"]')).toHaveAttribute(
       'content',
       'no-referrer',
@@ -75,11 +75,20 @@ describe('beta landing readiness states', () => {
   });
 
   it('clears the token from the address bar on entry and never renders it', () => {
+    window.history.replaceState(null, '', '/invite#t=secret-token-value');
     const spy = vi.spyOn(window.history, 'replaceState');
-    renderAt('/invite/secret-token-value');
+    renderAt('/invite');
     expect(spy).toHaveBeenCalledWith(null, '', '/invite');
     expect(screen.queryByText(/secret-token-value/)).toBeNull();
     spy.mockRestore();
+  });
+
+  it('does not read or store a token from the removed /invite/:token path', () => {
+    renderAt('/invite/xyz');
+    expect(window.sessionStorage.length).toBe(0);
+    expect(window.sessionStorage.getItem('omai.beta.inviteToken')).toBeNull();
+    expect(screen.queryByRole('heading', { name: '초대 링크 확인' })).toBeNull();
+    expect(screen.getByText('페이지를 찾을 수 없습니다')).toBeVisible();
   });
 
   it('shows login as preparing when no Shared Identity URL is configured', () => {
