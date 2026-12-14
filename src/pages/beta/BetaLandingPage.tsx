@@ -16,7 +16,31 @@ const SUPPORT_BADGE_CLASS: Record<FeatureSupport, string> = {
   future: 'beta-status-unconfirmed',
 };
 
-// 공개 랜딩(`/`). Intro 시각 방향을 따른다. 정보 순서: 핵심 가치 → 지금 쓸 수 있는 것 → 기능 → 차이 → 예시 → CTA.
+// 랜딩 블록 상태 3종. 블록 단위 표시이며 F1~F6 배지(availability.ts)와 별개다.
+type BlockStatus = 'available' | 'target' | 'future';
+
+const BLOCK_STATUS_LABEL: Record<BlockStatus, string> = {
+  available: '현재 제공',
+  target: 'Beta 목표·검증 중',
+  future: '향후 방향',
+};
+
+const BLOCK_STATUS_CLASS: Record<BlockStatus, string> = {
+  available: 'beta-status-available',
+  target: 'beta-status-preparing',
+  future: 'beta-status-unconfirmed',
+};
+
+function BlockStatusBadge({ status }: { status: BlockStatus }) {
+  return (
+    <span className={`beta-status ${BLOCK_STATUS_CLASS[status]}`}>
+      {BLOCK_STATUS_LABEL[status]}
+    </span>
+  );
+}
+
+// 공개 랜딩(`/`). Intro 시각 방향을 따른다.
+// 정보 순서: 핵심 가치 → 사용자별 문제·도움·결과 → Private Beta 대상 → 현재 범위 → 실제 기능 → 제품 방향 → CTA.
 export function BetaLandingPage() {
   return (
     <>
@@ -46,11 +70,77 @@ export function BetaLandingPage() {
             </a>
           </div>
         </div>
+        <ul className="beta-hero-aside" aria-label="사용 방식 요약">
+          <li className="beta-card">
+            <p className="beta-note">처음 쓰는 분</p>
+            <p>업무별 사용법을 안내받는 방식이에요.</p>
+            <BlockStatusBadge status="future" />
+          </li>
+          <li className="beta-card beta-card-mint">
+            <p className="beta-note">개발자·전문 사용자</p>
+            <p>Local Harness로 프로젝트 맥락을 재사용하고 작업을 검수해요.</p>
+            <BlockStatusBadge status="available" />
+          </li>
+        </ul>
       </section>
 
-      <section className="beta-section beta-dark-band" aria-labelledby="now-title">
+      <section className="beta-section" aria-labelledby="ways-title">
+        <h2 id="ways-title" className="beta-h2">
+          사용 방식은 두 가지예요
+        </h2>
+        <div className="beta-ways">
+          <article className="beta-card" aria-labelledby="way-easy">
+            <div className="beta-row">
+              <h3 id="way-easy" className="beta-h3">
+                EASY START
+              </h3>
+              <BlockStatusBadge status="future" />
+            </div>
+            <dl className="beta-kv">
+              <dt>사용자 문제</dt>
+              <dd>어떤 AI 기능을 어떻게 써야 할지 막막해요.</dd>
+              <dt>Dev AI 도움</dt>
+              <dd>문서 요약·리서치처럼 업무별 사용법을 안내해요.</dd>
+              <dt>기대 결과</dt>
+              <dd>처음 쓰는 사람도 바로 업무를 시작할 수 있어요.</dd>
+            </dl>
+          </article>
+          <article className="beta-card beta-card-mint" aria-labelledby="way-deep">
+            <div className="beta-row">
+              <h3 id="way-deep" className="beta-h3">
+                DEEP WORK
+              </h3>
+              <BlockStatusBadge status="available" />
+            </div>
+            <dl className="beta-kv">
+              <dt>사용자 문제</dt>
+              <dd>같은 맥락을 매번 설명하고, 설계·구현·검수 기록이 흩어져요.</dd>
+              <dt>Dev AI 도움</dt>
+              <dd>프로젝트 맥락을 재사용하고, 설계·구현·검수 절차를 따라 진행해요.</dd>
+              <dt>기대 결과</dt>
+              <dd>같은 작업을 더 적은 설명으로 이어가고 결과를 확인할 수 있어요.</dd>
+            </dl>
+            <p className="beta-note">이 방식은 Local Harness에서 현재 제공해요.</p>
+          </article>
+        </div>
+      </section>
+
+      <section className="beta-section beta-dark-band" aria-labelledby="beta-title">
+        <h2 id="beta-title" className="beta-h2">
+          Private Beta는 개발자 중심이에요
+        </h2>
+        <div className="beta-row">
+          <BlockStatusBadge status="target" />
+        </div>
+        <p className="beta-lead">
+          무료로 초대받은 외부 개발자 3~5명과 함께 Remote MCP 연결을 검증하는 단계예요. 초대받은
+          개발자만 신청할 수 있어요.
+        </p>
+      </section>
+
+      <section className="beta-section" aria-labelledby="now-title">
         <h2 id="now-title" className="beta-h2">
-          지금 쓸 수 있는 것과 Private Beta
+          지금 쓸 수 있는 것과 준비 중인 것
         </h2>
         <div className="beta-ways">
           <article className="beta-card beta-card-mint" aria-labelledby="way-local">
@@ -58,23 +148,23 @@ export function BetaLandingPage() {
               <h3 id="way-local" className="beta-h3">
                 Local Harness
               </h3>
-              <span className="beta-status beta-status-available">지금 사용 가능 · 무료</span>
+              <BlockStatusBadge status="available" />
             </div>
             <p>
-              내 컴퓨터에 설치해 Claude Code·Codex 작업에 붙여 써요. Hook·파일 작업·Worker·세션
-              관제는 Local Harness에서만 제공해요.
+              무료로 내 컴퓨터에 설치해 Claude Code·Codex 작업에 붙여 써요. 작업 절차, 검수, 기록을
+              로컬에서 관리해요.
             </p>
           </article>
           <article className="beta-card beta-card-violet" aria-labelledby="way-remote">
             <div className="beta-row">
               <h3 id="way-remote" className="beta-h3">
-                Remote MCP · Private Beta
+                Remote MCP
               </h3>
-              <span className="beta-status beta-status-preparing">외부 개발자 3~5명 대상</span>
+              <BlockStatusBadge status="target" />
             </div>
             <p>
-              설치 없이 문서 찾기 도구 1개를 Claude에서 쓰는 기능을 Private Beta로 제공할
-              예정이에요. 연결 준비 중이며, 초대받은 개발자만 신청할 수 있어요.
+              설치 없이 문서 찾기 도구 1개를 Claude에서 쓰는 기능이에요. 연결 준비 중이며, Private
+              Beta 기간에는 초대받은 계정만 연결하도록 계획하고 있어요.
             </p>
             <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
               연결 안내 보기
@@ -85,7 +175,7 @@ export function BetaLandingPage() {
 
       <section className="beta-section" aria-labelledby="features-title">
         <h2 id="features-title" className="beta-h2">
-          할 수 있는 일 (F1~F6)
+          실제로 할 수 있는 일 (F1~F6)
         </h2>
         <p className="beta-note">
           배지는 현재 제공 상태예요. 예시 요청은 기능을 설명하기 위한 문구예요.
@@ -113,36 +203,14 @@ export function BetaLandingPage() {
         </ul>
       </section>
 
-      <section className="beta-section" aria-labelledby="difference-title">
-        <h2 id="difference-title" className="beta-h2">
-          Local Harness와 Remote MCP는 무엇이 다른가요
+      <section className="beta-section" aria-labelledby="direction-title">
+        <h2 id="direction-title" className="beta-h2">
+          제품 방향
         </h2>
-        <div className="beta-ways">
-          <article className="beta-card">
-            <h3 className="beta-h3">Local Harness</h3>
-            <p>내 컴퓨터에서 실행돼요. 작업 절차, 검수, 기록을 로컬에서 관리해요.</p>
-          </article>
-          <article className="beta-card">
-            <h3 className="beta-h3">Remote MCP</h3>
-            <p>
-              Claude에 연결해 문서 찾기 도구를 쓰는 기능으로, 연결 준비 중이에요. Private Beta
-              기간에는 초대받은 계정만 연결하도록 계획하고 있어요.
-            </p>
-          </article>
-        </div>
-      </section>
-
-      <section className="beta-section" aria-labelledby="scope-title">
-        <h2 id="scope-title" className="beta-h2">
-          예시와 범위
-        </h2>
+        <BlockStatusBadge status="future" />
         <p className="beta-lead">
-          예: “이 설계 문서에서 결정 사항만 뽑아 줘”처럼 현재 있는 기능으로 할 수 있는 일을 예시로
-          보여줘요. 아직 없는 기능은 예정으로 표시해요.
-        </p>
-        <p className="beta-note">
-          장기 비전: 처음 쓰는 사람과 숙련된 사용자 모두를 위한 AI 활용 안내입니다. 현재 제공 기능이
-          아니에요.
+          처음 쓰는 사람과 숙련된 사용자 모두를 위한 AI 활용 안내를 목표로 해요. 이 방향은 아직
+          제공되는 기능이 아니에요.
         </p>
       </section>
 
@@ -151,9 +219,6 @@ export function BetaLandingPage() {
           지금 시작하기
         </h2>
         <div className="beta-ctas">
-          <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.beta}>
-            무료 베타 신청
-          </Link>
           <a
             className="beta-btn beta-btn-lime"
             href={LOCAL_HARNESS_DOCS_URL}
@@ -162,6 +227,9 @@ export function BetaLandingPage() {
           >
             Local Harness 시작하기<span className="beta-sr-only"> (새 탭에서 열림)</span>
           </a>
+          <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.beta}>
+            무료 베타 신청
+          </Link>
         </div>
       </section>
     </>
