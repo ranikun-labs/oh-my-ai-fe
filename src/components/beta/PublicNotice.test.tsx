@@ -19,7 +19,7 @@ describe('public notice', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('shows the public contact link to the GitHub organization', () => {
+  it('shows the general inquiry link to the GitHub organization', () => {
     renderAt('/');
     const notice = screen.getByRole('contentinfo');
     const link = within(notice).getByRole('link', { name: /GitHub 조직 페이지/ });
@@ -28,33 +28,30 @@ describe('public notice', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
-  it('renders the retention period as 준비 중 while the value is null', () => {
-    expect(PRIVACY_NOTICE.retentionPeriod).toBeNull();
-    renderAt('/');
-    const notice = screen.getByRole('contentinfo');
-    const term = within(notice).getByText('보관 기간');
-    expect(term.nextElementSibling).toHaveTextContent('준비 중');
-    expect(notice.textContent).not.toMatch(/null|undefined/);
-  });
-
-  it('states the mail purpose without marketing mail and without a consent claim', () => {
+  it('states the mail purpose without marketing mail', () => {
     renderAt('/');
     const notice = screen.getByRole('contentinfo');
     expect(notice).toHaveTextContent('신청자에게만 초대·가입 안내 메일을 보내요');
     expect(notice).toHaveTextContent('마케팅 메일은 보내지 않아요');
-    expect(notice.textContent).not.toMatch(/동의하는 것으로/);
     expect(notice).toHaveTextContent('Private Beta는 준비 중이에요');
   });
 
-  it('shows deletion request, consent method and retention as 준비 중 while they are null', () => {
-    expect(PRIVACY_NOTICE.deletionRequestChannel).toBeNull();
-    expect(PRIVACY_NOTICE.consentMethod).toBeNull();
+  it('shows the fixed retention rules and the 30-day deletion term', () => {
     renderAt('/');
     const notice = screen.getByRole('contentinfo');
-    for (const term of ['보관 기간', '동의 방식', '삭제 요청']) {
-      expect(within(notice).getByText(term).nextElementSibling).toHaveTextContent('준비 중');
+    const retention = within(notice).getByText('보관 기간').nextElementSibling as HTMLElement;
+    for (const rule of PRIVACY_NOTICE.retentionRules) {
+      expect(retention).toHaveTextContent(rule);
     }
-    expect(notice.textContent).not.toMatch(/null|undefined/);
+    expect(notice).toHaveTextContent('받은 날부터 30일 안에 처리');
+  });
+
+  it('shows the deletion request channel as 준비 중 while it is null and never shows an address', () => {
+    expect(PRIVACY_NOTICE.deletionRequestChannel).toBeNull();
+    renderAt('/');
+    const notice = screen.getByRole('contentinfo');
+    expect(notice).toHaveTextContent('요청 채널: 준비 중');
+    expect(notice.textContent).not.toMatch(/null|undefined|@/);
   });
 
   it('keeps the form fields and the notice collection list generated from one source', () => {
@@ -72,11 +69,36 @@ describe('public notice', () => {
     for (const field of APPLY_FIELDS) {
       const input = document.getElementById(`apply-${field.id}`);
       expect(input).not.toBeNull();
-      const row = input?.closest('.beta-field');
-      expect(row).not.toBeNull();
-      expect(within(row as HTMLElement).getByText(field.required ? '필수' : '선택')).toBeVisible();
+      const row = input?.closest('.beta-field') as HTMLElement;
+      expect(within(row).getByText(field.required ? '필수' : '선택')).toBeVisible();
       expect(input?.hasAttribute('required')).toBe(field.required);
     }
+  });
+
+  it('starts with the consent checkbox unchecked and keeps submit disabled without consent', () => {
+    renderAt('/beta');
+    const consent = screen.getByRole('checkbox', { name: /동의해요\(필수\)/ });
+    expect(consent).not.toBeChecked();
+    expect(consent).toBeRequired();
+    expect(screen.getByRole('button', { name: '신청 준비 중' })).toBeDisabled();
+  });
+
+  it('does not add a marketing consent checkbox', () => {
+    renderAt('/beta');
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(screen.queryByText(/마케팅/, { selector: 'label, span' })).toBeNull();
+  });
+
+  it('keeps the document language as ko in index.html', () => {
+    expect(indexHtml).toMatch(/<html lang="ko"/);
+  });
+
+  it('shows the mail purpose on the apply page without enabling submit', () => {
+    renderAt('/beta');
+    const main = document.querySelector('main') as HTMLElement;
+    expect(within(main).getByText(/마케팅 메일은 보내지 않아요/)).toBeVisible();
+    expect(within(main).queryByText(/동의하는 것으로/)).toBeNull();
+    expect(screen.getByRole('button', { name: '신청 준비 중' })).toBeDisabled();
   });
 
   it('keeps the heading order without skipped levels on the landing page', () => {
@@ -89,18 +111,5 @@ describe('public notice', () => {
     for (let i = 1; i < levels.length; i += 1) {
       expect(levels[i] - levels[i - 1]).toBeLessThanOrEqual(1);
     }
-  });
-
-  it('keeps the document language as ko in index.html', () => {
-    expect(indexHtml).toMatch(/<html lang="ko"/);
-  });
-
-  it('shows the mail purpose on the apply page without enabling submit', () => {
-    renderAt('/beta');
-    const main = document.querySelector('main');
-    expect(main).not.toBeNull();
-    expect(within(main as HTMLElement).getByText(/마케팅 메일은 보내지 않아요/)).toBeVisible();
-    expect(within(main as HTMLElement).queryByText(/동의하는 것으로/)).toBeNull();
-    expect(screen.getByRole('button', { name: '신청 준비 중' })).toBeDisabled();
   });
 });
