@@ -166,8 +166,10 @@ describe('M-02: request state gates every request at the builder', () => {
     expect(window.sessionStorage.getItem(REQUESTS_KEY)).toBe(raw);
   });
 
-  it('builds no request when sessionStorage throws', () => {
+  it('builds no accept request when sessionStorage reads fail after a valid confirm', () => {
+    // 정상 저장소에서 유효 확인까지 끝낸 뒤에만 장애를 넣는다. 그래야 null이 R-04 선행 조건이 아니라 장애 때문임을 본다.
     storeInviteToken('budget-token-7');
+    confirmValid('budget-token-7');
     const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked');
     });
@@ -175,14 +177,16 @@ describe('M-02: request state gates every request at the builder', () => {
     spy.mockRestore();
   });
 
-  it('sends no request when the request state cannot be written first', () => {
+  it('sends no accept request when the request state cannot be written after a valid confirm', () => {
     storeInviteToken('budget-token-8');
+    confirmValid('budget-token-8');
+    const before = window.sessionStorage.getItem(REQUESTS_KEY);
     const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('quota');
     });
     expect(buildInviteAcceptRequest('budget-token-8')).toBeNull();
     spy.mockRestore();
-    expect(window.sessionStorage.getItem(REQUESTS_KEY)).toBeNull();
+    expect(window.sessionStorage.getItem(REQUESTS_KEY)).toBe(before);
   });
 
   it('a fresh token is still processed normally: confirm, then accept', () => {
