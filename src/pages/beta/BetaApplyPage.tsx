@@ -1,15 +1,23 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { BETA_APPLICATION_AVAILABILITY, LOCAL_HARNESS_DOCS_URL } from '@/constants/availability';
 import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
-import { APPLY_FIELDS, MAIL_PURPOSE_TEXT } from '@/constants/public-notice';
+import {
+  APPLY_FIELDS,
+  CONSENT_TEXT,
+  MAIL_PURPOSE_TEXT,
+  PRIVACY_NOTICE,
+} from '@/constants/public-notice';
 
 // `/beta` 무료 베타 신청 화면. 신청 API가 없으므로 입력 필드와 제출 버튼을 모두 비활성으로 둔다.
 // 제출 핸들러는 일부러 두지 않는다. 가짜 성공 응답이나 저장을 만들지 않는다(RPL-464). 후보, 미승인.
 export function BetaApplyPage() {
   // 신청 API를 연결하기 전까지 항상 비활성이다. 연결 시 제출 핸들러와 함께 이 블록을 바꾼다.
   const preparing = BETA_APPLICATION_AVAILABILITY === 'preparing';
+  // 필수 동의 체크박스. 기본값은 해제이며, 동의하지 않으면 제출 버튼을 켜지 않는다.
+  const [consent, setConsent] = useState(false);
   return (
     <div className="beta-section">
       <JourneyStepper current={2} />
@@ -66,7 +74,26 @@ export function BetaApplyPage() {
               )}
             </div>
           ))}
-          <button type="submit" className="beta-btn beta-btn-primary" disabled>
+          <div className="beta-field">
+            <label className="beta-row" htmlFor="apply-consent">
+              <input
+                id="apply-consent"
+                name="consent"
+                type="checkbox"
+                required
+                checked={consent}
+                onChange={(event) => setConsent(event.target.checked)}
+                disabled={preparing}
+              />
+              <span>{CONSENT_TEXT}</span>
+            </label>
+            <p className="beta-note">보관 기간: {PRIVACY_NOTICE.retentionRules.join(' ')}</p>
+          </div>
+          <button
+            type="submit"
+            className="beta-btn beta-btn-primary"
+            disabled={preparing || !consent}
+          >
             신청 준비 중
           </button>
         </form>

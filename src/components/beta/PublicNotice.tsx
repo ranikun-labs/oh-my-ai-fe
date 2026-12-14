@@ -20,7 +20,7 @@ export function PublicNotice() {
       <dl className="beta-kv">
         <dt>메일 발송 목적</dt>
         <dd>{MAIL_PURPOSE_TEXT}</dd>
-        <dt>문의처</dt>
+        <dt>일반 문의</dt>
         <dd>
           <a className="beta-link" href={CONTACT_URL} rel="noopener noreferrer" target="_blank">
             GitHub 조직 페이지<span className="beta-sr-only"> (새 탭에서 열림)</span>
@@ -31,11 +31,23 @@ export function PublicNotice() {
         <dt>이용 목적</dt>
         <dd>{COLLECTED_USAGE_TEXT}</dd>
         <dt>보관 기간</dt>
-        <dd>{PRIVACY_NOTICE.retentionPeriod ?? PENDING_LABEL}</dd>
+        <dd>
+          <ul>
+            {PRIVACY_NOTICE.retentionRules.map((rule) => (
+              <li key={rule}>{rule}</li>
+            ))}
+          </ul>
+        </dd>
         <dt>동의 방식</dt>
-        <dd>{PRIVACY_NOTICE.consentMethod ?? PENDING_LABEL}</dd>
+        <dd>{PRIVACY_NOTICE.consentMethod}</dd>
         <dt>삭제 요청</dt>
-        <dd>{PRIVACY_NOTICE.deletionRequestChannel ?? PENDING_LABEL}</dd>
+        <dd>
+          <p>
+            비공개 채널로 받아요. 받은 날부터 {PRIVACY_NOTICE.deletionProcessingDays}일 안에
+            처리하고, 운영자가 신청 기록을 삭제한 뒤 회신해요.
+          </p>
+          <p>요청 채널: {PRIVACY_NOTICE.deletionRequestChannel ?? PENDING_LABEL}</p>
+        </dd>
       </dl>
       <p className="beta-note">Dev AI의 무료 Private Beta는 준비 중이에요.</p>
     </footer>
