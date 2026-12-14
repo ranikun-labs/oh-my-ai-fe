@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { BETA_APPLICATION_AVAILABILITY, LOCAL_HARNESS_DOCS_URL } from '@/constants/availability';
 import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { MAIL_PURPOSE_TEXT } from '@/constants/public-notice';
 
 // `/beta` 무료 베타 신청 화면. 신청 API가 없으므로 입력 필드와 제출 버튼을 모두 비활성으로 둔다.
 // 제출 핸들러는 일부러 두지 않는다. 가짜 성공 응답이나 저장을 만들지 않는다(RPL-464). 후보, 미승인.
@@ -78,6 +79,7 @@ export function BetaApplyPage() {
             신청 준비 중
           </button>
         </form>
+        <p className="beta-note">{MAIL_PURPOSE_TEXT}</p>
         <p className="beta-note">신청 후 결과는 결과 안내 화면에서 확인하는 방법을 볼 수 있어요.</p>
         <Link className="beta-link" to={BETA_ROUTE_PATHS.betaResult}>
           신청 결과 안내 보기

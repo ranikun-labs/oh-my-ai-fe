@@ -3,6 +3,7 @@ import { Link, Outlet } from 'react-router';
 import '@/styles/beta-landing.css';
 import { LOGIN_AVAILABILITY, LOCAL_HARNESS_DOCS_URL } from '@/constants/availability';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { PublicNotice } from '@/components/beta/PublicNotice';
 
 // 무료 Beta 임시 홈페이지 공통 셸. 후보, 미승인.
 export function BetaLayout() {
@@ -49,6 +50,7 @@ export function BetaLayout() {
       <main id="beta-main" className="beta-wrap">
         <Outlet />
       </main>
+      <PublicNotice />
     </div>
   );
 }
