@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router';
 import indexHtml from '../../../index.html?raw';
 
 import { AppRouter } from '@/app/AppRouter';
-import { CONTACT_URL, PRIVACY_NOTICE } from '@/constants/public-notice';
+import { APPLY_FIELDS, CONTACT_URL, PRIVACY_NOTICE } from '@/constants/public-notice';
 
 function renderAt(path: string) {
   return render(
@@ -37,12 +37,46 @@ describe('public notice', () => {
     expect(notice.textContent).not.toMatch(/null|undefined/);
   });
 
-  it('states the mail purpose without marketing mail', () => {
+  it('states the mail purpose without marketing mail and without a consent claim', () => {
     renderAt('/');
     const notice = screen.getByRole('contentinfo');
     expect(notice).toHaveTextContent('신청자에게만 초대·가입 안내 메일을 보내요');
     expect(notice).toHaveTextContent('마케팅 메일은 보내지 않아요');
+    expect(notice.textContent).not.toMatch(/동의하는 것으로/);
     expect(notice).toHaveTextContent('Private Beta는 준비 중이에요');
+  });
+
+  it('shows deletion request, consent method and retention as 준비 중 while they are null', () => {
+    expect(PRIVACY_NOTICE.deletionRequestChannel).toBeNull();
+    expect(PRIVACY_NOTICE.consentMethod).toBeNull();
+    renderAt('/');
+    const notice = screen.getByRole('contentinfo');
+    for (const term of ['보관 기간', '동의 방식', '삭제 요청']) {
+      expect(within(notice).getByText(term).nextElementSibling).toHaveTextContent('준비 중');
+    }
+    expect(notice.textContent).not.toMatch(/null|undefined/);
+  });
+
+  it('keeps the form fields and the notice collection list generated from one source', () => {
+    renderAt('/');
+    const notice = screen.getByRole('contentinfo');
+    const expected = APPLY_FIELDS.map((f) => `${f.label}(${f.required ? '필수' : '선택'})`).join(
+      ', ',
+    );
+    expect(within(notice).getByText('수집 항목').nextElementSibling).toHaveTextContent(expected);
+    expect(APPLY_FIELDS.map((f) => f.id)).toEqual(['email', 'name', 'introduction']);
+  });
+
+  it('marks each form field as required or optional in line with the notice', () => {
+    renderAt('/beta');
+    for (const field of APPLY_FIELDS) {
+      const input = document.getElementById(`apply-${field.id}`);
+      expect(input).not.toBeNull();
+      const row = input?.closest('.beta-field');
+      expect(row).not.toBeNull();
+      expect(within(row as HTMLElement).getByText(field.required ? '필수' : '선택')).toBeVisible();
+      expect(input?.hasAttribute('required')).toBe(field.required);
+    }
   });
 
   it('keeps the heading order without skipped levels on the landing page', () => {
@@ -66,6 +100,7 @@ describe('public notice', () => {
     const main = document.querySelector('main');
     expect(main).not.toBeNull();
     expect(within(main as HTMLElement).getByText(/마케팅 메일은 보내지 않아요/)).toBeVisible();
+    expect(within(main as HTMLElement).queryByText(/동의하는 것으로/)).toBeNull();
     expect(screen.getByRole('button', { name: '신청 준비 중' })).toBeDisabled();
   });
 });

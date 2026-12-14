@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { BETA_APPLICATION_AVAILABILITY, LOCAL_HARNESS_DOCS_URL } from '@/constants/availability';
 import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
-import { MAIL_PURPOSE_TEXT } from '@/constants/public-notice';
+import { APPLY_FIELDS, MAIL_PURPOSE_TEXT } from '@/constants/public-notice';
 
 // `/beta` 무료 베타 신청 화면. 신청 API가 없으므로 입력 필드와 제출 버튼을 모두 비활성으로 둔다.
 // 제출 핸들러는 일부러 두지 않는다. 가짜 성공 응답이나 저장을 만들지 않는다(RPL-464). 후보, 미승인.
@@ -36,45 +36,36 @@ export function BetaApplyPage() {
           noValidate
           onSubmit={(event) => event.preventDefault()}
         >
-          <div className="beta-field">
-            <label htmlFor="apply-email" className="beta-label">
-              이메일
-            </label>
-            <input
-              id="apply-email"
-              name="email"
-              type="email"
-              className="beta-input"
-              autoComplete="email"
-              placeholder="name@example.com"
-              disabled={preparing}
-            />
-          </div>
-          <div className="beta-field">
-            <label htmlFor="apply-name" className="beta-label">
-              이름
-            </label>
-            <input
-              id="apply-name"
-              name="name"
-              type="text"
-              className="beta-input"
-              autoComplete="name"
-              disabled={preparing}
-            />
-          </div>
-          <div className="beta-field">
-            <label htmlFor="apply-purpose" className="beta-label">
-              사용 목적
-            </label>
-            <textarea
-              id="apply-purpose"
-              name="purpose"
-              className="beta-input"
-              rows={4}
-              disabled={preparing}
-            />
-          </div>
+          {APPLY_FIELDS.map((field) => (
+            <div className="beta-field" key={field.id}>
+              <div className="beta-row">
+                <label htmlFor={`apply-${field.id}`} className="beta-label">
+                  {field.label}
+                </label>
+                <span className="beta-note">{field.required ? '필수' : '선택'}</span>
+              </div>
+              {field.inputType === 'textarea' ? (
+                <textarea
+                  id={`apply-${field.id}`}
+                  name={field.id}
+                  className="beta-input"
+                  rows={4}
+                  disabled={preparing}
+                />
+              ) : (
+                <input
+                  id={`apply-${field.id}`}
+                  name={field.id}
+                  type={field.inputType}
+                  className="beta-input"
+                  autoComplete={field.id === 'email' ? 'email' : 'name'}
+                  placeholder={field.id === 'email' ? 'name@example.com' : undefined}
+                  required={field.required}
+                  disabled={preparing}
+                />
+              )}
+            </div>
+          ))}
           <button type="submit" className="beta-btn beta-btn-primary" disabled>
             신청 준비 중
           </button>
