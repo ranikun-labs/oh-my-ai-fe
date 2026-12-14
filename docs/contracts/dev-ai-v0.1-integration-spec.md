@@ -30,8 +30,6 @@ V0.1은 실제 사용자가 DEV 환경에서 이 흐름을 끝까지 통과해�
 - Origin 확정(MCP 확정, RPL-519): FE https://devai.ranikunlabs.com · Beta API https://api.devai.ranikunlabs.com · MCP https://mcp.devai.ranikunlabs.com/mcp · OAuth issuer는 null(미정).
   - CORS: Beta API는 FE Origin 한 개와 정확히 일치할 때만 허용하고 credentials를 포함한다. FE fetch는 credentials: 'include'로 보낸다. CSRF 검증은 유지한다.
   - 코드 상수와 env 기본값은 이 값으로 바꾸지 않는다. 빌드 주입 값으로만 넣고, 기능 스위치 OFF 동안 호출은 0건이다.
-- 도메인 우선 구성안(Owner 위임, RPL-519, 제안): FE https://devai.ranikunlabs.com · Beta API https://api.devai.ranikunlabs.com · OAuth https://oauth.devai.ranikunlabs.com · MCP https://mcp.devai.ranikunlabs.com/mcp.
-  - TLS 비용 때문에 1단계 이름(예: devai-api)으로 바뀔 수 있다. 최종값은 Infra 확인 뒤 정한다.
 - 클라이언트 변수명(확정): VITE_APP_ORIGIN, VITE_BETA_API_ORIGIN, VITE_OAUTH_ISSUER_ORIGIN, VITE_MCP_SERVER_URL. 값은 빌드 시 주입하고 저장소에 값을 쓰지 않는다. 값이 비어 있으면 null로 처리한다.
 - Beta API 경로(확정, 기존 Spec 경로 그대로): POST /beta/apply, /beta/invite, /beta/invite/accept, /beta/signup/state.
 - 호스팅(제안): Cloudflare Pages(무료 플랜), main 브랜치, 정적 SPA. 실제 배포는 Owner Gate다.
