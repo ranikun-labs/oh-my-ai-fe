@@ -472,6 +472,11 @@ textarea.beta-input {
   color: #c6d9ce;
 }
 
+/* 어두운 배경의 리드 문단. 밝은 배경용 보조색(--beta-secondary)을 쓰면 대비가 2.3:1로 떨어진다. */
+.beta-dark-band .beta-lead {
+  color: #c6d9ce;
+}
+
 .beta-btn-lime {
   background: var(--product-lime);
   color: var(--product-ink);
