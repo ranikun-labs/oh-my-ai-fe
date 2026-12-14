@@ -8,10 +8,14 @@ import { setReferrerPolicy } from '@/lib/referrer-policy';
 import { betaApi, SHARED_IDENTITY_AUTH_URL } from '@/lib/beta-api';
 import { acceptedView, acceptFailureCopy, type AcceptedView } from '@/lib/beta-api/screens';
 import type { AcceptResult } from '@/lib/beta-api/client';
+import type { InviteResponse } from '@/pages/beta/inviteState';
 import {
   inviteRequestHold,
   inviteStoreBlock,
   isAcceptReady,
+  applySettlementForRequest,
+  beginInviteAttempt,
+  canSendInviteToken,
   parseInviteHash,
   readInviteToken,
   resolveInviteState,
@@ -72,14 +76,35 @@ export function InvitePage() {
   // 유효 문구와 수락 버튼은 같은 조건으로만 켜진다.
   const acceptReady = isAcceptReady(state, BETA_PUBLIC_API_ENABLED);
   // 수락 결과. 성공은 서버가 accepted를 돌려준 때만이다. 실패는 '무효' 문구 하나로 보여 준다.
-  const [accept, setAccept] = useState<AcceptResult | null>(null);
+  // 수락은 1회용 보호 장치를 이 순서로 거친다: 보낼 수 있는지 확인 → 요청 기록 시작 → 요청 → 응답 반영(토큰 해시 일치 확인, 종결, 토큰 삭제).
+  // 요청 기록이 진행 중이면 버튼을 잠근다. 결과는 한 가지 상태만 보여 준다(성공과 무효를 함께 보이지 않는다).
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<AcceptOutcome | null>(null);
   const [next, setNext] = useState<AcceptedView | null>(null);
   async function handleAccept() {
+    if (!acceptReady || busy) return;
     const token = readInviteToken();
-    if (!acceptReady || !token) return;
-    const outcome = await betaApi.acceptInvite(token);
-    setAccept(outcome);
-    if (outcome.kind === 'accepted') setNext(acceptedView(SHARED_IDENTITY_AUTH_URL));
+    if (token === null) return;
+    if (!canSendInviteToken()) return; // 1. 보낼 수 있는 상태인지(종결·차단 확인)
+    const begun = beginInviteAttempt(token, 'accept'); // 2. 요청 기록 시작(진행 중이면 null)
+    if (!begun) return;
+    setBusy(true);
+    const result = await betaApi.acceptInvite(token); // 3. 요청
+    setBusy(false);
+    const response = toInviteResponse(result);
+    if (!response) {
+      setOutcome({ view: 'blocked' });
+      return;
+    }
+    // 4. 요청 시점의 토큰 해시·요청 ID가 맞을 때만 반영한다. 수락 종결이면 토큰을 지운다.
+    const settled = applySettlementForRequest(begun.tokenHash, begun.id, 'accept', response);
+    if (!settled.applied) {
+      setOutcome({ view: 'blocked' });
+      return;
+    }
+    const view = settled.settlement.view;
+    setOutcome({ view });
+    if (view === 'accepted') setNext(acceptedView(SHARED_IDENTITY_AUTH_URL));
   }
 
   return (
@@ -140,17 +165,13 @@ export function InvitePage() {
         <button
           type="button"
           className="beta-btn beta-btn-primary"
-          disabled={!acceptReady}
+          disabled={!acceptReady || busy}
           aria-describedby="accept-note"
           onClick={handleAccept}
         >
           {acceptReady ? '초대 수락' : '초대 수락 · 준비 중'}
         </button>
-        {accept?.kind === 'failed' ? (
-          <p className="beta-alert beta-alert-danger" role="status">
-            {acceptFailureCopy()}
-          </p>
-        ) : null}
+        {outcome ? <AcceptOutcomeNote view={outcome.view} /> : null}
 
         {next?.kind === 'go' ? (
           <a className="beta-btn beta-btn-primary" href={next.href}>
@@ -176,5 +197,40 @@ export function InvitePage() {
         </Link>
       </section>
     </div>
+  );
+}
+
+// 수락 결과 한 가지 상태. 성공과 무효는 같은 화면에 함께 나오지 않는다.
+type AcceptOutcome = { view: InviteSettlementView };
+type InviteSettlementView =
+  'valid' | 'accepted' | 'invalid' | 'already_accepted' | 'retry' | 'retry_exhausted' | 'blocked';
+
+// 수락 클라이언트 결과를 상태 기계의 응답 형식으로 바꾼다. 준비 중(unavailable)은 요청 기록을 남기지 않으므로 여기 오지 않는다.
+function toInviteResponse(result: AcceptResult): InviteResponse | null {
+  switch (result.kind) {
+    case 'accepted':
+      return { kind: 'accepted' };
+    case 'failed':
+      return { kind: 'client_error', status: result.status };
+    case 'retryable':
+      return { kind: 'retryable', reason: 'server' };
+    case 'unavailable':
+      return null;
+  }
+}
+
+function AcceptOutcomeNote({ view }: { view: InviteSettlementView }) {
+  const copy: Record<Exclude<InviteSettlementView, 'accepted' | 'valid'>, string> = {
+    invalid: acceptFailureCopy(),
+    already_accepted: '이미 수락됐을 수 있어요. 로그인해 보시고, 안 되면 문의해 주세요.',
+    retry: '잠시 후 다시 수락해 주세요.',
+    retry_exhausted: '지금은 결과를 확인할 수 없어요. 문의 채널로 알려 주세요.',
+    blocked: '이 링크는 이 탭에서 처리할 수 없어요. 새 탭에서 다시 열어 주세요.',
+  };
+  if (view === 'accepted' || view === 'valid') return null;
+  return (
+    <p className="beta-alert beta-alert-danger" role="status">
+      {copy[view]}
+    </p>
   );
 }
