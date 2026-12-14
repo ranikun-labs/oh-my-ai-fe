@@ -14,7 +14,12 @@ import {
 import { AppHomePage } from '@/pages/AppHomePage';
 import { BetaApplyPage } from '@/pages/beta/BetaApplyPage';
 import { BetaLandingPage } from '@/pages/beta/BetaLandingPage';
+import { BetaResultPage } from '@/pages/beta/BetaResultPage';
 import { ConnectPage } from '@/pages/beta/ConnectPage';
+import { InvitePage } from '@/pages/beta/InvitePage';
+import { LoginPage } from '@/pages/beta/LoginPage';
+import { OAuthConsentPage, OAuthDisconnectPage } from '@/pages/beta/OAuthPages';
+import { StatusPage } from '@/pages/beta/StatusPage';
 import { AppNotFoundPage } from '@/pages/AppNotFoundPage';
 import { ItemDetailPage } from '@/pages/ItemDetailPage';
 import { ItemsPage } from '@/pages/ItemsPage';
@@ -30,6 +35,12 @@ export function AppRouter() {
         <Route index element={<BetaLandingPage />} />
         <Route path={BETA_ROUTE_PATHS.connect} element={<ConnectPage />} />
         <Route path={BETA_ROUTE_PATHS.beta} element={<BetaApplyPage />} />
+        <Route path={BETA_ROUTE_PATHS.betaResult} element={<BetaResultPage />} />
+        <Route path={BETA_ROUTE_PATHS.invite} element={<InvitePage />} />
+        <Route path={BETA_ROUTE_PATHS.login} element={<LoginPage />} />
+        <Route path={BETA_ROUTE_PATHS.status} element={<StatusPage />} />
+        <Route path={BETA_ROUTE_PATHS.oauthConsent} element={<OAuthConsentPage />} />
+        <Route path={BETA_ROUTE_PATHS.oauthDisconnect} element={<OAuthDisconnectPage />} />
       </Route>
       <Route path={PUBLIC_ROUTE_PATHS.localeHome} element={<PublicLayout />}>
         <Route index element={<PublicHomePage />} />

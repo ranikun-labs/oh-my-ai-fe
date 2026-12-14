@@ -3,8 +3,10 @@ import { Link } from 'react-router';
 import { BETA_APPLICATION_AVAILABILITY, LOCAL_HARNESS_DOCS_URL } from '@/constants/availability';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 
-// `/beta` 무료 Beta 신청. 신청 API가 없으므로 폼을 만들지 않고 가짜로 제출하지 않는다(RPL-464). 후보, 미승인.
+// `/beta` 무료 베타 신청 화면. 신청 API가 없으므로 입력 필드와 제출 버튼을 모두 비활성으로 둔다.
+// 제출 핸들러는 일부러 두지 않는다. 가짜 성공 응답이나 저장을 만들지 않는다(RPL-464). 후보, 미승인.
 export function BetaApplyPage() {
+  // 신청 API를 연결하기 전까지 항상 비활성이다. 연결 시 제출 핸들러와 함께 이 블록을 바꾼다.
   const preparing = BETA_APPLICATION_AVAILABILITY === 'preparing';
   return (
     <div className="beta-section">
@@ -14,13 +16,52 @@ export function BetaApplyPage() {
           무료 베타 신청
         </h1>
         {preparing ? (
-          <>
-            <p className="beta-lead" role="status">
-              신청 접수 준비 중이에요. 열리면 이 페이지에서 신청할 수 있어요.
-            </p>
-            <p className="beta-note">지금은 신청 내용을 받지 않아요. 입력하셔도 저장되지 않아요.</p>
-          </>
+          <p className="beta-lead" role="status">
+            신청 접수 준비 중이에요. 열리면 이 페이지에서 신청할 수 있어요. 지금은 입력 내용을 받지
+            않아서 저장되지 않아요.
+          </p>
         ) : null}
+
+        <form
+          className="beta-form"
+          aria-label="무료 베타 신청 양식"
+          noValidate
+          onSubmit={(event) => event.preventDefault()}
+        >
+          <div className="beta-field">
+            <label htmlFor="apply-email" className="beta-label">
+              이메일
+            </label>
+            <input
+              id="apply-email"
+              name="email"
+              type="email"
+              className="beta-input"
+              autoComplete="email"
+              placeholder="name@example.com"
+              disabled={preparing}
+            />
+          </div>
+          <div className="beta-field">
+            <label htmlFor="apply-purpose" className="beta-label">
+              사용 목적
+            </label>
+            <textarea
+              id="apply-purpose"
+              name="purpose"
+              className="beta-input"
+              rows={4}
+              disabled={preparing}
+            />
+          </div>
+          <button type="submit" className="beta-btn beta-btn-primary" disabled>
+            신청 API 준비 중
+          </button>
+        </form>
+        <p className="beta-note">신청 후 결과는 결과 안내 화면에서 확인하는 방법을 볼 수 있어요.</p>
+        <Link className="beta-link" to={BETA_ROUTE_PATHS.betaResult}>
+          신청 결과 안내 보기
+        </Link>
       </section>
 
       <section aria-labelledby="start-title" className="beta-panel">
