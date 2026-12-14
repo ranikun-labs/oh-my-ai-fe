@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 
 import { BETA_PUBLIC_API_ENABLED } from '@/constants/beta-api';
-import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
 import { applyResultMessage, resolveApplyResultView } from '@/pages/beta/applyResult';
 
 // `/beta/result` 신청 결과 안내. 제출 결과를 전달받는 경로가 아직 없으므로 지금은 항상 "확인 불가"다.
@@ -40,7 +40,7 @@ export function BetaResultPage() {
           <Link className="beta-link" to={BETA_ROUTE_PATHS.beta}>
             베타 신청 화면으로 돌아가기
           </Link>
-          <Link className="beta-link" to={BETA_ROUTE_PATHS.status}>
+          <Link className="beta-link" to={buildConnectSectionPath('availability')}>
             서비스 가용성 보기
           </Link>
         </div>

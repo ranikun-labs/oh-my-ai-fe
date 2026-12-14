@@ -1,18 +1,34 @@
-import { Link } from 'react-router';
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router';
 
 import { ServiceErrorGuidance } from '@/components/beta/ServiceErrorGuidance';
 import {
   CLIENT_SUPPORT_LABEL,
   CLIENT_SUPPORT_ROWS,
   CONNECTION_STATE_GUIDE,
+  DEV_AI_AVAILABILITY_ROWS,
   LOCAL_HARNESS_DOCS_URL,
   MCP_COLD_START_MINUTES,
+  type FeatureAvailability,
 } from '@/constants/availability';
 import { BETA_API_ENDPOINTS } from '@/constants/beta-api';
-import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
+
+const AVAILABILITY_LABEL: Record<FeatureAvailability | 'unconfirmed', string> = {
+  available: '사용 가능',
+  preparing: '준비 중',
+  unconfirmed: '확인 안 됨',
+};
 
 // `/connect` MCP 연결 안내. 실제 연결 상태 API가 없으므로 모든 상태 설명은 "안내"다. 후보, 미승인.
 export function ConnectPage() {
+  // 예전 경로(/status, /oauth/disconnect)에서 넘어오면 해당 섹션으로 스크롤한다.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash) return;
+    document.getElementById(hash.slice(1))?.scrollIntoView?.();
+  }, [hash]);
+
   return (
     <div className="beta-section">
       <section aria-labelledby="connect-title" className="beta-panel">
@@ -20,10 +36,7 @@ export function ConnectPage() {
         <h1 id="connect-title" className="beta-h2">
           Remote MCP 연결
         </h1>
-        <p className="beta-lead">
-          승인된 계정에 문서 찾기 도구 1개(<code className="beta-code">knowledge_resolve</code>)를
-          연결해요.
-        </p>
+        <p className="beta-lead">승인된 계정에 문서 찾기 도구 1개를 연결해요.</p>
         <p className="beta-note">
           이 화면은 연결 방법과 상태 설명만 보여줘요. 실제 연결 상태는 아직 확인할 수 없어요.
         </p>
@@ -74,7 +87,7 @@ export function ConnectPage() {
           </li>
           <li>
             연결 해제: 더 이상 쓰지 않을 때 Claude에서 도구 연결을 끊어요.{' '}
-            <Link className="beta-link" to={BETA_ROUTE_PATHS.oauthDisconnect}>
+            <Link className="beta-link" to={buildConnectSectionPath('disconnect')}>
               연결 해제 방법 보기
             </Link>
           </li>
@@ -125,7 +138,54 @@ export function ConnectPage() {
       </section>
 
       <ServiceErrorGuidance kind="unavailable" />
-      <ServiceErrorGuidance kind="unauthorized" />
+
+      <section id="availability" aria-labelledby="availability-title" className="beta-panel">
+        <h2 id="availability-title" className="beta-h3">
+          서비스 가용성
+        </h2>
+        <p className="beta-note">
+          이 표는 운영자가 직접 관리하는 값이에요. 실시간 상태가 아니에요.
+        </p>
+        <div style={{ overflowX: 'auto' }}>
+          <table className="beta-table">
+            <caption className="beta-sr-only">항목별 가용성 상태</caption>
+            <thead>
+              <tr>
+                <th scope="col">항목</th>
+                <th scope="col">상태</th>
+                <th scope="col">설명</th>
+              </tr>
+            </thead>
+            <tbody>
+              {DEV_AI_AVAILABILITY_ROWS.map((row) => (
+                <tr key={row.item}>
+                  <th scope="row">{row.item}</th>
+                  <td>
+                    <span className={`beta-status beta-status-${row.status}`}>
+                      {AVAILABILITY_LABEL[row.status]}
+                    </span>
+                  </td>
+                  <td>{row.note}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="disconnect" aria-labelledby="disconnect-title" className="beta-panel">
+        <h2 id="disconnect-title" className="beta-h3">
+          연결 해제
+        </h2>
+        <p>
+          연결을 해제하면 Claude에서 문서 찾기 도구를 더 이상 호출할 수 없어요. 해제 실행은 로그인
+          연결이 열린 뒤 이 화면에서 할 수 있어요. 지금은 실행할 수 없어요.
+        </p>
+        <button type="button" className="beta-btn beta-btn-second" disabled>
+          연결 해제 · 준비 중
+        </button>
+        <ServiceErrorGuidance kind="unauthorized" />
+      </section>
 
       <section aria-labelledby="local-title" className="beta-panel">
         <h2 id="local-title" className="beta-h3">

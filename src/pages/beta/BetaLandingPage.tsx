@@ -1,7 +1,20 @@
 import { Link } from 'react-router';
 
-import { FEATURE_PREVIEW_CARDS, LOCAL_HARNESS_DOCS_URL } from '@/constants/availability';
+import {
+  FEATURE_PREVIEW_CARDS,
+  FEATURE_SUPPORT_LABEL,
+  LOCAL_HARNESS_DOCS_URL,
+  type FeatureSupport,
+} from '@/constants/availability';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
+
+// 제공 구분별 배지 색. 색은 상태마다 다르게 두고, 문구·매핑은 availability.ts에서만 관리한다.
+const SUPPORT_BADGE_CLASS: Record<FeatureSupport, string> = {
+  local: 'beta-status-available',
+  beta_planned: 'beta-status-preparing',
+  partial: 'beta-status-documented',
+  future: 'beta-status-unconfirmed',
+};
 
 // 공개 랜딩(`/`). 후보 시안 B(home.html) 구조를 옮겼다. 후보, 미승인.
 export function BetaLandingPage() {
@@ -101,7 +114,13 @@ export function BetaLandingPage() {
               <p>
                 예시 요청: <code className="beta-code">{card.example}</code>
               </p>
-              <span className="beta-status beta-status-preparing">{card.badge}</span>
+              <div className="beta-row">
+                {card.support.map((support) => (
+                  <span key={support} className={`beta-status ${SUPPORT_BADGE_CLASS[support]}`}>
+                    {FEATURE_SUPPORT_LABEL[support]}
+                  </span>
+                ))}
+              </div>
             </li>
           ))}
         </ul>
@@ -139,10 +158,7 @@ export function BetaLandingPage() {
               </h3>
               <span className="beta-status beta-status-preparing">Beta · 승인 후 연결</span>
             </div>
-            <p>
-              설치 없이 문서 찾기 도구 1개(<code className="beta-code">knowledge_resolve</code>
-              )만 Beta로 제공해요.
-            </p>
+            <p>설치 없이 문서 찾기 도구 1개만 Beta로 제공할 예정이에요.</p>
             <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.connect}>
               MCP 연결 안내 보기
             </Link>
