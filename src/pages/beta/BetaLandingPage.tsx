@@ -133,8 +133,8 @@ export function BetaLandingPage() {
           <BlockStatusBadge status="target" />
         </div>
         <p className="beta-lead">
-          무료로 초대받은 외부 개발자 3~5명과 함께 Remote MCP 연결을 검증하는 단계예요. 초대받은
-          개발자만 신청할 수 있어요.
+          무료로 외부 개발자 3~5명과 함께 Remote MCP 연결을 검증하는 단계예요. 신청하면 검토 후 초대
+          링크를 보내드려요.
         </p>
       </section>
 
@@ -175,7 +175,7 @@ export function BetaLandingPage() {
 
       <section className="beta-section" aria-labelledby="features-title">
         <h2 id="features-title" className="beta-h2">
-          실제로 할 수 있는 일 (F1~F6)
+          Dev AI가 돕는 일 — 지원 상태별
         </h2>
         <p className="beta-note">
           배지는 현재 제공 상태예요. 예시 요청은 기능을 설명하기 위한 문구예요.
