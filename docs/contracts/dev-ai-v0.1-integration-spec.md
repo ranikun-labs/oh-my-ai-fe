@@ -77,15 +77,15 @@ FE 처리: 2xx는 "접수됨" 안내 하나로 처리하고, 4xx는 입력 오�
 - FE /connect 역할: MCP 서버 URL과 Claude 연결 방법을 안내한다. OAuth 흐름은 Claude가 진행한다.
 
 ## 7. 연결 상태·해제 (해제 진입점은 Owner 확인 필요)
-> 상태: 미정 — 해제를 처리하는 OAuth Lambda가 Core에 접근하지 못해 Identity Bearer 세션을 검증할 수 없다. Core 인증 + 내부 위임 경로 조사 중. 아래 7.1·7.2는 동작하지 않는 설계 초안이다.
+> 상태: 해제 인증은 'Core 인증(Identity Bearer) → 일회용 Handoff → OAuth Lambda 해제' 방식을 우선 채택(Owner 2026-12-14). 실제 경로·요청 형식·응답은 Identity의 foundation 계약 PR 확정 전까지 미정.
 ### 7.1 연결 상태 조회 (미정: Core 인증 경로 조사 중)
 - GET {OAUTH_ISSUER_ORIGIN}/connect/status, Identity 로그인 세션으로 인증한다.
 - 응답: {state: "not_connected" | "connected" | "disconnecting"}. "만료"는 not_connected에 포함한다.
 - 첫 MCP 호출 확인: V0.1에서는 FE에 노출하지 않는다. E2E에서 서버 로그 지표로 확인한다.
 ### 7.2 연결 해제 (계약 확정, 진입점 미정: Core 인증 경로 조사 중)
-- 제안: POST {OAUTH_ISSUER_ORIGIN}/connect/disconnect, Identity 로그인 세션으로 인증하고 CSRF를 위해 Origin을 검사한다. 본문은 {disconnectKey}다.
+- FE 첫 요청 대상은 OAuth Lambda가 아니라 Core(Identity Bearer 인증)다. 정확한 경로·흐름·응답은 계약 PR을 따른다(미정). disconnectKey 생성·보관·재사용 규칙은 아래 확정 내용 그대로다.
 - 확정(#100): disconnectKey는 FE가 첫 요청 전에 생성하고, 재시도할 때 같은 키를 쓴다. 키는 계정·client 범위에 묶인다. 같은 키의 최초 확정은 원자적으로 1회만 일어난다. 식별할 수 없으면 거부한다(fail-closed). 정상 재동의 뒤 생긴 새 Family는 보존한다.
-- 응답(제안): 200 {state:"disconnected"}, 202 {state:"disconnecting"}(처리 중이며 상태 조회로 다시 확인), 400(키 없음·형식 오류), 401(세션 없음), 409(키 범위 불일치). FE는 202와 응답 유실 시 §7.1로 다시 확인한다.
+- (미정: 계약 PR 확정 후 갱신) 응답(제안): 200 {state:"disconnected"}, 202 {state:"disconnecting"}(처리 중이며 상태 조회로 다시 확인), 400(키 없음·형식 오류), 401(세션 없음), 409(키 범위 불일치). FE는 202와 응답 유실 시 §7.1로 다시 확인한다.
 - 활성화 조건: W_max 실측(P1), 키 매핑 저장 위치(P3)가 해결돼야 한다.
 
 ## 8. 로그·토큰 비노출
