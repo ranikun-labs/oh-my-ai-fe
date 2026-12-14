@@ -1,3 +1,4 @@
+@import './product-tokens.css';
 /*
  * 무료 Beta 임시 홈페이지 스타일. 후보, 미승인(브랜드 미확정).
  * 출처: ranikun-labs/design-system 29f9195cac9e18dc2e302f5f9671cbe3836ba646 preview/tokens.css 및
@@ -22,11 +23,11 @@
   --beta-radius-sheet: 24px;
   --beta-radius-full: 999px;
   --beta-touch-min: 44px;
-  --beta-strong: #191f28;
-  --beta-body: #333d4b;
-  --beta-secondary: #4e5968;
-  --beta-tertiary: #5b6673;
-  --beta-line: #e5e8eb;
+  --beta-strong: var(--product-ink);
+  --beta-body: var(--product-ink);
+  --beta-secondary: var(--product-muted);
+  --beta-tertiary: var(--product-muted);
+  --beta-line: var(--product-line);
   --beta-card: #ffffff;
   --beta-success-fg: #0a6b3b;
   --beta-success-bg: #e5f4ec;
@@ -39,10 +40,10 @@
   --beta-info-fg: #2a4f86;
   --beta-info-bg: #e9eff8;
   /* 후보 색 (미승인) */
-  --beta-bg: #fbfbff;
-  --beta-accent: #5b4ae0;
+  --beta-bg: var(--product-paper);
+  --beta-accent: var(--product-green);
   --beta-accent-on: #ffffff;
-  --beta-violet-soft: #ece9ff;
+  --beta-violet-soft: #e6efe6;
   --beta-coral-soft: #ffe9e2;
   --beta-mint-soft: #dcf5ee;
 
@@ -440,4 +441,135 @@ textarea.beta-input {
   .beta-card {
     padding: var(--beta-space-24);
   }
+}
+
+/* Intro 방향: 큰 제목, 넓은 여백, 밝은 면과 어두운 면의 대비. 라임은 어두운 면 위 포인트로만 쓴다. */
+.beta-accent-text {
+  color: var(--product-green);
+}
+
+.beta-dark-band {
+  background: var(--product-dark);
+  color: #f1f7f2;
+  border-radius: var(--beta-radius-sheet);
+  margin-top: var(--beta-space-40);
+  padding: var(--beta-space-40) var(--beta-space-32);
+}
+
+.beta-dark-band h2,
+.beta-dark-band .beta-h2 {
+  color: #ffffff;
+}
+
+.beta-dark-band .beta-card {
+  background: #1f3b30;
+  color: #f1f7f2;
+  border-color: #2c4d40;
+}
+
+.beta-dark-band .beta-card p,
+.beta-dark-band .beta-note {
+  color: #c6d9ce;
+}
+
+.beta-btn-lime {
+  background: var(--product-lime);
+  color: var(--product-ink);
+  border-radius: var(--beta-radius-full);
+}
+
+.beta-feature-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--beta-space-12);
+  padding: var(--beta-space-20) 0;
+  border-top: 1px solid var(--beta-line);
+}
+
+.beta-journey {
+  display: grid;
+  gap: var(--beta-space-8);
+  margin-bottom: var(--beta-space-24);
+}
+
+.beta-journey-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--beta-space-8);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: 13px;
+  color: var(--beta-secondary);
+}
+
+.beta-journey-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--beta-radius-full);
+  padding: 4px 10px;
+  background: var(--beta-card);
+  border: 1px solid var(--beta-line);
+}
+
+.beta-journey-num {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--product-dark);
+  color: var(--product-lime);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.beta-journey-current {
+  border-color: var(--product-green);
+  color: var(--beta-strong);
+  font-weight: 700;
+}
+
+.beta-state {
+  display: grid;
+  gap: var(--beta-space-8);
+  border-left: 4px solid var(--product-green);
+  padding: var(--beta-space-12) var(--beta-space-16);
+  background: var(--beta-card);
+  border-radius: var(--beta-radius-control);
+}
+
+.beta-state strong {
+  color: var(--beta-strong);
+}
+
+.beta-kv {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--beta-space-8) var(--beta-space-16);
+  margin: 0;
+  font-size: 14px;
+}
+
+.beta-kv dt {
+  font-weight: 700;
+  color: var(--beta-strong);
+}
+
+.beta-kv dd {
+  margin: 0;
+  color: var(--beta-body);
+}
+
+/* 어두운 면 위 글자 대비(4.5:1 이상). 카드 제목·링크가 기본 잉크 색을 물려받지 않도록 명시한다. */
+.beta-dark-band .beta-card h3,
+.beta-dark-band .beta-card .beta-h3 {
+  color: #ffffff;
+}
+
+.beta-dark-band .beta-link {
+  color: #e6f2ea;
 }

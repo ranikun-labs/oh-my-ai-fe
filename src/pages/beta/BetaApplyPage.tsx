@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 
 import { BETA_APPLICATION_AVAILABILITY, LOCAL_HARNESS_DOCS_URL } from '@/constants/availability';
+import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 
 // `/beta` 무료 베타 신청 화면. 신청 API가 없으므로 입력 필드와 제출 버튼을 모두 비활성으로 둔다.
@@ -10,7 +11,13 @@ export function BetaApplyPage() {
   const preparing = BETA_APPLICATION_AVAILABILITY === 'preparing';
   return (
     <div className="beta-section">
+      <JourneyStepper current={2} />
       <section aria-labelledby="apply-title" className="beta-panel">
+        <p className="beta-state">
+          <strong>현재 상태: 신청 접수 준비 중</strong>
+          다음 행동: 접수가 열리면 이 화면에서 신청해요. 지금 할 수 있는 일은 Local Harness
+          시작이에요.
+        </p>
         <span className="beta-pill">무료 Private Beta</span>
         <h1 id="apply-title" className="beta-h2">
           무료 베타 신청
@@ -68,7 +75,7 @@ export function BetaApplyPage() {
             />
           </div>
           <button type="submit" className="beta-btn beta-btn-primary" disabled>
-            신청 API 준비 중
+            신청 준비 중
           </button>
         </form>
         <p className="beta-note">신청 후 결과는 결과 안내 화면에서 확인하는 방법을 볼 수 있어요.</p>
