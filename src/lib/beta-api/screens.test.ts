@@ -1,15 +1,24 @@
-import { SIGNUP_STATES } from '@/lib/beta-api/client';
-import { createDisconnectFlow, disconnectView, signupStateView } from '@/lib/beta-api/screens';
+import {
+  acceptFailureCopy,
+  acceptedView,
+  createDisconnectFlow,
+  disconnectView,
+} from '@/lib/beta-api/screens';
 
-describe('signup state screens', () => {
-  it('keeps the five states distinct without merging any two', () => {
-    const kinds = SIGNUP_STATES.map((s) => signupStateView(s, 'https://auth.example.test').kind);
-    expect(new Set(kinds).size).toBe(5);
-    expect(kinds).toEqual(['not_found', 'continue', 'wait', 'login', 'unknown']);
+describe('accept screens', () => {
+  it('shows preparing when the Identity signup URL is null', () => {
+    expect(acceptedView(null)).toEqual({ kind: 'preparing' });
+    expect(acceptedView('https://auth.example.test/signup')).toEqual({
+      kind: 'go',
+      href: 'https://auth.example.test/signup',
+    });
   });
 
-  it('shows continue as preparing when the Identity URL is null', () => {
-    expect(signupStateView('not_started', null)).toEqual({ kind: 'continue', href: null });
+  it('gives a copy per status code and never mentions an already-used state', () => {
+    for (const status of [400, 403, 404, 405, 413, 415, 499]) {
+      expect(acceptFailureCopy(status)).not.toMatch(/이미|사용됨|사용된/);
+    }
+    expect(acceptFailureCopy(404)).not.toBe(acceptFailureCopy(400));
   });
 });
 
