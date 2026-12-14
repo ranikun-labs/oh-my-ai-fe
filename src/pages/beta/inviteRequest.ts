@@ -1,7 +1,7 @@
 import { BETA_API_ENDPOINTS, BETA_API_ORIGIN } from '@/constants/beta-api';
 import {
+  beginInviteAttempt,
   canSendInviteToken,
-  consumeInviteRequestBudget,
   readInviteToken,
   type InviteOp,
 } from '@/pages/beta/inviteState';
@@ -13,6 +13,10 @@ export interface InviteRequest {
   url: string;
   headers: Record<string, string>;
   body: string;
+  // 응답을 되돌려 반영할 때 쓰는 식별자. 요청을 시작한 시점의 토큰 해시와 요청 ID다.
+  tokenHash: string;
+  id: string;
+  attempt: 1 | 2;
 }
 
 // 허용 목적지 목록. 고정 Origin과 고정 경로 두 개만 허용한다. 범용 URL 검사기가 아니다.
@@ -52,8 +56,8 @@ export function allowedInviteUrl(
 // 공통 빌더. 목적지는 인자로 받지 않고 승인 상수만 쓴다. 아래 조건을 모두 통과해야 요청을 만든다.
 // - 승인 목적지가 있고 형식이 맞다.
 // - 저장된 토큰과 같고, 종결·차단되지 않았다.
-// - 요청 횟수 예산이 남아 있다. 예산은 여기서 소비한다.
-// 서버의 일회용 소비(수락 1회)와 이 횟수 제한은 서로 다른 장치다.
+// - 요청 상태 기록을 먼저 쓸 수 있고, 상태상 이 작업을 시작해도 된다(진행 중·재시도 조건은 inviteState.ts).
+// 서버의 일회용 소비(수락 1회)와 이 상태 전이는 서로 다른 장치다.
 function buildInviteRequest(op: InviteOp, token: string): InviteRequest | null {
   if (!token) return null;
   const url = allowedInviteUrl(op, APPROVED_INVITE_DESTINATIONS);
@@ -61,12 +65,16 @@ function buildInviteRequest(op: InviteOp, token: string): InviteRequest | null {
   if (url.includes(token)) return null;
   if (readInviteToken() !== token) return null;
   if (!canSendInviteToken()) return null;
-  if (!consumeInviteRequestBudget(token, op)) return null;
+  const begun = beginInviteAttempt(token, op);
+  if (!begun) return null;
   return {
     method: 'POST',
     url,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token }),
+    tokenHash: begun.tokenHash,
+    id: begun.id,
+    attempt: begun.attempt,
   };
 }
 

@@ -8,9 +8,11 @@ import {
   readInviteToken,
   resolveInviteState,
   storeInviteToken,
-  consumeInviteRequestBudget,
+  applySettlementForRequest,
+  beginInviteAttempt,
+  inviteRequestHold,
   MAX_INVITE_RECORDS,
-  recordInviteOutcome,
+  settleInviteAttempt,
   type InviteResponse,
 } from '@/pages/beta/inviteState';
 import { buildInviteAcceptRequest, buildInviteConfirmRequest } from '@/pages/beta/inviteRequest';
@@ -213,38 +215,153 @@ describe('M-01: a failed settlement record is never treated as a normal settleme
   });
 });
 
-describe('M-02: budget records keep their counts at the cap', () => {
+const REQUESTS_KEY = 'omai.beta.inviteRequests';
+
+// 테스트용: 시작이 거부되면 실패를 명확히 한다.
+function begin(token: string, op: 'confirm' | 'accept') {
+  const begun = beginInviteAttempt(token, op);
+  if (!begun) throw new Error(`begin refused: ${op}`);
+  return begun;
+}
+
+describe('M-02: cap keeps request state (no eviction)', () => {
   beforeEach(() => window.sessionStorage.clear());
 
-  it('refuses a 21st token instead of resetting an older token budget', () => {
+  it('refuses a 21st token and keeps an older token state', () => {
     for (let i = 1; i <= MAX_INVITE_RECORDS; i += 1) {
-      expect(consumeInviteRequestBudget(`bud-${i}`, 'confirm')).toBe(true);
+      const b = begin(`bud-${i}`, 'confirm');
+      expect(
+        settleInviteAttempt(`bud-${i}`, 'confirm', b.id, { kind: 'retryable', reason: 'network' }),
+      ).toBe(true);
     }
-    expect(consumeInviteRequestBudget('bud-21', 'confirm')).toBe(false);
-    expect(consumeInviteRequestBudget('bud-1', 'confirm')).toBe(true);
-    expect(consumeInviteRequestBudget('bud-1', 'confirm')).toBe(false);
+    expect(beginInviteAttempt('bud-21', 'confirm')).toBeNull();
+    const retry = begin('bud-1', 'confirm');
+    expect(retry.attempt).toBe(2);
+    expect(
+      settleInviteAttempt('bud-1', 'confirm', retry.id, { kind: 'retryable', reason: 'server' }),
+    ).toBe(true);
+    expect(beginInviteAttempt('bud-1', 'confirm')).toBeNull();
   });
 });
 
-describe('M-02: the second accept needs a retryable first outcome', () => {
+describe('Delta 13b: explicit request state transitions', () => {
   beforeEach(() => window.sessionStorage.clear());
 
-  it('refuses a second accept when no outcome was recorded', () => {
-    expect(consumeInviteRequestBudget('acc-pol-1', 'accept')).toBe(true);
-    expect(consumeInviteRequestBudget('acc-pol-1', 'accept')).toBe(false);
+  it('refuses a second request for the same operation while the first is in flight', () => {
+    begin('st-inflight-1', 'confirm');
+    expect(beginInviteAttempt('st-inflight-1', 'confirm')).toBeNull();
   });
 
-  it('refuses the retry after a non-retryable first outcome', () => {
-    expect(consumeInviteRequestBudget('acc-pol-3', 'accept')).toBe(true);
-    recordInviteOutcome('acc-pol-3', 'accept', { kind: 'client_error', status: 403 });
-    expect(consumeInviteRequestBudget('acc-pol-3', 'accept')).toBe(false);
+  it('allows one retry after a retryable outcome and ends at exhausted', () => {
+    const first = begin('st-retry-1', 'accept');
+    expect(first.attempt).toBe(1);
+    expect(
+      settleInviteAttempt('st-retry-1', 'accept', first.id, {
+        kind: 'retryable',
+        reason: 'network',
+      }),
+    ).toBe(true);
+    const second = begin('st-retry-1', 'accept');
+    expect(second.attempt).toBe(2);
+    expect(
+      settleInviteAttempt('st-retry-1', 'accept', second.id, {
+        kind: 'retryable',
+        reason: 'server',
+      }),
+    ).toBe(true);
+    expect(beginInviteAttempt('st-retry-1', 'accept')).toBeNull();
   });
 
-  it('allows one retry after a retryable outcome and never a third accept', () => {
-    expect(consumeInviteRequestBudget('acc-pol-2', 'accept')).toBe(true);
-    recordInviteOutcome('acc-pol-2', 'accept', { kind: 'retryable', reason: 'network' });
-    expect(consumeInviteRequestBudget('acc-pol-2', 'accept')).toBe(true);
-    recordInviteOutcome('acc-pol-2', 'accept', { kind: 'retryable', reason: 'server' });
-    expect(consumeInviteRequestBudget('acc-pol-2', 'accept')).toBe(false);
+  it('ends the operation at done after a non-retryable outcome', () => {
+    const first = begin('st-done-1', 'accept');
+    expect(
+      settleInviteAttempt('st-done-1', 'accept', first.id, { kind: 'client_error', status: 403 }),
+    ).toBe(true);
+    expect(beginInviteAttempt('st-done-1', 'accept')).toBeNull();
+  });
+
+  it('keeps a finished confirm from finishing accept', () => {
+    const confirm = begin('st-sep-1', 'confirm');
+    expect(settleInviteAttempt('st-sep-1', 'confirm', confirm.id, { kind: 'confirm_valid' })).toBe(
+      true,
+    );
+    expect(beginInviteAttempt('st-sep-1', 'accept')).not.toBeNull();
+  });
+
+  it('does not let an old request id settle the current request', () => {
+    begin('st-stale-1', 'confirm');
+    expect(
+      settleInviteAttempt('st-stale-1', 'confirm', 'old-id', {
+        kind: 'retryable',
+        reason: 'network',
+      }),
+    ).toBe(false);
+    expect(beginInviteAttempt('st-stale-1', 'confirm')).toBeNull();
+  });
+
+  it('keeps an in-flight request on hold until it is settled, with no automatic retry', () => {
+    begin('st-hold-1', 'confirm');
+    expect(inviteRequestHold('st-hold-1')).toBe('unknown');
+    expect(beginInviteAttempt('st-hold-1', 'confirm')).toBeNull();
+  });
+
+  it.each([
+    ['not JSON', '{not json'],
+    ['schema mismatch', JSON.stringify({ abc: { confirm: { phase: 'weird', id: 'x' } } })],
+    [
+      'digest key not hex',
+      JSON.stringify({ 'not-a-digest': { confirm: { phase: 'done', id: 'x' } } }),
+    ],
+  ])('fails closed on a corrupt record (%s) and does not overwrite it', (_label, raw) => {
+    window.sessionStorage.setItem(REQUESTS_KEY, raw);
+    expect(beginInviteAttempt('st-corrupt-1', 'confirm')).toBeNull();
+    expect(inviteRequestHold('st-corrupt-1')).toBe('unknown');
+    expect(window.sessionStorage.getItem(REQUESTS_KEY)).toBe(raw);
+  });
+});
+
+describe('Delta 13b: settlement is bound to the request that started it', () => {
+  beforeEach(() => window.sessionStorage.clear());
+
+  it('preserves another token when the stored token hash differs from the request', () => {
+    storeInviteToken('tok-A');
+    const started = begin('tok-A', 'confirm');
+    clearInviteToken();
+    storeInviteToken('tok-B');
+    const result = applySettlementForRequest(started.tokenHash, started.id, 'confirm', {
+      kind: 'confirm_invalid',
+    });
+    expect(result).toEqual({ applied: false, reason: 'token_changed' });
+    expect(readInviteToken()).toBe('tok-B');
+    expect(canSendInviteToken()).toBe(true);
+  });
+
+  it('refuses a request id that does not match the current request', () => {
+    storeInviteToken('tok-id');
+    const started = begin('tok-id', 'confirm');
+    const result = applySettlementForRequest(started.tokenHash, 'wrong-id', 'confirm', {
+      kind: 'confirm_invalid',
+    });
+    expect(result).toEqual({ applied: false, reason: 'unknown_request' });
+    expect(readInviteToken()).toBe('tok-id');
+  });
+
+  it('settles a matching request and processes a fresh token normally', () => {
+    storeInviteToken('tok-normal');
+    const confirm = begin('tok-normal', 'confirm');
+    const valid = applySettlementForRequest(confirm.tokenHash, confirm.id, 'confirm', {
+      kind: 'confirm_valid',
+    });
+    expect(valid).toEqual({
+      applied: true,
+      settlement: { action: 'keep', view: 'valid', canRetry: false },
+    });
+    const accept = begin('tok-normal', 'accept');
+    const done = applySettlementForRequest(accept.tokenHash, accept.id, 'accept', {
+      kind: 'accepted',
+    });
+    expect(done.applied).toBe(true);
+    expect(readInviteToken()).toBeNull();
+    expect(storeInviteToken('tok-normal')).toBe(false);
   });
 });

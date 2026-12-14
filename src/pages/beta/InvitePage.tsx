@@ -6,6 +6,7 @@ import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { setReferrerPolicy } from '@/lib/referrer-policy';
 import {
+  inviteRequestHold,
   inviteStoreBlock,
   isAcceptReady,
   parseInviteHash,
@@ -24,11 +25,29 @@ export function InvitePage() {
   // 첫 렌더에서 토큰 보관 여부를 정한다(URL·sessionStorage 읽기만 한다). 쓰기는 아래 effect에서 한다.
   // 해시 토큰이면 저장할 수 있는지로 판단한다. 종결된 토큰은 "링크를 쓸 수 없습니다"로 간다.
   // 기록 상한이나 저장소 실패로 저장할 수 없으면 "새 탭에서 다시 열어 주세요"로 보낸다.
-  const [entry] = useState<{ present: boolean; blocked: boolean }>(() => {
+  // unknown: 진행 중이던 요청의 결과를 모르는 상태(새로고침·깨진 기록 포함). 자동으로 풀지 않는다.
+  // 해시 토큰은 여기서 저장까지 한다(같은 토큰을 다시 쓰는 것은 멱등이라 StrictMode 재실행에도 안전하다).
+  // 저장이 실패하면 "저장 확인 전 안내"가 아니라 차단 안내로 간다(R-03).
+  const [entry] = useState<{ present: boolean; blocked: boolean; unknown: boolean }>(() => {
     const hashToken = parseInviteHash(window.location.hash);
-    if (hashToken === null) return { present: readInviteToken() !== null, blocked: false };
+    if (hashToken === null) {
+      const stored = readInviteToken();
+      return {
+        present: stored !== null,
+        blocked: false,
+        unknown: stored !== null && inviteRequestHold(stored) === 'unknown',
+      };
+    }
     const block = inviteStoreBlock(hashToken);
-    return { present: block === null, blocked: block === 'unavailable' };
+    if (block === null) {
+      if (!storeInviteToken(hashToken)) return { present: false, blocked: true, unknown: false };
+      return { present: true, blocked: false, unknown: inviteRequestHold(hashToken) === 'unknown' };
+    }
+    return {
+      present: false,
+      blocked: block === 'unavailable',
+      unknown: inviteRequestHold(hashToken) === 'unknown',
+    };
   });
   const tokenPresent = entry.present;
 
@@ -37,9 +56,6 @@ export function InvitePage() {
 
   useEffect(() => {
     const incoming = parseInviteHash(window.location.hash);
-    if (incoming !== null) {
-      storeInviteToken(incoming);
-    }
     if (
       incoming !== null ||
       window.location.pathname !== BETA_ROUTE_PATHS.inviteHome ||
@@ -68,7 +84,14 @@ export function InvitePage() {
         <p className="beta-lead">
           이 화면을 여는 것만으로는 초대가 사용되지 않아요. 초대 상태를 확인하기만 해요.
         </p>
-        {entry.blocked ? (
+        {entry.unknown ? (
+          <div className="beta-alert beta-alert-danger" role="status">
+            <p>
+              <strong>처리 상태를 확인할 수 없어요.</strong>
+            </p>
+            <p>이 링크로는 다시 요청하지 않아요. 문의 채널로 알려 주세요.</p>
+          </div>
+        ) : entry.blocked ? (
           <div className="beta-alert beta-alert-danger" role="status">
             <p>
               <strong>이 링크는 이 탭에서 열 수 없어요.</strong>
