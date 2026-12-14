@@ -1,17 +1,27 @@
-// 공개 안내(문의처·발송 목적·개인정보 고지)의 단일 원본. 화면 컴포넌트에 값을 직접 쓰지 않는다.
-// 값이 확정되지 않은 항목은 null이다. null이면 화면에 '준비 중'으로 표시하고, 추정 값을 넣지 않는다.
+// 신청 양식과 개인정보 고지의 단일 원본. 양식 필드·필수 여부·고지 문구를 여기서만 정한다.
+// 값이 확정되지 않은 항목은 null이다. null이면 화면에 '준비 중'으로 표시하고, 값을 지어내지 않는다.
 
-// 공개 문의처(Owner 확정, RPL-519). 개인 이메일은 쓰지 않는다.
+// 공개 문의 채널(서비스 문의용 GitHub 조직). 개인정보 삭제 요청 경로로 쓰지 않는다(삭제 경로는 null).
 export const CONTACT_URL = 'https://github.com/ranikun-labs' as const;
 
-export const MAIL_PURPOSE_TEXT =
-  '신청자에게만 초대·가입 안내 메일을 보내요. 마케팅 메일은 보내지 않아요. 신청하면 이 안내 메일 수신에 동의하는 것으로 봐요.';
+// 신청 양식 필드. 수집 항목은 이 목록이 전부다. 목록에 없는 항목은 수집하지 않는다.
+// 근거: 백엔드 신청·초대 저장 로직(#452 HEAD 034e99e application-store.mjs:41-44, invite-store.mjs:91,140).
+export const APPLY_FIELDS = [
+  { id: 'email', label: '이메일', required: true, inputType: 'email' },
+  { id: 'name', label: '이름', required: true, inputType: 'text' },
+  { id: 'introduction', label: '사용 목적', required: false, inputType: 'textarea' },
+] as const;
 
+export const COLLECTED_USAGE_TEXT = '신청 검토와 초대 안내에 사용';
+
+export const MAIL_PURPOSE_TEXT =
+  '신청자에게만 초대·가입 안내 메일을 보내요. 마케팅 메일은 보내지 않아요.';
+
+// 준비 중인 항목은 null이다. 화면은 null을 '준비 중'으로 보여 준다.
 export const PRIVACY_NOTICE = {
-  // 신청 양식(BetaApplyPage)의 입력 항목 기준. 항목이 바뀌면 여기와 양식을 함께 고친다.
-  collectedItems: '이메일, 이름, 사용 목적',
-  purpose: '초대·가입 안내 메일 발송',
-  // Owner 확정 필요. 확정 전까지 null.
   retentionPeriod: null as string | null,
-  deletionRequestChannel: CONTACT_URL,
+  consentMethod: null as string | null,
+  deletionRequestChannel: null as string | null,
 } as const;
+
+export const PENDING_LABEL = '준비 중';

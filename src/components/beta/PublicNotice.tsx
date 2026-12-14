@@ -1,9 +1,17 @@
-import { CONTACT_URL, MAIL_PURPOSE_TEXT, PRIVACY_NOTICE } from '@/constants/public-notice';
+import {
+  APPLY_FIELDS,
+  COLLECTED_USAGE_TEXT,
+  CONTACT_URL,
+  MAIL_PURPOSE_TEXT,
+  PENDING_LABEL,
+  PRIVACY_NOTICE,
+} from '@/constants/public-notice';
 
-// 공개 페이지 하단 안내. 문의처·발송 목적·개인정보 고지를 한 곳에 둔다.
-// 확정되지 않은 값(null)은 '준비 중'으로 표시하고, 값을 지어내지 않는다.
+// 공개 페이지 하단 안내. 수집 항목은 신청 양식 필드 목록에서 만든다(양식과 고지가 어긋나지 않게).
 export function PublicNotice() {
-  const retention = PRIVACY_NOTICE.retentionPeriod ?? '준비 중';
+  const collectedItems = APPLY_FIELDS.map(
+    (field) => `${field.label}(${field.required ? '필수' : '선택'})`,
+  ).join(', ');
   return (
     <footer className="beta-section" aria-labelledby="notice-title">
       <h2 id="notice-title" className="beta-h3">
@@ -19,16 +27,15 @@ export function PublicNotice() {
           </a>
         </dd>
         <dt>수집 항목</dt>
-        <dd>{PRIVACY_NOTICE.collectedItems}</dd>
+        <dd>{collectedItems}</dd>
         <dt>이용 목적</dt>
-        <dd>{PRIVACY_NOTICE.purpose}</dd>
+        <dd>{COLLECTED_USAGE_TEXT}</dd>
         <dt>보관 기간</dt>
-        <dd>{retention}</dd>
+        <dd>{PRIVACY_NOTICE.retentionPeriod ?? PENDING_LABEL}</dd>
+        <dt>동의 방식</dt>
+        <dd>{PRIVACY_NOTICE.consentMethod ?? PENDING_LABEL}</dd>
         <dt>삭제 요청</dt>
-        <dd>
-          GitHub 조직 페이지를 통해 요청해 주세요.{' '}
-          <span className="beta-note">(요청 경로: 위 문의처)</span>
-        </dd>
+        <dd>{PRIVACY_NOTICE.deletionRequestChannel ?? PENDING_LABEL}</dd>
       </dl>
       <p className="beta-note">Dev AI의 무료 Private Beta는 준비 중이에요.</p>
     </footer>
