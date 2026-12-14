@@ -17,6 +17,7 @@ import {
 } from '@/pages/beta/inviteState';
 import { buildInviteAcceptRequest, buildInviteConfirmRequest } from '@/pages/beta/inviteRequest';
 import { INVITE_TOKEN_TRANSPORT } from '@/constants/beta-api';
+import { sha256Hex } from '@/lib/sha256';
 
 describe('invite token state', () => {
   beforeEach(() => {
@@ -217,6 +218,12 @@ describe('M-01: a failed settlement record is never treated as a normal settleme
 
 const REQUESTS_KEY = 'omai.beta.inviteRequests';
 
+// 같은 토큰의 확인을 유효 판정으로 끝낸다(수락 시작의 전제, R-04).
+function confirmValidState(token: string): void {
+  const confirm = begin(token, 'confirm');
+  settleInviteAttempt(token, 'confirm', confirm.id, { kind: 'confirm_valid' });
+}
+
 // 테스트용: 시작이 거부되면 실패를 명확히 한다.
 function begin(token: string, op: 'confirm' | 'accept') {
   const begun = beginInviteAttempt(token, op);
@@ -253,6 +260,7 @@ describe('Delta 13b: explicit request state transitions', () => {
   });
 
   it('allows one retry after a retryable outcome and ends at exhausted', () => {
+    confirmValidState('st-retry-1');
     const first = begin('st-retry-1', 'accept');
     expect(first.attempt).toBe(1);
     expect(
@@ -273,6 +281,7 @@ describe('Delta 13b: explicit request state transitions', () => {
   });
 
   it('ends the operation at done after a non-retryable outcome', () => {
+    confirmValidState('st-done-1');
     const first = begin('st-done-1', 'accept');
     expect(
       settleInviteAttempt('st-done-1', 'accept', first.id, { kind: 'client_error', status: 403 }),
@@ -363,5 +372,100 @@ describe('Delta 13b: settlement is bound to the request that started it', () => 
     expect(done.applied).toBe(true);
     expect(readInviteToken()).toBeNull();
     expect(storeInviteToken('tok-normal')).toBe(false);
+  });
+});
+
+describe('R-04: accept requires a recorded valid confirm (state level)', () => {
+  beforeEach(() => window.sessionStorage.clear());
+
+  it('refuses accept when no confirm was made', () => {
+    expect(beginInviteAttempt('r04-idle', 'accept')).toBeNull();
+  });
+
+  it.each([
+    ['invalid', { kind: 'confirm_invalid' } as const],
+    ['4xx', { kind: 'client_error', status: 404 } as const],
+  ])('refuses accept after a confirm that ended %s', (_label, response) => {
+    const token = `r04-end-${_label}`;
+    const confirm = begin(token, 'confirm');
+    settleInviteAttempt(token, 'confirm', confirm.id, response);
+    expect(beginInviteAttempt(token, 'accept')).toBeNull();
+  });
+
+  it('refuses accept while the confirm is retryable, retrying, or exhausted', () => {
+    const token = 'r04-retry-chain';
+    const first = begin(token, 'confirm');
+    settleInviteAttempt(token, 'confirm', first.id, { kind: 'retryable', reason: 'network' });
+    expect(beginInviteAttempt(token, 'accept')).toBeNull();
+    const second = begin(token, 'confirm');
+    expect(beginInviteAttempt(token, 'accept')).toBeNull();
+    settleInviteAttempt(token, 'confirm', second.id, { kind: 'retryable', reason: 'server' });
+    expect(beginInviteAttempt(token, 'accept')).toBeNull();
+  });
+
+  it('allows accept only after confirm_valid', () => {
+    confirmValidState('r04-valid');
+    expect(beginInviteAttempt('r04-valid', 'accept')).not.toBeNull();
+  });
+});
+
+describe('R-05: a response kind must match its operation', () => {
+  beforeEach(() => window.sessionStorage.clear());
+
+  it('refuses confirm + accepted without changing the state or the token', () => {
+    storeInviteToken('r05-confirm');
+    const confirm = begin('r05-confirm', 'confirm');
+    const before = window.sessionStorage.getItem(REQUESTS_KEY);
+    const result = applySettlementForRequest(confirm.tokenHash, confirm.id, 'confirm', {
+      kind: 'accepted',
+    });
+    expect(result).toEqual({ applied: false, reason: 'kind_mismatch' });
+    expect(window.sessionStorage.getItem(REQUESTS_KEY)).toBe(before);
+    expect(readInviteToken()).toBe('r05-confirm');
+    const valid = applySettlementForRequest(confirm.tokenHash, confirm.id, 'confirm', {
+      kind: 'confirm_valid',
+    });
+    expect(valid.applied).toBe(true);
+  });
+
+  it('refuses accept + confirm_valid without changing the state or the token', () => {
+    storeInviteToken('r05-accept');
+    confirmValidState('r05-accept');
+    const accept = begin('r05-accept', 'accept');
+    const before = window.sessionStorage.getItem(REQUESTS_KEY);
+    const result = applySettlementForRequest(accept.tokenHash, accept.id, 'accept', {
+      kind: 'confirm_valid',
+    });
+    expect(result).toEqual({ applied: false, reason: 'kind_mismatch' });
+    expect(window.sessionStorage.getItem(REQUESTS_KEY)).toBe(before);
+    expect(readInviteToken()).toBe('r05-accept');
+  });
+});
+
+describe('R-06: only records this code can create are accepted', () => {
+  beforeEach(() => window.sessionStorage.clear());
+
+  it.each([
+    ['an empty entry', (digest: string) => ({ [digest]: {} })],
+    [
+      'accept without a valid confirm',
+      (digest: string) => ({ [digest]: { accept: { phase: 'inflight', id: '1a-2b-3c' } } }),
+    ],
+    [
+      'an outcome on accept',
+      (digest: string) => ({
+        [digest]: {
+          confirm: { phase: 'done', id: '1a-2b-3c', outcome: 'valid' },
+          accept: { phase: 'done', id: '1a-2b-3d', outcome: 'valid' },
+        },
+      }),
+    ],
+  ])('fails closed on %s and does not overwrite it', (_label, build) => {
+    const token = 'r06-token';
+    const raw = JSON.stringify(build(sha256Hex(token)));
+    window.sessionStorage.setItem(REQUESTS_KEY, raw);
+    expect(beginInviteAttempt(token, 'confirm')).toBeNull();
+    expect(inviteRequestHold(token)).toBe('unknown');
+    expect(window.sessionStorage.getItem(REQUESTS_KEY)).toBe(raw);
   });
 });

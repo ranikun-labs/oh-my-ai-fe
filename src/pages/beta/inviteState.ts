@@ -54,6 +54,25 @@ export type OpPhase = 'inflight' | 'done' | 'retryable' | 'retry_inflight' | 'ex
 export interface OpRecord {
   phase: OpPhase;
   id: string;
+  // 확인이 유효 판정(confirm_valid)으로 끝났을 때만 'valid'. 수락 시작의 전제 조건이다(R-04).
+  outcome?: 'valid';
+}
+
+// 작업별로 서버 응답 종류를 제한한다(R-05). 다른 작업의 응답으로 상태를 바꾸지 못하게 한다.
+function allowedKindForOp(op: InviteOp, response: InviteResponse): boolean {
+  if (op === 'confirm') {
+    return (
+      response.kind === 'confirm_valid' ||
+      response.kind === 'confirm_invalid' ||
+      response.kind === 'client_error' ||
+      response.kind === 'retryable'
+    );
+  }
+  return (
+    response.kind === 'accepted' ||
+    response.kind === 'client_error' ||
+    response.kind === 'retryable'
+  );
 }
 
 export type RequestRecords = Record<string, Partial<Record<InviteOp, OpRecord>>>;
@@ -78,6 +97,8 @@ const REQUESTS_KEY = 'omai.beta.inviteRequests';
 const OPS: readonly string[] = ['confirm', 'accept'];
 const PHASES: readonly string[] = ['inflight', 'done', 'retryable', 'retry_inflight', 'exhausted'];
 const DIGEST_PATTERN = /^[0-9a-f]{64}$/;
+// newRequestId()가 만드는 형식과 같다.
+const ID_PATTERN = /^[0-9a-z]+-[0-9a-z]+-[0-9a-z]+$/;
 
 // 저장 기록을 남길 수 없는 경우 이 페이지 실행 동안 차단할 토큰 해시 목록.
 const blockedDigests = new Set<string>();
@@ -277,17 +298,17 @@ export function canSendInviteToken(): boolean {
 
 type LoadedRecords = { ok: true; records: RequestRecords } | { ok: false };
 
-function isOpRecord(value: unknown): value is OpRecord {
+// 이 코드가 만들 수 있는 레코드 형태만 허용한다(R-06). 그 밖의 조합은 깨진 기록으로 본다.
+function isOpRecord(value: unknown, op: string): value is OpRecord {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const record = value as Record<string, unknown>;
   const keys = Object.keys(record);
-  return (
-    keys.every((key) => key === 'id' || key === 'phase') &&
-    typeof record.id === 'string' &&
-    record.id.length > 0 &&
-    typeof record.phase === 'string' &&
-    PHASES.includes(record.phase)
-  );
+  if (!keys.every((key) => key === 'id' || key === 'phase' || key === 'outcome')) return false;
+  if (typeof record.id !== 'string' || !ID_PATTERN.test(record.id)) return false;
+  if (typeof record.phase !== 'string' || !PHASES.includes(record.phase)) return false;
+  if (!('outcome' in record)) return true;
+  // outcome은 확인(confirm)이 done이면서 유효 판정일 때만 있을 수 있다.
+  return op === 'confirm' && record.phase === 'done' && record.outcome === 'valid';
 }
 
 // 상태 기록을 읽는다. 없으면 빈 기록, 읽을 수 없거나 깨졌으면 ok:false(요청 차단).
@@ -306,9 +327,16 @@ function loadRecords(): LoadedRecords {
   for (const [digest, entry] of Object.entries(parsed as Record<string, unknown>)) {
     if (!DIGEST_PATTERN.test(digest)) return { ok: false };
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return { ok: false };
-    for (const [op, record] of Object.entries(entry as Record<string, unknown>)) {
-      if (!OPS.includes(op) || !isOpRecord(record)) return { ok: false };
+    const ops = Object.entries(entry as Record<string, unknown>);
+    // 작업 기록이 하나도 없는 항목은 이 코드가 만들지 않는다(R-06).
+    if (ops.length === 0) return { ok: false };
+    for (const [op, record] of ops) {
+      if (!OPS.includes(op) || !isOpRecord(record, op)) return { ok: false };
     }
+    // 수락 기록은 유효 확인이 끝난 뒤에만 생긴다. 그 밖의 조합은 깨진 기록이다(R-04, R-06).
+    const confirm = (entry as Record<string, OpRecord | undefined>).confirm;
+    const accept = (entry as Record<string, OpRecord | undefined>).accept;
+    if (accept && confirm?.outcome !== 'valid') return { ok: false };
   }
   return { ok: true, records: parsed as RequestRecords };
 }
@@ -351,6 +379,8 @@ export function beginInviteAttempt(token: string, op: InviteOp): BegunAttempt | 
   const entry = known ? records[digest] : {};
   const busy = Object.values(entry).some((record) => record && isInFlight(record.phase));
   if (busy) return null;
+  // 수락은 같은 토큰의 유효 확인(confirm_valid)이 기록된 뒤에만 시작한다(R-04).
+  if (op === 'accept' && entry.confirm?.outcome !== 'valid') return null;
   const current = entry[op];
   let phase: OpPhase;
   let attempt: InviteAttempt;
@@ -376,6 +406,7 @@ export function settleInviteAttempt(
   requestId: string,
   response: InviteResponse,
 ): boolean {
+  if (!allowedKindForOp(op, response)) return false;
   const loaded = loadRecords();
   if (!loaded.ok) return false;
   const digest = sha256Hex(token);
@@ -386,9 +417,13 @@ export function settleInviteAttempt(
   if (response.kind === 'retryable') {
     phase = current.phase === 'inflight' ? 'retryable' : 'exhausted';
   }
+  const record: OpRecord =
+    op === 'confirm' && response.kind === 'confirm_valid'
+      ? { phase, id: requestId, outcome: 'valid' }
+      : { phase, id: requestId };
   const next: RequestRecords = {
     ...loaded.records,
-    [digest]: { ...entry, [op]: { phase, id: requestId } },
+    [digest]: { ...entry, [op]: record },
   };
   return writeRecords(next);
 }
@@ -406,7 +441,10 @@ export function inviteRequestHold(token: string): 'unknown' | null {
 
 export type RequestSettlement =
   | { applied: true; settlement: InviteSettlement }
-  | { applied: false; reason: 'token_changed' | 'unknown_request' | 'record_failed' };
+  | {
+      applied: false;
+      reason: 'kind_mismatch' | 'token_changed' | 'unknown_request' | 'record_failed';
+    };
 
 // 요청을 시작한 시점의 토큰 해시와 요청 ID가 지금 상태와 맞을 때만 응답을 반영한다.
 // 저장된 토큰이 다르면 아무것도 지우거나 종결하지 않는다(다른 토큰 보존).
@@ -417,6 +455,8 @@ export function applySettlementForRequest(
   op: InviteOp,
   response: InviteResponse,
 ): RequestSettlement {
+  // 작업과 응답 종류가 맞지 않으면 아무것도 읽거나 바꾸지 않고 거부한다(R-05).
+  if (!allowedKindForOp(op, response)) return { applied: false, reason: 'kind_mismatch' };
   const token = readInviteToken();
   if (token === null || sha256Hex(token) !== requestHash) {
     return { applied: false, reason: 'token_changed' };

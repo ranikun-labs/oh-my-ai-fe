@@ -40,6 +40,7 @@ describe('invite confirm and accept requests', () => {
 
   it('sends accept as a POST with the exact body {token} and keeps the token out of the URL', () => {
     storeInviteToken('accept-token-5');
+    confirmValid('accept-token-5');
     const request = buildInviteAcceptRequest('accept-token-5');
     expect(request?.method).toBe('POST');
     expect(request?.url).toBe('https://api.test.example/api/beta/invite/accept');
@@ -95,6 +96,13 @@ describe('M-01: settled token stays dead after re-storing', () => {
 
 const REQUESTS_KEY = 'omai.beta.inviteRequests';
 
+// 수락은 같은 토큰의 유효 확인(confirm_valid)이 기록된 뒤에만 시작한다(R-04). 준비용 헬퍼.
+function confirmValid(token: string) {
+  const confirm = buildInviteConfirmRequest(token);
+  if (!confirm) throw new Error('confirm refused');
+  settleInviteAttempt(token, 'confirm', confirm.id, { kind: 'confirm_valid' });
+}
+
 describe('M-02: request state gates every request at the builder', () => {
   beforeEach(() => window.sessionStorage.clear());
 
@@ -106,12 +114,14 @@ describe('M-02: request state gates every request at the builder', () => {
 
   it('refuses a retry before the first accept outcome is recorded', () => {
     storeInviteToken('budget-token-2');
+    confirmValid('budget-token-2');
     expect(buildInviteAcceptRequest('budget-token-2')).not.toBeNull();
     expect(buildInviteAcceptRequest('budget-token-2')).toBeNull();
   });
 
   it('allows one accept retry after a retryable outcome, then refuses a third', () => {
     storeInviteToken('budget-token-3');
+    confirmValid('budget-token-3');
     const first = buildInviteAcceptRequest('budget-token-3');
     if (!first) throw new Error('first accept refused');
     settleInviteAttempt('budget-token-3', 'accept', first.id, {
@@ -184,6 +194,23 @@ describe('M-02: request state gates every request at the builder', () => {
   });
 });
 
+describe('R-04: accept needs a recorded valid confirm (builder level)', () => {
+  beforeEach(() => window.sessionStorage.clear());
+
+  it('refuses accept when no confirm was made', () => {
+    storeInviteToken('r04-builder-1');
+    expect(buildInviteAcceptRequest('r04-builder-1')).toBeNull();
+  });
+
+  it('refuses accept after a confirm that was not valid', () => {
+    storeInviteToken('r04-builder-2');
+    const confirm = buildInviteConfirmRequest('r04-builder-2');
+    if (!confirm) throw new Error('confirm refused');
+    settleInviteAttempt('r04-builder-2', 'confirm', confirm.id, { kind: 'confirm_invalid' });
+    expect(buildInviteAcceptRequest('r04-builder-2')).toBeNull();
+  });
+});
+
 describe('M-03: only the approved origin and fixed paths are allowed', () => {
   beforeEach(() => window.sessionStorage.clear());
 
@@ -222,6 +249,7 @@ describe('M-03: only the approved origin and fixed paths are allowed', () => {
 
   it('never puts the raw token into the approved URL', () => {
     storeInviteToken('m03-raw');
+    confirmValid('m03-raw');
     expect(buildInviteAcceptRequest('m03-raw')?.url).not.toContain('m03-raw');
   });
 });
