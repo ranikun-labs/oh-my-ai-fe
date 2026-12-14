@@ -15,7 +15,7 @@ import {
 
 // `/invite#t=<token>` 초대 확인. 상태는 유효·무효 두 가지뿐이다(판정은 inviteState.ts).
 // 진입하면 토큰을 주소창에서 지우고 sessionStorage로 옮긴다. 새로고침해도 거기서 다시 읽는다.
-// 확인(GET)과 수락(POST 1회 소비)은 별도 동작이다. 수락은 API가 열리기 전까지 비활성이다.
+// 확인(POST, 본문 {token}, 상태를 바꾸지 않음)과 수락(POST 1회 소비)은 별도 동작이다. 수락은 API가 열리기 전까지 비활성이다.
 // 예전 주소 `/invite/:token`은 제거했다(발급 이력 0건 확인). 그 경로는 404로 보내고 토큰을 읽지 않는다.
 export function InvitePage() {
   // 첫 렌더에서 토큰 보관 여부를 정한다(URL·sessionStorage 읽기만 한다). 쓰기는 아래 effect에서 한다.

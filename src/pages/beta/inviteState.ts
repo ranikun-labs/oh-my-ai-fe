@@ -27,7 +27,7 @@ export type InviteResponse =
 export type InviteAttempt = 1 | 2;
 
 export type InviteView =
-  'valid' | 'invalid' | 'accepted' | 'rejected' | 'retry' | 'retry_exhausted' | 'already_accepted';
+  'valid' | 'invalid' | 'accepted' | 'retry' | 'retry_exhausted' | 'already_accepted';
 
 export interface InviteSettlement {
   // delete: 토큰을 지우고 종결 표시를 남긴다. keep: 토큰을 유지한다.
@@ -72,7 +72,8 @@ export function decideInviteSettlement(
     case 'accepted':
       return { action: 'delete', view: 'accepted', canRetry: false };
     case 'client_error':
-      return { action: 'delete', view: 'rejected', canRetry: false };
+      // 4xx(400·403·404 등)는 모두 일반 무효로 처리한다. 사유를 구분해 보여주지 않는다.
+      return { action: 'delete', view: 'invalid', canRetry: false };
     case 'retryable':
       if (attempt === 1) return { action: 'keep', view: 'retry', canRetry: true };
       return { action: 'keep', view: 'retry_exhausted', canRetry: false };
@@ -84,6 +85,7 @@ export function decideInviteSettlement(
 }
 
 // 재시도 후 무효 응답은 "이미 수락됐을 수 있음"으로 바꾼다. 첫 요청의 무효와 구분한다.
+// 계정이 있는지 없는지는 드러내지 않는다.
 export function applyInviteSettlement(
   response: InviteResponse,
   attempt: InviteAttempt,
