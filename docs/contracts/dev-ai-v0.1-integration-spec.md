@@ -3,7 +3,7 @@
 - 상태: 초안. 계약 관리 Dev AI MCP Main, 검토 Identity·Design v2·Infra.
 - 공통 인증 계약 정본: harness-foundation-docs docs/contracts/backend-service-foundation/platform-v2-auth-contract.md (main fcc0423, RPL-447). 이 문서는 그 내용을 복사하지 않고 링크한다.
 - 관련 Jira: RPL-464(Beta), RPL-447(해제 계약), RPL-448(OAuth 모듈), RPL-282.
-- 표기: 확정(Owner 결정 또는 병합된 계약) / 구현(코드 있음, 미병합·미배포 포함) / 제안(이 Spec이 정하는 값, 검토 대상) / 미정(결정 필요).
+- 표기: 확정(Owner 결정 또는 병합된 계약) / 구현(병합된 코드 있음. 미병합 PR은 '미구현'으로 두고 PR 번호와 브랜치 위치를 함께 적는다) / 제안(이 Spec이 정하는 값, 검토 대상) / 미정(결정 필요).
 - 비밀값·계정 ID·ARN·실제 URL은 적지 않는다. 값은 환경 변수 이름으로만 적는다.
 
 ## 0. 출시 흐름과 완료 기준
@@ -27,17 +27,24 @@ V0.1은 실제 사용자가 DEV 환경에서 이 흐름을 끝까지 통과해�
 - 환경: V0.1은 DEV 하나로 E2E를 한다. stage/prod 분리는 후속 로드맵이다.
 - 기능 스위치(확정): OAUTH_MCP_AUTH, BETA_PUBLIC_API(FE BETA_PUBLIC_API_ENABLED)는 모든 활성화 Gate를 통과하고 Owner가 활성화를 승인할 때까지 OFF다. 켜는 주체는 Owner 승인 뒤 MCP Main이다.
 - 미정: BETA_PUBLIC_API의 서버 env 이름, Beta 테이블·SES·허용 Origin env 이름. 연결 PR에서 정한다.
+- 도메인 우선 구성안(Owner 위임, RPL-519, 제안): FE https://devai.ranikunlabs.com · Beta API https://api.devai.ranikunlabs.com · OAuth https://oauth.devai.ranikunlabs.com · MCP https://mcp.devai.ranikunlabs.com/mcp.
+  - TLS 비용 때문에 1단계 이름(예: devai-api)으로 바뀔 수 있다. 최종값은 Infra 확인 뒤 정한다.
+- 클라이언트 변수명(확정): VITE_APP_ORIGIN, VITE_BETA_API_ORIGIN, VITE_OAUTH_ISSUER_ORIGIN, VITE_MCP_SERVER_URL. 값은 빌드 시 주입하고 저장소에 값을 쓰지 않는다. 값이 비어 있으면 null로 처리한다.
+- Beta API 경로(확정, 기존 Spec 경로 그대로): POST /beta/apply, /beta/invite, /beta/invite/accept, /beta/signup/state.
+- 호스팅(제안): Cloudflare Pages(무료 플랜), main 브랜치, 정적 SPA. 실제 배포는 Owner Gate다.
+- 결정 기록: 2026-12-14 V0.1 도메인·문의처·Intro 재사용 결정(Owner 위임, Jira RPL-519).
 
 ## 2. Beta 신청
 
-| 항목                                                                                                                       | 내용                                                                                                                 | 상태                     |
-| -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| 요청                                                                                                                       | POST {BETA_API_ORIGIN}/beta/apply, JSON {email, name, introduction}, 4096바이트 이하, Content-Type: application/json | 구현(#452)               |
-| 응답                                                                                                                       | 200 {status:"received"}. 최초 신청, 재신청, 이미 처리된 신청 모두 같은 응답이다(신청 여부를 노출하지 않음)           | 구현                     |
-| 오류                                                                                                                       | 404(스위치 OFF), 405, 403(Origin), 415, 413, 400, 500. 본문은 고정 {error:"요청을 처리할 수 없다"}                   | 구현                     |
-| 결과 조회                                                                                                                  | 공개 조회 API는 두지 않는다. 결과는 승인 시 초대 메일로만 알린다                                                     | 확정(정책상 상태 비노출) |
-| 개인정보                                                                                                                   | email, name, introduction만 받는다. 키는 sha256(email)이다                                                           | 구현                     |
-| FE 처리: 2xx는 "접수됨" 안내 하나로 처리하고, 4xx는 입력 오류 하나로 묶는다. 5xx와 네트워크 오류는 재시도 안내로 처리한다. |
+| 항목      | 내용                                                                                                                 | 상태                     |
+| --------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| 요청      | POST {BETA_API_ORIGIN}/beta/apply, JSON {email, name, introduction}, 4096바이트 이하, Content-Type: application/json | 미구현(BE #452 병합 전)  |
+| 응답      | 200 {status:"received"}. 최초 신청, 재신청, 이미 처리된 신청 모두 같은 응답이다(신청 여부를 노출하지 않음)           | 미구현(BE #452 병합 전)  |
+| 오류      | 404(스위치 OFF), 405, 403(Origin), 415, 413, 400, 500. 본문은 고정 {error:"요청을 처리할 수 없다"}                   | 미구현(BE #452 병합 전)  |
+| 결과 조회 | 공개 조회 API는 두지 않는다. 결과는 승인 시 초대 메일로만 알린다                                                     | 확정(정책상 상태 비노출) |
+| 개인정보  | email, name, introduction만 받는다. 키는 sha256(email)이다                                                           | 미구현(BE #452 병합 전)  |
+
+FE 처리: 2xx는 "접수됨" 안내 하나로 처리하고, 4xx는 입력 오류 하나로 묶는다. 5xx와 네트워크 오류는 재시도 안내로 처리한다.
 
 ## 3. Owner 승인·초대 발송 (확정, 운영자 HTTP API 없음)
 
@@ -48,14 +55,17 @@ V0.1은 실제 사용자가 DEV 환경에서 이 흐름을 끝까지 통과해�
 
 ## 4. 초대 확인·수락
 
-| 단계       | 요청                                                                                     | 응답                                                                                                                | 상태                                          |
-| ---------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| 확인       | POST {BETA_API_ORIGIN}/beta/invite, JSON {token}. 쿼리에 token이 있으면 400, GET이면 405 | 200 {valid:true\|false}                                                                                             | 확인은 구현                                   |
-| 수락       | POST {BETA_API_ORIGIN}/beta/invite/accept, JSON {token}. 쿼리에 token이 있으면 400       | 200 {status:"accepted"} + Set-Cookie: beta_signup_ticket; HttpOnly; Secure; SameSite=Lax; Path=/beta; Max-Age=86400 | 수락은 BE #452(264c887) 미구현 — 남은 BE 차이 |
-| 확정 규칙: |
+| 단계 | 요청                                                                                     | 응답                                                                                                                | 상태                                                                      |
+| ---- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| 확인 | POST {BETA_API_ORIGIN}/beta/invite, JSON {token}. 쿼리에 token이 있으면 400, GET이면 405 | 200 {valid:true\|false}                                                                                             | 미구현(BE #452 병합 전)                                                   |
+| 수락 | POST {BETA_API_ORIGIN}/beta/invite/accept, JSON {token}. 쿼리에 token이 있으면 400       | 200 {status:"accepted"} + Set-Cookie: beta_signup_ticket; HttpOnly; Secure; SameSite=Lax; Path=/beta; Max-Age=86400 | 미구현. BE #452는 병합 전이다(BE 브랜치 271dd2b에서 수정됨, 기준 264c887) |
+
+확정 규칙:
 
 - 초대 토큰은 72시간 유효하고 1회만 원자적으로 소비된다. 소비된 토큰은 다시 성공시키지 않고(replay 금지), 소비된 토큰의 재발급·재활성화도 하지 않는다. 미소비 토큰을 Owner가 재발급해 이전 토큰을 교체하는 것은 허용된다.
 - 확인·수락 두 경로 모두 쿼리에 token이 있으면 400으로 거부한다. 토큰은 본문으로만 받는다.
+  - 상태(D-R02): 미구현인 것은 '쿼리 거부(400)'뿐이다. 수락 흐름 전체의 상태는 위 표가 정본이다.
+  - 활성화 조건과 검증을 구분한다. 활성화 조건(BETA_PUBLIC_API 스위치 ON)은 Owner 승인 전이라 미확정이다. 쿼리 거부 동작의 검증은 아직 끝나지 않았다(NOT_RUN).
 - 만료 판정은 tokenExpiresAt > :at + δ다(Owner 결정 2026-12-14). δ는 미확정이고 30초가 후보값이다. 안전 상한을 증명하기 전까지 Beta는 활성화하지 않는다.
 - 모든 4xx 오류를 FE는 같은 "무효" 하나로 보여준다. "이미 수락됨"을 구분하는 코드는 두지 않는다.
 - 토큰과 응답의 결합: 응답에 요청을 echo하지 않는다. op별 응답 kind를 고정한다(확인은 valid, 수락은 status). FE는 요청 시점의 토큰 해시·요청 ID·op로 응답을 묶고, 맞지 않는 응답은 무시한다.
@@ -70,6 +80,7 @@ V0.1은 실제 사용자가 DEV 환경에서 이 흐름을 끝까지 통과해�
 
 - 요청: POST {BETA_API_ORIGIN}/beta/signup/state. 본문은 없고 beta_signup_ticket 쿠키만 쓴다. 토큰은 보내지 않는다.
 - 응답: 200 {action: "continue_signup" | "login" | "invalid"}. 기존 내부 함수 resolveSignupState를 감싼다.
+  - 주의: 이 3개 action은 Foundation 5개 상태(§5.2)를 합친 형태다. 합치지 않는다는 Foundation 규칙과 충돌하므로 응답 형식은 재정의 대상이다(미정).
   - continue_signup: 유효한 티켓이고 가입 전이다. SHARED_IDENTITY_AUTH_URL로 이동한다.
   - login: 가입이 끝났다. 로그인으로 이동한다.
   - invalid: 쿠키가 없거나 만료됐거나 확인할 수 없다. "이미 수락됐을 수 있습니다. 로그인해 보시고, 안 되면 문의해 주세요" 안내를 보여준다.
@@ -77,6 +88,11 @@ V0.1은 실제 사용자가 DEV 환경에서 이 흐름을 끝까지 통과해�
 - 안전: 쿠키를 가진 사람만 자기 상태를 본다. 계정 존재 여부는 노출하지 않는다. 오류는 invalid 하나로 처리한다.
 
 ### 5.2 Identity 연결 (미정, Identity 확인 필요)
+
+- 가입 상태(확정, Foundation 정본 §3.11.6): getSignupState 값은 none, not_started, in_progress, completed, unknown 5개다. 서로 합치지 않는다.
+  - none: 가입을 시작하지 않는다. not_started: 예약된 티켓으로 가입을 이어 간다. in_progress: 새 티켓을 발급하지 않는다. completed: accountId를 멱등으로 돌려준다. unknown: 가입을 허용하지 않는다.
+  - 정본 표와 Owner 복구 규칙은 Foundation 문서를 따른다: https://github.com/ranikun-labs/harness-foundation-docs/blob/0c5e164/docs/contracts/backend-service-foundation/platform-v2-auth-contract.md
+- 예약 순서(확정, Foundation 정본 §3.11.7): 초대 소비 성공 → reserveSignup 실행 → 예약 확정 뒤에만 티켓 쿠키 전달. reserveSignup이 실패하거나 응답이 유실돼도 초대를 되살리지 않는다.
 
 - 이동 방식: continue_signup이면 FE가 SHARED_IDENTITY_AUTH_URL로 이동한다. 이때 티켓을 Identity에 넘기는 방법(쿠키를 서버끼리 교환할지, 일회용 handoff를 쓸지)이 미정이다.
 - 가입 멱등성과 신청당 계정 1개(B-M03): Identity shared_signup 계약 제안이 있으나 미정이다.
@@ -91,7 +107,7 @@ V0.1은 실제 사용자가 DEV 환경에서 이 흐름을 끝까지 통과해�
 - POST /revoke(RFC 7009): 토큰 1개만 폐기하고 동의는 바꾸지 않는다(확정). V0.1에서는 꺼진 상태(404)로 둔다.
 - FE /connect 역할: MCP 서버 URL과 Claude 연결 방법을 안내한다. OAuth 흐름은 Claude가 진행한다.
 
-## 7. 연결 상태·해제 (해제 진입점은 Owner 확인 필요)
+## 7. 연결 상태·해제 (해제 흐름은 Owner 결정 반영, 경로 값은 미정)
 
 > 상태: 해제 인증은 'Core 인증(Identity Bearer) → 일회용 Handoff → OAuth Lambda 해제' 방식을 우선 채택(Owner 2026-12-14). 실제 경로·요청 형식·응답은 Identity의 foundation 계약 PR 확정 전까지 미정.
 
@@ -101,7 +117,13 @@ V0.1은 실제 사용자가 DEV 환경에서 이 흐름을 끝까지 통과해�
 - 응답: {state: "not_connected" | "connected" | "disconnecting"}. "만료"는 not_connected에 포함한다.
 - 첫 MCP 호출 확인: V0.1에서는 FE에 노출하지 않는다. E2E에서 서버 로그 지표로 확인한다.
 
-### 7.2 연결 해제 (계약 확정, 진입점 미정: Core 인증 경로 조사 중)
+### 7.2 연결 해제 (흐름 확정, 경로·Origin 값 미정)
+
+- 흐름(확정, Foundation 정본 §10.2.b): (1) 브라우저가 OAuth Lambda의 해제 시작 경로로 최상위 이동한다. Lambda가 해제 interaction을 만들고, 브라우저 결합 쿠키 `__Host-devai_bind`를 발급하거나 재사용해 bindingHash를 계산한다. (2) 브라우저가 Core에 해제 요청(bindingHash, interactionUid, clientId, disconnectKey)을 보낸다. Core가 Bearer 인증과 CSRF 검증 뒤 purpose = disconnect 1회용 Handoff를 기록한다. (3) 브라우저가 Lambda 해제 엔드포인트에 nonce를 보낸다. Lambda가 bindingHash 조건으로 1회만 consume한 뒤 해제한다. 요청 본문의 accountId·clientId는 받지 않는다.
+- 화면 상태(확정, Owner 결정): 진행 중 / 완료(논리적 폐기 확인 후에만) / 미완료(실패·타임아웃·응답 유실·결과 미확정). 마커 기록, 요청 성공, HTTP 200만으로는 완료로 표시하지 않는다.
+- 재시도(확정): 같은 disconnectKey로 다시 시도하면 해제 시작 경로부터 다시 진행한다(새 interaction, 쿠키 재사용, 새 bindingHash, 새 Handoff). nonce는 재사용하지 않는다. 키 매핑으로 해제는 한 번만 확정된다.
+- 근거: https://github.com/ranikun-labs/harness-foundation-docs/blob/0c5e164/docs/contracts/backend-service-foundation/platform-v2-auth-contract.md (§10.2.b, 계약 전문은 복사하지 않는다)
+- 미정: Origin·경로 값, 쿠키 도메인(Foundation D-4, 실측 필요), 서버 간 인증(D-2). 아래 응답 코드는 Foundation 확정 전까지 제안이다.
 
 - FE 첫 요청 대상은 OAuth Lambda가 아니라 Core(Identity Bearer 인증)다. 정확한 경로·흐름·응답은 계약 PR을 따른다(미정). disconnectKey 생성·보관·재사용 규칙은 아래 확정 내용 그대로다.
 - 확정(#100): disconnectKey는 FE가 첫 요청 전에 생성하고, 재시도할 때 같은 키를 쓴다. 키는 계정·client 범위에 묶인다. 같은 키의 최초 확정은 원자적으로 1회만 일어난다. 식별할 수 없으면 거부한다(fail-closed). 정상 재동의 뒤 생긴 새 Family는 보존한다.
@@ -133,16 +155,16 @@ V0.1은 실제 사용자가 DEV 환경에서 이 흐름을 끝까지 통과해�
 
 ## 10. 남은 결정과 담당
 
-| 항목                                                       | 담당                       | 상태   |
-| ---------------------------------------------------------- | -------------------------- | ------ |
-| 도메인 구매와 Origin 값                                    | Owner(구매) → Infra        | 미정   |
-| 해제 진입점·인증 방식(§7.2)                                | Owner 확인(F절)            | 제안   |
-| 해제 활성화 차단 조건 P1~P4(§7.2, Foundation #100 §10.2.a) | Identity, MCP Main, Infra  | 미정   |
-| 가입 상태 조회 엔드포인트(§5.1)                            | MCP Main                   | 제안   |
-| Identity URL, 티켓 전달 방식, 세션, 자격 조회              | Identity                   | 미정   |
-| B-M03 가입 멱등성                                          | Identity, Owner(Jira 승인) | 미정   |
-| δ, W_max 실측                                              | MCP Main(연결 PR)          | 미정   |
-| 플랫폼 로그 마스킹 확인                                    | MCP Main, Infra            | 미확인 |
+| 항목                                                       | 담당                       | 상태               |
+| ---------------------------------------------------------- | -------------------------- | ------------------ |
+| 도메인 구매와 Origin 값                                    | Owner(구매) → Infra        | 미정               |
+| 해제 진입점·인증 방식(§7.2)                                | Owner 2026-12-14 결정 반영 | 확정(경로 값 미정) |
+| 해제 활성화 차단 조건 P1~P4(§7.2, Foundation #100 §10.2.a) | Identity, MCP Main, Infra  | 미정               |
+| 가입 상태 조회 엔드포인트(§5.1)                            | MCP Main                   | 제안               |
+| Identity URL, 티켓 전달 방식, 세션, 자격 조회              | Identity                   | 미정               |
+| B-M03 가입 멱등성                                          | Identity, Owner(Jira 승인) | 미정               |
+| δ, W_max 실측                                              | MCP Main(연결 PR)          | 미정               |
+| 플랫폼 로그 마스킹 확인                                    | MCP Main, Infra            | 미확인             |
 
 ## 11. FE 소비자 절 (Design v2, 기준 FE HEAD caa41c3)
 
