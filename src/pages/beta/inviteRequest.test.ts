@@ -4,9 +4,23 @@ import {
   buildInviteConfirmRequest,
   type InviteDestinations,
 } from '@/pages/beta/inviteRequest';
-import { applyInviteSettlement, readInviteToken, storeInviteToken } from '@/pages/beta/inviteState';
+import {
+  applyInviteSettlement,
+  readInviteToken,
+  recordInviteOutcome,
+  storeInviteToken,
+} from '@/pages/beta/inviteState';
 
-// 테스트용 허용 목적지. 실제 값은 beta-api.ts에 있고 현재 null이다. 여기서는 빌더 동작만 확인한다.
+// 운영 빌더는 beta-api.ts의 승인 상수만 읽는다. 여기서는 그 상수를 테스트 값으로 바꿔 빌더 동작을 확인한다.
+vi.mock('@/constants/beta-api', () => ({
+  BETA_API_ORIGIN: 'https://api.test.example',
+  BETA_API_ENDPOINTS: {
+    inviteCheckPath: '/api/beta/invite/check',
+    inviteAcceptPath: '/api/beta/invite/accept',
+  },
+}));
+
+// 승인 목적지 테스트 값(위 mock과 같다). 내부 검증 함수 allowedInviteUrl의 세 번째 인자로 넘긴다.
 const DEST: InviteDestinations = {
   origin: 'https://api.test.example',
   paths: { confirm: '/api/beta/invite/check', accept: '/api/beta/invite/accept' },
@@ -17,24 +31,26 @@ describe('invite confirm and accept requests', () => {
 
   it('sends the confirm check as a POST body with the token and never in the URL', () => {
     storeInviteToken('confirm-token-1');
-    const request = buildInviteConfirmRequest('confirm-token-1', DEST);
+    const request = buildInviteConfirmRequest('confirm-token-1');
     expect(request?.method).toBe('POST');
     expect(request?.url).toBe('https://api.test.example/api/beta/invite/check');
     expect(request?.url).not.toContain('confirm-token-1');
     expect(request?.body).toBe(JSON.stringify({ token: 'confirm-token-1' }));
   });
 
-  it('builds no request with the approved destinations still unset (flag OFF)', () => {
-    storeInviteToken('confirm-token-off');
-    expect(buildInviteConfirmRequest('confirm-token-off')).toBeNull();
-    expect(buildInviteAcceptRequest('confirm-token-off')).toBeNull();
+  it('sends accept as a POST with the exact body {token} and keeps the token out of the URL', () => {
+    storeInviteToken('accept-token-5');
+    const request = buildInviteAcceptRequest('accept-token-5');
+    expect(request?.method).toBe('POST');
+    expect(request?.url).toBe('https://api.test.example/api/beta/invite/accept');
+    expect(request?.url).not.toContain('accept-token-5');
+    expect(request?.body).toBe(JSON.stringify({ token: 'accept-token-5' }));
   });
 
-  it('sends accept as a POST body and keeps the token out of the URL', () => {
-    storeInviteToken('accept-token-5');
-    const request = buildInviteAcceptRequest('accept-token-5', DEST);
-    expect(request?.url).not.toContain('accept-token-5');
-    expect(request?.body).toContain('accept-token-5');
+  it('builds no request when the requested token differs from the stored token', () => {
+    storeInviteToken('stored-A');
+    expect(buildInviteAcceptRequest('other-B')).toBeNull();
+    expect(buildInviteConfirmRequest('other-B')).toBeNull();
   });
 });
 
@@ -46,65 +62,73 @@ describe('M-01: settled token stays dead after re-storing', () => {
     applyInviteSettlement({ kind: 'accepted' }, 1);
     expect(storeInviteToken('dead-token-1')).toBe(false);
     expect(readInviteToken()).toBeNull();
-    expect(buildInviteConfirmRequest('dead-token-1', DEST)).toBeNull();
-    expect(buildInviteAcceptRequest('dead-token-1', DEST)).toBeNull();
+    expect(buildInviteConfirmRequest('dead-token-1')).toBeNull();
+    expect(buildInviteAcceptRequest('dead-token-1')).toBeNull();
   });
 
   it('accepts a genuinely new token after an older one was settled', () => {
     storeInviteToken('dead-token-2');
     applyInviteSettlement({ kind: 'confirm_invalid' }, 1);
     expect(storeInviteToken('fresh-token-2')).toBe(true);
-    expect(buildInviteConfirmRequest('fresh-token-2', DEST)).not.toBeNull();
+    expect(buildInviteConfirmRequest('fresh-token-2')).not.toBeNull();
   });
 });
 
 describe('M-02: retry budget enforced at request creation', () => {
   beforeEach(() => window.sessionStorage.clear());
 
-  it('builds at most two requests per operation (first + one retry), the third is null', () => {
+  it('builds at most two confirm requests (first + one retry), the third is null', () => {
     storeInviteToken('budget-token-1');
-    expect(buildInviteAcceptRequest('budget-token-1', DEST)).not.toBeNull();
-    expect(buildInviteAcceptRequest('budget-token-1', DEST)).not.toBeNull();
-    expect(buildInviteAcceptRequest('budget-token-1', DEST)).toBeNull();
+    expect(buildInviteConfirmRequest('budget-token-1')).not.toBeNull();
+    expect(buildInviteConfirmRequest('budget-token-1')).not.toBeNull();
+    expect(buildInviteConfirmRequest('budget-token-1')).toBeNull();
+  });
+
+  it('builds the second accept only after a retryable first outcome, and never a third', () => {
+    storeInviteToken('budget-token-2');
+    expect(buildInviteAcceptRequest('budget-token-2')).not.toBeNull();
+    expect(buildInviteAcceptRequest('budget-token-2')).toBeNull();
+    recordInviteOutcome('budget-token-2', 'accept', { kind: 'retryable', reason: 'no_response' });
+    expect(buildInviteAcceptRequest('budget-token-2')).not.toBeNull();
+    recordInviteOutcome('budget-token-2', 'accept', { kind: 'retryable', reason: 'no_response' });
+    expect(buildInviteAcceptRequest('budget-token-2')).toBeNull();
   });
 
   it('keeps the confirm and accept budgets independent', () => {
-    storeInviteToken('budget-token-2');
-    buildInviteAcceptRequest('budget-token-2', DEST);
-    buildInviteAcceptRequest('budget-token-2', DEST);
-    expect(buildInviteAcceptRequest('budget-token-2', DEST)).toBeNull();
-    expect(buildInviteConfirmRequest('budget-token-2', DEST)).not.toBeNull();
-    expect(buildInviteConfirmRequest('budget-token-2', DEST)).not.toBeNull();
-    expect(buildInviteConfirmRequest('budget-token-2', DEST)).toBeNull();
+    storeInviteToken('budget-token-3');
+    buildInviteAcceptRequest('budget-token-3');
+    expect(buildInviteConfirmRequest('budget-token-3')).not.toBeNull();
+    expect(buildInviteConfirmRequest('budget-token-3')).not.toBeNull();
+    expect(buildInviteConfirmRequest('budget-token-3')).toBeNull();
   });
 
   it('keeps the budget after a module reload (refresh) and after re-storing the same token', async () => {
-    storeInviteToken('budget-token-3');
+    storeInviteToken('budget-token-4');
     const first = await import('@/pages/beta/inviteRequest');
-    first.buildInviteAcceptRequest('budget-token-3', DEST);
-    first.buildInviteAcceptRequest('budget-token-3', DEST);
+    first.buildInviteConfirmRequest('budget-token-4');
+    first.buildInviteConfirmRequest('budget-token-4');
     vi.resetModules();
     const reloaded = await import('@/pages/beta/inviteRequest');
     const state = await import('@/pages/beta/inviteState');
-    state.storeInviteToken('budget-token-3');
-    expect(reloaded.buildInviteAcceptRequest('budget-token-3', DEST)).toBeNull();
+    state.storeInviteToken('budget-token-4');
+    expect(reloaded.buildInviteConfirmRequest('budget-token-4')).toBeNull();
   });
 
   it('builds no request when sessionStorage throws', () => {
-    storeInviteToken('budget-token-4');
+    storeInviteToken('budget-token-5');
     const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked');
     });
-    expect(buildInviteAcceptRequest('budget-token-4', DEST)).toBeNull();
+    expect(buildInviteAcceptRequest('budget-token-5')).toBeNull();
     spy.mockRestore();
   });
 
   it('builds no request when the budget record cannot be written', () => {
-    storeInviteToken('budget-token-5');
+    storeInviteToken('budget-token-6');
     const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('quota');
     });
-    expect(buildInviteAcceptRequest('budget-token-5', DEST)).toBeNull();
+    expect(buildInviteAcceptRequest('budget-token-6')).toBeNull();
     spy.mockRestore();
   });
 });
@@ -112,13 +136,18 @@ describe('M-02: retry budget enforced at request creation', () => {
 describe('M-03: only the approved origin and fixed paths are allowed', () => {
   beforeEach(() => window.sessionStorage.clear());
 
-  it('allows exactly the approved origin plus a fixed path', () => {
-    expect(allowedInviteUrl('confirm', DEST)).toBe(
+  it('allows exactly the approved origin plus the fixed path', () => {
+    expect(allowedInviteUrl('confirm', DEST, DEST)).toBe(
       'https://api.test.example/api/beta/invite/check',
     );
   });
 
   it.each([
+    ['unapproved https origin', { ...DEST, origin: 'https://evil.example' }],
+    [
+      'unapproved path on the approved origin',
+      { ...DEST, paths: { ...DEST.paths, confirm: '/api/other/check' } },
+    ],
     [
       'external URL as path',
       { ...DEST, paths: { ...DEST.paths, confirm: 'https://evil.example/steal' } },
@@ -136,15 +165,12 @@ describe('M-03: only the approved origin and fixed paths are allowed', () => {
     ['origin null', { ...DEST, origin: null }],
     ['origin with a path', { ...DEST, origin: 'https://api.test.example/x' }],
     ['origin not https', { ...DEST, origin: 'http://api.test.example' }],
-  ] as Array<[string, InviteDestinations]>)('refuses %s', (_label, destinations) => {
-    storeInviteToken('m03-token');
-    expect(buildInviteConfirmRequest('m03-token', destinations)).toBeNull();
-    expect(allowedInviteUrl('confirm', destinations)).toBeNull();
+  ] as Array<[string, InviteDestinations]>)('refuses %s', (_label, requested) => {
+    expect(allowedInviteUrl('confirm', requested, DEST)).toBeNull();
   });
 
-  it('refuses a path that carries the raw token', () => {
+  it('never puts the raw token into the approved URL', () => {
     storeInviteToken('m03-raw');
-    const destinations = { ...DEST, paths: { ...DEST.paths, accept: '/api/m03-raw/accept' } };
-    expect(buildInviteAcceptRequest('m03-raw', destinations)).toBeNull();
+    expect(buildInviteAcceptRequest('m03-raw')?.url).not.toContain('m03-raw');
   });
 });

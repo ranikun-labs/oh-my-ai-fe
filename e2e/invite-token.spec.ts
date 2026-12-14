@@ -7,11 +7,13 @@ test('invite hash token leaves the address bar, never leaves the origin, and is 
   page,
   baseURL,
 }) => {
-  const ownHost = new URL(baseURL ?? 'http://127.0.0.1').host;
-  const hosts = new Set<string>();
+  // 비교 기준은 scheme·host·port를 모두 포함한 Origin이다. Host만 비교하면 http/https 차이를 놓친다.
+  // Referer 헤더 검사는 이 테스트 범위 밖이다(no-referrer 정책은 InvitePage 단위 테스트에서 확인한다).
+  const ownOrigin = new URL(baseURL ?? 'http://127.0.0.1:4173').origin;
+  const origins = new Set<string>();
   const requestUrls: string[] = [];
   page.on('request', (request) => {
-    hosts.add(new URL(request.url()).host);
+    origins.add(new URL(request.url()).origin);
     requestUrls.push(request.url());
   });
 
@@ -20,7 +22,7 @@ test('invite hash token leaves the address bar, never leaves the origin, and is 
 
   expect(page.url()).not.toContain(TOKEN);
   expect(new URL(page.url()).hash).toBe('');
-  expect([...hosts].filter((host) => host !== ownHost)).toEqual([]);
+  expect([...origins].filter((origin) => origin !== ownOrigin)).toEqual([]);
   expect(requestUrls.some((url) => url.includes(TOKEN))).toBe(false);
   await expect(page.locator('body')).not.toContainText(TOKEN);
   expect(await page.evaluate(() => sessionStorage.getItem('omai.beta.inviteToken'))).toBe(TOKEN);

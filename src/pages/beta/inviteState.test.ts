@@ -8,8 +8,12 @@ import {
   readInviteToken,
   resolveInviteState,
   storeInviteToken,
+  consumeInviteRequestBudget,
+  MAX_INVITE_RECORDS,
+  recordInviteOutcome,
   type InviteResponse,
 } from '@/pages/beta/inviteState';
+import { buildInviteAcceptRequest, buildInviteConfirmRequest } from '@/pages/beta/inviteRequest';
 import { INVITE_TOKEN_TRANSPORT } from '@/constants/beta-api';
 
 describe('invite token state', () => {
@@ -165,4 +169,82 @@ describe('m-01: retry result follows the same recovery path', () => {
       expect(readInviteToken()).toBeNull();
     },
   );
+});
+
+describe('M-01: settled-record cap fails closed instead of evicting old records', () => {
+  beforeEach(() => window.sessionStorage.clear());
+
+  it('does not let token 1 back in after a 21st token is refused', () => {
+    for (let i = 1; i <= MAX_INVITE_RECORDS; i += 1) {
+      storeInviteToken(`cap-tok-${i}`);
+      applyInviteSettlement({ kind: 'accepted' }, 1);
+    }
+    expect(storeInviteToken('cap-tok-21')).toBe(false);
+    expect(storeInviteToken('cap-tok-1')).toBe(false);
+    expect(buildInviteAcceptRequest('cap-tok-1')).toBeNull();
+  });
+});
+
+describe('M-01: a failed settlement record is never treated as a normal settlement', () => {
+  beforeEach(() => window.sessionStorage.clear());
+
+  it('blocks reuse when the settled record cannot be written', () => {
+    storeInviteToken('write-fail-tok');
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    const result = applyInviteSettlement({ kind: 'accepted' }, 1);
+    spy.mockRestore();
+    expect(result.view).toBe('blocked');
+    expect(canSendInviteToken()).toBe(false);
+    expect(storeInviteToken('write-fail-tok')).toBe(false);
+  });
+
+  it('blocks reuse when the raw token cannot be removed', () => {
+    storeInviteToken('remove-fail-tok');
+    const spy = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const result = applyInviteSettlement({ kind: 'confirm_invalid' }, 1);
+    spy.mockRestore();
+    expect(result.view).toBe('blocked');
+    expect(canSendInviteToken()).toBe(false);
+    expect(buildInviteConfirmRequest('remove-fail-tok')).toBeNull();
+  });
+});
+
+describe('M-02: budget records keep their counts at the cap', () => {
+  beforeEach(() => window.sessionStorage.clear());
+
+  it('refuses a 21st token instead of resetting an older token budget', () => {
+    for (let i = 1; i <= MAX_INVITE_RECORDS; i += 1) {
+      expect(consumeInviteRequestBudget(`bud-${i}`, 'confirm')).toBe(true);
+    }
+    expect(consumeInviteRequestBudget('bud-21', 'confirm')).toBe(false);
+    expect(consumeInviteRequestBudget('bud-1', 'confirm')).toBe(true);
+    expect(consumeInviteRequestBudget('bud-1', 'confirm')).toBe(false);
+  });
+});
+
+describe('M-02: the second accept needs a retryable first outcome', () => {
+  beforeEach(() => window.sessionStorage.clear());
+
+  it('refuses a second accept when no outcome was recorded', () => {
+    expect(consumeInviteRequestBudget('acc-pol-1', 'accept')).toBe(true);
+    expect(consumeInviteRequestBudget('acc-pol-1', 'accept')).toBe(false);
+  });
+
+  it('refuses the retry after a non-retryable first outcome', () => {
+    expect(consumeInviteRequestBudget('acc-pol-3', 'accept')).toBe(true);
+    recordInviteOutcome('acc-pol-3', 'accept', { kind: 'client_error', status: 403 });
+    expect(consumeInviteRequestBudget('acc-pol-3', 'accept')).toBe(false);
+  });
+
+  it('allows one retry after a retryable outcome and never a third accept', () => {
+    expect(consumeInviteRequestBudget('acc-pol-2', 'accept')).toBe(true);
+    recordInviteOutcome('acc-pol-2', 'accept', { kind: 'retryable', reason: 'network' });
+    expect(consumeInviteRequestBudget('acc-pol-2', 'accept')).toBe(true);
+    recordInviteOutcome('acc-pol-2', 'accept', { kind: 'retryable', reason: 'server' });
+    expect(consumeInviteRequestBudget('acc-pol-2', 'accept')).toBe(false);
+  });
 });

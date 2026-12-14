@@ -33,28 +33,30 @@ const ORIGIN_PATTERN = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*(:\d{2,5})?$/;
 // 쿼리(?), 프래그먼트(#), 퍼센트 인코딩(%), 상대 경로 기호를 허용하지 않는다.
 const PATH_PATTERN = /^\/[A-Za-z0-9_\-/]+$/;
 
-// 허용 목적지 URL. 조건을 하나라도 어기면 null이다.
-export function allowedInviteUrl(op: InviteOp, destinations: InviteDestinations): string | null {
-  const origin = destinations.origin;
-  const path = destinations.paths[op];
+// 내부 검증 함수. 요청한 목적지가 승인 목적지와 정확히 같고 형식도 맞을 때만 URL을 돌려준다.
+// 운영 빌더는 세 번째 인자를 생략해 승인 상수만 쓴다. 테스트는 승인 값을 넘겨 거부 경우를 확인한다.
+export function allowedInviteUrl(
+  op: InviteOp,
+  requested: InviteDestinations,
+  approved: InviteDestinations = APPROVED_INVITE_DESTINATIONS,
+): string | null {
+  const origin = approved.origin;
+  const path = approved.paths[op];
   if (!origin || !path) return null;
+  if (requested.origin !== origin || requested.paths[op] !== path) return null;
   if (!ORIGIN_PATTERN.test(origin)) return null;
   if (!PATH_PATTERN.test(path)) return null;
   return origin + path;
 }
 
-// 공통 빌더. 아래 조건을 모두 통과해야 요청을 만든다.
-// - 허용 목적지가 있다(Origin과 경로가 승인된 값이다).
-// - 저장된 토큰과 같고, 종결되지 않았다.
-// - 요청 횟수 예산이 남아 있다(최초 1회 + 재시도 1회). 예산은 여기서 소비한다.
+// 공통 빌더. 목적지는 인자로 받지 않고 승인 상수만 쓴다. 아래 조건을 모두 통과해야 요청을 만든다.
+// - 승인 목적지가 있고 형식이 맞다.
+// - 저장된 토큰과 같고, 종결·차단되지 않았다.
+// - 요청 횟수 예산이 남아 있다. 예산은 여기서 소비한다.
 // 서버의 일회용 소비(수락 1회)와 이 횟수 제한은 서로 다른 장치다.
-function buildInviteRequest(
-  op: InviteOp,
-  token: string,
-  destinations: InviteDestinations,
-): InviteRequest | null {
+function buildInviteRequest(op: InviteOp, token: string): InviteRequest | null {
   if (!token) return null;
-  const url = allowedInviteUrl(op, destinations);
+  const url = allowedInviteUrl(op, APPROVED_INVITE_DESTINATIONS);
   if (!url) return null;
   if (url.includes(token)) return null;
   if (readInviteToken() !== token) return null;
@@ -69,17 +71,11 @@ function buildInviteRequest(
 }
 
 // 초대 확인 요청. 상태를 바꾸지 않는다(확인만 한다).
-export function buildInviteConfirmRequest(
-  token: string,
-  destinations: InviteDestinations = APPROVED_INVITE_DESTINATIONS,
-): InviteRequest | null {
-  return buildInviteRequest('confirm', token, destinations);
+export function buildInviteConfirmRequest(token: string): InviteRequest | null {
+  return buildInviteRequest('confirm', token);
 }
 
 // 초대 수락 요청. 서버에서 1회만 소비된다.
-export function buildInviteAcceptRequest(
-  token: string,
-  destinations: InviteDestinations = APPROVED_INVITE_DESTINATIONS,
-): InviteRequest | null {
-  return buildInviteRequest('accept', token, destinations);
+export function buildInviteAcceptRequest(token: string): InviteRequest | null {
+  return buildInviteRequest('accept', token);
 }
