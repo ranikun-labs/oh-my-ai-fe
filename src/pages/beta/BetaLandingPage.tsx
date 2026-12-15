@@ -132,7 +132,8 @@ export function BetaLandingPage() {
           더 쉽게 시작하고, 더 깊게 활용하도록
         </h2>
         <p className="beta-note">
-          아래 두 방식은 V0.1 이후 계획이에요. 지금 제공하는 기능이 아니에요.
+          아래 두 방식은 V0.1 이후 제공 형태 계획이에요. Local Harness의 현재 기능은 위에서 바로 쓸
+          수 있어요.
         </p>
         <div className="beta-ways">
           <article className="beta-card" aria-labelledby="way-easy">
@@ -165,7 +166,8 @@ export function BetaLandingPage() {
               <dd>같은 맥락을 매번 설명하고, 설계·구현·검수 기록이 흩어져요.</dd>
               <dt>계획된 도움</dt>
               <dd>
-                프로젝트 맥락을 재사용하고, 설계·구현·검수 절차를 따라 복잡한 업무를 진행해요.
+                지금 Local Harness에서 쓰는 맥락·검수 흐름을 Remote MCP 등으로 넓혀 더 복잡한
+                업무까지 이어가요.
               </dd>
             </dl>
           </article>
@@ -180,8 +182,8 @@ export function BetaLandingPage() {
           <span className="beta-status beta-status-preparing">Private Beta(초대제) · 준비 중</span>
         </div>
         <p className="beta-lead">
-          무료로 소수의 외부 개발자와 함께 Remote MCP 연결을 검증하는 단계예요. 신청하면 검토 후
-          초대 링크를 보내드려요.
+          무료로 소수의 외부 개발자와 함께 Remote MCP 연결을 검증하는 단계예요. 신청 접수가 열리면,
+          검토해 승인된 분께 초대 링크를 보내드려요.
         </p>
         {BETA_APPLICATION_AVAILABILITY === 'preparing' ? (
           <p className="beta-note">
