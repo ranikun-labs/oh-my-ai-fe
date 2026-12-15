@@ -48,7 +48,7 @@
 
 - 로컬 빌드와 `pnpm verify`: 이 PR에서 실행.
 - `wrangler deploy --dry-run`(4.173.1): 성공. dist 12개 파일 읽음, binding 없음, 인증 불필요.
-- 로컬 `wrangler dev --local`: `/`, `/beta`(신청 화면), `/oauth/disconnect`, `/no-such-path` → 200. `/connect` → 307(`/connect/`, `html_handling` 기본 동작). `/beta`는 `/beta/`로 가지 않고 200이다. 모든 경로에 보안 헤더 4개 확인.
+- 로컬 `wrangler dev --local`(4.173.1, 2026-12-15 측정): `/beta` → 307(`Location: /beta/`) → `/beta/` 200. `/connect` → 307(`/connect/`) → 200. `/`, `/oauth/disconnect`, `/no-such-path` → 200. 보안 헤더 4개는 #24 측정에서 위 경로들에 확인했다. 이번 PR에서 헤더는 다시 측정하지 않았다.
 - 위험(알려진 한계): 존재하지 않는 `/assets/*.js`도 SPA shell(200 HTML)을 받는다. 배포 직후 버전 불일치 때 JS 요청이 HTML로 응답될 수 있다. `not_found_handling` 옵션의 범위라서 이번 PR에서는 막지 않았다. 배포 후 확인 항목으로 둔다.
 - 실제 배포, 도메인 연결, 프리뷰, 실배포 헤더 확인: NOT_RUN(Owner Gate).
 
@@ -62,17 +62,60 @@
 
 ## 7. 배포 전 민감정보 검사 (실제 dist 기준)
 
-CI의 Leakage 검사 PASS는 Secret 검사 완료가 아니다. 배포 전에 실제 `dist/`에서 따로 확인한다.
+CI의 Leakage 검사 PASS는 Secret 검사 완료가 아니다. 배포 전에 실제 `dist/`에서 아래 두 검사를 실행한다. 두 검사 모두 원문 값을 출력하지 않고 파일명과 검출 유형만 출력한다.
+
+### 7.1 키·토큰 형식 검색
+
+종료 코드를 구분한다. `0` = 검출 없음, `3` = 검출(배포 중단, 파일 검토), `2` = 실행 오류(`dist` 없음 포함, 배포 중단). `2`는 "검출 없음"이 아니다. 검사가 실행되지 않은 것이다.
 
 ```bash
-# 키·토큰 형식 검색(결과가 0건이어야 한다)
-grep -rInE 'BEGIN (RSA |EC |OPENSSH |)PRIVATE KEY|AKIA[0-9A-Z]{16}|sk_(live|test)_|ghp_[A-Za-z0-9]{20,}|client_secret|Bearer ' dist || echo "no match"
-# 번들에 든 https 주소 목록. 승인 목록(FE·Beta API·MCP 공개 주소) 밖의 호스트가 있으면 중단한다
-grep -rhoE 'https?://[^"'"'"' )<>]+' dist | sort -u
+#!/usr/bin/env bash
+# 배포 전 민감정보 검사. 원문은 출력하지 않는다(파일명과 검출 유형만).
+# 종료 코드: 0 = 검출 없음, 3 = 검출(검토 후 배포 중단), 2 = 실행 오류(dist 없음 포함, 배포 중단)
+set -u
+test -d dist || { echo "ERROR: dist 디렉터리 없음 (빌드 먼저)"; exit 2; }
+status=0
+check() { # $1 = 유형 이름, $2 = 정규식
+  local files rc
+  files=$(grep -rlIE -- "$2" dist 2>/dev/null); rc=$?
+  case $rc in
+    0) echo "DETECTED $1: $(printf '%s\n' "$files" | wc -l | tr -d ' ')개 파일"; printf '%s\n' "$files"; status=3 ;;
+    1) echo "OK $1: 검출 없음" ;;
+    *) echo "ERROR $1: grep 실행 오류(rc=$rc)"; exit 2 ;;
+  esac
+}
+check private-key 'BEGIN (RSA |EC |OPENSSH |)PRIVATE KEY'
+check aws-key 'AKIA[0-9A-Z]{16}'
+check stripe-like 'sk_(live|test)_[A-Za-z0-9]{10,}'
+check github-token 'ghp_[A-Za-z0-9]{20,}'
+check bearer-literal 'Bearer [A-Za-z0-9._~+/=-]{20,}'
+check client-secret-literal 'client_secret["'"'"']?[[:space:]]*[:=][[:space:]]*["'"'"'][^"'"'"']{8,}'
+exit $status
 ```
 
+- 검출 유형의 판정 기준:
+  - `private-key`, `aws-key`, `stripe-like`, `github-token`: 정상 코드에 나오지 않는 형식이다. 검출되면 배포를 중단한다.
+  - `bearer-literal`: `Bearer ` 뒤에 20자 이상의 리터럴 값이 올 때만 검출한다. 정상 코드는 `` `Bearer ${token}` `` 처럼 변수가 뒤따르므로 제외된다. 예: `disconnect-handoff`의 Authorization 헤더 구성은 템플릿이라 검출되지 않는다.
+  - `client-secret-literal`: `client_secret` 키 뒤에 긴 따옴표 문자열이 올 때만 검출한다. 키 이름만 있는 정상 코드는 제외된다.
 - `password`는 로그인 화면 라벨에 있으므로 자동 판정하지 않는다. 사람이 확인한다.
-- 검사 결과 줄과 명령은 배포 기록(8장)에 남긴다. 결과 원문에 토큰을 옮기지 않는다.
+- 검출(`3`)이면 파일을 열어 검토한다. 정상 코드 오탐이면 위 기준을 고치고, 판정 근거를 배포 기록(8장)에 남긴다. 원문 토큰은 어디에도 옮기지 않는다.
+
+### 7.2 번들의 https 주소 허용 목록 검사
+
+번들에 든 `https://`·`http://` 주소 중 허용 목록 밖의 것을 찾는다. 출력이 비어 있어야 통과다. 한 줄이라도 나오면 배포를 중단하고 검토한다.
+
+```bash
+grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
+  | grep -vE '^(https://api\.devai\.ranikunlabs\.com(/|$)|https://devai\.ranikunlabs\.com(/|$)|https://mcp\.devai\.ranikunlabs\.com/mcp(/|$)|https://github\.com/ranikun-labs/oh-my-ai(/|#|$)|http://www\.w3\.org(/|$)|https://react\.dev(/|$)|https://reactrouter\.com(/|$)|http://localhost$)'
+```
+
+허용 목록은 세 종류로 나눈다.
+
+- API 전송 목적지 허용 목록(fetch 대상): FE `https://devai.ranikunlabs.com`, Beta API `https://api.devai.ranikunlabs.com`, MCP `https://mcp.devai.ranikunlabs.com/mcp`. API origin 허용 범위는 이 목록이 전부다. 넓히지 않는다.
+- 공개 링크 허용 목록(사용자가 누르는 링크, 전송 대상 아님): `https://github.com/ranikun-labs/oh-my-ai`와 그 `#readme`·`#ai-설치-가이드` 앵커. 근거: `src/constants/availability.ts`(`LOCAL_HARNESS_DOCS_URL`, `LOCAL_HARNESS_INSTALL_GUIDE_URL`), `src/pages/beta/BetaLandingPage.tsx`의 Local Harness 링크.
+- 코드 내 문자열(네트워크 목적지 아님): `http://www.w3.org`(SVG 네임스페이스), `https://react.dev`·`https://reactrouter.com`(라이브러리 문서 문자열), `http://localhost`(URL 기본 base 문자열).
+
+2026-12-15 로컬 `dist` 실행 결과: 7.1은 6개 검사 모두 검출 없음(종료 0). 7.2는 허용 목록 밖 주소 0건. 같은 스크립트를 검출 픽스처(가짜 패턴, 실제 키 아님)에 돌리면 종료 3, `dist` 없이 돌리면 종료 2가 나온다.
 
 ## 8. 배포 기록과 복구
 
@@ -95,6 +138,7 @@ grep -rhoE 'https?://[^"'"'"' )<>]+' dist | sort -u
 - 대상 경로: `/`, `/beta`(신청 화면), `/connect`, `/login`, `/invite`, `/oauth/consent`, `/oauth/disconnect`.
   - 직접 접근과 새로고침이 200(SPA shell)으로 열리는지 확인한다.
   - trailing slash 처리(`/connect` → `/connect/`)와 fragment(`/connect#disconnect`) 보존을 확인한다.
+  - `/beta`는 최초 307(`/beta/`), 최종 200이어야 한다(auto-trailing-slash 기준). 로컬 측정은 위 5장과 같다.
 - 자산: JS·CSS·폰트 응답이 200이고 올바른 `Content-Type`(`text/javascript`, `text/css`, `font/*`)인지 확인한다.
 - 보안 헤더 4개가 모든 응답에 있는지 확인한다: `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`.
 - 기능 OFF 상태에서 브라우저 요청 0건(외부 API·OAuth·MCP 호출 없음).
