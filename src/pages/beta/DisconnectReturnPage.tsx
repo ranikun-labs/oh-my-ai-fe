@@ -143,49 +143,59 @@ export function DisconnectReturnPage() {
     const values = valuesRef.current;
     if (submitting.current || busy || phase !== 'login' || values == null) return;
     submitting.current = true;
-    const form = event.currentTarget;
-    const userId = String((form.elements.namedItem('userId') as HTMLInputElement).value);
-    const passwordInput = form.elements.namedItem('password') as HTMLInputElement;
-    const password = passwordInput.value;
-    // 제출한 비밀번호는 바로 지운다.
-    passwordInput.value = '';
-    // 폼을 연 뒤 세션이 만료됐거나 사라졌으면 로그인 요청을 보내지 않는다(R-01).
-    const session = checkReturnSession(safeSessionStore(), Math.floor(Date.now() / 1000));
-    if (session !== 'ok') {
+    try {
+      const form = event.currentTarget;
+      const userId = String((form.elements.namedItem('userId') as HTMLInputElement).value);
+      const passwordInput = form.elements.namedItem('password') as HTMLInputElement;
+      const password = passwordInput.value;
+      // 제출한 비밀번호는 바로 지운다.
+      passwordInput.value = '';
+      // 폼을 연 뒤 세션이 만료됐거나 사라졌으면 로그인 요청을 보내지 않는다(R-01).
+      const session = checkReturnSession(safeSessionStore(), Math.floor(Date.now() / 1000));
+      if (session !== 'ok') {
+        valuesRef.current = null;
+        setPhase(session === 'no_session' ? 'redirect_to_connect' : 'retry_confirm');
+        return;
+      }
+      setBusy(true);
+      setMessage(null);
+      const login = await loginForDisconnect({
+        fetch: (url, init) => fetch(url, init),
+        approvedHandoffOrigin: DISCONNECT_CONFIG.handoffOrigin,
+        userId,
+        password,
+      });
+      if (login.kind !== 'ok') {
+        setBusy(false);
+        setMessage(LOGIN_MESSAGE[login.kind]);
+        return;
+      }
+      // 토큰은 이 호출 안에서만 쓴다. 한 번 쓴 fragment 값은 비운다.
       valuesRef.current = null;
-      submitting.current = false;
-      setPhase(session === 'no_session' ? 'redirect_to_connect' : 'retry_confirm');
-      return;
-    }
-    setBusy(true);
-    setMessage(null);
-    const login = await loginForDisconnect({
-      fetch: (url, init) => fetch(url, init),
-      approvedHandoffOrigin: DISCONNECT_CONFIG.handoffOrigin,
-      userId,
-      password,
-    });
-    if (login.kind !== 'ok') {
-      submitting.current = false;
+      const transport = createHandoffTransport({
+        fetch: (url, init) => fetch(url, init),
+        accessToken: login.accessToken,
+        approvedHandoffOrigin: DISCONNECT_CONFIG.handoffOrigin,
+      });
+      const result = await resumeDisconnect(flowDeps(), DISCONNECT_CONFIG, clientId, transport, {
+        pathname: window.location.pathname,
+        search: '',
+        hash: `#interactionUid=${values.interactionUid}&bindingHash=${values.bindingHash}`,
+      });
       setBusy(false);
-      setMessage(LOGIN_MESSAGE[login.kind]);
-      return;
+      setPhase(phaseOf(result));
+    } catch {
+      // 예외(예: 저장소 접근 실패)도 실패 문구로 안내한다. 값은 메시지에 담지 않는다.
+      setBusy(false);
+      if (valuesRef.current == null) {
+        setPhase('retry_confirm');
+      } else {
+        setMessage(LOGIN_MESSAGE.failed);
+      }
+    } finally {
+      // 성공·실패·예외 모든 경로에서 잠금을 푼다.
+      submitting.current = false;
     }
-    // 토큰은 이 호출 안에서만 쓴다. 한 번 쓴 fragment 값은 비운다.
-    valuesRef.current = null;
-    const transport = createHandoffTransport({
-      fetch: (url, init) => fetch(url, init),
-      accessToken: login.accessToken,
-      approvedHandoffOrigin: DISCONNECT_CONFIG.handoffOrigin,
-    });
-    const result = await resumeDisconnect(flowDeps(), DISCONNECT_CONFIG, clientId, transport, {
-      pathname: window.location.pathname,
-      search: '',
-      hash: `#interactionUid=${values.interactionUid}&bindingHash=${values.bindingHash}`,
-    });
-    submitting.current = false;
-    setBusy(false);
-    setPhase(phaseOf(result));
   };
 
   if (phase === 'redirect_to_connect') {
