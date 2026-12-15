@@ -4,6 +4,7 @@ import {
   BETA_APPLICATION_AVAILABILITY,
   LOCAL_HARNESS_INSTALL_GUIDE_URL,
 } from '@/constants/availability';
+import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 
 // 공개 랜딩(`/`). 섹션 순서는 고정이다:
@@ -212,7 +213,7 @@ export function BetaLandingPage() {
             </a>
           </dd>
           <dt>문의</dt>
-          <dd>준비 중</dd>
+          <dd>{PRIVACY_NOTICE.generalContactChannel ?? PENDING_LABEL}</dd>
         </dl>
       </section>
     </>
