@@ -70,7 +70,7 @@ describe('beta landing (V0.1 IA)', () => {
 
   it('shows the footer 문의 as 준비 중 with no link and no contact channel', () => {
     const { container } = renderLanding();
-    const footer = container.querySelector('section[aria-label="랜딩 하단 안내"]');
+    const footer = container.querySelector<HTMLElement>('section[aria-label="랜딩 하단 안내"]');
     expect(footer).not.toBeNull();
     const inquiry = within(footer!).getByText('문의').parentElement!;
     expect(within(inquiry).getByText('준비 중')).toBeVisible();
