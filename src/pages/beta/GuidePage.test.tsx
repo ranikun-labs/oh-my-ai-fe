@@ -54,6 +54,18 @@ describe('Dev AI usage guide (/guide)', () => {
     );
   });
 
+  it('uses the same three connection step names as the connect page', () => {
+    const { container } = renderGuide();
+    const steps = Array.from(
+      container.querySelectorAll('section[aria-labelledby="guide-mcp"] ol > li'),
+    ).map((li) => li.textContent ?? '');
+    expect(steps.map((text) => text.split(':')[0])).toEqual([
+      '서버 등록',
+      '권한 허용',
+      '첫 호출 확인',
+    ]);
+  });
+
   it('keeps the server address copy disabled while the flag is off', () => {
     const { container } = renderGuide();
     expect(container.textContent).toMatch(/지금은 서버 주소를 복사할 수 없어요/);

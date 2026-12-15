@@ -13,7 +13,7 @@ import {
   type FeatureAvailability,
 } from '@/constants/availability';
 import { MCP_SERVER_URL } from '@/lib/beta-api';
-import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
+import { BETA_ROUTE_PATHS } from '@/constants/routes';
 
 const AVAILABILITY_LABEL: Record<FeatureAvailability | 'unconfirmed', string> = {
   available: '사용 가능',
@@ -79,7 +79,7 @@ export function ConnectPage() {
         </h2>
         <ol className="beta-list">
           <li>
-            서버 주소 복사
+            서버 등록: Claude의 원격 MCP 서버 설정에 Dev AI 서버 주소를 등록해요.
             <p className="beta-field">
               <code className="beta-code">{MCP_SERVER_URL ?? '준비 중'}</code>
             </p>
@@ -88,17 +88,12 @@ export function ConnectPage() {
             </button>
           </li>
           <li>
-            권한 허용: 허용 범위(문서 찾기 1개)를 확인하고 허용해요.{' '}
+            권한 허용: 허용 범위를 확인하고 허용해요.{' '}
             <Link className="beta-link" to={BETA_ROUTE_PATHS.oauthConsent}>
               동의 안내 보기
             </Link>
           </li>
-          <li>
-            연결 해제: 더 이상 쓰지 않을 때 Claude에서 도구 연결을 끊어요.{' '}
-            <Link className="beta-link" to={buildConnectSectionPath('disconnect')}>
-              연결 해제 방법 보기
-            </Link>
-          </li>
+          <li>첫 호출 확인: Claude 대화에서 도구가 한 번 호출되면 연결이 끝난 것으로 봐요.</li>
         </ol>
         <p className="beta-note">서버 주소와 로그인 연결은 아직 준비 중이에요.</p>
       </section>
@@ -191,10 +186,18 @@ export function ConnectPage() {
         <h2 id="disconnect-title" className="beta-h3">
           연결 해제
         </h2>
-        <p>
-          연결을 해제하면 Claude에서 문서 찾기 도구를 더 이상 호출할 수 없어요. 해제 실행은 로그인
-          연결이 열린 뒤 이 화면에서 할 수 있어요. 지금은 실행할 수 없어요.
-        </p>
+        <dl className="beta-kv">
+          <dt>Claude에서 제거</dt>
+          <dd>
+            Claude 설정에서 Dev AI를 지우면 Claude가 더 이상 Dev AI 도구를 호출하지 않아요. 이
+            동작은 지금도 직접 할 수 있어요.
+          </dd>
+          <dt>Dev AI 권한 폐기</dt>
+          <dd>
+            Dev AI 서버에서 허용한 권한을 폐기하는 절차예요. 로그인 연결이 열린 뒤 이 화면에서 할 수
+            있어요. 지금은 실행할 수 없어요(준비 중).
+          </dd>
+        </dl>
         <p className="beta-note">
           재연결: 연결이 끊기면 설정을 다시 등록해요. 재연결도 로그인 연결이 열린 뒤 가능해요.
         </p>
