@@ -1,6 +1,6 @@
 import { createBetaApiClient } from '@/lib/beta-api/client';
 
-const ORIGIN = 'https://api.example.test';
+const ORIGIN = 'https://api.devai.ranikunlabs.com'; // 승인 Origin(M-02)
 const TOKEN = 'tok-test-value';
 const INPUT = { email: 'a@b.c', name: 'n', introduction: '', consent: true };
 

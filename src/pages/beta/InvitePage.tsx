@@ -66,7 +66,8 @@ export function InvitePage() {
     if (
       incoming !== null ||
       window.location.pathname !== BETA_ROUTE_PATHS.inviteHome ||
-      window.location.hash
+      window.location.hash !== '' ||
+      window.location.search !== ''
     ) {
       window.history.replaceState(null, '', BETA_ROUTE_PATHS.inviteHome);
     }
@@ -101,16 +102,23 @@ export function InvitePage() {
         'confirm',
         toConfirmResponse(result),
       );
-      setConfirmView(settled.applied ? settled.settlement.view : 'blocked');
+      const view = settled.applied ? settled.settlement.view : 'blocked';
+      // 확인 요청은 수락을 보낸 적이 없으므로 '이미 수락됨'으로 말하지 않는다. 재시도 뒤 무효는 무효로 보여 준다(m-03).
+      setConfirmView(view === 'already_accepted' ? 'invalid' : view);
     });
   }, [tokenPresent]);
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<AcceptOutcome | null>(null);
   // 유효 문구와 수락 버튼은 같은 조건으로만 켜진다.
-  const acceptReady = isAcceptReady(state, BETA_PUBLIC_API_ENABLED);
+  // 수락 결과가 나오면 확인 문구와 버튼을 함께 닫는다(M-01). 수락 API를 쓸 수 없으면 버튼을 켜지 않는다(m-02).
+  const apiReady = betaApi.isAvailable();
+  // 재시도 가능한 결과(retry)가 아니면 수락 결과가 끝난 것이다. 끝난 뒤에는 버튼과 유효 문구를 함께 닫는다.
+  const acceptClosed = outcome !== null && outcome.view !== 'retry';
+  const acceptReady = isAcceptReady(state, BETA_PUBLIC_API_ENABLED) && apiReady && !acceptClosed;
+  const status = describeStatus(acceptClosed, state, acceptReady);
   // 수락 결과. 성공은 서버가 accepted를 돌려준 때만이다. 실패는 '무효' 문구 하나로 보여 준다.
   // 수락은 1회용 보호 장치를 이 순서로 거친다: 보낼 수 있는지 확인 → 요청 기록 시작 → 요청 → 응답 반영(토큰 해시 일치 확인, 종결, 토큰 삭제).
   // 요청 기록이 진행 중이면 버튼을 잠근다. 결과는 한 가지 상태만 보여 준다(성공과 무효를 함께 보이지 않는다).
-  const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState<AcceptOutcome | null>(null);
   const [next, setNext] = useState<AcceptedView | null>(null);
   async function handleAccept() {
     if (!acceptReady || busy) return;
@@ -144,8 +152,8 @@ export function InvitePage() {
       <JourneyStepper current={2} />
       <section aria-labelledby="invite-title" className="beta-panel">
         <p className="beta-state">
-          <strong>현재 상태: 초대 확인 전</strong>
-          다음 행동: 링크가 유효한지 확인한 뒤 수락 버튼을 눌러요.
+          <strong>현재 상태: {status.label}</strong>
+          다음 행동: {status.next}
         </p>
         <span className="beta-pill">초대 확인</span>
         <h1 id="invite-title" className="beta-h2">
@@ -154,7 +162,11 @@ export function InvitePage() {
         <p className="beta-lead">
           이 화면을 여는 것만으로는 초대가 사용되지 않아요. 초대 상태를 확인하기만 해요.
         </p>
-        {entry.unknown ? (
+        {outcome !== null ? (
+          <p className="beta-alert" role="status">
+            수락 결과는 아래에 있어요.
+          </p>
+        ) : entry.unknown ? (
           <div className="beta-alert beta-alert-danger" role="status">
             <p>
               <strong>처리 상태를 확인할 수 없어요.</strong>
@@ -227,7 +239,7 @@ export function InvitePage() {
           </p>
         ) : null}
         <p id="accept-note" className="beta-note">
-          수락 기능이 열리면 활성화돼요. 지금은 아무 요청도 보내지 않아요.
+          {acceptNote(acceptReady, apiReady, acceptClosed, state)}
         </p>
       </section>
 
@@ -248,6 +260,37 @@ export function InvitePage() {
 type AcceptOutcome = { view: InviteSettlementView };
 type InviteSettlementView =
   'valid' | 'accepted' | 'invalid' | 'already_accepted' | 'retry' | 'retry_exhausted' | 'blocked';
+
+// 현재 상태 문구. 확인 결과·수락 결과에 맞춰 바뀐다(N-01).
+function describeStatus(
+  settled: boolean,
+  state: InviteState | null,
+  acceptReady: boolean,
+): { label: string; next: string } {
+  if (settled) return { label: '수락 결과 나옴', next: '아래 안내를 따라 주세요.' };
+  if (state === 'valid') {
+    return {
+      label: '초대 유효 확인',
+      next: acceptReady ? '수락 버튼을 누를 수 있어요.' : '수락 기능이 열리면 누를 수 있어요.',
+    };
+  }
+  if (state === 'invalid') return { label: '초대 무효', next: '아래 안내를 확인해 주세요.' };
+  return { label: '초대 확인 전', next: '링크가 유효한지 확인한 뒤 수락 버튼을 눌러요.' };
+}
+
+// 수락 영역 안내. 버튼이 왜 꺼졌는지 실제 이유를 말한다(m-02).
+function acceptNote(
+  ready: boolean,
+  apiReady: boolean,
+  settled: boolean,
+  state: InviteState | null,
+): string {
+  if (settled) return '수락 결과가 나왔어요. 같은 링크로는 다시 누를 수 없어요.';
+  if (ready) return '수락 버튼을 누르면 초대가 1회 사용돼요.';
+  if (!apiReady) return '초대 수락 기능이 아직 열리지 않아서 지금은 요청을 보내지 않아요.';
+  if (state !== 'valid') return '먼저 초대 확인이 유효해야 수락할 수 있어요.';
+  return '수락 기능이 열리면 활성화돼요.';
+}
 
 function stateFromConfirm(view: InviteView | null): InviteState | null {
   if (view === 'valid') return 'valid';
