@@ -35,7 +35,9 @@ export function BetaResultPage() {
         <h2 id="next-title" className="beta-h3">
           다음에 할 일
         </h2>
-        <p className="beta-note">승인 전이라도 Local Harness는 바로 설치해 쓸 수 있어요.</p>
+        <p className="beta-note">
+          승인 전에도 사용 가이드에서 가입과 연결 절차를 미리 볼 수 있어요.
+        </p>
         <div className="beta-row">
           <Link className="beta-link" to={BETA_ROUTE_PATHS.beta}>
             베타 신청 화면으로 돌아가기

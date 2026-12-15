@@ -29,7 +29,7 @@ export function OAuthConsentPage() {
           <dt>허용하면 할 수 있는 일</dt>
           <dd>Claude 대화에서 문서를 찾아 답변에 쓰기</dd>
           <dt>허용하지 않는 것</dt>
-          <dd>파일 작업, Hook, Worker, 세션 관제는 Local Harness 전용이에요.</dd>
+          <dd>파일 작업, Hook, Worker, 세션 관제는 이 연결에 포함되지 않아요.</dd>
         </dl>
         <div className="beta-row">
           <button type="button" className="beta-btn beta-btn-primary" disabled={!oauthReady}>

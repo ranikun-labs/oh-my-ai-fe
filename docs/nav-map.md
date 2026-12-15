@@ -1,0 +1,18 @@
+# 라우트 목록 (nav-map)
+
+라우트 정의의 유일한 소스는 `src/constants/routes.ts`이며, 이 문서는 그 목록의 기준 설명이다.
+라우터 등록은 `src/app/AppRouter.tsx`에서 한다. 공개 웹 주소를 컴포넌트에 하드코딩하지 않는다.
+
+| 경로 | 상수 | 화면 | 프리렌더 | 비고 |
+| --- | --- | --- | --- | --- |
+| `/` | `BETA_ROUTE_PATHS.landing` | Dev AI 랜딩 | 예 | 제품 소개, 신청·가이드 진입 |
+| `/guide` | `BETA_ROUTE_PATHS.guide` | 사용 가이드 | 예 | 정적 콘텐츠, 토큰·개인정보 없음 |
+| `/connect` | `BETA_ROUTE_PATHS.connect` | Remote MCP 연결 안내 | 예 | 연결 기능은 준비 중 |
+| `/beta` | `BETA_ROUTE_PATHS.beta` | 무료 베타 신청 | 예 | 접수 플래그가 꺼져 있으면 제출 비활성 |
+| `/login` | `BETA_ROUTE_PATHS.login` | 가입·로그인 입구 | 예 | 주소 미정이면 준비 중 |
+| `/beta/result` | `BETA_ROUTE_PATHS.betaResult` | 신청 결과 | 아니오 | 처리 결과 화면(SPA 전용) |
+| `/invite` | `BETA_ROUTE_PATHS.inviteHome` | 초대 링크 확인 | 아니오 | 초대 토큰 화면(SPA 전용) |
+| `/oauth/consent` | `BETA_ROUTE_PATHS.oauthConsent` | OAuth 동의 | 아니오 | OAuth 상태 화면(SPA 전용) |
+| `/status`, `/oauth/disconnect` | `BETA_LEGACY_ROUTE_PATHS` | 예전 주소 | 아니오 | `/connect` 해당 섹션으로 redirect |
+
+프리렌더 대상 목록의 정본은 `src/prerender/manifest.ts`이며, `scripts/verify-prerender-output.mjs`의 `APPROVED_PAGES`와 같은 목록이어야 한다.

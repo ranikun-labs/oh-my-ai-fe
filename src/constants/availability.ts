@@ -19,11 +19,6 @@ export const OAUTH_AVAILABILITY: FeatureAvailability = 'preparing';
 // 연결 상태 원격 서버는 유휴 후 깨어나는 데 약 2분이 걸리고, 준비 중에는 503을 돌려준다.
 export const MCP_COLD_START_MINUTES = 2;
 
-export const LOCAL_HARNESS_DOCS_URL = 'https://github.com/ranikun-labs/oh-my-ai#readme';
-// 랜딩의 Local Harness 카드·CTA가 연결하는 설치 안내 앵커(oh-my-ai README "AI 설치 가이드" 절).
-export const LOCAL_HARNESS_INSTALL_GUIDE_URL =
-  'https://github.com/ranikun-labs/oh-my-ai#ai-설치-가이드';
-
 export type ClientSupportStatus = 'documented' | 'unconfirmed' | 'blocked';
 
 export interface ClientSupportRow {
@@ -31,7 +26,7 @@ export interface ClientSupportRow {
   status: ClientSupportStatus;
 }
 
-// Beta에서 원격 도구는 문서 찾기(knowledge_resolve) 1개만 제공한다.
+// V0.1 원격 도구는 문서 찾기·작업 경로·절차·검수 확인 4개다(내부 도구명은 화면에 쓰지 않는다).
 export const CLIENT_SUPPORT_ROWS: readonly ClientSupportRow[] = [
   { client: 'Claude 웹', status: 'documented' },
   { client: 'Claude Code', status: 'documented' },
@@ -53,7 +48,6 @@ export interface DevAiAvailabilityRow {
 }
 
 export const DEV_AI_AVAILABILITY_ROWS: readonly DevAiAvailabilityRow[] = [
-  { item: 'Local Harness', status: 'available', note: '문서대로 내 컴퓨터에 설치해 쓸 수 있어요.' },
   {
     item: '무료 베타 신청',
     status: BETA_APPLICATION_AVAILABILITY,
@@ -82,7 +76,7 @@ export const CONNECTION_STATE_GUIDE: readonly string[] = [
 
 // 랜딩의 기능 소개 카드(F1~F6)와 제공 구분.
 // 문구 원천은 Confluence 전략 기록이다. 아래 매핑은 Owner 확정 전 임시값이며, 결정은 Owner가 한다.
-// 근거는 oh-my-ai 레포의 Local Harness 스킬(skills/*/SKILL.md)이다. 근거가 없는 기능은 "향후 예정"으로 둔다.
+// 근거는 내부 Local Harness 스킬 문서다. 근거가 없는 기능은 "향후 예정"으로 둔다.
 export type FeatureSupport = 'local' | 'beta_planned' | 'partial' | 'future';
 
 export const FEATURE_SUPPORT_LABEL: Record<FeatureSupport, string> = {

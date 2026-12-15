@@ -14,6 +14,7 @@ export const PRERENDER_PAGES: ReadonlyArray<{ path: string; outFile: string }> =
   { path: '/', outFile: 'index.html' },
   { path: '/beta', outFile: 'beta/index.html' },
   { path: '/connect', outFile: 'connect/index.html' },
+  { path: '/guide', outFile: 'guide/index.html' },
   { path: '/login', outFile: 'login/index.html' },
 ];
 
