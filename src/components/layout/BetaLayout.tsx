@@ -50,7 +50,9 @@ export function BetaLayout() {
       <main id="beta-main" className="beta-wrap">
         <Outlet />
       </main>
-      <PublicNotice />
+      <div className="beta-wrap">
+        <PublicNotice />
+      </div>
     </div>
   );
 }

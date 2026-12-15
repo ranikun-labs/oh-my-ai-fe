@@ -433,6 +433,11 @@ textarea.beta-input {
     white-space: nowrap;
   }
 
+  /* 모바일에서는 신청 버튼을 로고·링크 줄 아래 전체 폭 한 줄로 둔다(의도된 배치, 줄 꺾임이 아님). */
+  .beta-nav .beta-btn-primary {
+    flex: 1 0 100%;
+  }
+
   .beta-nav .beta-link {
     padding: 0 var(--beta-space-8);
   }
@@ -545,6 +550,11 @@ textarea.beta-input {
   padding: var(--beta-space-12) var(--beta-space-16);
   background: var(--beta-card);
   border-radius: var(--beta-radius-control);
+}
+
+/* 기본 리셋(.beta-landing p의 padding: 0)이 상태 박스 여백을 지우지 않도록 같은 범위의 선택자로 맞춘다(item 4). */
+.beta-landing .beta-state {
+  padding: var(--beta-space-12) var(--beta-space-16);
 }
 
 .beta-state strong {

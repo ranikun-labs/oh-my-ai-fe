@@ -8,7 +8,10 @@
 ### 규약 (두 제품과 RPF 공통)
 
 - 경로 정의의 유일한 원본은 `src/constants/routes.ts`다. 컴포넌트·테스트에 경로 문자열을 하드코딩하지 않는다.
-- 공개 웹은 `/:locale/*`, 앱은 `/app/*`(`APP_BASE`)로 나눈다. 루트 `/`는 기본 로케일 redirect 전용이다.
+- 제품 라우트(현재 Dev AI 무료 Beta)는 `src/app/AppRouter.tsx`에서만 조립하고, 루트 `/`는 제품 Intro(`BetaLandingPage`)다.
+- Foundation(Starter 템플릿)의 `/:locale/*`·`/app/*` 경로는 개발 기반의 예시일 뿐 제품 라우팅을 강제하지 않는다. 제품이 쓰지 않는 Starter 경로는 라우터에 두지 않고, 알 수 없는 주소와 같이 제품 Not Found로 보낸다.
+- 정적 출력(prerender)은 승인된 공개 페이지만 한다(`src/prerender/manifest.ts`의 `PRERENDER_PAGES`). 토큰·OAuth 상태에 기대는 화면은 정적 출력하지 않는다.
+- 라우트 전환 시 같은 변경에서 `PRERENDER_PAGES`, `scripts/verify-prerender-output.mjs`의 `APPROVED_PAGES`, e2e 스펙, 라우터 테스트를 함께 바꾼다.
 - 지원 로케일은 `SUPPORTED_LOCALES`가 단일 원본이고, 판별은 `isSupportedLocale`만 쓴다.
 - 파라미터가 들어가는 경로는 `build*Path()` 함수로 만들고 값은 `encodeURIComponent`로 감싼다.
 - 중첩 라우트의 상대 경로는 `toRelativeUnder(base, path)`로 얻는다(직접 문자열을 자르지 않는다).

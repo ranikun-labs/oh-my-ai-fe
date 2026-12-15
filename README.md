@@ -22,8 +22,8 @@ Public locale comes from the URL:
 
 ```text
 /                 replace redirect to /ko
-/:locale          localized public home (ko or en)
-/:locale/features localized feature summary
+/:locale          Starter template example (not a product route; not rendered)
+/:locale/features Starter template example (not a product route; not rendered)
 ```
 
 Unsupported public locales render the public not-found screen.

@@ -88,7 +88,8 @@ describe('beta landing readiness states', () => {
     expect(window.sessionStorage.length).toBe(0);
     expect(window.sessionStorage.getItem('omai.beta.inviteToken')).toBeNull();
     expect(screen.queryByRole('heading', { name: '초대 링크 확인' })).toBeNull();
-    expect(screen.getByText('페이지를 찾을 수 없습니다')).toBeVisible();
+    // 제품 Not Found 문구로 바뀌었다(Starter 문구 제거). 토큰 미저장 검사는 그대로 둔다.
+    expect(screen.getByText('페이지를 찾을 수 없어요')).toBeVisible();
   });
 
   it('shows login as preparing when no account service URL is configured', () => {

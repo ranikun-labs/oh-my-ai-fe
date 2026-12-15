@@ -214,7 +214,7 @@ describe('invite confirm wiring (R-04, n-1, token exposure)', () => {
     window.sessionStorage.setItem(REQUESTS_KEY, JSON.stringify(raw));
     renderInvite();
     expect(screen.getByRole('button', { name: /초대 수락/ })).toBeDisabled();
-    expect(screen.getByText(/이미 처리된 초대예요/)).toBeVisible();
+    expect(screen.getByText(/이전 수락 요청이 끝났어요/)).toBeVisible();
   });
 
   it('shows the blocked notice when the token changed during the confirm request', async () => {
