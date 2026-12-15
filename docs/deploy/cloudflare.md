@@ -38,11 +38,12 @@
 
 - 빌드: `pnpm build`(client, SSR, prerender, prerender 검증). 출력은 `dist/`.
 - 빌드 시 `VITE_*`는 비워 둔다. Beta, OAuth, MCP 기능은 OFF다. 값은 번들에 공개되므로 Secret을 넣지 않는다.
-- Production 브랜치: `main`. Preview 배포는 OFF다.
-- 배포 명령: Owner 승인 뒤 `pnpm dlx wrangler@4.173.1 deploy`. 사전 확인은 `pnpm dlx wrangler@4.173.1 deploy --dry-run`(인증 없이 설정만 확인).
+- Production 브랜치: `main` 유지. Preview Builds와 Version URL은 OFF다.
+- 배포 방식은 `versions upload`로 확정했다(Owner 결정). Git 연동 Deploy command는 `npx wrangler@4.173.1 versions upload`다. `main` 병합은 Worker 버전을 등록만 하고 운영에 반영하지 않는다.
+- 사전 확인은 `pnpm dlx wrangler@4.173.1 deploy --dry-run`이다(인증 없이 설정만 확인).
 - devDependency로 wrangler를 추가하지 않는다. 운영 CD를 도입할 때 고정한다(esbuild·workerd 빌드 스크립트 허용 결정이 먼저 필요).
 - Node 22.23.1, pnpm 11.15.1은 `.nvmrc`·`.node-version`·`packageManager`·CI와 이미 일치한다(변경 없음).
-- 배포 자동화는 이 저장소에 없다. Owner 승인 뒤 별도 PR로 추가한다.
+- 이 저장소에는 배포를 실행하는 워크플로가 없다. Git 연동 설정은 Infra가 대시보드에서 한다.
 
 ## 5. 검증 상태
 
@@ -52,13 +53,19 @@
 - 위험(알려진 한계): 존재하지 않는 `/assets/*.js`도 SPA shell(200 HTML)을 받는다. 배포 직후 버전 불일치 때 JS 요청이 HTML로 응답될 수 있다. `not_found_handling` 옵션의 범위라서 이번 PR에서는 막지 않았다. 배포 후 확인 항목으로 둔다.
 - 실제 배포, 도메인 연결, 프리뷰, 실배포 헤더 확인: NOT_RUN(Owner Gate).
 
-## 6. Git 연동과 공개 범위 (Owner·Infra 확인)
+## 6. Git 연동, 버전 등록, 운영 반영 (Owner 결정)
 
-- 이 저장소에는 배포 자동화가 없다. 아래는 대시보드(Infra 담당)에서 확인할 항목이다.
-- workers.dev 공개: OFF(`wrangler.jsonc`의 `workers_dev: false`와 대시보드 설정이 같아야 한다).
-- Preview URL: OFF(`preview_urls: false`).
-- Non-production branch 자동 배포: 끄는 것을 권장한다. 켜면 PR 브랜치가 공개 주소로 배포될 수 있다.
-- Production 자동 배포(`main` 푸시 시 배포): Owner Gate다. 승인 전에는 켜지 않는다.
+- 확정 방식: `versions upload`. 자동 배포 대신 버전만 등록하고, 운영 반영은 Owner가 승인한 Version ID를 따로 승격한다.
+- `main` 병합: 자동 빌드와 Worker 버전 등록만 한다. 운영 주소의 응답은 바뀌지 않는다.
+- 운영 반영: Owner 승인 뒤 지정된 Version ID를 승격한다. 대시보드 Deploy 또는 `pnpm dlx wrangler@4.173.1 versions deploy <version-id>`를 쓴다(실제 실행 시 NOT_RUN).
+- 버전 기록 항목: Version ID, Merge SHA(등록된 `main` 커밋), 승격자, 시각.
+- 공개 범위:
+  - Production branch: `main`.
+  - Preview Builds: OFF.
+  - Version URL: OFF.
+  - workers.dev: OFF(`wrangler.jsonc`의 `workers_dev: false`와 대시보드 설정이 같아야 한다).
+- 문서만 바꾼 PR은 JS 해시가 같아도 운영 반영 여부를 판정할 수 없다. 운영 반영 판정은 Version ID와 Merge SHA 기록으로만 한다.
+- 향후: main 보호와 승격 승인 체계가 실제로 강제되면 운영 자동 배포 복귀를 검토한다. 지금은 복귀하지 않는다.
 
 ## 7. 배포 전 민감정보 검사 (실제 dist 기준)
 
@@ -121,14 +128,15 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 
 배포마다 아래를 기록한다.
 
-- Git SHA(배포한 커밋 전체 SHA).
+- Merge SHA(등록된 `main` 커밋 전체 SHA)와 배포 산출물의 Git SHA.
 - `dist` 해시: `find dist -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum`.
-- Workers Version ID(`wrangler deploy` 출력에 나온 값).
-- 배포 시각과 승인자.
+- Workers Version ID(`versions upload` 출력의 값, 승격할 때 지정한 값).
+- 승격자(Owner 승인자)와 승격 시각.
+- 최초 배포 기록: 2026-12-15, Owner 승인 배포. Version ID와 Merge SHA는 실제 배포 때 채운다.
 
 복구(rollback):
 
-- 이전 버전이 있으면 그 Version ID로 되돌린다. 되돌리는 명령과 동작은 배포 전에 Infra가 실제 CLI에서 확인한다(NOT_RUN).
+- 이전 버전이 있으면 그 Version ID를 `versions deploy`로 다시 승격한다. 운영 반영과 같은 방식이다. 명령과 동작은 배포 전에 Infra가 실제 CLI에서 확인한다(NOT_RUN).
 - 최초 배포는 되돌릴 이전 버전이 없다. 이때 공개를 멈추는 방법을 미리 적는다. workers.dev 비활성화(`workers_dev: false`), Preview 비활성화, 연결된 route·custom domain이 있으면 해제. 방법은 Infra가 대시보드에서 확인한다(NOT_RUN).
 
 ## 9. 배포 후 Smoke Test
