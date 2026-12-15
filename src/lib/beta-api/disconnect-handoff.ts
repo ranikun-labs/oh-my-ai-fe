@@ -314,14 +314,23 @@ interface StoredSession {
 function readStoredSession(store: KeyValueStore): StoredSession | null {
   const raw = store.getItem(DISCONNECT_SESSION_STORAGE_KEY);
   if (raw === null) return null;
+  let parsed: { disconnectKey?: unknown; startedAt?: unknown } | null;
   try {
-    const parsed = JSON.parse(raw) as { disconnectKey?: unknown; startedAt?: unknown };
-    if (!isValidDisconnectValue(parsed.disconnectKey)) return null;
-    if (typeof parsed.startedAt !== 'number' || !Number.isFinite(parsed.startedAt)) return null;
-    return { disconnectKey: parsed.disconnectKey, startedAt: parsed.startedAt };
+    parsed = JSON.parse(raw) as { disconnectKey?: unknown; startedAt?: unknown };
   } catch {
-    return null;
+    parsed = null;
   }
+  if (
+    parsed !== null &&
+    isValidDisconnectValue(parsed.disconnectKey) &&
+    typeof parsed.startedAt === 'number' &&
+    Number.isFinite(parsed.startedAt)
+  ) {
+    return { disconnectKey: parsed.disconnectKey, startedAt: parsed.startedAt };
+  }
+  // 저장값 자체가 깨졌을 때만 지운다. 복귀 값의 형식 오류로는 지우지 않는다.
+  store.removeItem(DISCONNECT_SESSION_STORAGE_KEY);
+  return null;
 }
 
 export type StartResult = { kind: 'navigating' } | { kind: 'unavailable' };
@@ -353,16 +362,24 @@ export function startDisconnect(
   return beginInteraction(deps, config, clientId, (deps.newKey ?? newDisconnectKey)());
 }
 
-// /oauth/disconnect#retry로 돌아온 경우다. 저장된 키가 있으면 재사용하고, 없으면 새 키로 처리한다.
-export function retryDisconnect(
+// /oauth/disconnect#retry 처리. 자동으로 이동하지 않는다. 저장된 키가 없으면 새 키를 만들지 않는다.
+export type RetryCheck = { kind: 'unavailable' } | { kind: 'no_session' } | { kind: 'confirm' };
+
+export function inspectRetry(deps: FlowDeps, config: DisconnectConfig): RetryCheck {
+  if (!isDisconnectReady(config)) return { kind: 'unavailable' };
+  return readStoredSession(deps.store) === null ? { kind: 'no_session' } : { kind: 'confirm' };
+}
+
+// 사용자가 '다시 시도'를 누른 뒤에만 호출한다. 저장된 키로 ①부터 다시 시작한다. 새 키는 만들지 않는다.
+export function confirmRetry(
   deps: FlowDeps,
   config: DisconnectConfig,
   clientId: string,
-): StartResult {
+): StartResult | { kind: 'no_session' } {
   if (!isDisconnectReady(config)) return { kind: 'unavailable' };
   const stored = readStoredSession(deps.store);
-  const disconnectKey = stored?.disconnectKey ?? (deps.newKey ?? newDisconnectKey)();
-  return beginInteraction(deps, config, clientId, disconnectKey);
+  if (stored === null) return { kind: 'no_session' };
+  return beginInteraction(deps, config, clientId, stored.disconnectKey);
 }
 
 export type ResumeResult =
@@ -377,9 +394,8 @@ export interface ReturnLocation {
   hash: string;
 }
 
-// 형식 오류일 때만 저장된 키를 지운다. 만료만으로는 지우지 않는다.
-function rejectFormat(deps: FlowDeps, reason: string): ResumeResult {
-  deps.store.removeItem(DISCONNECT_SESSION_STORAGE_KEY);
+// 복귀 값의 형식 오류는 저장된 키를 지우지 않는다. 키는 사용자가 다시 시도할 때 쓴다.
+function rejectFormat(reason: string): ResumeResult {
   return { kind: 'restart_required', reason };
 }
 
@@ -402,17 +418,17 @@ export async function resumeDisconnect(
 
   // query에 값이 있으면 사용하지 않는다(무시·거부).
   if (/(^|[?&])(interactionUid|bindingHash|nonce)=/.test(search))
-    return rejectFormat(deps, 'query_values');
+    return rejectFormat('query_values');
 
   const params = new URLSearchParams(fragment.replace(/^#/, ''));
   const keys = Array.from(params.keys()).sort();
   if (keys.length !== 2 || keys[0] !== 'bindingHash' || keys[1] !== 'interactionUid') {
-    return rejectFormat(deps, 'bad_fragment');
+    return rejectFormat('bad_fragment');
   }
   const interactionUid = params.get('interactionUid');
   const bindingHash = params.get('bindingHash');
   if (!isValidDisconnectValue(interactionUid) || !isValidBindingHash(bindingHash)) {
-    return rejectFormat(deps, 'bad_fragment');
+    return rejectFormat('bad_fragment');
   }
 
   const stored = readStoredSession(deps.store);
