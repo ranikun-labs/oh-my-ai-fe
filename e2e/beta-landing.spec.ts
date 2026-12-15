@@ -7,25 +7,25 @@ test('beta landing renders one h1 and the Local Harness entry', async ({ page })
   await expect(page.getByRole('button', { name: /로그인/ })).toBeDisabled();
 });
 
-test('landing sections follow the 7-step order and 향후 방향 blocks never show availability', async ({
+test('landing sections follow the approved 6-block order and V0.1 blocks are never shown as available', async ({
   page,
 }) => {
   await page.goto('/');
-  // 히어로(h1)를 제외한 7단계 중 h2가 있는 6개 블록의 순서를 확인한다.
+  // h1(히어로)을 제외하고 h2가 있는 블록과 하단 footer의 순서를 확인한다.
   const headings = await page.locator('section > h2').allTextContents();
   expect(headings).toEqual([
-    '사용 방식은 두 가지예요',
+    '지금 사용할 수 있는 것과 준비 중인 것',
+    '반복 설명은 줄이고, 작업에 집중하세요',
+    '더 쉽게 시작하고, 더 깊게 활용하도록',
     'Private Beta는 개발자 중심이에요',
-    '지금 쓸 수 있는 것과 준비 중인 것',
-    'Dev AI가 돕는 일 — 지원 상태별',
-    '제품 방향',
-    '지금 시작하기',
   ]);
+  await expect(page.locator('section[aria-label="랜딩 하단 안내"]')).toHaveCount(1);
   const easy = page.getByRole('article').filter({ hasText: 'EASY START' });
-  await expect(easy).toContainText('향후 방향');
+  await expect(easy).toContainText('V0.1 이후');
   await expect(easy).not.toContainText(/사용 가능|현재 제공/);
-  const direction = page.getByRole('region', { name: '제품 방향' });
-  await expect(direction).not.toContainText(/사용 가능|현재 제공/);
+  const deep = page.getByRole('article').filter({ hasText: 'DEEP WORK' });
+  await expect(deep).toContainText('V0.1 이후');
+  await expect(deep).not.toContainText(/사용 가능|현재 제공/);
 });
 
 // WCAG 상대 휘도 기반 대비비. 계산은 브라우저 안에서 computed color로 한다.
@@ -70,10 +70,7 @@ test('dark Private Beta band lead text meets 4.5:1 against the band background',
   expect(ratio).toBeGreaterThanOrEqual(4.5);
 });
 
-test('feature section heading names the support status instead of implying every item is available', async ({
-  page,
-}) => {
+test('landing does not show the internal F1~F6 status table', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Dev AI가 돕는 일 — 지원 상태별' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '실제로 할 수 있는 일 (F1~F6)' })).toHaveCount(0);
+  await expect(page.getByText(/\bF[1-6]\b/)).toHaveCount(0);
 });
