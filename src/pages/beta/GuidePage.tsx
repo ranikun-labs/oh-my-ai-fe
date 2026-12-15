@@ -78,10 +78,11 @@ export function GuidePage() {
           MCP 연결과 서버 주소 복사
         </h2>
         <ol>
-          <li>가입과 로그인이 열리면 연결 화면에서 Dev AI 서버 주소를 확인해요.</li>
-          <li>서버 주소 복사 버튼으로 주소를 복사해 Claude의 원격 MCP 서버 설정에 붙여 넣어요.</li>
-          <li>Claude에서 권한 허용을 승인하면 연결이 끝나요.</li>
+          <li>서버 등록: Claude의 원격 MCP 서버 설정에 Dev AI 서버 주소를 등록해요.</li>
+          <li>권한 허용: 허용 범위를 확인하고 허용해요.</li>
+          <li>첫 호출 확인: Claude 대화에서 도구가 한 번 호출되면 연결이 끝난 것으로 봐요.</li>
         </ol>
+        <p>등록만으로는 연결 완료가 아니에요. 첫 호출이 확인돼야 연결이 끝나요.</p>
         <p className="beta-note">
           지금은 서버 주소를 복사할 수 없어요(준비 중).{' '}
           <Link className="beta-link" to={buildConnectSectionPath('availability')}>
@@ -128,10 +129,19 @@ export function GuidePage() {
           연결 해제와 오류 해결
         </h2>
         <dl className="beta-kv">
-          <dt>연결 해제</dt>
+          <dt>Claude에서 제거</dt>
           <dd>
-            Claude의 도구 연결 설정에서 Dev AI 연결을 끊어요. 해제 기능은 로그인 연결이 열린 뒤
-            제공돼요.
+            Claude의 원격 MCP 서버 설정에서 Dev AI를 지우면 Claude가 더 이상 Dev AI 도구를 호출하지
+            않아요.
+          </dd>
+          <dt>Dev AI 권한 폐기</dt>
+          <dd>
+            Dev AI 서버에서 허용한 권한을 폐기하는 절차는 로그인 연결이 열린 뒤 제공돼요(준비 중).
+            해제 안내는{' '}
+            <Link className="beta-link" to={buildConnectSectionPath('disconnect')}>
+              연결 해제 안내 보기
+            </Link>
+            에서 확인해요.
           </dd>
           <dt>서버가 준비 중일 때</dt>
           <dd>서버가 잠들어 있으면 깨어나는 데 약 2분 걸려요. 잠시 뒤 다시 시도해 주세요.</dd>

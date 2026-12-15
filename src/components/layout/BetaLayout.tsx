@@ -1,7 +1,7 @@
 import { Link, Outlet } from 'react-router';
 
 import '@/styles/beta-landing.css';
-import { LOGIN_AVAILABILITY } from '@/constants/availability';
+import { BETA_APPLICATION_AVAILABILITY, LOGIN_AVAILABILITY } from '@/constants/availability';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { PublicNotice } from '@/components/beta/PublicNotice';
 
@@ -38,7 +38,7 @@ export function BetaLayout() {
             </button>
           ) : null}
           <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.beta}>
-            무료 베타 신청
+            {BETA_APPLICATION_AVAILABILITY === 'available' ? '무료 베타 신청' : '신청 안내 보기'}
           </Link>
         </nav>
       </header>
