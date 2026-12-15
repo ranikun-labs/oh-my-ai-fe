@@ -5,14 +5,16 @@ import { buildConnectSectionPath } from '@/constants/routes';
 import {
   DISCONNECT_CONFIG,
   DISCONNECT_SCREEN_COPY,
+  confirmRetry,
   createHandoffTransport,
   disconnectScreenOf,
+  inspectRetry,
   readDisconnectAccessToken,
   resumeDisconnect,
-  retryDisconnect,
   type DisconnectScreen,
   type FlowDeps,
   type KeyValueStore,
+  type StartResult,
 } from '@/lib/beta-api/disconnect-handoff';
 
 // 세션 저장소. 저장 실패(사생활 보호 모드 등)는 값이 없는 것으로 본다.
@@ -43,16 +45,20 @@ function flowDeps(): FlowDeps {
   };
 }
 
-type Outcome = 'pending' | 'redirect_to_connect' | DisconnectScreen;
+type Outcome = 'pending' | 'redirect_to_connect' | 'retry_confirm' | DisconnectScreen;
 
-// 복귀 값 처리. #retry는 읽자마자 지우고, 저장된 키로 ①부터 다시 시작한다.
-// fragment 값이 있으면 ②를 하고 ④로 이동한다. 값이 틀리거나 없으면 /connect#disconnect로 보낸다.
+// 복귀 값 처리.
+// #retry: 읽자마자 지운다. 저장된 키가 없으면 /connect#disconnect로 보낸다. 저장된 키가 있으면 자동으로 이동하지 않고 '다시 시도' 버튼을 보인다.
+// fragment 값: ②를 하고 ④로 이동한다. 값이 틀리거나 없으면 /connect#disconnect로 보낸다.
 async function runReturn(): Promise<Outcome> {
   const { pathname, search, hash } = window.location;
   const clientId = DISCONNECT_CONFIG.clientId ?? '';
   if (hash === '#retry') {
     window.history.replaceState(null, '', pathname);
-    return disconnectScreenOf(retryDisconnect(flowDeps(), DISCONNECT_CONFIG, clientId));
+    const check = inspectRetry(flowDeps(), DISCONNECT_CONFIG);
+    if (check.kind === 'confirm') return 'retry_confirm';
+    if (check.kind === 'no_session') return 'redirect_to_connect';
+    return 'unavailable';
   }
   const token = readDisconnectAccessToken();
   if (token === null) {
@@ -88,10 +94,37 @@ export function DisconnectReturnPage() {
     void runRef.current.then(setOutcome);
   }, [outcome]);
 
+  // 사용자가 '다시 시도'를 누른 뒤에만 저장된 키로 ①을 시작한다.
+  const confirmNow = () => {
+    const result: StartResult | { kind: 'no_session' } = confirmRetry(
+      flowDeps(),
+      DISCONNECT_CONFIG,
+      DISCONNECT_CONFIG.clientId ?? '',
+    );
+    if (result.kind === 'no_session') {
+      setOutcome('redirect_to_connect');
+      return;
+    }
+    setOutcome(disconnectScreenOf(result));
+  };
+
   if (outcome === 'redirect_to_connect') {
     return <Navigate to={buildConnectSectionPath('disconnect')} replace />;
   }
   if (outcome === 'pending') return null;
+  if (outcome === 'retry_confirm') {
+    return (
+      <section className="beta-section" aria-labelledby="disconnect-return-title">
+        <h1 id="disconnect-return-title" className="beta-h2">
+          연결 해제
+        </h1>
+        <p className="beta-lead">이전 연결 해제를 다시 시도할까요? 버튼을 누르면 시작해요.</p>
+        <button type="button" className="beta-btn beta-btn-primary" onClick={confirmNow}>
+          다시 시도
+        </button>
+      </section>
+    );
+  }
   return (
     <section className="beta-section" aria-labelledby="disconnect-return-title">
       <h1 id="disconnect-return-title" className="beta-h2">

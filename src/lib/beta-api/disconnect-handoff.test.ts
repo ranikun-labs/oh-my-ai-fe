@@ -14,7 +14,8 @@ import {
   newDisconnectKey,
   parseHandoffOrigin,
   resumeDisconnect,
-  retryDisconnect,
+  confirmRetry,
+  inspectRetry,
   startDisconnect,
   type DisconnectConfig,
   type HandoffInput,
@@ -194,13 +195,26 @@ describe('① top-level start: GET query carries clientId and disconnectKey only
     );
   });
 
-  it('#retry reuses the stored key and restarts ① with a fresh start time', () => {
+  it('#retry without a stored key: no navigation, no storage write, no new key', () => {
+    const deps = flowDeps({ newKey: () => 'new-key' });
+    expect(inspectRetry(deps, READY)).toEqual({ kind: 'no_session' });
+    expect(confirmRetry(deps, READY, CLIENT)).toEqual({ kind: 'no_session' });
+    expect(deps.assign).not.toHaveBeenCalled();
+    expect(deps.store.map.size).toBe(0);
+  });
+
+  it('#retry with a stored key does not move by itself; the click restarts ① with the stored key', () => {
     const deps = flowDeps({ newKey: () => 'unused-key', now: () => NOW + 900 });
     deps.store.setItem(
       DISCONNECT_SESSION_STORAGE_KEY,
       JSON.stringify({ disconnectKey: KEY, startedAt: NOW }),
     );
-    expect(retryDisconnect(deps, READY, CLIENT)).toEqual({ kind: 'navigating' });
+    expect(inspectRetry(deps, READY)).toEqual({ kind: 'confirm' });
+    expect(deps.assign).not.toHaveBeenCalled();
+    expect(deps.store.map.get(DISCONNECT_SESSION_STORAGE_KEY)).toBe(
+      JSON.stringify({ disconnectKey: KEY, startedAt: NOW }),
+    );
+    expect(confirmRetry(deps, READY, CLIENT)).toEqual({ kind: 'navigating' });
     expect(new URL(deps.assign.mock.calls[0][0]).searchParams.get('disconnectKey')).toBe(KEY);
     expect(JSON.parse(deps.store.map.get(DISCONNECT_SESSION_STORAGE_KEY)!)).toEqual({
       disconnectKey: KEY,
@@ -208,17 +222,15 @@ describe('① top-level start: GET query carries clientId and disconnectKey only
     });
   });
 
-  it('#retry without a stored key makes a new key', () => {
-    const deps = flowDeps({ newKey: () => 'new-key' });
-    retryDisconnect(deps, READY, CLIENT);
-    expect(new URL(deps.assign.mock.calls[0][0]).searchParams.get('disconnectKey')).toBe('new-key');
-  });
-
-  it('#retry is blocked by the gate: no navigation and no storage write', () => {
+  it('#retry is blocked by the gate: unavailable, no navigation, no storage write', () => {
     const deps = flowDeps();
-    expect(retryDisconnect(deps, DISCONNECT_CONFIG, CLIENT)).toEqual({ kind: 'unavailable' });
+    deps.store.setItem(
+      DISCONNECT_SESSION_STORAGE_KEY,
+      JSON.stringify({ disconnectKey: KEY, startedAt: NOW }),
+    );
+    expect(inspectRetry(deps, DISCONNECT_CONFIG)).toEqual({ kind: 'unavailable' });
+    expect(confirmRetry(deps, DISCONNECT_CONFIG, CLIENT)).toEqual({ kind: 'unavailable' });
     expect(deps.assign).not.toHaveBeenCalled();
-    expect(deps.store.map.size).toBe(0);
   });
 
   it('buildStartUrl refuses an invalid key', () => {
@@ -583,15 +595,40 @@ describe('① and ④ URLs must stay on the operating host (m4)', () => {
   });
 });
 
-describe('format errors remove the stored key; expiry does not (MAJOR-1 rule)', () => {
-  it('a malformed fragment removes the stored key', async () => {
+describe('stored key removal: only when the stored JSON is broken (NEW-MINOR-1)', () => {
+  it('a malformed return fragment keeps the stored key', async () => {
     const deps = flowDeps();
     startDisconnect(deps, READY, CLIENT);
-    expect(deps.store.map.has(DISCONNECT_SESSION_STORAGE_KEY)).toBe(true);
-    await resumeDisconnect(deps, READY, CLIENT, transportWith(okFetch()), {
+    const before = deps.store.map.get(DISCONNECT_SESSION_STORAGE_KEY);
+    const result = await resumeDisconnect(deps, READY, CLIENT, transportWith(okFetch()), {
       ...fragmentOf(),
       hash: '#bad=1',
     });
+    expect(result).toEqual({ kind: 'restart_required', reason: 'bad_fragment' });
+    expect(deps.store.map.get(DISCONNECT_SESSION_STORAGE_KEY)).toBe(before);
+  });
+
+  it('a query value on the return keeps the stored key', async () => {
+    const deps = flowDeps();
+    startDisconnect(deps, READY, CLIENT);
+    await resumeDisconnect(deps, READY, CLIENT, transportWith(okFetch()), {
+      ...fragmentOf(),
+      search: `?nonce=${NONCE}`,
+    });
+    expect(deps.store.map.has(DISCONNECT_SESSION_STORAGE_KEY)).toBe(true);
+  });
+
+  it('a broken stored JSON is removed and the flow restarts', async () => {
+    const deps = flowDeps();
+    deps.store.setItem(DISCONNECT_SESSION_STORAGE_KEY, '{not json');
+    const result = await resumeDisconnect(
+      deps,
+      READY,
+      CLIENT,
+      transportWith(okFetch()),
+      fragmentOf(),
+    );
+    expect(result).toEqual({ kind: 'restart_required', reason: 'no_session' });
     expect(deps.store.map.has(DISCONNECT_SESSION_STORAGE_KEY)).toBe(false);
   });
 
