@@ -14,6 +14,7 @@ import {
   newDisconnectKey,
   parseHandoffOrigin,
   resumeDisconnect,
+  retryDisconnect,
   startDisconnect,
   type DisconnectConfig,
   type HandoffInput,
@@ -78,7 +79,6 @@ function transportWith(
     fetch,
     accessToken: ACCESS,
     approvedHandoffOrigin: origin,
-    nowSeconds: () => NOW,
   });
 }
 
@@ -179,13 +179,46 @@ describe('① top-level start: GET query carries clientId and disconnectKey only
     });
   });
 
-  it('a retry reuses the stored disconnectKey, not a new one', () => {
-    let calls = 0;
-    const deps = flowDeps({ newKey: () => (calls++ === 0 ? KEY : 'other-key') });
+  it('a new start always makes a new key and overwrites the stored one', () => {
+    const deps = flowDeps({ newKey: () => 'fresh-key' });
+    deps.store.setItem(
+      DISCONNECT_SESSION_STORAGE_KEY,
+      JSON.stringify({ disconnectKey: KEY, startedAt: NOW }),
+    );
     startDisconnect(deps, READY, CLIENT);
-    startDisconnect(deps, READY, CLIENT);
-    const second = new URL(deps.assign.mock.calls[1][0]);
-    expect(second.searchParams.get('disconnectKey')).toBe(KEY);
+    expect(new URL(deps.assign.mock.calls[0][0]).searchParams.get('disconnectKey')).toBe(
+      'fresh-key',
+    );
+    expect(JSON.parse(deps.store.map.get(DISCONNECT_SESSION_STORAGE_KEY)!).disconnectKey).toBe(
+      'fresh-key',
+    );
+  });
+
+  it('#retry reuses the stored key and restarts ① with a fresh start time', () => {
+    const deps = flowDeps({ newKey: () => 'unused-key', now: () => NOW + 900 });
+    deps.store.setItem(
+      DISCONNECT_SESSION_STORAGE_KEY,
+      JSON.stringify({ disconnectKey: KEY, startedAt: NOW }),
+    );
+    expect(retryDisconnect(deps, READY, CLIENT)).toEqual({ kind: 'navigating' });
+    expect(new URL(deps.assign.mock.calls[0][0]).searchParams.get('disconnectKey')).toBe(KEY);
+    expect(JSON.parse(deps.store.map.get(DISCONNECT_SESSION_STORAGE_KEY)!)).toEqual({
+      disconnectKey: KEY,
+      startedAt: NOW + 900,
+    });
+  });
+
+  it('#retry without a stored key makes a new key', () => {
+    const deps = flowDeps({ newKey: () => 'new-key' });
+    retryDisconnect(deps, READY, CLIENT);
+    expect(new URL(deps.assign.mock.calls[0][0]).searchParams.get('disconnectKey')).toBe('new-key');
+  });
+
+  it('#retry is blocked by the gate: no navigation and no storage write', () => {
+    const deps = flowDeps();
+    expect(retryDisconnect(deps, DISCONNECT_CONFIG, CLIENT)).toEqual({ kind: 'unavailable' });
+    expect(deps.assign).not.toHaveBeenCalled();
+    expect(deps.store.map.size).toBe(0);
   });
 
   it('buildStartUrl refuses an invalid key', () => {
@@ -390,7 +423,6 @@ describe('② Origin: exact normalized origin only', () => {
       fetch,
       accessToken: ACCESS,
       approvedHandoffOrigin: HANDOFF_ORIGIN as string | null,
-      nowSeconds: () => NOW,
     };
     const transport = createHandoffTransport(opts);
     expect(transport.origin).toBe(HANDOFF_ORIGIN);
@@ -443,7 +475,7 @@ describe('classifyHandoffResponse', () => {
   const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
   it('accepts 200 with a nonce that expires within 60 seconds', async () => {
-    expect(await classifyHandoffResponse(ok({ nonce: 'n-1', expiresAt: NOW + 60 }), NOW)).toEqual({
+    expect(await classifyHandoffResponse(ok({ nonce: 'n-1', expiresAt: NOW + 60 }))).toEqual({
       kind: 'ok',
       nonce: 'n-1',
       expiresAt: NOW + 60,
@@ -451,11 +483,28 @@ describe('classifyHandoffResponse', () => {
   });
 
   it.each([
-    ['lifetime over 60s', { nonce: 'n', expiresAt: NOW + 61 }],
-    ['already expired', { nonce: 'n', expiresAt: NOW }],
     ['bad nonce format', { nonce: 'has space', expiresAt: NOW + 30 }],
+    ['non-number expiresAt', { nonce: 'n', expiresAt: 'soon' }],
+    ['NaN expiresAt', { nonce: 'n', expiresAt: Number.NaN }],
   ])('treats %s as failed', async (_label, body) => {
-    expect((await classifyHandoffResponse(ok(body), NOW)).kind).toBe('failed');
+    expect((await classifyHandoffResponse(ok(body))).kind).toBe('failed');
+  });
+
+  it('accepts a far-off or already-past expiresAt, because clock skew never fails the flow', async () => {
+    expect((await classifyHandoffResponse(ok({ nonce: 'n', expiresAt: NOW - 3600 }))).kind).toBe(
+      'ok',
+    );
+    expect((await classifyHandoffResponse(ok({ nonce: 'n', expiresAt: NOW + 3600 }))).kind).toBe(
+      'ok',
+    );
+  });
+
+  it('accepts a response without expiresAt (optional field)', async () => {
+    expect(await classifyHandoffResponse(ok({ nonce: 'n-1' }))).toEqual({
+      kind: 'ok',
+      nonce: 'n-1',
+      expiresAt: null,
+    });
   });
 
   it.each([
@@ -467,7 +516,7 @@ describe('classifyHandoffResponse', () => {
     [500, 'unknown'],
   ] as const)('maps status %i to %s without reading the body text', async (status, code) => {
     const res = new Response(JSON.stringify({ error: 'SECRET-ERROR-TEXT' }), { status });
-    const result = await classifyHandoffResponse(res, NOW);
+    const result = await classifyHandoffResponse(res);
     expect(result).toEqual({ kind: 'error', code });
     expect(JSON.stringify(result)).not.toContain('SECRET-ERROR-TEXT');
   });
@@ -481,5 +530,82 @@ describe('screens and URL builders', () => {
   it('the consume URL is null when the flow is not ready', () => {
     expect(buildConsumeUrl(DISCONNECT_CONFIG, NONCE, UID)).toBeNull();
     expect(buildStartUrl(DISCONNECT_CONFIG, CLIENT, KEY)).toBeNull();
+  });
+});
+
+describe('② timeout (m2): a hanging handoff fails instead of completing', () => {
+  const body = { clientId: CLIENT, disconnectKey: KEY, bindingHash: BINDING, interactionUid: UID };
+
+  it('a fetch that never answers times out and fails', async () => {
+    const transport = createHandoffTransport({
+      fetch: vi.fn(() => new Promise<Response>(() => undefined)),
+      accessToken: ACCESS,
+      approvedHandoffOrigin: HANDOFF_ORIGIN,
+      timeoutMs: 10,
+    });
+    expect(await transport(body)).toEqual({ kind: 'failed' });
+  });
+
+  it('a fetch that rejects on abort is a failed result, and the request carries an abort signal', async () => {
+    const fetch = vi.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError')),
+          );
+        }),
+    );
+    const transport = createHandoffTransport({
+      fetch,
+      accessToken: ACCESS,
+      approvedHandoffOrigin: HANDOFF_ORIGIN,
+      timeoutMs: 10,
+    });
+    expect(await transport(body)).toEqual({ kind: 'failed' });
+    const init = (fetch.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(init.signal?.aborted).toBe(true);
+  });
+});
+
+describe('① and ④ URLs must stay on the operating host (m4)', () => {
+  it.each([
+    ['absolute other origin', 'https://evil.example.test/disconnect/start'],
+    ['protocol-relative other host', '//evil.example.test/disconnect/start'],
+  ])('①/④ refuse a path with %s', (_label, path) => {
+    expect(buildStartUrl({ ...READY, startPath: path }, CLIENT, KEY)).toBeNull();
+    expect(buildConsumeUrl({ ...READY, consumePath: path }, NONCE, UID)).toBeNull();
+  });
+
+  it('a same-origin path is built with the operating origin', () => {
+    expect(new URL(buildStartUrl(READY, CLIENT, KEY)!).origin).toBe(OAUTH);
+    expect(new URL(buildConsumeUrl(READY, NONCE, UID)!).origin).toBe(OAUTH);
+  });
+});
+
+describe('format errors remove the stored key; expiry does not (MAJOR-1 rule)', () => {
+  it('a malformed fragment removes the stored key', async () => {
+    const deps = flowDeps();
+    startDisconnect(deps, READY, CLIENT);
+    expect(deps.store.map.has(DISCONNECT_SESSION_STORAGE_KEY)).toBe(true);
+    await resumeDisconnect(deps, READY, CLIENT, transportWith(okFetch()), {
+      ...fragmentOf(),
+      hash: '#bad=1',
+    });
+    expect(deps.store.map.has(DISCONNECT_SESSION_STORAGE_KEY)).toBe(false);
+  });
+
+  it('an expired interaction keeps the stored key', async () => {
+    const deps = flowDeps();
+    startDisconnect({ ...deps, now: () => NOW - 601 }, READY, CLIENT);
+    const result = await resumeDisconnect(
+      deps,
+      READY,
+      CLIENT,
+      transportWith(okFetch()),
+      fragmentOf(),
+    );
+    expect(result).toEqual({ kind: 'restart_required', reason: 'expired' });
+    expect(deps.store.map.has(DISCONNECT_SESSION_STORAGE_KEY)).toBe(true);
   });
 });
