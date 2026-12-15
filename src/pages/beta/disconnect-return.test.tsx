@@ -36,6 +36,16 @@ describe('disconnect return page (feature OFF)', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it('shows no login form while OFF and sends nothing', () => {
+    render(
+      <MemoryRouter initialEntries={['/oauth/disconnect']}>
+        <AppRouter />
+      </MemoryRouter>,
+    );
+    expect(document.querySelector('input[type="password"]')).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it('never shows a completion message', async () => {
     render(
       <MemoryRouter initialEntries={['/oauth/disconnect']}>
