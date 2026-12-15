@@ -68,14 +68,14 @@ describe('beta landing (V0.1 IA)', () => {
     expect(screen.queryByText(/\bF[1-6]\b/)).toBeNull();
   });
 
-  it('shows the footer 문의 as 준비 중 with no link and no contact channel', () => {
+  it('shows the footer 문의 as the verified support address as text, with no mailto link', () => {
     const { container } = renderLanding();
     const footer = container.querySelector<HTMLElement>('section[aria-label="랜딩 하단 안내"]');
     expect(footer).not.toBeNull();
     const inquiry = within(footer!).getByText('문의').parentElement!;
-    expect(within(inquiry).getByText('준비 중')).toBeVisible();
-    expect(within(footer!).queryByRole('link', { name: /문의/ })).toBeNull();
-    expect(footer!.innerHTML).not.toMatch(/support@|mailto:/);
+    expect(within(inquiry).getByText('support@ranikunlabs.com')).toBeVisible();
+    expect(within(footer!).queryByRole('link', { name: /문의|support@/ })).toBeNull();
+    expect(footer!.innerHTML).not.toMatch(/mailto:/);
   });
 
   it('does not state a fixed external developer count', () => {
@@ -106,13 +106,15 @@ describe('beta landing (V0.1 IA)', () => {
     expect(container.textContent).not.toMatch(/신청하면 검토 후/);
   });
 
-  it('keeps the inquiry value free of links and the page free of email addresses', () => {
+  it('keeps the inquiry value free of links and the page free of email addresses other than the support address', () => {
     const { container } = renderLanding();
     const footer = container.querySelector<HTMLElement>('section[aria-label="랜딩 하단 안내"]');
     const inquiryValue = within(footer!).getByText('문의').nextElementSibling!;
     expect(inquiryValue.tagName).toBe('DD');
     expect(inquiryValue.querySelectorAll('a')).toHaveLength(0);
-    expect(container.innerHTML).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
+    // 페이지의 이메일 주소는 공개 문의 주소 하나뿐이어야 한다(개인 주소 금지).
+    const addresses = container.innerHTML.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) ?? [];
+    expect(new Set(addresses)).toEqual(new Set(['support@ranikunlabs.com']));
   });
 
   it('shows Remote MCP in the hero summary as 준비 중 with no connected wording', () => {
