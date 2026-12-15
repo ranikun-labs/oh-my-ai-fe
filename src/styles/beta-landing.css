@@ -402,6 +402,23 @@ textarea.beta-input {
   clip: rect(0 0 0 0);
 }
 
+/* 건너뛰기 링크는 키보드 포커스를 받으면 화면에 보여야 한다(WCAG 2.4.7). */
+.beta-sr-only:focus-visible {
+  position: fixed;
+  top: var(--beta-space-8);
+  left: var(--beta-space-16);
+  z-index: 20;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip: auto;
+  padding: var(--beta-space-8) var(--beta-space-16);
+  border-radius: var(--beta-radius-control);
+  background: var(--beta-card);
+  color: var(--beta-strong);
+  font-weight: 600;
+}
+
 @media (max-width: 720px) {
   .beta-hero,
   .beta-ways {
@@ -628,4 +645,163 @@ textarea.beta-input {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+/* 홈 C안 구성 요소. 색과 radius는 토큰만 쓴다. */
+.beta-band {
+  background: var(--product-band);
+  border-radius: var(--beta-radius-sheet);
+  padding: var(--beta-space-32);
+}
+
+.beta-landing .beta-example-tag {
+  width: fit-content;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--beta-warning-fg);
+  background: var(--beta-warning-bg);
+  border-radius: var(--beta-radius-full);
+  padding: 4px 12px;
+}
+
+.beta-kicker {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--product-green);
+}
+
+/* .beta-landing p 리셋(padding 0)보다 높은 선택자로 지정해야 패딩이 유지된다. */
+.beta-landing .beta-quote {
+  color: var(--beta-body);
+  background: var(--product-paper);
+  border-radius: var(--beta-radius-control);
+  padding: var(--beta-space-12) var(--beta-space-16);
+  font-size: 15px;
+}
+
+.beta-grid-3,
+.beta-feature-grid,
+.beta-steps {
+  display: grid;
+  gap: var(--beta-space-16);
+  padding: 0;
+  margin: 0;
+}
+
+.beta-grid-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.beta-feature-grid {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.beta-feature-grid .beta-card {
+  padding: var(--beta-space-24);
+}
+
+.beta-num,
+.beta-step-num {
+  font-weight: 800;
+  color: var(--product-green);
+}
+
+.beta-steps {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.beta-steps li {
+  display: grid;
+  gap: var(--beta-space-8);
+  border-top: 2px solid var(--product-green);
+  padding-top: var(--beta-space-16);
+}
+
+.beta-status-line {
+  display: flex;
+  align-items: center;
+  gap: var(--beta-space-8);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--beta-warning-fg);
+}
+
+.beta-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--beta-radius-full);
+  background: currentColor;
+}
+
+/* 히어로 오른쪽 작업 흐름 그림. 장식이 아니라 예시 흐름을 보여 준다. */
+.beta-flow {
+  margin: 0;
+  display: grid;
+  gap: var(--beta-space-12);
+  background: var(--product-dark);
+  color: #ffffff;
+  border-radius: var(--beta-radius-sheet);
+  padding: var(--beta-space-32);
+}
+
+.beta-flow-q {
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 600;
+  margin: var(--beta-space-16) 0 var(--beta-space-8);
+}
+
+.beta-flow-steps {
+  counter-reset: flow;
+}
+
+.beta-flow-steps li {
+  counter-increment: flow;
+  display: flex;
+  align-items: center;
+  gap: var(--beta-space-12);
+  padding: var(--beta-space-12) 0;
+  border-top: 1px solid var(--product-dark-line);
+  color: var(--beta-violet-soft);
+}
+
+.beta-flow-steps li::before {
+  content: counter(flow);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--beta-radius-full);
+  background: var(--product-lime);
+  color: var(--product-dark);
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.beta-flow-caption {
+  font-size: 13px;
+  color: var(--product-on-dark-muted);
+}
+
+@media (max-width: 900px) {
+  .beta-feature-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .beta-grid-3,
+  .beta-feature-grid,
+  .beta-steps {
+    grid-template-columns: 1fr;
+  }
+
+  .beta-band {
+    padding: var(--beta-space-24);
+  }
+
+  .beta-flow {
+    padding: var(--beta-space-24);
+  }
 }

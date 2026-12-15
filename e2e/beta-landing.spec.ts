@@ -1,27 +1,35 @@
 import { expect, test } from '@playwright/test';
 
-test('Dev AI landing renders one h1 and the Remote MCP entry', async ({ page }) => {
+test('Dev AI home renders one h1 and the approved hero title', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('h1')).toHaveCount(1);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Dev AI');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(
+    'AI와 일하는 방법을, 더 명확하게.',
+  );
   await expect(page.getByRole('button', { name: /로그인/ })).toBeDisabled();
 });
 
-test('landing sections follow the approved order and V0.1 features are never shown as available', async ({
+test('home sections follow the approved order and V0.1 features are never shown as available', async ({
   page,
 }) => {
   await page.goto('/');
-  const headings = await page.locator('section > h2').allTextContents();
-  expect(headings).toEqual([
-    '지금 상태',
-    'Claude에서 프로젝트 맥락을 이어서 쓰도록',
-    'Private Beta는 개발자 중심이에요',
+  const sectionIds = await page
+    .locator('main > section')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('aria-labelledby')));
+  expect(sectionIds).toEqual([
+    'hero-title',
+    'examples-title',
+    'entry-title',
+    'features-title',
+    'how-title',
+    'beta-title',
+    'support-title',
   ]);
-  await expect(page.locator('section[aria-label="랜딩 하단 안내"]')).toHaveCount(1);
+  await expect(page.locator('.beta-feature-grid > li')).toHaveCount(4);
   await expect(page.locator('body')).not.toContainText(/사용 가능|현재 제공/);
 });
 
-test('landing links to no external repository, README, or install guide', async ({ page }) => {
+test('home links to no external repository, README, or install guide', async ({ page }) => {
   await page.goto('/');
   const hrefs = await page
     .locator('a')
@@ -31,7 +39,12 @@ test('landing links to no external repository, README, or install guide', async 
     href.startsWith('#') || (href.startsWith('/') && !href.startsWith('//'));
   const external = hrefs.filter((href) => !isInternal(href));
   expect(external).toEqual([]);
-  await expect(page.locator('body')).not.toContainText(/Local Harness|설치 가이드/);
+  await expect(page.locator('body')).not.toContainText(/Local Harness|설치 가이드|대신 수행/);
+});
+
+test('home states that the connected AI performs the actual work', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('main')).toContainText('실제 작업은 연결한 AI가 수행한다');
 });
 
 // WCAG 상대 휘도 기반 대비비. 계산은 브라우저 안에서 computed color로 한다.
@@ -78,7 +91,17 @@ test('dark Private Beta band lead text meets 4.5:1 against the band background',
   expect(ratio).toBeGreaterThanOrEqual(4.5);
 });
 
-test('landing does not show the internal F1~F6 status table', async ({ page }) => {
+test('skip link becomes visible when it receives keyboard focus', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.press('Tab');
+  const skip = page.getByRole('link', { name: '본문으로 건너뛰기' });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeVisible();
+  const box = await skip.boundingBox();
+  expect(box?.width ?? 0).toBeGreaterThan(1);
+});
+
+test('home does not show the internal F1~F6 status table', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText(/\bF[1-6]\b/)).toHaveCount(0);
 });

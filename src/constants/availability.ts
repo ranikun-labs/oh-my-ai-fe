@@ -10,6 +10,14 @@ export const BETA_APPLICATION_AVAILABILITY: FeatureAvailability = BETA_PUBLIC_AP
   ? 'available'
   : 'preparing';
 
+// V0.1 원격 기능 4개(문서 찾기·작업 경로·절차·검수 확인)의 준비 상태. 홈 기능 목록이 이 값과 라벨을 쓴다.
+// 출시 검증 전이라 'preparing'이다. 'available'로 바꾸기 전에는 '사용 가능'을 화면에 쓰지 않는다.
+export const V01_FEATURE_AVAILABILITY: FeatureAvailability = 'preparing';
+export const V01_FEATURE_AVAILABILITY_LABEL: Record<FeatureAvailability, string> = {
+  preparing: 'V0.1 출시 예정',
+  available: '사용 가능',
+};
+
 // Shared Identity 연동 계약이 확인되지 않았다. 로그인은 비활성으로 둔다.
 export const LOGIN_AVAILABILITY: FeatureAvailability = 'preparing';
 
