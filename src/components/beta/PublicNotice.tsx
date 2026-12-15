@@ -1,8 +1,8 @@
 import {
   APPLY_FIELDS,
   COLLECTED_USAGE_TEXT,
-  CONTACT_URL,
   MAIL_PURPOSE_TEXT,
+  MARKETING_USE_TEXT,
   PENDING_LABEL,
   PRIVACY_NOTICE,
 } from '@/constants/public-notice';
@@ -21,15 +21,13 @@ export function PublicNotice() {
         <dt>메일 발송 목적</dt>
         <dd>{MAIL_PURPOSE_TEXT}</dd>
         <dt>일반 문의</dt>
-        <dd>
-          <a className="beta-link" href={CONTACT_URL} rel="noopener noreferrer" target="_blank">
-            GitHub 조직 페이지<span className="beta-sr-only"> (새 탭에서 열림)</span>
-          </a>
-        </dd>
+        <dd>{PRIVACY_NOTICE.generalContactChannel ?? PENDING_LABEL}</dd>
         <dt>수집 항목</dt>
         <dd>{collectedItems}</dd>
         <dt>이용 목적</dt>
         <dd>{COLLECTED_USAGE_TEXT}</dd>
+        <dt>마케팅</dt>
+        <dd>{MARKETING_USE_TEXT}</dd>
         <dt>보관 기간</dt>
         <dd>
           <ul>
@@ -37,14 +35,14 @@ export function PublicNotice() {
               <li key={rule}>{rule}</li>
             ))}
           </ul>
+          <p>{PRIVACY_NOTICE.retentionCapNote}</p>
         </dd>
         <dt>동의 방식</dt>
         <dd>{PRIVACY_NOTICE.consentMethod}</dd>
         <dt>삭제 요청</dt>
         <dd>
           <p>
-            비공개 채널로 받아요. 받은 날부터 {PRIVACY_NOTICE.deletionProcessingDays}일 안에
-            처리하고, 운영자가 신청 기록을 삭제한 뒤 회신해요.
+            비공개 채널로 받아요. 접수 후 {PRIVACY_NOTICE.deletionProcessingDays}일 이내에 처리해요.
           </p>
           <p>요청 채널: {PRIVACY_NOTICE.deletionRequestChannel ?? PENDING_LABEL}</p>
         </dd>
