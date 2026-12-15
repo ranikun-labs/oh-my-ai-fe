@@ -1,22 +1,51 @@
 // 연결 해제 흐름(Identity 확정값, Foundation §10.2.b). 세 단계다.
-//  ① POST {OAUTH_HOST}/disconnect/start  → interactionUid·bindingHash (전송 방식·경로·호스트 미정 → null)
-//  ② POST /api/v1/auth/dev-ai/disconnect/handoff (Bearer, JSON) → nonce·expiresAt
-//  ③ POST {OAUTH_HOST}/disconnect/consume → status==='completed'일 때만 완료 (미정 → null)
+//  ① POST {OAUTH_HOST}/disconnect/start  → interactionUid·bindingHash (호스트·경로 미정 → null)
+//  ② POST /api/v1/auth/dev-ai/disconnect/handoff (Bearer, JSON) → nonce·expiresAt (호스트 미정 → null)
+//  ③ POST {OAUTH_HOST}/disconnect/consume → status==='completed'일 때만 완료 (경로 미정 → null)
 // 완료는 ③의 status==='completed'로만 판정한다. ② 200이나 HTTP 200만으로는 완료가 아니다.
-// 호출 함수가 주입되지 않으면(null) 그 단계는 호출하지 않는다. 기능 플래그 OFF면 ②도 호출하지 않는다.
-import { parseApprovedApiOrigin } from '@/lib/beta-api/origin';
+// 실행 경계(runDisconnect)는 기능 플래그와 네 개 설정값이 모두 확정되지 않으면 어떤 단계도 호출하지 않고 미완료로 끝낸다.
+import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
 
-// ①③ 미정 값. 확정 전까지 null을 유지하고, 호출 코드는 활성화하지 않는다.
+// 기능 플래그. 켜기 전까지 false다.
+export const DISCONNECT_FLOW_ENABLED = false;
+
+// ①③ 미정 값. 확정 전까지 null을 유지한다.
 export const OAUTH_HOST: string | null = null;
 export const DISCONNECT_START_PATH: string | null = null;
 export const DISCONNECT_CONSUME_PATH: string | null = null;
 
-// ② 경로는 확정이다. 호스트는 확정되지 않았다. api.devai와 같다는 근거가 없고 CORS(devai → api.devai의 /api/v1/auth/**)도 UNKNOWN이다.
-// 그래서 null로 둔다. 값을 넣어도 기능 플래그 OFF면 요청이 나가지 않는다.
+// ② 경로는 확정이다. 호스트는 확정되지 않았다. Beta API 승인 Origin과 같다는 근거가 없으므로 별도 값으로 두고 null을 유지한다.
 export const DISCONNECT_HANDOFF_PATH = '/api/v1/auth/dev-ai/disconnect/handoff';
 export const DISCONNECT_HANDOFF_ORIGIN: string | null = null;
 
-// 인쇄 가능 ASCII, 공백 없음, 1~128자. disconnectKey·interactionUid·clientId에 쓴다.
+export interface DisconnectConfig {
+  enabled: boolean;
+  oauthHost: string | null;
+  startPath: string | null;
+  consumePath: string | null;
+  handoffOrigin: string | null;
+}
+
+export const DISCONNECT_CONFIG: DisconnectConfig = {
+  enabled: DISCONNECT_FLOW_ENABLED,
+  oauthHost: OAUTH_HOST,
+  startPath: DISCONNECT_START_PATH,
+  consumePath: DISCONNECT_CONSUME_PATH,
+  handoffOrigin: DISCONNECT_HANDOFF_ORIGIN,
+};
+
+// 플래그가 켜지고 네 값이 모두 확정된 경우에만 true다. 하나라도 빠지면 ①②③ 어느 것도 호출하지 않는다.
+export function isDisconnectReady(config: DisconnectConfig): boolean {
+  return (
+    config.enabled === true &&
+    config.oauthHost !== null &&
+    config.startPath !== null &&
+    config.consumePath !== null &&
+    config.handoffOrigin !== null
+  );
+}
+
+// 인쇄 가능 ASCII, 공백 없음, 1~128자. disconnectKey·interactionUid·clientId·nonce에 쓴다.
 const TOKEN_FORMAT = /^[\x21-\x7e]{1,128}$/;
 const BINDING_HASH_FORMAT = /^[0-9a-f]{64}$/;
 // nonce 수명 상한(초). 서버 응답의 expiresAt이 이 범위를 넘으면 실패로 본다.
@@ -31,7 +60,6 @@ export function isValidBindingHash(value: unknown): value is string {
   return typeof value === 'string' && BINDING_HASH_FORMAT.test(value);
 }
 
-// disconnectKey는 해제 세션마다 한 번만 만든다. 같은 해제의 재시도 동안 유지한다.
 // 32바이트 난수를 16진수 64자로 바꾼다(인쇄 가능 ASCII, 공백 없음).
 export function newDisconnectKey(
   random: (bytes: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer> = (bytes) =>
@@ -114,8 +142,6 @@ export const DISCONNECT_SCREEN_COPY: Record<DisconnectScreen, string> = {
 // ---- ② handoff 요청 빌더와 응답 분류 ----
 
 export interface HandoffInput {
-  // 승인 Origin 정책 검사를 통과한 값만 쓴다. 호스트 미확정이면 null이라 요청을 만들지 않는다.
-  origin: string | null;
   accessToken: string;
   clientId: string;
   disconnectKey: string;
@@ -128,8 +154,18 @@ export interface BuiltRequest {
   init: RequestInit;
 }
 
-export function buildHandoffRequest(input: HandoffInput): BuiltRequest | null {
-  const origin = parseApprovedApiOrigin(input.origin);
+// ② 전용 승인 Origin 검사. Beta API 승인 Origin과 같은 값이면 거부한다(같은 Origin으로 Bearer를 보내지 않는다).
+export function parseHandoffOrigin(value: string | null): string | null {
+  if (value === null || value === APPROVED_BETA_API_ORIGIN) return null;
+  return /^https:\/\/[a-z0-9.-]+(:\d{1,5})?$/.test(value) ? value : null;
+}
+
+// approvedHandoffOrigin은 ② 전용 승인 Origin이다. 기본값은 확정 전까지 null이므로 요청을 만들지 않는다.
+export function buildHandoffRequest(
+  input: HandoffInput,
+  approvedHandoffOrigin: string | null = DISCONNECT_HANDOFF_ORIGIN,
+): BuiltRequest | null {
+  const origin = parseHandoffOrigin(approvedHandoffOrigin);
   if (origin === null) return null;
   if (typeof input.accessToken !== 'string' || input.accessToken.length === 0) return null;
   if (!isValidDisconnectValue(input.clientId)) return null;
@@ -202,84 +238,123 @@ export async function classifyHandoffResponse(
   return { kind: 'ok', nonce: record.nonce, expiresAt: record.expiresAt };
 }
 
+export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
+
+// ② 전송 경계. 빌더 → fetch → 응답 분류를 한 곳에서 잇는다. 빌더가 null이면 fetch를 호출하지 않는다.
+export function createHandoffTransport(opts: {
+  fetch: FetchLike;
+  accessToken: string;
+  approvedHandoffOrigin: string | null;
+  nowSeconds?: () => number;
+}): (input: Omit<HandoffInput, 'accessToken'>) => Promise<HandoffResult> {
+  return async (input) => {
+    const built = buildHandoffRequest(
+      { ...input, accessToken: opts.accessToken },
+      opts.approvedHandoffOrigin,
+    );
+    if (built === null) return { kind: 'failed' };
+    // 네트워크 예외는 응답 없음(null)으로 바꿔 실패로 분류한다.
+    const res = await opts.fetch(built.url, built.init).catch(() => null);
+    return classifyHandoffResponse(res, opts.nowSeconds?.() ?? Math.floor(Date.now() / 1000));
+  };
+}
+
 // ---- 흐름 실행기 ----
 
 export interface DisconnectDeps {
-  // 주입되지 않은(undefined) 단계는 호출하지 않는다. 미정 값이 null인 동안 이 단계들이 없다.
-  start?: (
-    disconnectKey: string,
-  ) => Promise<{ interactionUid: string; bindingHash: string } | null>;
-  handoff?: (input: Omit<HandoffInput, 'origin' | 'accessToken'>) => Promise<HandoffResult>;
-  consume?: (nonce: string, interactionUid: string) => Promise<{ status: string } | null>;
+  start: (disconnectKey: string) => Promise<{ interactionUid: string; bindingHash: string } | null>;
+  handoff: (input: Omit<HandoffInput, 'accessToken'>) => Promise<HandoffResult>;
+  consume: (nonce: string, interactionUid: string) => Promise<{ status: string } | null>;
 }
 
 export interface DisconnectRun {
   state: DisconnectState;
 }
 
-// 한 단계를 시간 제한과 함께 실행한다. 타임아웃이나 예외는 null(실패)이다.
-async function withTimeout<T>(task: Promise<T>, ms: number): Promise<T | null> {
+export interface RunOptions {
+  clientId: string;
+  timeoutMs?: number;
+  config?: DisconnectConfig;
+  nowSeconds?: () => number;
+  // 같은 해제 세션 안에서 이미 쓴 interactionUid 집합. 재사용을 막는다.
+  seenUids?: Set<string>;
+}
+
+// 단계 하나를 시간 제한과 함께 실행한다. 동기 예외·비동기 거절·타임아웃은 모두 null(실패)이다.
+async function withTimeout<T>(task: () => Promise<T>, ms: number): Promise<T | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), ms);
   });
+  const guarded = (async () => task())().catch(() => null);
   try {
-    return await Promise.race([task.catch(() => null), timeout]);
+    return await Promise.race([guarded, timeout]);
   } finally {
     if (timer !== undefined) clearTimeout(timer);
   }
 }
 
-// 해제를 처음부터 한다. 재시도는 항상 ①부터이며, 이전 nonce·interactionUid·bindingHash는 재사용하지 않는다.
-// disconnectKey는 호출자가 같은 해제 동안 유지한다.
+// 한 번의 시도를 ①부터 실행한다. nonce·interactionUid·bindingHash는 시도마다 새로 받고 재사용하지 않는다.
 export async function runDisconnect(
   disconnectKey: string,
   deps: DisconnectDeps,
-  options: { timeoutMs?: number; clientId: string; accessToken: string },
+  options: RunOptions,
 ): Promise<DisconnectRun> {
   const timeoutMs = options.timeoutMs ?? DISCONNECT_TIMEOUT_MS;
+  const config = options.config ?? DISCONNECT_CONFIG;
+  const now = options.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
+  const seenUids = options.seenUids ?? new Set<string>();
   let state: DisconnectState = INITIAL_DISCONNECT_STATE;
   const apply = (event: DisconnectEvent) => {
     state = nextDisconnectState(state, event);
   };
+  const fail = (reason: string): DisconnectRun => {
+    apply({ type: 'FAILED', reason });
+    return { state };
+  };
 
-  if (!isValidDisconnectValue(disconnectKey)) {
-    apply({ type: 'FAILED', reason: 'invalid_key' });
-    return { state };
-  }
-  if (!deps.start || !deps.handoff || !deps.consume) {
-    // 미정 단계가 있으면 아무 것도 호출하지 않고 미완료로 끝낸다.
+  // 기능 플래그나 설정값이 미확정이면 어떤 단계도 호출하지 않는다.
+  if (!isDisconnectReady(config)) {
     apply({ type: 'START' });
-    apply({ type: 'FAILED', reason: 'unavailable' });
-    return { state };
+    return fail('unavailable');
+  }
+  if (!isValidDisconnectValue(disconnectKey)) {
+    apply({ type: 'START' });
+    return fail('invalid_key');
   }
 
   apply({ type: 'START' });
-  const started = await withTimeout(deps.start(disconnectKey), timeoutMs);
-  if (started === null) {
-    apply({ type: 'FAILED', reason: 'start_failed' });
-    return { state };
+  const started = await withTimeout(() => deps.start(disconnectKey), timeoutMs);
+  if (
+    started === null ||
+    !isValidDisconnectValue(started.interactionUid) ||
+    !isValidBindingHash(started.bindingHash) ||
+    seenUids.has(started.interactionUid)
+  ) {
+    return fail('start_failed');
   }
+  seenUids.add(started.interactionUid);
   apply({ type: 'START_OK' });
 
   const handoff = await withTimeout(
-    deps.handoff({
-      clientId: options.clientId,
-      disconnectKey,
-      bindingHash: started.bindingHash,
-      interactionUid: started.interactionUid,
-    }),
+    () =>
+      deps.handoff({
+        clientId: options.clientId,
+        disconnectKey,
+        bindingHash: started.bindingHash,
+        interactionUid: started.interactionUid,
+      }),
     timeoutMs,
   );
-  if (handoff === null || handoff.kind !== 'ok') {
-    apply({ type: 'FAILED', reason: 'handoff_failed' });
-    return { state };
-  }
+  if (handoff === null || handoff.kind !== 'ok') return fail('handoff_failed');
   apply({ type: 'HANDOFF_OK' });
 
-  // nonce는 이 함수의 지역 변수로만 쓴다. 저장하지 않고, 상태에도 넣지 않는다.
+  // ③ 전달 직전에 nonce 만료와 형식을 다시 확인한다. nonce는 지역 변수로만 쓰고 저장하지 않는다.
+  if (handoff.expiresAt - now() <= 0) return fail('nonce_expired');
+  if (!isValidDisconnectValue(handoff.nonce)) return fail('nonce_invalid');
+
   const consumed = await withTimeout(
-    deps.consume(handoff.nonce, started.interactionUid),
+    () => deps.consume(handoff.nonce, started.interactionUid),
     timeoutMs,
   );
   if (consumed === null) {
@@ -290,4 +365,29 @@ export async function runDisconnect(
     consumed.status === 'completed' ? { type: 'CONSUME_COMPLETED' } : { type: 'CONSUME_OTHER' },
   );
   return { state };
+}
+
+// 해제 한 건의 수명. disconnectKey는 여기서 한 번 만들고, 재시도 동안 같은 값을 쓴다.
+export interface DisconnectSession {
+  readonly key: string;
+  run(): Promise<DisconnectRun>;
+}
+
+export function createDisconnectSession(
+  deps: DisconnectDeps,
+  options: RunOptions & { disconnectKey?: string },
+): DisconnectSession {
+  let key = options.disconnectKey ?? '';
+  if (options.disconnectKey === undefined) {
+    try {
+      key = newDisconnectKey();
+    } catch {
+      key = ''; // 난수 생성 실패는 invalid_key 미완료로 처리된다.
+    }
+  }
+  const seenUids = new Set<string>();
+  return {
+    key,
+    run: () => runDisconnect(key, deps, { ...options, seenUids }),
+  };
 }
