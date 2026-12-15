@@ -1,0 +1,95 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dev AI · 업무용 AI 가이드</title><style>
+/* shadcn/ui new-york neutral 기본값 흉내 (CSS 변수 수동 이식, 외부 패키지 없음) */
+:root{--background:#fff;--foreground:#0a0a0a;--card:#fff;--primary:#171717;--primary-foreground:#fafafa;--secondary:#f5f5f5;--muted-foreground:#737373;--border:#e5e5e5;--radius:.75rem}
+*{box-sizing:border-box;border-color:var(--border)}body{margin:0;background:var(--background);color:var(--foreground);font:16px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit}:focus-visible{outline:2px solid #a3a3a3;outline-offset:2px}.skip{position:absolute;left:-999px}
+.wrap{max-width:1024px;margin:0 auto;padding:64px 24px}
+.top{border-bottom:1px solid var(--border)}.nav{max-width:1024px;margin:auto;display:flex;align-items:center;gap:4px;padding:0 24px;height:56px}.nav a{font-size:14px;color:var(--muted-foreground);text-decoration:none;padding:8px 12px;border-radius:6px}.nav .brand{margin-right:auto;font-weight:600;color:var(--foreground);padding-left:0}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(36px,5vw,48px);font-weight:800;letter-spacing:-.025em;line-height:1.1}h2{font-size:30px;font-weight:600;letter-spacing:-.025em;margin-bottom:8px}h3{font-size:18px;font-weight:600;margin-bottom:6px}p{color:var(--muted-foreground);font-size:14px}
+.hero{text-align:center}.hero-grid{display:flex;flex-direction:column;align-items:center;gap:40px;padding-top:96px}.hero-copy{max-width:720px;display:flex;flex-direction:column;align-items:center}.eyebrow{display:inline-block;border:1px solid var(--border);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:500;margin-bottom:16px;color:var(--foreground)}.lead{font-size:18px;margin:16px 0 24px}
+.actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.btn{display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:6px;font-size:14px;font-weight:500;text-decoration:none;box-shadow:0 1px 2px rgba(0,0,0,.05)}.primary{background:var(--primary);color:var(--primary-foreground)}.ghost{background:var(--background);border:1px solid var(--border)}
+.status{margin-top:16px;font-size:12px}.dot{display:none}
+.demo{margin:0;width:100%;max-width:560px;text-align:left;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 1px 3px rgba(0,0,0,.1),0 1px 2px -1px rgba(0,0,0,.1);padding:24px}.demo-tag{font-size:12px;color:var(--muted-foreground)}.demo-q{font-weight:600;color:var(--foreground);margin:12px 0}.demo-steps{margin:0;padding-left:20px;font-size:14px}.demo-steps li{padding:4px 0}.demo-cap{margin-top:12px;font-size:12px;color:var(--muted-foreground)}
+.section-note{margin-bottom:24px}.badge{display:inline-block;background:var(--secondary);border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;color:var(--foreground)}
+.grid{display:grid;gap:16px}.two{grid-template-columns:repeat(2,1fr)}.three{grid-template-columns:repeat(3,1fr)}.four{grid-template-columns:repeat(4,1fr)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 1px 2px rgba(0,0,0,.05);padding:24px}.kicker{font-size:12px;margin-bottom:4px}.quote{margin-top:8px;font-style:italic}.num{font-size:12px;margin-bottom:8px}.entry .btn{margin-top:16px}
+.steps{padding-left:20px;margin:0 0 24px}.steps li{margin:8px 0}.steps span{display:block;color:var(--muted-foreground);font-size:14px}
+.dark .wrap{border-top:1px solid var(--border)}.center{text-align:center}.narrow{max-width:640px}.on-dark{margin-top:12px}
+.link{font-size:14px;text-decoration:underline;display:inline-block;margin-top:8px}
+.foot{border-top:1px solid var(--border)}.foot-in{display:flex;gap:16px;flex-wrap:wrap;padding-top:24px;padding-bottom:24px;font-size:14px;color:var(--muted-foreground)}
+@media(max-width:768px){.two,.three,.four{grid-template-columns:1fr}.wrap{padding:48px 16px}.nav{padding:0 16px}.hero-grid{padding-top:56px}}
+.feat-wrap{display:grid;grid-template-columns:1fr 2fr;gap:16px}.feat-main .badge{margin-bottom:8px}.feat-later{border:1px solid var(--border);border-radius:var(--radius);padding:24px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-content:start}.later-tag{grid-column:1/-1;font-size:12px;font-weight:600}.mini h3{font-size:15px}
+@media(max-width:768px){.feat-wrap,.feat-later{grid-template-columns:1fr}}
+</style></head><body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="top"><nav class="nav" aria-label="주요 메뉴"><a class="brand" href="#top">Dev AI</a><a href="#examples">활용 예시</a><a href="#how">이용 방법</a><a href="#support">고객 지원</a></nav></header>
+<main id="main">
+<section class="hero" id="top" aria-labelledby="h-hero"><div class="wrap hero-grid">
+ <div class="hero-copy">
+  <p class="eyebrow">업무용 AI 가이드</p>
+  <h1 id="h-hero">무엇을 요청하고 어떻게 확인할지,<br>Dev AI가 함께 정리합니다.</h1>
+  <p class="lead">AI에게 일을 맡길 때 막히는 건 질문을 고르고 결과를 점검하는 순간입니다. Dev AI는 업무에 맞는 지식, 진행 순서, 점검 기준을 평소 쓰는 AI 안에서 안내하는 것을 목표로 합니다.</p>
+  <div class="actions"><a class="btn primary" href="#entry">나에게 맞는 시작 방법</a><a class="btn ghost" href="#examples">활용 예시 보기</a></div>
+  <p class="status"><span class="dot" aria-hidden="true"></span>무료 Private Beta 준비 중 · 지금은 신청을 받지 않습니다</p>
+ </div>
+ <figure class="demo" aria-labelledby="demo-cap">
+  <p class="demo-tag">예시 화면 · 실제 AI 응답 아님</p>
+  <p class="demo-q">“이번 작업을 어떤 순서로 진행하면 좋을까?”</p>
+  <ol class="demo-steps"><li>목표와 필요한 자료 확인</li><li>작업 순서와 확인 항목 정리</li><li>완료 기준에 맞춰 결과 점검</li></ol>
+  <figcaption id="demo-cap" class="demo-cap">Dev AI가 안내하려는 흐름을 설명하기 위한 그림입니다.</figcaption>
+ </figure>
+</div></section>
+
+<section class="band" id="examples" aria-labelledby="h-ex"><div class="wrap">
+ <h2 id="h-ex">실제 업무에서는 이렇게 씁니다</h2>
+ <p class="section-note">예시 요청문입니다 · 실제 AI 응답이 아닙니다</p>
+ <div class="grid three">
+  <article class="card"><p class="kicker">회의 정리</p><h3>결정과 할 일만 남기기</h3><p class="quote">“이 회의 내용을 결정 사항과 다음 할 일 중심으로 정리해 줘.”</p></article>
+  <article class="card"><p class="kicker">문서 작성</p><h3>읽기 쉬운 한국어로</h3><p class="quote">“이 보고서를 이해하기 쉬운 한국어로 정리해 줘.”</p></article>
+  <article class="card"><p class="kicker">개발 착수</p><h3>구현 전에 확인할 것</h3><p class="quote">“이 기능을 구현하기 전에 확인할 개발 절차를 알려 줘.”</p></article>
+ </div>
+</div></section>
+
+<section id="entry" aria-labelledby="h-entry"><div class="wrap">
+ <h2 id="h-entry">어디서부터 시작할지 고르세요</h2>
+ <div class="grid two">
+  <article class="card entry"><p class="kicker">일반 사용자</p><h3>AI를 더 쉽게 시작하고 싶다면</h3><p>보고서 정리, 업무 계획, 문서 작성에 쓸 요청 방법부터 안내합니다.</p><a class="btn ghost" href="#guide-general">일반 사용자 가이드</a></article>
+  <article class="card entry"><p class="kicker">개발자</p><h3>개발 업무를 체계적으로 하고 싶다면</h3><p>설계, 구현, 테스트, 검수 순서에 맞춘 확인 항목을 안내합니다.</p><a class="btn ghost" href="#guide-dev">개발자 가이드</a></article>
+ </div>
+</div></section>
+
+<section class="band" aria-labelledby="h-feat"><div class="wrap">
+ <h2 id="h-feat">핵심 기능 4가지</h2>
+ <p class="section-note"><span class="badge">V0.1 출시 예정</span> 아래 기능은 아직 사용할 수 없습니다</p>
+ <div class="grid four">
+  <article class="card"><p class="num">01</p><h3>문서 찾기</h3><p>업무에 필요한 문서와 가이드를 확인하고 안내합니다.</p></article>
+  <article class="card"><p class="num">02</p><h3>작업 경로</h3><p>어떤 방식으로 시작할지 확인하고 안내합니다.</p></article>
+  <article class="card"><p class="num">03</p><h3>절차</h3><p>진행 순서와 확인 항목을 안내합니다.</p></article>
+  <article class="card"><p class="num">04</p><h3>검수 확인</h3><p>결과가 정해진 형식을 갖췄는지 참고용으로 확인합니다.</p></article>
+ </div>
+</div></section>
+
+<section id="how" aria-labelledby="h-how"><div class="wrap">
+ <h2 id="h-how">이용 방법</h2>
+ <p class="section-note">연결 기능 준비 중 · 지원 AI 환경: Claude(검증 예정)</p>
+ <ol class="steps"><li><strong>Dev AI 계정 만들기</strong><span>Private Beta 초대를 받은 분부터 시작합니다.</span></li><li><strong>사용하는 AI에 연결하기</strong><span>연결 방법은 검증이 끝난 환경부터 안내합니다.</span></li><li><strong>평소 말투로 요청하기</strong><span>업무를 설명하면 필요한 방법과 절차를 안내합니다.</span></li></ol>
+ <a class="btn ghost" href="#connect">연결 방법 자세히 보기</a>
+</div></section>
+
+<section class="dark" id="beta" aria-labelledby="h-beta"><div class="wrap narrow center">
+ <p class="eyebrow">무료 Private Beta</p>
+ <h2 id="h-beta">첫 번째 사용자와 함께 검증합니다</h2>
+ <p>개발자를 대상으로 무료 Private Beta를 준비하고 있습니다. 신청을 시작하면 이 페이지에서 알려 드립니다.</p>
+ <p class="status on-dark"><span class="dot" aria-hidden="true"></span>신청 준비 중</p>
+</div></section>
+
+<section id="support" aria-labelledby="h-sup"><div class="wrap">
+ <h2 id="h-sup">고객 지원</h2>
+ <div class="grid two">
+  <article class="card"><h3>문의하기</h3><p>서비스, 베타, 개인정보 관련 문의는 메일로 받습니다.</p><a class="link" href="mailto:support@ranikunlabs.com">support@ranikunlabs.com</a></article>
+  <article class="card"><h3>개인정보 안내</h3><p>정보를 받기 시작하기 전에 처리 기준을 이 안내에 공개합니다.</p><a class="link" href="#privacy">개인정보 안내 보기</a></article>
+ </div>
+</div></section>
+</main>
+<footer class="foot"><div class="wrap foot-in"><strong>Dev AI</strong><span>Ranikun Labs</span><a href="#privacy">개인정보 안내</a><a href="mailto:support@ranikunlabs.com">support@ranikunlabs.com</a></div></footer>
+</body></html>

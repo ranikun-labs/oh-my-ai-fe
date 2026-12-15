@@ -1,0 +1,136 @@
+[
+ {
+  "v": "a",
+  "w": 390,
+  "hscroll": false,
+  "scrollW": 390,
+  "small": 1,
+  "smallList": [
+   "본문으로 건너뛰기"
+  ],
+  "words": {
+   "github": 0,
+   "oh-my-ai": 0,
+   "jira": 0,
+   "confluence": 0,
+   "readme": 0
+  },
+  "ext": 0,
+  "noalt": 0
+ },
+ {
+  "v": "a",
+  "w": 1440,
+  "hscroll": false,
+  "scrollW": 1440,
+  "small": 1,
+  "smallList": [
+   "본문으로 건너뛰기"
+  ],
+  "words": {
+   "github": 0,
+   "oh-my-ai": 0,
+   "jira": 0,
+   "confluence": 0,
+   "readme": 0
+  },
+  "ext": 0,
+  "noalt": 0
+ },
+ {
+  "v": "b",
+  "w": 390,
+  "hscroll": false,
+  "scrollW": 390,
+  "small": 13,
+  "smallList": [
+   "Dev AI",
+   "활용 예시",
+   "이용 방법",
+   "고객 지원",
+   "나에게 맞는 시작 방법",
+   "활용 예시 보기",
+   "일반 사용자 가이드",
+   "개발자 가이드",
+   "연결 방법 자세히 보기",
+   "support@ranikunlabs.",
+   "개인정보 안내 보기",
+   "개인정보 안내",
+   "support@ranikunlabs."
+  ],
+  "words": {
+   "github": 0,
+   "oh-my-ai": 0,
+   "jira": 0,
+   "confluence": 0,
+   "readme": 0
+  },
+  "ext": 0,
+  "noalt": 0
+ },
+ {
+  "v": "b",
+  "w": 1440,
+  "hscroll": false,
+  "scrollW": 1440,
+  "small": 13,
+  "smallList": [
+   "Dev AI",
+   "활용 예시",
+   "이용 방법",
+   "고객 지원",
+   "나에게 맞는 시작 방법",
+   "활용 예시 보기",
+   "일반 사용자 가이드",
+   "개발자 가이드",
+   "연결 방법 자세히 보기",
+   "support@ranikunlabs.",
+   "개인정보 안내 보기",
+   "개인정보 안내",
+   "support@ranikunlabs."
+  ],
+  "words": {
+   "github": 0,
+   "oh-my-ai": 0,
+   "jira": 0,
+   "confluence": 0,
+   "readme": 0
+  },
+  "ext": 0,
+  "noalt": 0
+ },
+ {
+  "v": "c",
+  "w": 390,
+  "hscroll": false,
+  "scrollW": 390,
+  "small": 0,
+  "smallList": [],
+  "words": {
+   "github": 0,
+   "oh-my-ai": 0,
+   "jira": 0,
+   "confluence": 0,
+   "readme": 0
+  },
+  "ext": 0,
+  "noalt": 0
+ },
+ {
+  "v": "c",
+  "w": 1440,
+  "hscroll": false,
+  "scrollW": 1440,
+  "small": 0,
+  "smallList": [],
+  "words": {
+   "github": 0,
+   "oh-my-ai": 0,
+   "jira": 0,
+   "confluence": 0,
+   "readme": 0
+  },
+  "ext": 0,
+  "noalt": 0
+ }
+]
