@@ -430,6 +430,13 @@ export function settleInviteAttempt(
 
 // 이 토큰에 처리 상태를 확인할 수 없는 작업이 남아 있는지. 기록이 깨졌어도 확인할 수 없음이다.
 // 새로고침으로 inflight가 남은 경우도 여기 걸린다. 자동으로 풀지 않는다.
+// 확인이 유효로 끝난 기록이 있는지 읽는다(새로고침 뒤 확인 결과 복원용). 기록을 바꾸지 않는다.
+export function inviteConfirmedValid(token: string): boolean {
+  const loaded = loadRecords();
+  if (!loaded.ok) return false;
+  return loaded.records[sha256Hex(token)]?.confirm?.outcome === 'valid';
+}
+
 export function inviteRequestHold(token: string): 'unknown' | null {
   const loaded = loadRecords();
   if (!loaded.ok) return 'unknown';

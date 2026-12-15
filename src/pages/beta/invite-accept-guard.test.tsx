@@ -20,7 +20,12 @@ vi.mock('@/lib/beta-api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/beta-api')>();
   return {
     ...actual,
-    betaApi: { submitApply: vi.fn(), acceptInvite: vi.fn() },
+    betaApi: {
+      submitApply: vi.fn(),
+      acceptInvite: vi.fn(),
+      confirmInvite: vi.fn(),
+      isAvailable: () => true,
+    },
     SHARED_IDENTITY_AUTH_URL: null,
   };
 });

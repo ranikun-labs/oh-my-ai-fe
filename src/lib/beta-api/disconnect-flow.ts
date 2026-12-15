@@ -29,6 +29,17 @@ export function writeDisconnectStored(storage: Storage, value: DisconnectStored)
   storage.setItem(STORAGE_KEY, JSON.stringify(value));
 }
 
+// 미완료로 끝난 단계 기록을 지운다(m-3). 다음 실행은 시작 경로부터 다시 하므로 남길 이유가 없다.
+export function clearDisconnectStored(storage: Storage): void {
+  storage.removeItem(STORAGE_KEY);
+}
+
+// 해제 경로 두 개. 둘 중 하나라도 null이면 해제는 실행되지 않는다(m-3, RPL-464 확정 전).
+export interface DisconnectPaths {
+  start: string | null;
+  complete: string | null;
+}
+
 // 서버 응답에서 '논리적 폐기 확인' 값을 읽는 필드 이름. 계약에서 아직 정해지지 않았다(미정).
 // null이면 어떤 응답도 완료로 갈 수 없다(fail-closed). 호출자가 이 값을 직접 넘기지 않는다.
 export const REVOCATION_FIELD: string | null = null;
@@ -56,10 +67,20 @@ export interface DisconnectDeps {
 export async function runDisconnect(
   deps: DisconnectDeps,
   disconnectKey: string,
+  paths: DisconnectPaths,
 ): Promise<DisconnectView> {
-  if (!disconnectKey) return 'incomplete';
+  // 경로가 정해지지 않았으면 아무것도 기록하지 않고 시작하지 않는다.
+  if (!disconnectKey || paths.start === null || paths.complete === null) return 'incomplete';
+  const view = await runSteps(deps, disconnectKey);
+  // 완료가 아니면 단계 기록을 지운다(미완료 저장값 정리).
+  if (view !== 'completed') clearDisconnectStored(deps.storage);
+  return view;
+}
+
+async function runSteps(deps: DisconnectDeps, disconnectKey: string): Promise<DisconnectView> {
   writeDisconnectStored(deps.storage, { disconnectKey, step: 'top_navigation' });
   await deps.topNavigation(disconnectKey);
+  // 복귀를 확인한 뒤에만 returned를 기록한다.
   writeDisconnectStored(deps.storage, { disconnectKey, step: 'returned' });
 
   writeDisconnectStored(deps.storage, { disconnectKey, step: 'core' });

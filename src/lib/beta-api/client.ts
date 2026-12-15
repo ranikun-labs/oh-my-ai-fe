@@ -5,6 +5,7 @@ import { parseApiOrigin } from '@/lib/beta-api/origin';
 
 export const BETA_API_PATHS = {
   apply: '/beta/apply',
+  inviteConfirm: '/beta/invite',
   inviteAccept: '/beta/invite/accept',
 } as const;
 
@@ -13,6 +14,10 @@ export type ApplyResult =
 
 // 실패는 상태 코드만 가진다. 쿠키·본문 내용은 담지 않는다.
 // 이미 사용된 토큰을 성공처럼 따로 보여 주지 않는다. 성공은 200 accepted 하나뿐이다.
+// 확인 결과. 만료·무효·이미 소비됨은 구분하지 않고 invalid 하나다(통합 Spec §4).
+export type ConfirmResult =
+  { kind: 'valid' } | { kind: 'invalid' } | { kind: 'retryable' } | { kind: 'unavailable' };
+
 export type AcceptResult =
   | { kind: 'accepted' }
   | { kind: 'failed'; status: number }
@@ -64,6 +69,28 @@ export function createBetaApiClient(config: BetaApiConfig) {
   }
 
   return {
+    // 호출 가능 여부. 주소와 스위치가 모두 준비됐을 때만 true다. 호출자는 기록을 시작하기 전에 이것을 먼저 본다(n-1).
+    isAvailable(): boolean {
+      return base !== null;
+    },
+
+    // 초대 확인. 토큰은 본문 {token}으로만 보낸다. 200 {valid:true|false}만 유효 판단에 쓴다.
+    async confirmInvite(token: string): Promise<ConfirmResult> {
+      if (!base) return { kind: 'unavailable' };
+      if (!token) return { kind: 'invalid' };
+      const res = await post(BETA_API_PATHS.inviteConfirm, { token });
+      if (!res) return { kind: 'retryable' };
+      if (res.status === 200) {
+        const body = await readJson(res);
+        const valid = (body as { valid?: unknown } | null)?.valid;
+        if (valid === true) return { kind: 'valid' };
+        if (valid === false) return { kind: 'invalid' };
+        return { kind: 'retryable' };
+      }
+      if (res.status >= 400 && res.status < 500) return { kind: 'invalid' };
+      return { kind: 'retryable' };
+    },
+
     // 신청 제출. 동의가 없으면 요청을 만들지 않는다. 성공은 서버가 received를 돌려줄 때만 표시한다.
     async submitApply(input: ApplyInput): Promise<ApplyResult> {
       if (!base) return { kind: 'unavailable' };

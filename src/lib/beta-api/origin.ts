@@ -14,7 +14,11 @@ export function parseApiOrigin(value: string | null): string | null {
   }
 }
 
-// MCP 서버 주소는 전체 URL(path 포함)을 허용하는 별도 규칙이다. userinfo와 fragment는 거부한다.
+// MCP 서버 호스트 허용 목록(확정). 이 호스트와 정확히 같을 때만 허용한다(m-2).
+export const MCP_HOST_ALLOWLIST = ['mcp.devai.ranikunlabs.com'] as const;
+
+// MCP 서버 주소는 허용 목록 호스트의 https 전체 URL(path 포함)만 허용한다. userinfo·fragment·'@'·'#'를 거부한다.
+// 끝 점(trailing dot), IP 리터럴, punycode 우회도 정확 비교에서 걸러진다.
 export function parseMcpServerUrl(value: string | null): string | null {
   if (!value) return null;
   try {
@@ -22,6 +26,13 @@ export function parseMcpServerUrl(value: string | null): string | null {
     if (url.protocol !== 'https:') return null;
     if (url.username || url.password) return null;
     if (url.hash) return null;
+    if (!(MCP_HOST_ALLOWLIST as readonly string[]).includes(url.hostname)) return null;
+    if (
+      /^[0-9.]+$/.test(url.hostname) ||
+      url.hostname.includes('[') ||
+      url.hostname.includes('xn--')
+    )
+      return null;
     // m3: 원문에 '#'나 '@'가 있으면 거부하고, 정규화된 href가 원문과 같아야 한다.
     if (value.includes('#') || value.includes('@')) return null;
     return url.href === value ? value : null;
