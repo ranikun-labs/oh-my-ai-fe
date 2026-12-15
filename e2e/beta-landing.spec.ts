@@ -1,31 +1,35 @@
 import { expect, test } from '@playwright/test';
 
-test('beta landing renders one h1 and the Local Harness entry', async ({ page }) => {
+test('Dev AI landing renders one h1 and the Remote MCP entry', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('h1')).toHaveCount(1);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('AI를 더 쉽게');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Dev AI');
   await expect(page.getByRole('button', { name: /로그인/ })).toBeDisabled();
 });
 
-test('landing sections follow the approved 6-block order and V0.1 blocks are never shown as available', async ({
+test('landing sections follow the approved order and V0.1 features are never shown as available', async ({
   page,
 }) => {
   await page.goto('/');
-  // h1(히어로)을 제외하고 h2가 있는 블록과 하단 footer의 순서를 확인한다.
   const headings = await page.locator('section > h2').allTextContents();
   expect(headings).toEqual([
-    '지금 사용할 수 있는 것과 준비 중인 것',
-    '반복 설명은 줄이고, 작업에 집중하세요',
-    '더 쉽게 시작하고, 더 깊게 활용하도록',
+    '지금 상태',
+    'Claude에서 프로젝트 맥락을 이어서 쓰도록',
     'Private Beta는 개발자 중심이에요',
   ]);
   await expect(page.locator('section[aria-label="랜딩 하단 안내"]')).toHaveCount(1);
-  const easy = page.getByRole('article').filter({ hasText: 'EASY START' });
-  await expect(easy).toContainText('V0.1 이후');
-  await expect(easy).not.toContainText(/사용 가능|현재 제공/);
-  const deep = page.getByRole('article').filter({ hasText: 'DEEP WORK' });
-  await expect(deep).toContainText('V0.1 이후');
-  await expect(deep).not.toContainText(/사용 가능|현재 제공/);
+  await expect(page.locator('body')).not.toContainText(/사용 가능|현재 제공/);
+});
+
+test('landing links to no external repository, README, or install guide', async ({ page }) => {
+  await page.goto('/');
+  const hrefs = await page
+    .locator('a')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('href') ?? ''));
+  for (const href of hrefs) {
+    expect(href.startsWith('/')).toBe(true);
+  }
+  await expect(page.locator('body')).not.toContainText(/Local Harness|설치 가이드/);
 });
 
 // WCAG 상대 휘도 기반 대비비. 계산은 브라우저 안에서 computed color로 한다.

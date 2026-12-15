@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 
-import { BETA_APPLICATION_AVAILABILITY, LOCAL_HARNESS_DOCS_URL } from '@/constants/availability';
+import { BETA_APPLICATION_AVAILABILITY } from '@/constants/availability';
 import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { betaApi } from '@/lib/beta-api';
@@ -40,8 +40,7 @@ export function BetaApplyPage() {
       <section aria-labelledby="apply-title" className="beta-panel">
         <p className="beta-state">
           <strong>현재 상태: 신청 접수 준비 중</strong>
-          다음 행동: 접수가 열리면 이 화면에서 신청해요. 지금 할 수 있는 일은 Local Harness
-          시작이에요.
+          다음 행동: 접수가 열리면 이 화면에서 신청해요. 지금은 사용 가이드를 먼저 읽어 두세요.
         </p>
         <span className="beta-pill">무료 Private Beta</span>
         <h1 id="apply-title" className="beta-h2">
@@ -131,16 +130,11 @@ export function BetaApplyPage() {
         <h2 id="start-title" className="beta-h3">
           지금 바로 시작할 수 있어요
         </h2>
-        <p>Local Harness는 지금 무료로 설치해 쓸 수 있어요.</p>
+        <p>가입과 연결 절차를 사용 가이드에서 미리 확인할 수 있어요.</p>
         <div className="beta-row">
-          <a
-            className="beta-btn beta-btn-primary"
-            href={LOCAL_HARNESS_DOCS_URL}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            Local Harness 먼저 시작하기<span className="beta-sr-only"> (새 탭에서 열림)</span>
-          </a>
+          <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.guide}>
+            사용 가이드 보기
+          </Link>
           <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
             MCP 연결 안내 보기
           </Link>

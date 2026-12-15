@@ -102,7 +102,7 @@ describe('beta landing readiness states', () => {
     renderAt('/status');
     expect(screen.getByRole('heading', { name: 'Remote MCP 연결' })).toBeVisible();
     expect(document.getElementById('availability')).not.toBeNull();
-    expect(screen.getByRole('row', { name: /Local Harness 사용 가능/ })).toBeVisible();
+    expect(screen.getByRole('row', { name: /Remote MCP 서버/ })).toBeVisible();
     expect(screen.getByText(/실시간 상태가 아니에요/)).toBeVisible();
   });
 
@@ -116,7 +116,7 @@ describe('beta landing readiness states', () => {
 
   it('describes Remote MCP in future or preparing wording, not present tense', () => {
     renderAt('/');
-    const remote = screen.getByRole('article', { name: 'Remote MCP' });
+    const remote = screen.getByRole('article', { name: 'Remote MCP 연결' });
     expect(remote.textContent).toMatch(/연결 준비 중|예정/);
     expect(remote.textContent).not.toMatch(/연결돼요|사용할 수 있어요|제공해요\./);
   });
@@ -182,7 +182,7 @@ describe('beta landing readiness states', () => {
       'href',
       '/connect#disconnect',
     );
-    expect(screen.getByText(/문서 찾기 도구 1개를 연결해요/)).toBeVisible();
+    expect(screen.getByText(/Dev AI 도구를 Claude에서 연결해요/)).toBeVisible();
   });
 
   it('labels connection states as guidance, not as a live connection', () => {
@@ -191,11 +191,10 @@ describe('beta landing readiness states', () => {
     expect(screen.queryByText(/연결됨/)).toBeNull();
   });
 
-  it('opens Local Harness docs in a new tab with noopener', () => {
+  it('opens the in-product guide and never an external repository link', () => {
     renderAt('/');
-    const docs = screen.getAllByRole('link', { name: /Local Harness 시작하기/ })[0];
-    expect(docs).toHaveAttribute('href', 'https://github.com/ranikun-labs/oh-my-ai#ai-설치-가이드');
-    expect(docs).toHaveAttribute('target', '_blank');
-    expect(docs).toHaveAttribute('rel', 'noopener noreferrer');
+    const guide = screen.getAllByRole('link', { name: /사용 가이드/ })[0];
+    expect(guide).toHaveAttribute('href', '/guide');
+    expect(document.body.innerHTML).not.toMatch(/github\.com|oh-my-ai|README/i);
   });
 });

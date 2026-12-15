@@ -9,7 +9,6 @@ import {
   CLIENT_SUPPORT_ROWS,
   CONNECTION_STATE_GUIDE,
   DEV_AI_AVAILABILITY_ROWS,
-  LOCAL_HARNESS_DOCS_URL,
   MCP_COLD_START_MINUTES,
   type FeatureAvailability,
 } from '@/constants/availability';
@@ -43,7 +42,9 @@ export function ConnectPage() {
         <h1 id="connect-title" className="beta-h2">
           Remote MCP 연결
         </h1>
-        <p className="beta-lead">승인된 계정에 문서 찾기 도구 1개를 연결해요.</p>
+        <p className="beta-lead">
+          승인된 계정에 Dev AI 도구를 Claude에서 연결해요. V0.1 출시 예정이에요.
+        </p>
         <p className="beta-note">
           이 화면은 연결 방법과 상태 설명만 보여줘요. 실제 연결 상태는 아직 확인할 수 없어요.
         </p>
@@ -129,7 +130,7 @@ export function ConnectPage() {
             </tbody>
           </table>
         </div>
-        <p className="beta-note">Hook·파일 작업·Worker·세션 관제는 Local Harness 전용이에요.</p>
+        <p className="beta-note">파일 작업·Hook·Worker·세션 관제는 이 연결에 포함되지 않아요.</p>
       </section>
 
       <section aria-labelledby="state-title" className="beta-panel">
@@ -201,19 +202,14 @@ export function ConnectPage() {
         <ServiceErrorGuidance kind="unauthorized" />
       </section>
 
-      <section aria-labelledby="local-title" className="beta-panel">
-        <h2 id="local-title" className="beta-h3">
-          Local Harness로 먼저 시작하기
+      <section aria-labelledby="guide-link-title" className="beta-panel">
+        <h2 id="guide-link-title" className="beta-h3">
+          연결 전에 가이드 읽기
         </h2>
         <div className="beta-row">
-          <a
-            className="beta-btn beta-btn-primary"
-            href={LOCAL_HARNESS_DOCS_URL}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            Local Harness 시작하기<span className="beta-sr-only"> (새 탭에서 열림)</span>
-          </a>
+          <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.guide}>
+            사용 가이드 보기
+          </Link>
           <Link className="beta-link" to={BETA_ROUTE_PATHS.beta}>
             무료 베타 신청 안내
           </Link>

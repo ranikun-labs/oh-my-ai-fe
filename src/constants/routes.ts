@@ -16,6 +16,7 @@ export const PUBLIC_ROUTE_PATHS = {
 export const BETA_ROUTE_PATHS = {
   landing: '/',
   connect: '/connect',
+  guide: '/guide',
   beta: '/beta',
   betaResult: '/beta/result',
   inviteHome: '/invite',

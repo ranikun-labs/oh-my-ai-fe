@@ -1,11 +1,11 @@
 import { Link, Outlet } from 'react-router';
 
 import '@/styles/beta-landing.css';
-import { LOGIN_AVAILABILITY, LOCAL_HARNESS_DOCS_URL } from '@/constants/availability';
+import { LOGIN_AVAILABILITY } from '@/constants/availability';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { PublicNotice } from '@/components/beta/PublicNotice';
 
-// 무료 Beta 임시 홈페이지 공통 셸. 후보, 미승인.
+// Dev AI 공개 홈페이지 공통 셸. 외부 저장소·설치 안내로 가는 링크는 두지 않는다.
 export function BetaLayout() {
   const loginPreparing = LOGIN_AVAILABILITY === 'preparing';
   return (
@@ -16,16 +16,11 @@ export function BetaLayout() {
       <header>
         <nav aria-label="주요 메뉴" className="beta-nav">
           <Link className="beta-nav-logo" to={BETA_ROUTE_PATHS.landing}>
-            oh-my-ai
+            Dev AI
           </Link>
-          <a
-            className="beta-link"
-            href={LOCAL_HARNESS_DOCS_URL}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            문서<span className="beta-sr-only"> (새 탭에서 열림)</span>
-          </a>
+          <Link className="beta-link" to={BETA_ROUTE_PATHS.guide}>
+            사용 가이드
+          </Link>
           <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
             MCP 연결
           </Link>
