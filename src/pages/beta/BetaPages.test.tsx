@@ -114,11 +114,14 @@ describe('beta landing readiness states', () => {
     expect(screen.getByText(/다시 연결이 필요해요/)).toBeVisible();
   });
 
-  it('describes Remote MCP in future or preparing wording, not present tense', () => {
-    renderAt('/');
-    const remote = screen.getByRole('article', { name: 'Remote MCP 연결' });
-    expect(remote.textContent).toMatch(/연결 준비 중|예정/);
-    expect(remote.textContent).not.toMatch(/연결돼요|사용할 수 있어요|제공해요\./);
+  it('describes the home features in future wording, not present tense', () => {
+    const { container } = renderAt('/');
+    const features = container.querySelector<HTMLElement>(
+      'section[aria-labelledby="features-title"]',
+    );
+    expect(features).not.toBeNull();
+    expect(features!.textContent).toMatch(/V0\.1 출시 예정/);
+    expect(features!.textContent).not.toMatch(/연결돼요|사용할 수 있어요|제공해요\./);
   });
 
   it('keeps the invite state unknown and the token in session storage after a hash link', () => {

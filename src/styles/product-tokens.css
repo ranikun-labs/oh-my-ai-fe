@@ -7,6 +7,10 @@
   --product-ink: #172520;
   --product-muted: #53645c;
   --product-line: #dce3dc;
+  /* 홈 C안 추가 값(PR 본문 목록 참고). 기존 토큰으로 표현할 수 없는 값만 둔다. */
+  --product-band: #eef2ea;
+  --product-dark-line: #2f4a3f;
+  --product-on-dark-muted: #c5d7cc;
 
   /* 기존 beta 토큰(beta-landing.css)이 이 값을 참조한다. 본문 대비 4.5:1 이상 확인. */
   --beta-bg: var(--product-paper);
