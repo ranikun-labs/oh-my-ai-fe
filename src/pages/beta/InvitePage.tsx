@@ -6,7 +6,7 @@ import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { setReferrerPolicy } from '@/lib/referrer-policy';
 import { betaApi, SHARED_IDENTITY_AUTH_URL } from '@/lib/beta-api';
-import { acceptedView, acceptFailureCopy, type AcceptedView } from '@/lib/beta-api/screens';
+import { acceptedView, type AcceptedView } from '@/lib/beta-api/screens';
 import type { AcceptResult, ConfirmResult } from '@/lib/beta-api/client';
 import type { InviteResponse, InviteState, InviteView, OpPhase } from '@/pages/beta/inviteState';
 import {
@@ -210,7 +210,7 @@ export function InvitePage() {
           </div>
         ) : acceptPhase === 'done' ? (
           <p className="beta-alert beta-alert-warn" role="status">
-            이미 처리된 초대예요. 로그인해 보시고, 안 되면 문의해 주세요.
+            이전 수락 요청이 끝났어요. 로그인해 보시고, 안 되면 문의해 주세요.
           </p>
         ) : state === 'invalid' ? (
           <div className="beta-alert beta-alert-danger" role="status">
@@ -291,7 +291,15 @@ export function InvitePage() {
 // 수락 결과 한 가지 상태. 성공과 무효는 같은 화면에 함께 나오지 않는다.
 type AcceptOutcome = { view: InviteSettlementView };
 type InviteSettlementView =
-  'valid' | 'accepted' | 'invalid' | 'already_accepted' | 'retry' | 'retry_exhausted' | 'blocked';
+  | 'valid'
+  | 'accepted'
+  | 'invalid'
+  | 'already_accepted'
+  | 'retry'
+  | 'retry_exhausted'
+  | 'blocked'
+  | 'unavailable'
+  | 'general_error';
 
 // 현재 상태 문구. 확인 결과·수락 결과에 맞춰 바뀐다(N-01).
 function describeStatus(
@@ -366,9 +374,15 @@ function toInviteResponse(result: AcceptResult): InviteResponse | null {
 
 function AcceptOutcomeNote({ view }: { view: InviteSettlementView }) {
   const copy: Record<Exclude<InviteSettlementView, 'accepted' | 'valid'>, string> = {
-    invalid: acceptFailureCopy(),
+    // 400: 종결. 운영자에게 새 초대를 요청하라고 안내한다(재시도 버튼 없음).
+    invalid: '초대가 유효하지 않습니다. 운영자에게 새 초대를 요청하세요.',
     already_accepted: '이미 수락됐을 수 있어요. 로그인해 보시고, 안 되면 문의해 주세요.',
-    retry: '잠시 후 다시 수락해 주세요.',
+    // 500 등 일시 오류: 자동 재전송 없이 사용자가 누를 때만 다시 보낸다.
+    retry: '잠시 후 다시 시도해 주세요.',
+    // 404: 기능이 열려 있지 않다. 초대 무효로 보이지 않게 쓴다.
+    unavailable: '지금은 이용할 수 없습니다.',
+    // 403·405·413·415 등: 일반 오류와 문의 안내. 응답 본문의 문구는 쓰지 않는다.
+    general_error: '요청을 처리하지 못했어요. 문의 채널로 알려 주세요.',
     retry_exhausted: '지금은 결과를 확인할 수 없어요. 문의 채널로 알려 주세요.',
     blocked: '이 링크는 이 탭에서 처리할 수 없어요. 새 탭에서 다시 열어 주세요.',
   };

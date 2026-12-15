@@ -78,9 +78,12 @@ describe('invite response settlement (FE 계약 v1)', () => {
     ],
     ['accept success', { kind: 'accepted' }, 1, 'delete', 'accepted'],
     ['accept 400', { kind: 'client_error', status: 400 }, 1, 'delete', 'invalid'],
-    ['accept 403', { kind: 'client_error', status: 403 }, 1, 'delete', 'invalid'],
-    ['accept 404', { kind: 'client_error', status: 404 }, 1, 'delete', 'invalid'],
-    ['accept 422', { kind: 'client_error', status: 422 }, 1, 'delete', 'invalid'],
+    // 계약 변경(BE 확정): 400만 무효(종결)다. 404·403·422 등은 토큰을 지우지 않는다.
+    ['accept 400', { kind: 'client_error', status: 400 }, 1, 'delete', 'invalid'],
+    ['accept 404', { kind: 'client_error', status: 404 }, 1, 'keep', 'unavailable'],
+    ['accept 403', { kind: 'client_error', status: 403 }, 1, 'keep', 'general_error'],
+    ['accept 405', { kind: 'client_error', status: 405 }, 1, 'keep', 'general_error'],
+    ['accept 422', { kind: 'client_error', status: 422 }, 1, 'keep', 'general_error'],
     ['network error', { kind: 'retryable', reason: 'network' }, 1, 'keep', 'retry'],
     ['5xx', { kind: 'retryable', reason: 'server' }, 1, 'keep', 'retry'],
     ['no response', { kind: 'retryable', reason: 'no_response' }, 1, 'keep', 'retry'],
@@ -127,7 +130,7 @@ describe('invite response settlement (FE 계약 v1)', () => {
   it.each([
     ['confirm invalid', { kind: 'confirm_invalid' }],
     ['accepted', { kind: 'accepted' }],
-    ['accept 4xx', { kind: 'client_error', status: 403 }],
+    ['accept 400', { kind: 'client_error', status: 400 }],
   ] as const)('deletes the token immediately on %s', (_label, response) => {
     storeInviteToken('tok-del');
     applyInviteSettlement(response, 1);
@@ -160,7 +163,7 @@ describe('m-01: retry result follows the same recovery path', () => {
 
   it.each([
     ['confirm invalid', { kind: 'confirm_invalid' }],
-    ['accept 4xx after a lost response', { kind: 'client_error', status: 403 }],
+    ['accept 400 after a lost response', { kind: 'client_error', status: 400 }],
   ] as const)(
     'after a retry, %s shows the recovery message and deletes the token',
     (_label, response) => {
@@ -467,5 +470,18 @@ describe('R-06: only records this code can create are accepted', () => {
     expect(beginInviteAttempt(token, 'confirm')).toBeNull();
     expect(inviteRequestHold(token)).toBe('unknown');
     expect(window.sessionStorage.getItem(REQUESTS_KEY)).toBe(raw);
+  });
+});
+
+// 계약 변경: 403·404 등 400이 아닌 수락 실패는 초대를 무효로 종결하지 않는다(토큰을 지우지 않는다).
+describe('accept failures other than 400 keep the token (BE contract)', () => {
+  beforeEach(() => window.sessionStorage.clear());
+
+  it.each([403, 404, 405, 413, 415])('keeps the token after accept %s', (status) => {
+    storeInviteToken('tok-keep-' + status);
+    const result = applyInviteSettlement({ kind: 'client_error', status }, 1);
+    expect(result.action).toBe('keep');
+    expect(result.view).not.toBe('invalid');
+    expect(readInviteToken()).toBe('tok-keep-' + status);
   });
 });
