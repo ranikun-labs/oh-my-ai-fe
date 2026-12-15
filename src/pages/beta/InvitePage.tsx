@@ -179,6 +179,10 @@ export function InvitePage() {
           <p className="beta-alert" role="status">
             유효한 초대예요. 아래에서 수락할 수 있어요.
           </p>
+        ) : confirmView === 'blocked' ? (
+          <div className="beta-alert beta-alert-danger" role="status">
+            <p>이 링크는 이 탭에서 처리할 수 없어요. 새 탭에서 다시 열어 주세요.</p>
+          </div>
         ) : confirmView === 'retry' ? (
           <p className="beta-alert beta-alert-warn" role="status">
             초대 확인 연결이 불안정했어요. 잠시 후 페이지를 다시 열어 주세요.
