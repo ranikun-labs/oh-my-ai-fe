@@ -39,6 +39,20 @@ export function BetaLandingPage() {
             </a>
           </div>
         </div>
+        <ul className="beta-hero-aside" aria-label="현재 제공과 준비 중 요약">
+          <li className="beta-card beta-card-mint">
+            <p className="beta-note">현재 제공</p>
+            <p>Local Harness: 내 컴퓨터에 설치해 Claude Code·Codex 작업에 붙여 써요.</p>
+            <span className="beta-status beta-status-available">지금 사용 가능</span>
+          </li>
+          <li className="beta-card beta-card-violet">
+            <p className="beta-note">준비 중</p>
+            <p>Remote MCP: 설치 없이 문서 찾기 도구를 연결하는 기능이에요.</p>
+            <span className="beta-status beta-status-preparing">
+              Private Beta(초대제) · 준비 중
+            </span>
+          </li>
+        </ul>
       </section>
 
       <section className="beta-section" aria-labelledby="now-title">
