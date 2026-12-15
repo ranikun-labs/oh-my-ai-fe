@@ -24,8 +24,6 @@ function makeFixture(mutate = () => {}) {
     );
   }
   writeFileSync(join(dist, 'assets.js'), 'console.log("product");');
-  // Vite는 public/을 dist/로 복사한다. 검증기는 빌드 결과물 dist/_redirects를 본다.
-  writeFileSync(join(dist, '_redirects'), '/* /index.html 200\n');
   const state = {
     root,
     manifest: APPROVED_PAGES.map((p) => ({ ...p, locale: 'ko' })),
@@ -95,40 +93,18 @@ describe('prerender output verifier', () => {
     expect(errors).toContain('render path does not match /beta in beta/index.html');
   });
 
-  it('fails when dist/_redirects is missing', () => {
-    const errors = run(({ dist }) => {
-      rmSyncFile(join(dist, '_redirects'));
-    });
-    expect(errors.some((e) => e.includes('dist/_redirects is missing'))).toBe(true);
+  it('passes when dist/_redirects is absent (SPA fallback is in wrangler.jsonc)', () => {
+    expect(run(() => {})).toEqual([]);
   });
 
-  it('fails when dist/_redirects is empty', () => {
+  it.each([
+    ['the fallback rule', '/* /index.html 200\n'],
+    ['an empty file', ''],
+  ])('fails when dist/_redirects exists with %s', (_label, content) => {
     const errors = run(({ dist }) => {
-      writeFileSync(join(dist, '_redirects'), '');
+      writeFileSync(join(dist, '_redirects'), content);
     });
-    expect(errors.some((e) => e.includes('dist/_redirects must be exactly'))).toBe(true);
-  });
-
-  it('fails when dist/_redirects has an extra rule even if the fallback line is present', () => {
-    const errors = run(({ dist }) => {
-      writeFileSync(join(dist, '_redirects'), '/app/* /index.html 200\n/* /index.html 200\n');
-    });
-    expect(errors.some((e) => e.includes('dist/_redirects must be exactly'))).toBe(true);
-  });
-
-  it('fails when the fallback rule has a different status code', () => {
-    const errors = run(({ dist }) => {
-      writeFileSync(join(dist, '_redirects'), '/* /index.html 404\n');
-    });
-    expect(errors.some((e) => e.includes('dist/_redirects must be exactly'))).toBe(true);
-  });
-
-  it('accepts the fallback rule with surrounding whitespace and blank lines', () => {
-    expect(
-      run(({ dist }) => {
-        writeFileSync(join(dist, '_redirects'), '\n  /* /index.html 200  \n\n');
-      }),
-    ).toEqual([]);
+    expect(errors.some((e) => e.includes('dist/_redirects must not exist'))).toBe(true);
   });
 
   it('fails on a Starter string in a file with no or unlisted extension', () => {
