@@ -461,6 +461,12 @@ textarea.beta-input {
   padding: var(--beta-space-40) var(--beta-space-32);
 }
 
+/* 어두운 면의 포커스 링. 초록(--beta-accent)은 --product-dark 위에서 2.00:1이라 WCAG 1.4.11(3:1) 미달이다.
+   라임(--product-lime)은 같은 배경에서 약 12:1이다. */
+.beta-dark-band :focus-visible {
+  outline-color: var(--product-lime);
+}
+
 .beta-dark-band h2,
 .beta-dark-band .beta-h2 {
   color: #ffffff;
