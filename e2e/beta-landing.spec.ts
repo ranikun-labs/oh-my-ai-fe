@@ -32,7 +32,9 @@ test('landing sections follow the approved 6-block order and V0.1 blocks are nev
 test('dark Private Beta band lead copy follows the apply-review-invite order', async ({ page }) => {
   await page.goto('/');
   const lead = page.locator('section[aria-labelledby="beta-title"] .beta-lead');
-  await expect(lead).toContainText('신청하면 검토 후 초대 링크를 보내드려요');
+  await expect(lead).toContainText(
+    '신청 접수가 열리면, 검토해 승인된 분께 초대 링크를 보내드려요.',
+  );
   await expect(lead).not.toContainText('초대받은 개발자만 신청할 수 있어요');
 });
 

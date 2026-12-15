@@ -81,6 +81,14 @@ describe('beta landing (V0.1 IA)', () => {
   it('does not state a fixed external developer count', () => {
     const { container } = renderLanding();
     expect(container.textContent).not.toMatch(/\d+\s*~\s*\d+명|3~5명/);
+    // 숫자 + "명" 형태(예: "5명", "30 명")의 인원수 표기가 어떤 형태로도 없어야 한다.
+    expect(container.textContent).not.toMatch(/\d+\s*명/);
+  });
+
+  it('does not expose the internal tool name knowledge_resolve', () => {
+    const { container } = renderLanding();
+    expect(container.textContent).not.toContain('knowledge_resolve');
+    expect(container.innerHTML).not.toContain('knowledge_resolve');
   });
 
   it('describes V0.1 blocks as future provision while current Local Harness features stay usable now', () => {

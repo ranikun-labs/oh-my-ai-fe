@@ -2,12 +2,15 @@ import { expect, test } from '@playwright/test';
 
 // 제품 라우트만 검증한다. Starter 템플릿 경로(/:locale, /app/*)는 사용자에게 렌더되지 않는다.
 test('product landing and direct entry render on refresh', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: /AI를 더 쉽게/ })).toBeVisible();
   await page.goto('/invite');
   await expect(page.getByRole('heading', { level: 1, name: '초대 링크 확인' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: '초대 링크 확인' })).toBeVisible();
+  expect(pageErrors).toEqual([]);
 });
 
 test('starter and unknown paths show the product not-found page', async ({ page }) => {
