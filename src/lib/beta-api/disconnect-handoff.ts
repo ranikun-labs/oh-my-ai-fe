@@ -371,7 +371,9 @@ export function checkReturnSession(
 ): 'ok' | 'no_session' | 'expired' {
   const stored = readStoredSession(store);
   if (stored === null) return 'no_session';
-  return nowSeconds - stored.startedAt > DISCONNECT_INTERACTION_TTL_S ? 'expired' : 'ok';
+  // 경과 시간이 음수(시계 역행)면 만료로 처리한다(fail closed). 600초 경계는 기존대로 600까지 ok다.
+  const elapsed = nowSeconds - stored.startedAt;
+  return elapsed < 0 || elapsed > DISCONNECT_INTERACTION_TTL_S ? 'expired' : 'ok';
 }
 
 export type RetryCheck = { kind: 'unavailable' } | { kind: 'no_session' } | { kind: 'confirm' };
