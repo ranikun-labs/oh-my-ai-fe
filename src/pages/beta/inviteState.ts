@@ -78,7 +78,17 @@ function allowedKindForOp(op: InviteOp, response: InviteResponse): boolean {
 export type RequestRecords = Record<string, Partial<Record<InviteOp, OpRecord>>>;
 
 export type InviteView =
-  'valid' | 'invalid' | 'accepted' | 'retry' | 'retry_exhausted' | 'already_accepted' | 'blocked';
+  | 'valid'
+  | 'invalid'
+  | 'accepted'
+  | 'retry'
+  | 'retry_exhausted'
+  | 'already_accepted'
+  | 'blocked'
+  // 404: 기능이 열려 있지 않다. 초대가 무효라는 뜻이 아니다(토큰 유지, 재시도 버튼 없음).
+  | 'unavailable'
+  // 403·405·413·415 등 그 밖의 4xx: 일반 실패. 초대 무효로 표시하지 않는다(토큰 유지).
+  | 'general_error';
 
 export interface InviteSettlement {
   // delete: 토큰을 지우고 종결 기록을 남긴다. keep: 토큰을 유지한다.
@@ -139,8 +149,10 @@ export function decideInviteSettlement(
     case 'accepted':
       return { action: 'delete', view: 'accepted', canRetry: false };
     case 'client_error':
-      // 4xx는 일반 무효다. 단, 재시도 뒤에 오면 "이미 수락됐을 수 있음"으로 복구 처리한다(applyInviteSettlement).
-      return { action: 'delete', view: 'invalid', canRetry: false };
+      // 400: 초대가 유효하지 않다(종결). 404: 기능이 열려 있지 않다. 그 밖의 4xx: 일반 실패. 404·일반 실패는 무효로 보지 않는다.
+      if (response.status === 400) return { action: 'delete', view: 'invalid', canRetry: false };
+      if (response.status === 404) return { action: 'keep', view: 'unavailable', canRetry: false };
+      return { action: 'keep', view: 'general_error', canRetry: false };
     case 'retryable':
       if (attempt === 1) return { action: 'keep', view: 'retry', canRetry: true };
       return { action: 'keep', view: 'retry_exhausted', canRetry: false };
@@ -160,7 +172,9 @@ export function applyInviteSettlement(
   attempt: InviteAttempt,
 ): InviteSettlement {
   const retryAfterInvalid =
-    attempt === 2 && (response.kind === 'confirm_invalid' || response.kind === 'client_error');
+    attempt === 2 &&
+    (response.kind === 'confirm_invalid' ||
+      (response.kind === 'client_error' && response.status === 400));
   const decided: InviteSettlement = retryAfterInvalid
     ? { action: 'delete', view: 'already_accepted', canRetry: false }
     : decideInviteSettlement(response, attempt);

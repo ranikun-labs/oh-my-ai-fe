@@ -84,7 +84,7 @@ describe('invite accept guard (M-1)', () => {
       .mockResolvedValueOnce({ kind: 'failed', status: 400 });
     renderInvite();
     fireEvent.click(screen.getByRole('button', { name: '초대 수락' }));
-    await waitFor(() => expect(screen.getByText('잠시 후 다시 수락해 주세요.')).toBeVisible());
+    await waitFor(() => expect(screen.getByText('잠시 후 다시 시도해 주세요.')).toBeVisible());
     fireEvent.click(screen.getByRole('button', { name: '초대 수락' }));
     await waitFor(() => expect(screen.getByText(/이미 수락됐을 수 있어요/)).toBeVisible());
     expect(screen.queryByText('가입 화면 주소는 준비 중이에요.')).toBeNull();
