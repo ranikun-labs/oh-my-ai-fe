@@ -82,4 +82,38 @@ describe('beta landing (V0.1 IA)', () => {
     const { container } = renderLanding();
     expect(container.textContent).not.toMatch(/\d+\s*~\s*\d+명|3~5명/);
   });
+
+  it('describes V0.1 blocks as future provision while current Local Harness features stay usable now', () => {
+    renderLanding();
+    expect(
+      screen.getByText(
+        '아래 두 방식은 V0.1 이후 제공 형태 계획이에요. Local Harness의 현재 기능은 위에서 바로 쓸 수 있어요.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('states the Private Beta application as not yet open, not as a current intake', () => {
+    const { container } = renderLanding();
+    expect(screen.getByText(/신청 접수가 열리면, 검토해 승인된 분께 초대/)).toBeVisible();
+    expect(container.textContent).not.toMatch(/신청하면 검토 후/);
+  });
+
+  it('keeps the inquiry value free of links and the page free of email addresses', () => {
+    const { container } = renderLanding();
+    const footer = container.querySelector<HTMLElement>('section[aria-label="랜딩 하단 안내"]');
+    const inquiryValue = within(footer!).getByText('문의').nextElementSibling!;
+    expect(inquiryValue.tagName).toBe('DD');
+    expect(inquiryValue.querySelectorAll('a')).toHaveLength(0);
+    expect(container.innerHTML).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
+  });
+
+  it('shows Remote MCP in the hero summary as 준비 중 with no connected wording', () => {
+    renderLanding();
+    const summary = screen.getByRole('list', { name: '현재 제공과 준비 중 요약' });
+    const remoteItem = within(summary)
+      .getByText(/Remote MCP:/)
+      .closest('li')!;
+    expect(remoteItem.textContent).toMatch(/준비 중/);
+    expect(remoteItem.textContent).not.toMatch(/연결됨|연결 성공|연결돼요|사용할 수 있어요/);
+  });
 });
