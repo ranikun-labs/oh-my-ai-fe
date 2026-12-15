@@ -437,6 +437,13 @@ export function inviteConfirmedValid(token: string): boolean {
   return loaded.records[sha256Hex(token)]?.confirm?.outcome === 'valid';
 }
 
+// 저장된 작업별 요청 단계를 읽는다(R-01: 새로고침 뒤 수락 가능 여부 판단용). 기록을 바꾸지 않는다.
+export function inviteOpPhase(token: string, op: InviteOp): OpPhase | null {
+  const loaded = loadRecords();
+  if (!loaded.ok) return null;
+  return loaded.records[sha256Hex(token)]?.[op]?.phase ?? null;
+}
+
 export function inviteRequestHold(token: string): 'unknown' | null {
   const loaded = loadRecords();
   if (!loaded.ok) return 'unknown';
