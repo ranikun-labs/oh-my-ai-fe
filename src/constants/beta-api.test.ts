@@ -6,9 +6,9 @@ import {
 
 const FILLED: BetaOriginEnv = {
   VITE_APP_ORIGIN: 'https://app.example.test',
-  VITE_BETA_API_ORIGIN: 'https://api.example.test',
+  VITE_BETA_API_ORIGIN: 'https://api.devai.ranikunlabs.com',
   VITE_OAUTH_ISSUER_ORIGIN: 'https://oauth.example.test',
-  VITE_MCP_SERVER_URL: 'https://mcp.example.test/mcp',
+  VITE_MCP_SERVER_URL: 'https://mcp.devai.ranikunlabs.com/mcp',
 };
 
 describe('beta origin configuration', () => {
@@ -30,11 +30,19 @@ describe('beta origin configuration', () => {
     expect(resolved.betaApiOrigin).toBeNull();
     expect(resolved.appOrigin).toBe('https://app.example.test');
     expect(resolved.oauthIssuerOrigin).toBe('https://oauth.example.test');
-    expect(resolved.mcpServerUrl).toBe('https://mcp.example.test/mcp');
+    expect(resolved.mcpServerUrl).toBe('https://mcp.devai.ranikunlabs.com/mcp');
   });
 
   it('passes the beta API origin through only when the flag is ON', () => {
-    expect(resolveBetaOrigins(FILLED, true).betaApiOrigin).toBe('https://api.example.test');
+    expect(resolveBetaOrigins(FILLED, true).betaApiOrigin).toBe(
+      'https://api.devai.ranikunlabs.com',
+    );
+  });
+
+  it('rejects an https origin that is not the approved one (M-02)', () => {
+    expect(
+      resolveBetaOrigins({ VITE_BETA_API_ORIGIN: 'https://api.other.example' }, true).betaApiOrigin,
+    ).toBeNull();
   });
 
   it('treats blank, non-https, and malformed values as null', () => {

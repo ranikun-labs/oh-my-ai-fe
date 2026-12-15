@@ -30,8 +30,18 @@ export function writeDisconnectStored(storage: Storage, value: DisconnectStored)
 }
 
 // 미완료로 끝난 단계 기록을 지운다(m-3). 다음 실행은 시작 경로부터 다시 하므로 남길 이유가 없다.
+// 진행 단계와 handoff만 지운다. disconnectKey는 Spec §7.2·§11.3에 따라 남긴다(m-04).
 export function clearDisconnectStored(storage: Storage): void {
-  storage.removeItem(STORAGE_KEY);
+  const stored = readDisconnectStored(storage);
+  if (stored === null) {
+    storage.removeItem(STORAGE_KEY);
+    return;
+  }
+  // 단계는 처음 값으로 되돌려 다음 실행이 시작 경로부터 다시 하게 한다(읽기 검증을 통과하도록 단계 값은 남긴다).
+  writeDisconnectStored(storage, {
+    disconnectKey: stored.disconnectKey,
+    step: DISCONNECT_STEPS[0],
+  });
 }
 
 // 해제 경로 두 개. 둘 중 하나라도 null이면 해제는 실행되지 않는다(m-3, RPL-464 확정 전).

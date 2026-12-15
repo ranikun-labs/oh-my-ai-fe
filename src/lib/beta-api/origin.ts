@@ -14,6 +14,14 @@ export function parseApiOrigin(value: string | null): string | null {
   }
 }
 
+// 승인된 Beta API Origin(확정, RPL-519). 이 값과 문자열이 정확히 같을 때만 통과한다(M-02).
+// 다른 https Origin, 경로·포트가 붙은 값, 대소문자·끝 슬래시 차이도 모두 null로 막는다.
+export const APPROVED_BETA_API_ORIGIN = 'https://api.devai.ranikunlabs.com';
+
+export function parseApprovedApiOrigin(value: string | null): string | null {
+  return value === APPROVED_BETA_API_ORIGIN ? value : null;
+}
+
 // MCP 서버 호스트 허용 목록(확정). 이 호스트와 정확히 같을 때만 허용한다(m-2).
 export const MCP_HOST_ALLOWLIST = ['mcp.devai.ranikunlabs.com'] as const;
 

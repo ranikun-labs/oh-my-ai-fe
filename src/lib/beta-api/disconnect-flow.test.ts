@@ -35,7 +35,7 @@ function deps(overrides: Partial<DisconnectDeps> = {}): DisconnectDeps {
 }
 
 describe('disconnect step flow', () => {
-  it('runs the steps in order and clears the stored step when the result is not completed', async () => {
+  it('runs the steps in order and keeps only the disconnectKey when the result is not completed (m-04)', async () => {
     const d = deps({ lambda: vi.fn().mockResolvedValue({ httpStatus: 202, body: null }) });
     const order: string[] = [];
     (d.topNavigation as ReturnType<typeof vi.fn>).mockImplementation(
@@ -49,8 +49,11 @@ describe('disconnect step flow', () => {
     );
     expect(await runDisconnect(d, 'key-1', PATHS)).toBe('in_progress');
     expect(order).toEqual(['top', 'core', 'lambda']);
-    // 미완료(진행 중)는 저장값을 남기지 않는다.
-    expect(readDisconnectStored(d.storage)).toBeNull();
+    // 미완료(진행 중)는 진행 단계만 처음으로 되돌리고 disconnectKey는 남긴다(m-04).
+    expect(readDisconnectStored(d.storage)).toEqual({
+      disconnectKey: 'key-1',
+      step: 'top_navigation',
+    });
     expect(DISCONNECT_STEPS).toEqual(['top_navigation', 'returned', 'core', 'lambda']);
   });
 

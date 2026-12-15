@@ -1,7 +1,7 @@
 // Beta 공개 API 클라이언트. 주소는 생성 시 인자로 받고 형식을 검증한다.
 // 주소가 null이거나 형식이 틀리거나 기능 스위치가 OFF면 fetch를 한 번도 부르지 않고 'unavailable'을 돌려준다.
 // getSignupState는 서버 간 호출 API라 FE에서 부르지 않는다(Foundation 정본 §3.11.6, 외부에 열지 않음).
-import { parseApiOrigin } from '@/lib/beta-api/origin';
+import { parseApprovedApiOrigin } from '@/lib/beta-api/origin';
 
 export const BETA_API_PATHS = {
   apply: '/beta/apply',
@@ -39,7 +39,8 @@ export interface ApplyInput {
 }
 
 export function createBetaApiClient(config: BetaApiConfig) {
-  const base = config.enabled ? parseApiOrigin(config.betaApiOrigin) : null;
+  // 승인 Origin과 정확히 같고 스위치가 ON일 때만 요청 주소가 생긴다(M-02).
+  const base = config.enabled ? parseApprovedApiOrigin(config.betaApiOrigin) : null;
 
   // 네트워크 오류나 응답 없음은 null이다. 호출자는 null을 재시도 안내로 처리한다.
   async function post(path: string, body?: unknown): Promise<Response | null> {

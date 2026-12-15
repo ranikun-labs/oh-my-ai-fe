@@ -12,7 +12,7 @@ import {
   MCP_COLD_START_MINUTES,
   type FeatureAvailability,
 } from '@/constants/availability';
-import { BETA_API_ENDPOINTS } from '@/constants/beta-api';
+import { MCP_SERVER_URL } from '@/lib/beta-api';
 import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
 
 const AVAILABILITY_LABEL: Record<FeatureAvailability | 'unconfirmed', string> = {
@@ -79,7 +79,7 @@ export function ConnectPage() {
           <li>
             서버 주소 복사
             <p className="beta-field">
-              <code className="beta-code">{BETA_API_ENDPOINTS.mcpServerUrl ?? '준비 중'}</code>
+              <code className="beta-code">{MCP_SERVER_URL ?? '준비 중'}</code>
             </p>
             <button type="button" className="beta-btn beta-btn-second" disabled>
               주소 복사 · 준비 중

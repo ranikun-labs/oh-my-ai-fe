@@ -3,7 +3,12 @@ import { MemoryRouter } from 'react-router';
 
 import { betaApi } from '@/lib/beta-api';
 import { InvitePage } from '@/pages/beta/InvitePage';
-import { readInviteToken, storeInviteToken } from '@/pages/beta/inviteState';
+import {
+  beginInviteAttempt,
+  readInviteToken,
+  settleInviteAttempt,
+  storeInviteToken,
+} from '@/pages/beta/inviteState';
 
 // 확인 연결을 켠 상태에서 확인·수락 결과에 따른 화면을 검증한다.
 vi.mock('@/constants/beta-api', async (importOriginal) => {
@@ -93,6 +98,64 @@ describe('invite confirm wiring (R-04, n-1, token exposure)', () => {
     expect(api.confirmInvite).not.toHaveBeenCalled();
     expect(api.acceptInvite).not.toHaveBeenCalled();
     expect(window.sessionStorage.getItem('omai.beta.inviteRequests')).toBeNull();
+  });
+
+  // M-01: 수락 결과가 나오면 확인 문구와 수락 버튼을 함께 닫는다. 이 테스트는 수정 전 코드에서 실패해야 한다.
+  it.each([
+    ['a 4xx failure', { kind: 'failed', status: 400 }],
+    ['an accepted result', { kind: 'accepted' }],
+  ])('closes the valid notice and the accept button after %s (M-01)', async (_label, result) => {
+    expect(storeInviteToken(TOKEN)).toBe(true);
+    api.confirmInvite.mockResolvedValue({ kind: 'valid' });
+    api.acceptInvite.mockResolvedValue(result);
+    renderInvite();
+    const button = await screen.findByRole('button', { name: '초대 수락' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await waitFor(() => expect(api.acceptInvite).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: /초대 수락/ })).toBeDisabled());
+    expect(screen.queryByText(/유효한 초대예요/)).toBeNull();
+    expect(screen.getAllByText(/수락 결과/).length).toBeGreaterThan(0);
+  });
+
+  // m-03: 확인 재시도 뒤 무효는 무효로만 보여 준다. 수락을 보낸 적이 없으므로 '이미 수락' 안내는 없다.
+  it('shows invalid, not the already-accepted notice, when a retried confirm is invalid (m-03)', async () => {
+    expect(storeInviteToken(TOKEN)).toBe(true);
+    api.confirmInvite.mockResolvedValueOnce({ kind: 'retryable' });
+    const first = renderInvite();
+    await waitFor(() => expect(screen.getByText(/연결이 불안정했어요/)).toBeVisible());
+    first.unmount();
+    api.confirmInvite.mockResolvedValueOnce({ kind: 'invalid' });
+    renderInvite();
+    await waitFor(() => expect(screen.getByText('링크를 쓸 수 없습니다.')).toBeVisible());
+    expect(screen.queryByText(/이미 수락됐을 수 있어요/)).toBeNull();
+    expect(api.acceptInvite).not.toHaveBeenCalled();
+  });
+
+  // m-02: 저장된 유효 기록이 복원돼도 수락 API를 쓸 수 없으면 버튼을 켜지 않고 이유를 말한다.
+  it('keeps accept disabled with a reason when a restored valid record meets an unavailable API (m-02)', () => {
+    expect(storeInviteToken(TOKEN)).toBe(true);
+    const confirm = beginInviteAttempt(TOKEN, 'confirm');
+    expect(confirm).not.toBeNull();
+    expect(settleInviteAttempt(TOKEN, 'confirm', confirm!.id, { kind: 'confirm_valid' })).toBe(
+      true,
+    );
+    api.isAvailable.mockReturnValue(false);
+    renderInvite();
+    expect(screen.getByRole('button', { name: /초대 수락/ })).toBeDisabled();
+    expect(screen.getByText(/아직 열리지 않아서 지금은 요청을 보내지 않아요/)).toBeVisible();
+    expect(screen.queryByText(/유효한 초대예요/)).toBeNull();
+    expect(api.confirmInvite).not.toHaveBeenCalled();
+  });
+
+  // m-06: 주소 쿼리의 토큰은 토큰으로 쓰지 않고 주소에서 지운다.
+  it('ignores a token in the query string and removes it from the address (m-06)', () => {
+    window.history.replaceState(null, '', '/invite?token=q-leak-secret');
+    renderInvite();
+    expect(window.location.search).toBe('');
+    expect(window.location.href).not.toContain('q-leak-secret');
+    expect(readInviteToken()).toBeNull();
+    expect(api.confirmInvite).not.toHaveBeenCalled();
   });
 
   it('shows the blocked notice when the token changed during the confirm request', async () => {
