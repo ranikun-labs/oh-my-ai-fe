@@ -363,6 +363,17 @@ export function startDisconnect(
 }
 
 // /oauth/disconnect#retry 처리. 자동으로 이동하지 않는다. 저장된 키가 없으면 새 키를 만들지 않는다.
+// 로그인 폼을 보이기 전 로컬 확인. 세션 기록의 존재와 시작 시각만 본다.
+// 주의: 이것은 서버 검증을 대체하지 않는다. 서버 판정은 ②와 ④에서 한다. 여기서는 위조된 복귀 값으로 로그인 요청이 나가는 것만 막는다.
+export function checkReturnSession(
+  store: KeyValueStore,
+  nowSeconds: number,
+): 'ok' | 'no_session' | 'expired' {
+  const stored = readStoredSession(store);
+  if (stored === null) return 'no_session';
+  return nowSeconds - stored.startedAt > DISCONNECT_INTERACTION_TTL_S ? 'expired' : 'ok';
+}
+
 export type RetryCheck = { kind: 'unavailable' } | { kind: 'no_session' } | { kind: 'confirm' };
 
 export function inspectRetry(deps: FlowDeps, config: DisconnectConfig): RetryCheck {
@@ -444,7 +455,11 @@ export async function resumeDisconnect(
     bindingHash,
     interactionUid,
   });
-  if (handoff.kind !== 'ok') return { kind: 'failed', reason: 'handoff_failed' };
+  if (handoff.kind !== 'ok') {
+    // ② 503(Wake 대기 등)은 실패 사유를 따로 둬 "진행 중"으로 안내한다. 성공으로 보지 않는다.
+    const busy = handoff.kind === 'error' && handoff.code === 'unavailable';
+    return { kind: 'failed', reason: busy ? 'unavailable' : 'handoff_failed' };
+  }
 
   // nonce는 이 함수 안의 지역 변수로만 쓰고, ④ 이동 직전 fragment에만 넣는다.
   const url = buildConsumeUrl(config, handoff.nonce, interactionUid);
