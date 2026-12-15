@@ -13,13 +13,13 @@ V0.1은 실제 사용자가 DEV 환경에서 이 흐름을 끝까지 통과해�
 
 ## 1. Origin과 환경 (제안)
 
-| 이름(FE 상수 / 서버 env)                         | 의미                           | 값                        |
-| ------------------------------------------------ | ------------------------------ | ------------------------- |
-| APP_ORIGIN                                       | FE(홈·/apply·/invite·/connect) | 미정 (도메인 구매 후)     |
-| BETA_API_ORIGIN                                  | Beta Lambda 공개 API           | 미정                      |
-| OAUTH_ISSUER_ORIGIN                              | OAuth Lambda (AS)              | 미정                      |
-| MCP_SERVER_URL (mcpServerUrl)                    | MCP Lambda /mcp                | 미정                      |
-| SHARED_IDENTITY_AUTH_URL (sharedIdentityAuthUrl) | Identity 가입·로그인 진입      | 미정 (Identity 확인 필요) |
+| 이름(FE 상수 / 서버 env)                         | 의미                          | 값                        |
+| ------------------------------------------------ | ----------------------------- | ------------------------- |
+| APP_ORIGIN                                       | FE(홈·/beta·/invite·/connect) | 미정 (도메인 구매 후)     |
+| BETA_API_ORIGIN                                  | Beta Lambda 공개 API          | 미정                      |
+| OAUTH_ISSUER_ORIGIN                              | OAuth Lambda (AS)             | 미정                      |
+| MCP_SERVER_URL (mcpServerUrl)                    | MCP Lambda /mcp               | 미정                      |
+| SHARED_IDENTITY_AUTH_URL (sharedIdentityAuthUrl) | Identity 가입·로그인 진입     | 미정 (Identity 확인 필요) |
 
 - 제안: 모든 Origin은 같은 등록 도메인 아래 HTTPS 하위 도메인으로 둔다(같은 site). 그래야 beta_signup_ticket 쿠키(SameSite=Lax)가 FE의 credentials 요청에 실린다.
 - CORS(제안): Beta API는 APP_ORIGIN 1개만 허용하고 Access-Control-Allow-Credentials: true를 쓴다. FE는 credentials: 'include'로 요청한다. *는 금지한다.
@@ -158,7 +158,7 @@ FE 처리: 2xx는 "접수됨" 안내 하나로 처리하고, 4xx는 입력 오�
 
 ## 9. E2E 수용 기준 (DEV, 실제 사용자)
 
-1. /apply로 신청하면 200 received를 받는다.
+1. /beta에서 신청하면 200 received를 받는다.
 2. Owner가 runbook으로 승인하면 실제 SES 초대 메일이 도착한다.
 3. 메일 링크로 들어가 확인(valid:true)한 뒤 수락하면 쿠키가 발급된다.
 4. Identity에서 가입·로그인하면 이용 자격이 GRANTED가 된다.
