@@ -15,7 +15,7 @@ vi.mock('@/lib/beta-api/disconnect-handoff', async (importOriginal) => {
       oauthHost: 'https://oauth.example.test',
       startPath: '/disconnect/start',
       consumePath: '/disconnect/consume',
-      handoffOrigin: 'https://handoff.example.test',
+      handoffOrigin: 'https://api.devai.ranikunlabs.com',
     },
   };
 });
@@ -90,7 +90,7 @@ describe('disconnect login inside the return screen', () => {
     await waitFor(() => expect(fetch.mock.calls.length).toBeGreaterThanOrEqual(2));
 
     const [loginUrl, loginInit] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(loginUrl).toBe('https://handoff.example.test/api/v1/auth/login');
+    expect(loginUrl).toBe('https://api.devai.ranikunlabs.com/api/v1/auth/login');
     expect(loginInit.credentials).toBe('omit');
     expect(JSON.parse(loginInit.body as string)).toEqual({
       userId: 'user-1',
@@ -99,7 +99,9 @@ describe('disconnect login inside the return screen', () => {
     expect(password.value).toBe('');
 
     const [handoffUrl, handoffInit] = fetch.mock.calls[1] as unknown as [string, RequestInit];
-    expect(handoffUrl).toBe('https://handoff.example.test/api/v1/auth/dev-ai/disconnect/handoff');
+    expect(handoffUrl).toBe(
+      'https://api.devai.ranikunlabs.com/api/v1/auth/dev-ai/disconnect/handoff',
+    );
     expect((handoffInit.headers as Record<string, string>).Authorization).toBe(`Bearer ${TOKEN}`);
 
     for (const storage of [window.localStorage, window.sessionStorage]) {

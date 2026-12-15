@@ -12,6 +12,7 @@ import {
   isValidBindingHash,
   isValidDisconnectValue,
   newDisconnectKey,
+  loginForDisconnect,
   parseHandoffOrigin,
   resumeDisconnect,
   confirmRetry,
@@ -26,7 +27,8 @@ import {
 
 // 테스트 전용 가짜 값이다. 실제 호스트·경로가 아니다. 운영 상수는 건드리지 않는다.
 const BETA_ORIGIN = 'https://api.devai.ranikunlabs.com';
-const HANDOFF_ORIGIN = 'https://handoff.example.test';
+// 계약 f3e470c §10.2.b:1101: Core 호스트 = APPROVED_BETA_API_ORIGIN. 테스트도 이 값을 쓴다.
+const HANDOFF_ORIGIN = BETA_ORIGIN;
 const OAUTH = 'https://oauth.example.test';
 const READY: DisconnectConfig = {
   enabled: true,
@@ -390,7 +392,7 @@ describe('resume: fragment-only return, ② handoff, then ④ top-level navigati
     expect(deps.assign).toHaveBeenCalledTimes(1);
   });
 
-  it('a transport whose origin differs from the config blocks the return flow', async () => {
+  it('a config origin other than the approved origin blocks the return flow', async () => {
     const fetch = okFetch();
     const deps = flowDeps();
     startDisconnect(deps, READY, CLIENT);
@@ -401,32 +403,52 @@ describe('resume: fragment-only return, ② handoff, then ④ top-level navigati
       transportWith(fetch),
       fragmentOf(),
     );
-    expect(result).toEqual({ kind: 'failed', reason: 'config_mismatch' });
+    // 승인 Origin이 아니면 설정이 준비되지 않은 것으로 본다(요청 0건).
+    expect(result).toEqual({ kind: 'unavailable' });
     expect(fetch).not.toHaveBeenCalled();
     expect(deps.assign).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('② Origin: exact normalized origin only', () => {
-  it('accepts the exact https origin string', () => {
-    expect(parseHandoffOrigin(HANDOFF_ORIGIN)).toBe(HANDOFF_ORIGIN);
+describe('② Origin: only the approved Beta API origin string', () => {
+  it('accepts the approved origin string (계약 f3e470c §10.2.b:1101)', () => {
+    expect(parseHandoffOrigin(BETA_ORIGIN)).toBe(BETA_ORIGIN);
   });
 
   it.each([
-    ['explicit :443 of a fresh origin', `${HANDOFF_ORIGIN}:443`],
-    ['explicit :443 of the Beta origin', `${BETA_ORIGIN}:443`],
-    ['uppercase host', 'https://HANDOFF.example.test'],
-    ['trailing slash', `${HANDOFF_ORIGIN}/`],
-    ['path', `${HANDOFF_ORIGIN}/path`],
-    ['query', `${HANDOFF_ORIGIN}?x=1`],
-    ['fragment', `${HANDOFF_ORIGIN}#f`],
-    ['userinfo', 'https://user@handoff.example.test'],
-    ['http scheme', 'http://handoff.example.test'],
-    ['the Beta API origin', BETA_ORIGIN],
+    ['other host (handoff.example.test)', 'https://handoff.example.test'],
+    ['other subdomain of the approved host', 'https://evil.api.devai.ranikunlabs.com'],
+    ['suffix-extended host', 'https://api.devai.ranikunlabs.com.evil.test'],
+    ['http scheme of the approved host', 'http://api.devai.ranikunlabs.com'],
+    ['explicit :443 of the approved origin', `${BETA_ORIGIN}:443`],
+    ['other port', 'https://api.devai.ranikunlabs.com:8443'],
+    ['uppercase host', 'https://API.devai.ranikunlabs.com'],
+    ['trailing slash', `${BETA_ORIGIN}/`],
+    ['path that is a contract path', `${BETA_ORIGIN}/api/v1/auth/login`],
+    ['path string', `${BETA_ORIGIN}/path`],
+    ['query', `${BETA_ORIGIN}?x=1`],
+    ['fragment', `${BETA_ORIGIN}#f`],
+    ['userinfo', 'https://user@api.devai.ranikunlabs.com'],
     ['empty string', ''],
     ['not a URL', 'not a url'],
   ])('rejects %s', (_label, value) => {
     expect(parseHandoffOrigin(value)).toBeNull();
+  });
+
+  it('login with a null or rejected origin sends no request', async () => {
+    const fetch = vi.fn(async () => new Response('', { status: 200 }));
+    await expect(
+      loginForDisconnect({ fetch, approvedHandoffOrigin: null, userId: 'u', password: 'p' }),
+    ).resolves.toEqual({ kind: 'failed' });
+    await expect(
+      loginForDisconnect({
+        fetch,
+        approvedHandoffOrigin: 'https://handoff.example.test',
+        userId: 'u',
+        password: 'p',
+      }),
+    ).resolves.toEqual({ kind: 'failed' });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('changing the options after creation does not move the Bearer request to another origin', async () => {
@@ -452,7 +474,7 @@ describe('② Origin: exact normalized origin only', () => {
   });
 
   it('the transport never calls fetch for a rejected origin', async () => {
-    for (const origin of [null, `${HANDOFF_ORIGIN}:443`, BETA_ORIGIN]) {
+    for (const origin of [null, `${BETA_ORIGIN}:443`, 'https://handoff.example.test']) {
       const fetch = okFetch();
       const transport = transportWith(fetch, origin);
       expect(
