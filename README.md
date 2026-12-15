@@ -101,11 +101,12 @@ shell as the host fallback. Update `src/prerender/manifest.ts` and
 The app uses `BrowserRouter`, so direct navigation and page refreshes on SPA-only routes such as
 `/invite` need the host to fall back to `index.html`:
 
-- `public/_redirects` contains the fallback rule `/* /index.html 200`. Vite copies it to
-  `dist/_redirects`, and `pnpm verify:prerender` checks that the built file has exactly that rule.
-- The four pre-rendered pages are served as static files. Unknown paths fall back to the SPA shell.
-- If you deploy to a host that does not read `_redirects`, add the same fallback in that host's
-  format and keep `verify:prerender` in the release check, or direct links and refreshes will 404.
+- The deploy target is Cloudflare Workers Static Assets (`wrangler.jsonc`, `assets.directory` = `./dist`).
+  The SPA fallback is `assets.not_found_handling: "single-page-application"`. `public/_redirects` is not used,
+  because Workers applies a `/* /index.html 200` rule to asset requests too. `pnpm verify:prerender` checks that
+  `dist/_redirects` does not exist.
+- The four pre-rendered pages are served as static files before the fallback. Unknown paths fall back to the SPA shell.
+- Deploy settings and the Owner Gate are in `docs/deploy/cloudflare.md`.
 
 ### Compliance notice
 
