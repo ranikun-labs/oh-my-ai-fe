@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
 
+import { DisconnectStartAction } from '@/components/beta/DisconnectStartAction';
 import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { ServiceErrorGuidance } from '@/components/beta/ServiceErrorGuidance';
 import {
@@ -196,9 +197,7 @@ export function ConnectPage() {
         <p className="beta-note">
           재연결: 연결이 끊기면 설정을 다시 등록해요. 재연결도 로그인 연결이 열린 뒤 가능해요.
         </p>
-        <button type="button" className="beta-btn beta-btn-second" disabled>
-          연결 해제 · 준비 중
-        </button>
+        <DisconnectStartAction />
         <ServiceErrorGuidance kind="unauthorized" />
       </section>
 

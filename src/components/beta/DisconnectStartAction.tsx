@@ -1,0 +1,118 @@
+import { useState } from 'react';
+
+import { useServerWait } from '@/components/beta/useServerWait';
+import { flowDeps } from '@/lib/beta-api/disconnect-browser';
+import {
+  DISCONNECT_CONFIG,
+  DISCONNECT_SCREEN_COPY,
+  isDisconnectReady,
+  startDisconnect,
+} from '@/lib/beta-api/disconnect-handoff';
+import { WAKE_FLOW_ENABLED, createWakeTransport } from '@/lib/beta-api/wake';
+
+type Phase = 'idle' | 'continue' | 'retry' | 'rate_limited' | 'unavailable' | 'navigating';
+
+// 해제 시작 버튼. 준비 확인(ready)과 기동 요청(wake)을 ①(최상위 이동) 전에 끝낸다.
+// 기능 플래그가 꺼져 있거나 해제 설정이 비어 있으면 기존 비활성 버튼만 그린다(요청 0건).
+function transportOf() {
+  return createWakeTransport({
+    fetch: (url, init) => fetch(url, init),
+    approvedOrigin: DISCONNECT_CONFIG.handoffOrigin,
+    enabled: WAKE_FLOW_ENABLED,
+  });
+}
+
+export function DisconnectStartAction() {
+  const { waiting, run } = useServerWait();
+  const [phase, setPhase] = useState<Phase>('idle');
+  const live = isDisconnectReady(DISCONNECT_CONFIG) && transportOf() !== null;
+
+  if (!live) {
+    return (
+      <button type="button" className="beta-btn beta-btn-second" disabled>
+        연결 해제 · 준비 중
+      </button>
+    );
+  }
+
+  // ①을 시작한다. 시작 전에 저장한 키와 시각만 세션에 남고, 실제 이동은 최상위 이동 한 번이다.
+  const begin = () => {
+    const result = startDisconnect(flowDeps(), DISCONNECT_CONFIG, DISCONNECT_CONFIG.clientId ?? '');
+    setPhase(result.kind === 'navigating' ? 'navigating' : 'unavailable');
+  };
+
+  const start = async () => {
+    const transport = transportOf();
+    if (transport === null) return;
+    setPhase('idle');
+    const outcome = await run(transport);
+    if (outcome === null || outcome.kind === 'cancelled') return;
+    if (outcome.kind === 'ready') {
+      // 처음 누른 직후 준비돼 있었으면 바로 ①로 간다. 기다린 뒤라면 사용자가 '계속'을 눌러야 한다.
+      if (!outcome.waited) begin();
+      else setPhase('continue');
+      return;
+    }
+    setPhase(outcome.kind === 'rate_limited' ? 'rate_limited' : 'retry');
+  };
+
+  return (
+    <div>
+      {waiting ? (
+        <p className="beta-note" role="status">
+          서버를 깨우는 중입니다. 최대 약 10분 걸릴 수 있어요.
+        </p>
+      ) : null}
+      {phase === 'continue' ? (
+        <p className="beta-note" role="status">
+          서버가 준비됐어요. 계속하면 연결 해제 화면으로 이동해요.
+        </p>
+      ) : null}
+      {phase === 'retry' ? (
+        <p className="beta-note" role="status">
+          서버가 아직 준비되지 않았어요. 다시 시도해 주세요.
+        </p>
+      ) : null}
+      {phase === 'rate_limited' ? (
+        <p className="beta-note" role="status">
+          요청이 많아요. 잠시 후 다시 시도해 주세요.
+        </p>
+      ) : null}
+      {phase === 'unavailable' ? (
+        <p className="beta-note" role="status">
+          {DISCONNECT_SCREEN_COPY.unavailable}
+        </p>
+      ) : null}
+      {phase === 'navigating' ? (
+        <p className="beta-note" role="status">
+          {DISCONNECT_SCREEN_COPY.in_progress}
+        </p>
+      ) : null}
+      {phase === 'continue' ? (
+        <button type="button" className="beta-btn beta-btn-primary" onClick={begin}>
+          계속
+        </button>
+      ) : null}
+      {phase === 'retry' || phase === 'rate_limited' ? (
+        <button
+          type="button"
+          className="beta-btn beta-btn-second"
+          disabled={waiting}
+          onClick={() => void start()}
+        >
+          다시 시도
+        </button>
+      ) : null}
+      {phase === 'idle' || phase === 'unavailable' || phase === 'navigating' ? (
+        <button
+          type="button"
+          className="beta-btn beta-btn-second"
+          disabled={waiting || phase === 'navigating'}
+          onClick={() => void start()}
+        >
+          연결 해제 시작
+        </button>
+      ) : null}
+    </div>
+  );
+}

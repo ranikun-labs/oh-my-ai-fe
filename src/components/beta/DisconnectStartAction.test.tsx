@@ -1,0 +1,132 @@
+import { StrictMode } from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { DisconnectStartAction } from '@/components/beta/DisconnectStartAction';
+
+// 테스트에서만 해제 설정과 준비 확인 플래그를 켠다. 가짜 값이다. 운영 상수는 건드리지 않는다.
+const nav = vi.hoisted(() => ({ urls: [] as string[] }));
+
+vi.mock('@/lib/beta-api/disconnect-handoff', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/beta-api/disconnect-handoff')>();
+  return {
+    ...actual,
+    DISCONNECT_CONFIG: {
+      enabled: true,
+      clientId: 'client-dev-ai',
+      oauthHost: 'https://oauth.example.test',
+      startPath: '/disconnect/start',
+      consumePath: '/disconnect/consume',
+      handoffOrigin: 'https://api.devai.ranikunlabs.com',
+    },
+  };
+});
+
+vi.mock('@/lib/beta-api/disconnect-browser', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/beta-api/disconnect-browser')>();
+  return {
+    ...actual,
+    flowDeps: () => ({ ...actual.flowDeps(), assign: (url: string) => void nav.urls.push(url) }),
+  };
+});
+
+vi.mock('@/lib/beta-api/wake', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/beta-api/wake')>();
+  return { ...actual, WAKE_FLOW_ENABLED: true };
+});
+
+type Reply = { status: number; body?: unknown };
+
+function routeFetch(readyReplies: Reply[], wakeReply: Reply = { status: 202 }) {
+  let readyIndex = 0;
+  return vi.fn(async (url: string) => {
+    if (url.endsWith('/api/v1/auth/ready')) {
+      const reply = readyReplies[Math.min(readyIndex, readyReplies.length - 1)];
+      readyIndex += 1;
+      return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
+        status: reply.status,
+      });
+    }
+    if (url.endsWith('/api/v1/auth/wake')) {
+      return new Response(null, { status: wakeReply.status });
+    }
+    return new Response(null, { status: 500 });
+  });
+}
+
+const READY = { status: 200, body: { ready: true } };
+const NOT_READY = { status: 200, body: { ready: false } };
+
+describe('DisconnectStartAction (flag ON, config set)', () => {
+  beforeEach(() => {
+    nav.urls.length = 0;
+    window.sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('goes straight to ① when the first check is already ready', async () => {
+    const fetch = routeFetch([READY]);
+    vi.stubGlobal('fetch', fetch);
+    render(<DisconnectStartAction />);
+    fireEvent.click(screen.getByRole('button', { name: '연결 해제 시작' }));
+    await vi.waitFor(() => expect(nav.urls).toHaveLength(1));
+
+    expect(nav.urls[0]).toMatch(/^https:\/\/oauth\.example\.test\/disconnect\/start\?/);
+    expect(nav.urls[0]).toContain('clientId=client-dev-ai');
+    expect(fetch.mock.calls.map(([url]) => String(url).split('/').pop())).toEqual(['ready']);
+  });
+
+  it('waits after wake, then requires a press on 계속 before ①', async () => {
+    vi.useFakeTimers();
+    // 첫 확인은 준비 안 됨, 3초 뒤 첫 조회는 준비됨.
+    const fetch = routeFetch([NOT_READY, READY]);
+    vi.stubGlobal('fetch', fetch);
+    render(<DisconnectStartAction />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '연결 해제 시작' }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('서버를 깨우는 중입니다. 최대 약 10분');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_000);
+    });
+    // 준비됐지만 자동으로 넘어가지 않는다.
+    expect(nav.urls).toHaveLength(0);
+    expect(screen.getByRole('button', { name: '계속' })).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: '계속' }));
+    expect(nav.urls).toHaveLength(1);
+    const wakeCalls = fetch.mock.calls.filter(([url]) => String(url).endsWith('/wake'));
+    expect(wakeCalls).toHaveLength(1);
+  });
+
+  it('shows the rate-limit guidance on a 429 and does not wake or navigate', async () => {
+    vi.useFakeTimers();
+    const fetch = routeFetch([{ status: 429 }]);
+    vi.stubGlobal('fetch', fetch);
+    render(<DisconnectStartAction />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '연결 해제 시작' }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('잠시 후 다시 시도');
+    expect(nav.urls).toHaveLength(0);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends nothing on mount or on render under StrictMode', () => {
+    const fetch = routeFetch([READY]);
+    vi.stubGlobal('fetch', fetch);
+    render(
+      <StrictMode>
+        <DisconnectStartAction />
+      </StrictMode>,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
