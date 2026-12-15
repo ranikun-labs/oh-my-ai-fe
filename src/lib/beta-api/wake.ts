@@ -25,8 +25,14 @@ export const WAKE_SLOW_POLL_MS = 5_000;
 export const WAKE_SLOW_AFTER_MS = 30_000;
 
 export type WakeCall = { kind: 'accepted' } | { kind: 'rate_limited' } | { kind: 'error' };
+// Infra 확정 계약: ready 응답은 {"ready":bool,"gateway":stage,"core":stage}다.
+// ready만 판정에 쓴다. gateway·core는 상태 표시용이며, 모르는 값은 null로 두고 실패로 보지 않는다.
+export type Stage = 'stopped' | 'starting' | 'ready';
 export type ReadyCall =
-  { kind: 'ready' } | { kind: 'not_ready' } | { kind: 'rate_limited' } | { kind: 'error' };
+  | { kind: 'ready' }
+  | { kind: 'not_ready'; gateway?: Stage | null; core?: Stage | null }
+  | { kind: 'rate_limited' }
+  | { kind: 'error' };
 
 export interface WakeTransport {
   wake(signal: AbortSignal): Promise<WakeCall>;
@@ -38,6 +44,7 @@ export type WaitOutcome =
   | { kind: 'ready'; waited: boolean }
   | { kind: 'rate_limited' }
   | { kind: 'retry' }
+  | { kind: 'timeout' }
   | { kind: 'cancelled' };
 
 export interface WakeTransportOptions {
@@ -53,7 +60,13 @@ function classifyWake(res: Response): WakeCall {
   return { kind: 'error' };
 }
 
-// 본문은 ready === true인지만 본다. 값·오류 문구는 결과에 담지 않는다.
+const STAGES: readonly string[] = ['stopped', 'starting', 'ready'];
+function stageOf(value: unknown): Stage | null {
+  return typeof value === 'string' && STAGES.includes(value) ? (value as Stage) : null;
+}
+
+// 판정은 ready === true만 본다. gateway·core는 표시용으로만 읽고, 모르는 값은 null이다.
+// 오류 문구나 본문 전체는 결과에 담지 않는다.
 async function classifyReady(res: Response): Promise<ReadyCall> {
   if (res.status === 429) return { kind: 'rate_limited' };
   if (res.status < 200 || res.status >= 300) return { kind: 'error' };
@@ -64,9 +77,9 @@ async function classifyReady(res: Response): Promise<ReadyCall> {
   } catch {
     return { kind: 'not_ready' };
   }
-  return (body as { ready?: unknown } | null)?.ready === true
-    ? { kind: 'ready' }
-    : { kind: 'not_ready' };
+  const record = body as { ready?: unknown; gateway?: unknown; core?: unknown } | null;
+  if (record?.ready === true) return { kind: 'ready' };
+  return { kind: 'not_ready', gateway: stageOf(record?.gateway), core: stageOf(record?.core) };
 }
 
 // 플래그가 꺼졌거나 Origin이 승인 값이 아니면 null이다. 호출자는 null이면 요청을 보내지 않는다.
@@ -170,7 +183,8 @@ export async function awaitServerReady(deps: WaitDeps, signal: AbortSignal): Pro
   const startedAt = now();
   for (;;) {
     const elapsed = now() - startedAt;
-    if (elapsed >= WAKE_WAIT_MAX_MS) return { kind: 'retry' };
+    // 9분 상한을 넘으면 무한 대기하지 않고 '준비 지연'으로 끝내 사용자가 다시 시도하게 한다.
+    if (elapsed >= WAKE_WAIT_MAX_MS) return { kind: 'timeout' };
     const interval = elapsed < WAKE_SLOW_AFTER_MS ? WAKE_FAST_POLL_MS : WAKE_SLOW_POLL_MS;
     const slept = await sleep(Math.min(interval, WAKE_WAIT_MAX_MS - elapsed), signal);
     if (!slept || signal.aborted) return { kind: 'cancelled' };

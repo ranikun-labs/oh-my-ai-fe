@@ -72,6 +72,6 @@ describe('useServerWait', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10 * 60_000);
     });
-    await expect(first).resolves.toEqual({ kind: 'retry' });
+    await expect(first).resolves.toEqual({ kind: 'timeout' });
   });
 });
