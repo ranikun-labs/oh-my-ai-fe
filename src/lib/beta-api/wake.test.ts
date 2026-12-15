@@ -309,10 +309,45 @@ describe('awaitServerReady: 순서와 wake 횟수', () => {
       { transport, now: clock.now, sleep: clock.sleep },
       new AbortController().signal,
     );
-    expect(outcome).toEqual({ kind: 'retry' });
+    expect(outcome).toEqual({ kind: 'timeout' });
     expect(calls.wake).toBe(1);
     expect(clock.sleeps.reduce((a, b) => a + b, 0)).toBe(WAKE_WAIT_MAX_MS);
     expect(calls.ready).toBe(1 + 112);
+  });
+});
+
+describe('wake·ready 응답 계약 (Infra 확정)', () => {
+  const signal = () => new AbortController().signal;
+
+  it('treats wake 503 as a start failure, which ends the wait with retry (다시 시도 상태)', async () => {
+    const transport = transportWithFetch(vi.fn(async () => new Response('', { status: 503 })))!;
+    expect(await transport.wake(signal())).toEqual({ kind: 'error' });
+    const { transport: scripted, calls } = scriptedTransport({
+      ready: [notReady],
+      wake: failed,
+    });
+    expect(await awaitServerReady({ transport: scripted, ...fakeClock() }, signal())).toEqual({
+      kind: 'retry',
+    });
+    expect(calls.wake).toBe(1);
+  });
+
+  it('judges only ready: ready=true is ready even with starting stages', async () => {
+    const transport = transportWithFetch(
+      vi.fn(async () => json(200, { ready: true, gateway: 'starting', core: 'starting' })),
+    )!;
+    expect(await transport.ready(signal())).toEqual({ kind: 'ready' });
+  });
+
+  it('reads gateway and core for display, and maps unknown values to null without failing', async () => {
+    const transport = transportWithFetch(
+      vi.fn(async () => json(200, { ready: false, gateway: 'booting-v9', core: 'starting' })),
+    )!;
+    expect(await transport.ready(signal())).toEqual({
+      kind: 'not_ready',
+      gateway: null,
+      core: 'starting',
+    });
   });
 });
 
@@ -325,7 +360,7 @@ describe('awaitServerReady: 간격과 9분 상한 (가짜 시계)', () => {
       new AbortController().signal,
     );
 
-    expect(outcome).toEqual({ kind: 'retry' });
+    expect(outcome).toEqual({ kind: 'timeout' });
     expect(calls.wake).toBe(1);
     // 처음 30초: 3초 간격 10번, 그 뒤: 5초 간격 102번, 합 540초(9분)에서 끝난다.
     const fast = Array(10).fill(WAKE_FAST_POLL_MS);

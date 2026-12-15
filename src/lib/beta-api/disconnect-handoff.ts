@@ -250,14 +250,17 @@ export function createHandoffTransport(opts: {
   accessToken: string;
   approvedHandoffOrigin: string | null;
   timeoutMs?: number;
+  // 서버 준비 확인(ready=true) 뒤 첫 호출에 한해 true로 둔다. 5xx·네트워크 오류면 1회만 다시 보낸다.
+  // ②(handoff)만 재시도한다. ④(consume)는 이 transport를 쓰지 않는 이동이라 재시도 대상이 아니다.
+  retryTransient?: boolean;
 }): HandoffTransport {
   const origin = opts.approvedHandoffOrigin;
   const accessToken = opts.accessToken;
   const doFetch = opts.fetch;
   const timeoutMs = opts.timeoutMs ?? DISCONNECT_TIMEOUT_MS;
-  const send: HandoffFn = async (input) => {
-    const built = buildHandoffRequest({ ...input, accessToken }, origin);
-    if (built === null) return { kind: 'failed' };
+
+  // 한 번의 요청. 시간 초과·예외는 응답 없음(null)으로 바꾼다.
+  const sendOnce = async (built: BuiltRequest): Promise<Response | null> => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timedOut = new Promise<null>((resolve) => {
@@ -266,15 +269,25 @@ export function createHandoffTransport(opts: {
         resolve(null);
       }, timeoutMs);
     });
-    // 동기 throw와 네트워크 예외는 모두 응답 없음(null)으로 바꿔 실패로 분류한다.
     const sent = Promise.resolve()
       .then(() => doFetch(built.url, { ...built.init, signal: controller.signal }))
       .catch(() => null);
     try {
-      return await classifyHandoffResponse(await Promise.race([sent, timedOut]));
+      return await Promise.race([sent, timedOut]);
     } finally {
       if (timer !== undefined) clearTimeout(timer);
     }
+  };
+
+  const send: HandoffFn = async (input) => {
+    const built = buildHandoffRequest({ ...input, accessToken }, origin);
+    if (built === null) return { kind: 'failed' };
+    let res = await sendOnce(built);
+    // DB가 아직 깨어나는 중일 수 있어 5xx·네트워크 오류는 한 번만 더 보낸다. 응답이 왔으면(4xx 포함) 다시 보내지 않는다.
+    if (opts.retryTransient === true && (res === null || (res.status >= 500 && res.status < 600))) {
+      res = await sendOnce(built);
+    }
+    return classifyHandoffResponse(res);
   };
   return Object.assign(send, { origin });
 }

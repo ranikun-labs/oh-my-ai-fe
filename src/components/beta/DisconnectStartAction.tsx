@@ -10,7 +10,8 @@ import {
 } from '@/lib/beta-api/disconnect-handoff';
 import { WAKE_FLOW_ENABLED, createWakeTransport } from '@/lib/beta-api/wake';
 
-type Phase = 'idle' | 'continue' | 'retry' | 'rate_limited' | 'unavailable' | 'navigating';
+type Phase =
+  'idle' | 'continue' | 'retry' | 'delay' | 'rate_limited' | 'unavailable' | 'navigating';
 
 // 해제 시작 버튼. 준비 확인(ready)과 기동 요청(wake)을 ①(최상위 이동) 전에 끝낸다.
 // 기능 플래그가 꺼져 있거나 해제 설정이 비어 있으면 기존 비활성 버튼만 그린다(요청 0건).
@@ -53,7 +54,8 @@ export function DisconnectStartAction() {
       else setPhase('continue');
       return;
     }
-    setPhase(outcome.kind === 'rate_limited' ? 'rate_limited' : 'retry');
+    if (outcome.kind === 'timeout') setPhase('delay');
+    else setPhase(outcome.kind === 'rate_limited' ? 'rate_limited' : 'retry');
   };
 
   return (
@@ -70,7 +72,12 @@ export function DisconnectStartAction() {
       ) : null}
       {phase === 'retry' ? (
         <p className="beta-note" role="status">
-          서버가 아직 준비되지 않았어요. 다시 시도해 주세요.
+          서버를 깨우지 못했어요. 다시 시도해 주세요.
+        </p>
+      ) : null}
+      {phase === 'delay' ? (
+        <p className="beta-note" role="status">
+          준비 지연: 서버 준비가 9분을 넘었어요. 다시 시도해 주세요.
         </p>
       ) : null}
       {phase === 'rate_limited' ? (
@@ -93,7 +100,7 @@ export function DisconnectStartAction() {
           계속
         </button>
       ) : null}
-      {phase === 'retry' || phase === 'rate_limited' ? (
+      {phase === 'retry' || phase === 'delay' || phase === 'rate_limited' ? (
         <button
           type="button"
           className="beta-btn beta-btn-second"

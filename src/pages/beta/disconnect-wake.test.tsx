@@ -112,6 +112,8 @@ describe('disconnect return: 로그인 실패 뒤 서버 준비 대기 (flag ON)
     expect(callsTo(fetch, '/api/v1/auth/wake')).toBe(1);
     expect(callsTo(fetch, '/api/v1/auth/ready')).toBe(2);
     expect(callsTo(fetch, '/handoff')).toBe(0);
+    // 로그인은 재시도하지 않는다. 자동 재시도하면 비밀번호가 다시 전송되기 때문이다.
+    expect(callsTo(fetch, '/api/v1/auth/login')).toBe(1);
     // 비밀번호는 보존하지 않는다. 제출 뒤 입력칸이 비어 있다.
     expect((document.getElementById('disconnect-login-password') as HTMLInputElement).value).toBe(
       '',

@@ -31,10 +31,17 @@ type Phase =
   | 'login'
   | 'waking'
   | 'wake_retry'
+  | 'wake_delayed'
   | 'wake_rate_limited'
   | DisconnectScreen;
 
 const WAKE_READY_MESSAGE = '서버가 준비됐어요. 다시 로그인해 주세요.';
+// 대기가 끝나 다시 시도를 누를 때의 안내. 준비 지연(9분 초과)과 기동 요청 실패를 구분한다.
+const WAKE_RETRY_COPY = {
+  rate: '요청이 많아요. 잠시 후 다시 시도해 주세요.',
+  delay: '준비 지연: 서버 준비가 9분을 넘었어요. 다시 시도해 주세요.',
+  fail: '서버를 깨우지 못했어요. 다시 시도해 주세요.',
+} as const;
 
 interface ReturnValues {
   interactionUid: string;
@@ -92,6 +99,8 @@ export function DisconnectReturnPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const valuesRef = useRef<ReturnValues | null | undefined>(undefined);
+  // 서버 준비(ready=true)를 기다린 흐름이면 true다. 이 뒤의 ② 호출만 5xx·네트워크 오류를 1회 재시도한다.
+  const gatedRef = useRef(false);
   if (valuesRef.current === undefined) {
     valuesRef.current = phase === 'login' ? parseReturnValues(window.location.hash) : null;
   }
@@ -155,9 +164,13 @@ export function DisconnectReturnPage() {
     if (outcome === null || outcome.kind === 'cancelled') return;
     if (outcome.kind === 'rate_limited') {
       setPhase('wake_rate_limited');
+    } else if (outcome.kind === 'timeout') {
+      // 9분을 넘으면 자동으로 더 기다리지 않고 '준비 지연'을 안내한다.
+      setPhase('wake_delayed');
     } else if (outcome.kind === 'retry') {
       setPhase('wake_retry');
     } else {
+      gatedRef.current = true;
       afterServerReady();
     }
   };
@@ -219,6 +232,7 @@ export function DisconnectReturnPage() {
         fetch: (url, init) => fetch(url, init),
         accessToken: login.accessToken,
         approvedHandoffOrigin: DISCONNECT_CONFIG.handoffOrigin,
+        retryTransient: gatedRef.current,
       });
       const result = await resumeDisconnect(flowDeps(), DISCONNECT_CONFIG, clientId, transport, {
         pathname: window.location.pathname,
@@ -303,16 +317,18 @@ export function DisconnectReturnPage() {
       </section>
     );
   }
-  if (phase === 'wake_retry' || phase === 'wake_rate_limited') {
+  if (phase === 'wake_retry' || phase === 'wake_delayed' || phase === 'wake_rate_limited') {
     return (
       <section className="beta-section" aria-labelledby="disconnect-return-title">
         <h1 id="disconnect-return-title" className="beta-h2">
           연결 해제
         </h1>
         <p className="beta-lead" role="status">
-          {phase === 'wake_rate_limited'
-            ? '요청이 많아요. 잠시 후 다시 시도해 주세요.'
-            : '서버가 아직 준비되지 않았어요. 다시 시도해 주세요.'}
+          {
+            WAKE_RETRY_COPY[
+              phase === 'wake_rate_limited' ? 'rate' : phase === 'wake_delayed' ? 'delay' : 'fail'
+            ]
+          }
         </p>
         <button type="button" className="beta-btn beta-btn-primary" onClick={retryWake}>
           다시 시도
