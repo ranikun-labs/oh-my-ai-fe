@@ -18,11 +18,14 @@ import {
   type DisconnectDeps,
   type HandoffInput,
   type HandoffResult,
+  type HandoffTransport,
 } from '@/lib/beta-api/disconnect-handoff';
+import type { Mock } from 'vitest';
 
-// 테스트 전용 가짜 값이다. 실제 호스트·경로가 아니다.
+// 테스트 전용 가짜 값이다. 실제 호스트·경로가 아니다. 운영 상수는 건드리지 않는다.
 const BETA_ORIGIN = 'https://api.devai.ranikunlabs.com';
 const HANDOFF_ORIGIN = 'https://handoff.example.test';
+const HANDOFF_PATH = '/api/v1/auth/dev-ai/disconnect/handoff';
 const READY: DisconnectConfig = {
   enabled: true,
   oauthHost: 'https://oauth.example.test',
@@ -32,9 +35,12 @@ const READY: DisconnectConfig = {
 };
 const KEY = 'key-disconnect-1';
 const BINDING = 'a'.repeat(64);
+const BINDING_2 = 'b'.repeat(64);
 const CLIENT = 'client-dev-ai';
 const ACCESS = 'access-token-value';
 const NOW = 1_800_000_000;
+
+type HandoffInputNoToken = Omit<HandoffInput, 'accessToken'>;
 
 function input(overrides: Partial<HandoffInput> = {}): HandoffInput {
   return {
@@ -47,6 +53,14 @@ function input(overrides: Partial<HandoffInput> = {}): HandoffInput {
   };
 }
 
+// 전송기 목(origin 속성 포함). 실행 설정과 같은 승인 Origin을 가진다.
+function handoffMock(
+  impl: (req: HandoffInputNoToken) => Promise<HandoffResult>,
+  origin: string | null = HANDOFF_ORIGIN,
+): HandoffTransport {
+  return Object.assign(vi.fn(impl), { origin }) as unknown as HandoffTransport;
+}
+
 function okDeps(overrides: Partial<DisconnectDeps> = {}): DisconnectDeps {
   let n = 0;
   return {
@@ -54,7 +68,7 @@ function okDeps(overrides: Partial<DisconnectDeps> = {}): DisconnectDeps {
       n += 1;
       return { interactionUid: `uid-${n}`, bindingHash: BINDING };
     }),
-    handoff: vi.fn(async (): Promise<HandoffResult> => ({
+    handoff: handoffMock(async (): Promise<HandoffResult> => ({
       kind: 'ok',
       nonce: `nonce-${n}`,
       expiresAt: NOW + 30,
@@ -67,14 +81,14 @@ function okDeps(overrides: Partial<DisconnectDeps> = {}): DisconnectDeps {
 function allDeps(): DisconnectDeps {
   return {
     start: vi.fn(async () => ({ interactionUid: 'u', bindingHash: BINDING })),
-    handoff: vi.fn(async (): Promise<HandoffResult> => ({ kind: 'failed' })),
+    handoff: handoffMock(async (): Promise<HandoffResult> => ({ kind: 'failed' })),
     consume: vi.fn(async () => ({ status: 'completed' })),
   };
 }
 
 function callCount(deps: DisconnectDeps): number {
   return [deps.start, deps.handoff, deps.consume].reduce(
-    (sum, fn) => sum + (fn as unknown as { mock: { calls: unknown[] } }).mock.calls.length,
+    (sum, fn) => sum + (fn as unknown as Mock).mock.calls.length,
     0,
   );
 }
@@ -149,15 +163,14 @@ describe('state machine: completion only from consume status completed', () => {
   });
 });
 
-describe('execution gate (A-M01): no step is called unless flag and all values are confirmed', () => {
-  it('the shipped config is not ready, so nothing runs', () => {
+describe('execution gate: no step is called unless flag, values, and origin all match', () => {
+  it('the shipped config is not ready, so nothing runs', async () => {
     expect(isDisconnectReady(DISCONNECT_CONFIG)).toBe(false);
     const deps = allDeps();
-    return runDisconnect(KEY, deps, { clientId: CLIENT }).then((run) => {
-      expect(run.state.phase).toBe('incomplete');
-      expect(run.state.reason).toBe('unavailable');
-      expect(callCount(deps)).toBe(0);
-    });
+    const run = await runDisconnect(KEY, deps, { clientId: CLIENT });
+    expect(run.state.phase).toBe('incomplete');
+    expect(run.state.reason).toBe('unavailable');
+    expect(callCount(deps)).toBe(0);
   });
 
   it.each([
@@ -166,6 +179,11 @@ describe('execution gate (A-M01): no step is called unless flag and all values a
     ['startPath null', { startPath: null }],
     ['consumePath null', { consumePath: null }],
     ['handoffOrigin null', { handoffOrigin: null }],
+    ['oauthHost empty string', { oauthHost: '' }],
+    ['startPath empty string', { startPath: '' }],
+    ['consumePath empty string', { consumePath: '' }],
+    ['handoffOrigin empty string', { handoffOrigin: '' }],
+    ['handoffOrigin with :443', { handoffOrigin: `${HANDOFF_ORIGIN}:443` }],
   ] as Array<[string, Partial<DisconnectConfig>]>)(
     'with %s, zero calls and never completed even with all deps injected',
     async (_label, override) => {
@@ -180,7 +198,24 @@ describe('execution gate (A-M01): no step is called unless flag and all values a
     },
   );
 
-  it('with every value confirmed, the flow runs and completes only on consume completed', async () => {
+  it('blocks when the execution config and the transport approve different origins, with zero calls', async () => {
+    const deps = okDeps();
+    const run = await runDisconnect(KEY, deps, {
+      clientId: CLIENT,
+      config: { ...READY, handoffOrigin: 'https://other.example.test' },
+    });
+    expect(run.state.reason).toBe('config_mismatch');
+    expect(callCount(deps)).toBe(0);
+  });
+
+  it('blocks when the transport has no origin binding at all', async () => {
+    const deps = okDeps({ handoff: handoffMock(async () => ({ kind: 'failed' }), null) });
+    const run = await runDisconnect(KEY, deps, { clientId: CLIENT, config: READY });
+    expect(run.state.phase).toBe('incomplete');
+    expect(callCount(deps)).toBe(0);
+  });
+
+  it('with every value confirmed and matching, the flow runs and completes only on consume completed', async () => {
     const deps = okDeps();
     const run = await runDisconnect(KEY, deps, { clientId: CLIENT, config: READY });
     expect(run.state.phase).toBe('completed');
@@ -188,31 +223,34 @@ describe('execution gate (A-M01): no step is called unless flag and all values a
   });
 });
 
-describe('② handoff origin (A-M01): only the Handoff-approved origin, never the Beta API origin', () => {
-  it('builds a Bearer POST to the approved handoff origin, no cookie, no redirect', () => {
-    const req = buildHandoffRequest(input(), HANDOFF_ORIGIN);
-    expect(req).not.toBeNull();
-    expect(req!.url).toBe(`${HANDOFF_ORIGIN}/api/v1/auth/dev-ai/disconnect/handoff`);
-    expect(req!.url).not.toContain(ACCESS);
-    expect(req!.init.method).toBe('POST');
-    expect(req!.init.credentials).toBe('omit');
-    expect(req!.init.redirect).toBe('error');
-    expect((req!.init.headers as Record<string, string>).Authorization).toBe(`Bearer ${ACCESS}`);
+describe('② handoff origin: exact normalized origin only', () => {
+  it('accepts the exact https origin string', () => {
+    expect(parseHandoffOrigin(HANDOFF_ORIGIN)).toBe(HANDOFF_ORIGIN);
   });
 
-  it('refuses to build when the handoff origin is null (shipped default)', () => {
+  it.each([
+    ['explicit default port :443 of a fresh origin', `${HANDOFF_ORIGIN}:443`],
+    ['explicit default port :443 of the Beta origin', `${BETA_ORIGIN}:443`],
+    ['uppercase host', 'https://HANDOFF.example.test'],
+    ['trailing slash', `${HANDOFF_ORIGIN}/`],
+    ['path', `${HANDOFF_ORIGIN}/path`],
+    ['query', `${HANDOFF_ORIGIN}?x=1`],
+    ['fragment', `${HANDOFF_ORIGIN}#f`],
+    ['userinfo', 'https://user@handoff.example.test'],
+    ['http scheme', 'http://handoff.example.test'],
+    ['the Beta API origin itself', BETA_ORIGIN],
+    ['the Beta API origin with trailing slash', `${BETA_ORIGIN}/`],
+    ['empty string', ''],
+    ['not a URL', 'not a url'],
+    ['non-string', 42],
+  ])('rejects %s', (_label, value) => {
+    expect(parseHandoffOrigin(value)).toBeNull();
+  });
+
+  it('builds nothing when the approved origin is null or the Beta origin', () => {
     expect(buildHandoffRequest(input())).toBeNull();
     expect(buildHandoffRequest(input(), null)).toBeNull();
-  });
-
-  it('refuses the Beta API origin, so a Bearer request can never go there', () => {
-    expect(parseHandoffOrigin(BETA_ORIGIN)).toBeNull();
     expect(buildHandoffRequest(input(), BETA_ORIGIN)).toBeNull();
-  });
-
-  it('refuses non-https and path-carrying origins', () => {
-    expect(parseHandoffOrigin('http://handoff.example.test')).toBeNull();
-    expect(parseHandoffOrigin('https://handoff.example.test/path')).toBeNull();
   });
 
   it.each([
@@ -226,23 +264,11 @@ describe('② handoff origin (A-M01): only the Handoff-approved origin, never th
   });
 });
 
-describe('② transport (A-m03): builder and response check are wired to fetch', () => {
+describe('② transport: builder and response check are wired to fetch', () => {
   const okResponse = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status });
 
-  it('a null handoff origin never calls fetch', async () => {
-    const fetch = vi.fn(async () => okResponse({ nonce: 'n-1', expiresAt: NOW + 30 }));
-    const transport = createHandoffTransport({
-      fetch,
-      accessToken: ACCESS,
-      approvedHandoffOrigin: null,
-      nowSeconds: () => NOW,
-    });
-    expect(await transport({ ...input() })).toEqual({ kind: 'failed' });
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it('sends to the handoff origin only and returns the nonce for a valid 200', async () => {
+  it('sends exactly the expected request: URL, Bearer header, credentials omit, redirect error, JSON body', async () => {
     const fetch = vi.fn(async () => okResponse({ nonce: 'n-1', expiresAt: NOW + 30 }));
     const transport = createHandoffTransport({
       fetch,
@@ -250,13 +276,44 @@ describe('② transport (A-m03): builder and response check are wired to fetch',
       approvedHandoffOrigin: HANDOFF_ORIGIN,
       nowSeconds: () => NOW,
     });
-    const result = await transport({ ...input() });
-    expect(result).toEqual({ kind: 'ok', nonce: 'n-1', expiresAt: NOW + 30 });
+    await transport(input());
     expect(fetch).toHaveBeenCalledTimes(1);
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url.startsWith(HANDOFF_ORIGIN)).toBe(true);
-    expect(url.startsWith(BETA_ORIGIN)).toBe(false);
-    expect(init.redirect).toBe('error');
+    expect(url).toBe(`${HANDOFF_ORIGIN}${HANDOFF_PATH}`);
+    expect(init).toEqual({
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ACCESS}` },
+      body: JSON.stringify({
+        clientId: CLIENT,
+        disconnectKey: KEY,
+        bindingHash: BINDING,
+        interactionUid: 'uid-1',
+      }),
+      credentials: 'omit',
+      redirect: 'error',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+    });
+  });
+
+  it.each([
+    ['null origin', null],
+    ['explicit :443 variant', `${HANDOFF_ORIGIN}:443`],
+    ['uppercase host variant', 'https://HANDOFF.example.test'],
+    ['trailing slash variant', `${HANDOFF_ORIGIN}/`],
+    ['path variant', `${HANDOFF_ORIGIN}/x`],
+    ['Beta API origin with :443', `${BETA_ORIGIN}:443`],
+    ['Beta API origin', BETA_ORIGIN],
+  ])('%s never calls fetch', async (_label, origin) => {
+    const fetch = vi.fn(async () => okResponse({ nonce: 'n-1', expiresAt: NOW + 30 }));
+    const transport = createHandoffTransport({
+      fetch,
+      accessToken: ACCESS,
+      approvedHandoffOrigin: origin,
+      nowSeconds: () => NOW,
+    });
+    expect(await transport(input())).toEqual({ kind: 'failed' });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('a network failure is a failed result, not a throw', async () => {
@@ -268,7 +325,19 @@ describe('② transport (A-m03): builder and response check are wired to fetch',
       approvedHandoffOrigin: HANDOFF_ORIGIN,
       nowSeconds: () => NOW,
     });
-    expect(await transport({ ...input() })).toEqual({ kind: 'failed' });
+    expect(await transport(input())).toEqual({ kind: 'failed' });
+  });
+
+  it('a synchronous throw from fetch is a failed result, not a throw', async () => {
+    const transport = createHandoffTransport({
+      fetch: (() => {
+        throw new TypeError('sync down');
+      }) as unknown as typeof fetch,
+      accessToken: ACCESS,
+      approvedHandoffOrigin: HANDOFF_ORIGIN,
+      nowSeconds: () => NOW,
+    });
+    expect(await transport(input())).toEqual({ kind: 'failed' });
   });
 
   it('② 200 alone is not a completion: with the real transport, consume incomplete stays incomplete', async () => {
@@ -332,21 +401,21 @@ describe('classifyHandoffResponse', () => {
   });
 });
 
-describe('session and key lifecycle (A-m01, A-m02)', () => {
-  it('a retry in the same session keeps the disconnectKey and gets fresh uid and nonce', async () => {
-    const seenUids: string[] = [];
-    const seenNonces: string[] = [];
+describe('session and key lifecycle (retry uses fresh values per attempt)', () => {
+  it('a retry keeps the disconnectKey, passes clientId to ①, and uses only the current attempt values', async () => {
+    const bindings = [BINDING, BINDING_2];
     let n = 0;
     const deps: DisconnectDeps = {
       start: vi.fn(async () => {
+        const i = n;
         n += 1;
-        return { interactionUid: `uid-${n}`, bindingHash: BINDING };
+        return { interactionUid: `uid-${i + 1}`, bindingHash: bindings[i] };
       }),
-      handoff: vi.fn(async (req): Promise<HandoffResult> => {
-        seenUids.push(req.interactionUid);
-        seenNonces.push(`nonce-${n}`);
-        return { kind: 'ok', nonce: `nonce-${n}`, expiresAt: NOW + 30 };
-      }),
+      handoff: handoffMock(async (): Promise<HandoffResult> => ({
+        kind: 'ok',
+        nonce: `nonce-${n}`,
+        expiresAt: NOW + 30,
+      })),
       consume: vi.fn(async () => ({ status: n === 1 ? 'incomplete' : 'completed' })),
     };
     const session = createDisconnectSession(deps, {
@@ -360,8 +429,30 @@ describe('session and key lifecycle (A-m01, A-m02)', () => {
     expect(session.key).toBe(KEY);
     expect(first.state.phase).toBe('incomplete');
     expect(second.state.phase).toBe('completed');
-    expect(seenUids).toEqual(['uid-1', 'uid-2']);
-    expect(seenNonces[0]).not.toBe(seenNonces[1]);
+
+    const startCalls = (deps.start as unknown as Mock).mock.calls;
+    expect(startCalls).toEqual([
+      [{ disconnectKey: KEY, clientId: CLIENT }],
+      [{ disconnectKey: KEY, clientId: CLIENT }],
+    ]);
+
+    const handoffCalls = (deps.handoff as unknown as Mock).mock.calls;
+    expect(handoffCalls[0][0]).toEqual({
+      clientId: CLIENT,
+      disconnectKey: KEY,
+      bindingHash: BINDING,
+      interactionUid: 'uid-1',
+    });
+    expect(handoffCalls[1][0]).toEqual({
+      clientId: CLIENT,
+      disconnectKey: KEY,
+      bindingHash: BINDING_2,
+      interactionUid: 'uid-2',
+    });
+
+    const consumeCalls = (deps.consume as unknown as Mock).mock.calls;
+    expect(consumeCalls[0]).toEqual(['nonce-1', 'uid-1']);
+    expect(consumeCalls[1]).toEqual(['nonce-2', 'uid-2']);
   });
 
   it('a reused interactionUid within the session fails the attempt before handoff', async () => {
@@ -377,7 +468,7 @@ describe('session and key lifecycle (A-m01, A-m02)', () => {
     await session.run();
     const second = await session.run();
     expect(second.state.phase).toBe('incomplete');
-    expect(deps.handoff).toHaveBeenCalledTimes(1);
+    expect((deps.handoff as unknown as Mock).mock.calls).toHaveLength(1);
   });
 
   it('an invalid key ends incomplete (not idle) and calls no step', async () => {
@@ -408,7 +499,7 @@ describe('session and key lifecycle (A-m01, A-m02)', () => {
 
   it('refuses to consume an nonce that expired by the time ③ is sent', async () => {
     const deps = okDeps({
-      handoff: vi.fn(async (): Promise<HandoffResult> => ({
+      handoff: handoffMock(async (): Promise<HandoffResult> => ({
         kind: 'ok',
         nonce: 'n-1',
         expiresAt: NOW + 5,
@@ -428,7 +519,7 @@ describe('session and key lifecycle (A-m01, A-m02)', () => {
     const run = await runDisconnect(
       KEY,
       okDeps({
-        handoff: vi.fn(async (): Promise<HandoffResult> => ({
+        handoff: handoffMock(async (): Promise<HandoffResult> => ({
           kind: 'ok',
           nonce: 'SECRET-NONCE-VALUE',
           expiresAt: NOW + 30,
