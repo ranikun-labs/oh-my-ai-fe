@@ -1,4 +1,5 @@
 import {
+  ANALYTICS_NOTICE_TEXT,
   APPLY_FIELDS,
   COLLECTED_USAGE_TEXT,
   MAIL_PURPOSE_TEXT,
@@ -28,6 +29,8 @@ export function PublicNotice() {
         <dd>{COLLECTED_USAGE_TEXT}</dd>
         <dt>마케팅</dt>
         <dd>{MARKETING_USE_TEXT}</dd>
+        <dt>방문 통계</dt>
+        <dd>{ANALYTICS_NOTICE_TEXT}</dd>
         <dt>보관 기간</dt>
         <dd>
           <ul>

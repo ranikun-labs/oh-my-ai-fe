@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router';
 import indexHtml from '../../../index.html?raw';
 
 import { AppRouter } from '@/app/AppRouter';
-import { APPLY_FIELDS, PRIVACY_NOTICE } from '@/constants/public-notice';
+import { ANALYTICS_NOTICE_TEXT, APPLY_FIELDS, PRIVACY_NOTICE } from '@/constants/public-notice';
 
 function renderAt(path: string) {
   return render(
@@ -19,13 +19,29 @@ describe('public notice', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('keeps the general inquiry channel as 준비 중 with no link or address until it is verified', () => {
-    // premise changed: RPL-464 코멘트 11555 (2026-12-15) says the inquiry channel is 준비 중 until real delivery is verified.
-    expect(PRIVACY_NOTICE.generalContactChannel).toBeNull();
+  it('shows the verified general inquiry address as text, not as a link', () => {
+    // 수신 검증 완료(2026-12-15). 채널은 텍스트로만 표시하고 mailto 링크는 두지 않는다.
+    expect(PRIVACY_NOTICE.generalContactChannel).toBe('support@ranikunlabs.com');
     renderAt('/');
     const notice = screen.getByRole('contentinfo');
-    expect(within(notice).queryByRole('link', { name: /GitHub/ })).toBeNull();
-    expect(within(notice).getByText('일반 문의').nextElementSibling).toHaveTextContent('준비 중');
+    expect(within(notice).getByText('일반 문의').nextElementSibling).toHaveTextContent(
+      'support@ranikunlabs.com',
+    );
+    expect(within(notice).queryByRole('link', { name: /support@|문의/ })).toBeNull();
+  });
+
+  it('shows the Cloudflare Web Analytics notice as its own item', () => {
+    renderAt('/');
+    const notice = screen.getByRole('contentinfo');
+    expect(within(notice).getByText('방문 통계').nextElementSibling).toHaveTextContent(
+      ANALYTICS_NOTICE_TEXT,
+    );
+    expect(ANALYTICS_NOTICE_TEXT).toContain('Cloudflare Web Analytics');
+    // 방문 통계 문구는 신청 양식 수집 항목과 섞지 않는다.
+    expect(APPLY_FIELDS.map((f) => f.label)).not.toContain(ANALYTICS_NOTICE_TEXT);
+    expect(within(notice).getByText('수집 항목').nextElementSibling).not.toHaveTextContent(
+      'Cloudflare',
+    );
   });
 
   it('states the mail purpose without marketing mail', () => {
@@ -58,22 +74,25 @@ describe('public notice', () => {
     );
   });
 
-  it('contains none of the forbidden phrases and no email address or mailto', () => {
+  it('contains none of the forbidden phrases and no mailto or personal address', () => {
     renderAt('/');
     const notice = screen.getByRole('contentinfo');
     for (const phrase of ['Beta 종료 후 30일', '거절 즉시 삭제']) {
       expect(notice.textContent).not.toContain(phrase);
     }
     expect(notice.innerHTML).not.toMatch(/mailto:/i);
-    expect(notice.textContent).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/);
+    // 공개 주소는 운영 문의 주소 하나뿐이어야 한다.
+    const addresses =
+      notice.textContent?.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/g) ?? [];
+    expect(new Set(addresses)).toEqual(new Set(['support@ranikunlabs.com']));
   });
 
-  it('shows the deletion request channel as 준비 중 while it is null and never shows an address', () => {
-    expect(PRIVACY_NOTICE.deletionRequestChannel).toBeNull();
+  it('shows the deletion request channel as the verified support address and no placeholder', () => {
+    expect(PRIVACY_NOTICE.deletionRequestChannel).toBe('support@ranikunlabs.com');
     renderAt('/');
     const notice = screen.getByRole('contentinfo');
-    expect(notice).toHaveTextContent('요청 채널: 준비 중');
-    expect(notice.textContent).not.toMatch(/null|undefined|@/);
+    expect(notice).toHaveTextContent('요청 채널: support@ranikunlabs.com');
+    expect(notice.textContent).not.toMatch(/null|undefined|요청 채널: 준비 중/);
   });
 
   it('keeps the form fields and the notice collection list generated from one source', () => {
