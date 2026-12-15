@@ -13,6 +13,7 @@
 | `/beta/result` | `BETA_ROUTE_PATHS.betaResult` | 신청 결과 | 아니오 | 처리 결과 화면(SPA 전용) |
 | `/invite` | `BETA_ROUTE_PATHS.inviteHome` | 초대 링크 확인 | 아니오 | 초대 토큰 화면(SPA 전용) |
 | `/oauth/consent` | `BETA_ROUTE_PATHS.oauthConsent` | OAuth 동의 | 아니오 | OAuth 상태 화면(SPA 전용) |
-| `/status`, `/oauth/disconnect` | `BETA_LEGACY_ROUTE_PATHS` | 예전 주소 | 아니오 | `/connect` 해당 섹션으로 redirect |
+| `/status` | `BETA_LEGACY_ROUTE_PATHS.status` | 예전 주소 | 아니오 | `/connect#availability`로 redirect |
+| `/oauth/disconnect` | `BETA_LEGACY_ROUTE_PATHS.oauthDisconnect` | 연결 해제 복귀 화면 | 아니오 | redirect가 아니라 `DisconnectReturnPage`를 SPA로 렌더링 |
 
 프리렌더 대상 목록의 정본은 `src/prerender/manifest.ts`이며, `scripts/verify-prerender-output.mjs`의 `APPROVED_PAGES`와 같은 목록이어야 한다.

@@ -26,9 +26,11 @@ test('landing links to no external repository, README, or install guide', async 
   const hrefs = await page
     .locator('a')
     .evaluateAll((els) => els.map((el) => el.getAttribute('href') ?? ''));
-  for (const href of hrefs) {
-    expect(href.startsWith('/')).toBe(true);
-  }
+  // 동일 Origin 경로(/...)와 같은 페이지 fragment(#...)만 허용한다. 외부 URL·mailto는 거부한다.
+  const isInternal = (href: string) =>
+    href.startsWith('#') || (href.startsWith('/') && !href.startsWith('//'));
+  const external = hrefs.filter((href) => !isInternal(href));
+  expect(external).toEqual([]);
   await expect(page.locator('body')).not.toContainText(/Local Harness|설치 가이드/);
 });
 
@@ -79,4 +81,12 @@ test('dark Private Beta band lead text meets 4.5:1 against the band background',
 test('landing does not show the internal F1~F6 status table', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText(/\bF[1-6]\b/)).toHaveCount(0);
+});
+
+test('direct load and reload of /guide keeps the guide heading', async ({ page }) => {
+  await page.goto('/guide');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Dev AI 사용 가이드');
+  const response = await page.reload();
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Dev AI 사용 가이드');
 });
