@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router';
 import indexHtml from '../../../index.html?raw';
 
 import { AppRouter } from '@/app/AppRouter';
-import { APPLY_FIELDS, CONTACT_URL, PRIVACY_NOTICE } from '@/constants/public-notice';
+import { APPLY_FIELDS, PRIVACY_NOTICE } from '@/constants/public-notice';
 
 function renderAt(path: string) {
   return render(
@@ -19,13 +19,13 @@ describe('public notice', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('shows the general inquiry link to the GitHub organization', () => {
+  it('keeps the general inquiry channel as 준비 중 with no link or address until it is verified', () => {
+    // premise changed: RPL-464 코멘트 11555 (2026-12-15) says the inquiry channel is 준비 중 until real delivery is verified.
+    expect(PRIVACY_NOTICE.generalContactChannel).toBeNull();
     renderAt('/');
     const notice = screen.getByRole('contentinfo');
-    const link = within(notice).getByRole('link', { name: /GitHub 조직 페이지/ });
-    expect(link).toHaveAttribute('href', CONTACT_URL);
-    expect(link).toHaveAttribute('target', '_blank');
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(within(notice).queryByRole('link', { name: /GitHub/ })).toBeNull();
+    expect(within(notice).getByText('일반 문의').nextElementSibling).toHaveTextContent('준비 중');
   });
 
   it('states the mail purpose without marketing mail', () => {
@@ -43,7 +43,29 @@ describe('public notice', () => {
     for (const rule of PRIVACY_NOTICE.retentionRules) {
       expect(retention).toHaveTextContent(rule);
     }
-    expect(notice).toHaveTextContent('받은 날부터 30일 안에 처리');
+    expect(notice).toHaveTextContent('접수 후 30일 이내에 처리');
+  });
+
+  it('states the 90-day maximum retention, the operational-cap note, and no marketing use', () => {
+    renderAt('/');
+    const notice = screen.getByRole('contentinfo');
+    expect(notice).toHaveTextContent('결정 후 최대 90일 이내 삭제');
+    expect(notice).toHaveTextContent('가입 완료 후 최대 90일 이내');
+    expect(notice).toHaveTextContent('보관 기간은 최대 기간이에요');
+    expect(notice).toHaveTextContent('더 이상 필요 없거나 법적 의무가 생기면 더 일찍 처리');
+    expect(within(notice).getByText('마케팅').nextElementSibling).toHaveTextContent(
+      '마케팅에 활용하지 않아요',
+    );
+  });
+
+  it('contains none of the forbidden phrases and no email address or mailto', () => {
+    renderAt('/');
+    const notice = screen.getByRole('contentinfo');
+    for (const phrase of ['Beta 종료 후 30일', '거절 즉시 삭제']) {
+      expect(notice.textContent).not.toContain(phrase);
+    }
+    expect(notice.innerHTML).not.toMatch(/mailto:/i);
+    expect(notice.textContent).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/);
   });
 
   it('shows the deletion request channel as 준비 중 while it is null and never shows an address', () => {
@@ -86,7 +108,8 @@ describe('public notice', () => {
   it('does not add a marketing consent checkbox', () => {
     renderAt('/beta');
     expect(screen.getAllByRole('checkbox')).toHaveLength(1);
-    expect(screen.queryByText(/마케팅/, { selector: 'label, span' })).toBeNull();
+    // premise changed: the consent summary now says 마케팅에는 쓰지 않아요. Only a marketing consent label is forbidden.
+    expect(screen.queryByLabelText(/마케팅 동의/)).toBeNull();
   });
 
   it('keeps the document language as ko in index.html', () => {

@@ -83,7 +83,6 @@ export function BetaApplyPage() {
                   type={field.inputType}
                   className="beta-input"
                   autoComplete={field.id === 'email' ? 'email' : 'name'}
-                  placeholder={field.id === 'email' ? 'name@example.com' : undefined}
                   required={field.required}
                   disabled={preparing}
                 />
@@ -98,17 +97,24 @@ export function BetaApplyPage() {
                 type="checkbox"
                 required
                 checked={consent}
+                aria-describedby="apply-consent-hint"
                 onChange={(event) => setConsent(event.target.checked)}
                 disabled={preparing}
               />
               <span>{CONSENT_TEXT}</span>
             </label>
             <p className="beta-note">보관 기간: {PRIVACY_NOTICE.retentionRules.join(' ')}</p>
+            {consent ? null : (
+              <p id="apply-consent-hint" className="beta-note">
+                동의해야 신청할 수 있어요.
+              </p>
+            )}
           </div>
           <button
             type="submit"
             className="beta-btn beta-btn-primary"
             disabled={preparing || !consent}
+            aria-describedby={consent ? undefined : 'apply-consent-hint'}
           >
             신청 준비 중
           </button>
