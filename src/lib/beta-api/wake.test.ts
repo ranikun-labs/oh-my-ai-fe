@@ -282,14 +282,37 @@ describe('awaitServerReady: 순서와 wake 횟수', () => {
     ).toEqual({ kind: 'rate_limited' });
   });
 
-  it('ends the wait with retry on a 5xx or network error during polling', async () => {
-    const poll5xx = scriptedTransport({ ready: [notReady, failed] });
-    expect(
-      await awaitServerReady(
-        { transport: poll5xx.transport, ...fakeClock() },
-        new AbortController().signal,
-      ),
-    ).toEqual({ kind: 'retry' });
+  it('keeps polling through 5xx/network errors and succeeds when ready arrives, waking only once', async () => {
+    const clock = fakeClock();
+    const { transport, calls } = scriptedTransport({
+      ready: [notReady, failed, failed, ready],
+    });
+    const outcome = await awaitServerReady(
+      { transport, now: clock.now, sleep: clock.sleep },
+      new AbortController().signal,
+    );
+    expect(outcome).toEqual({ kind: 'ready', waited: true });
+    expect(calls.wake).toBe(1);
+    // 초기 확인 1회 + 조회 3회(5xx, 5xx, ready). 간격은 그대로 3초다.
+    expect(calls.ready).toBe(4);
+    expect(clock.sleeps.slice(0, 3)).toEqual([
+      WAKE_FAST_POLL_MS,
+      WAKE_FAST_POLL_MS,
+      WAKE_FAST_POLL_MS,
+    ]);
+  });
+
+  it('gives retry only after the full 9 minutes when every poll is a 5xx or network error', async () => {
+    const clock = fakeClock();
+    const { transport, calls } = scriptedTransport({ ready: [notReady, failed] });
+    const outcome = await awaitServerReady(
+      { transport, now: clock.now, sleep: clock.sleep },
+      new AbortController().signal,
+    );
+    expect(outcome).toEqual({ kind: 'retry' });
+    expect(calls.wake).toBe(1);
+    expect(clock.sleeps.reduce((a, b) => a + b, 0)).toBe(WAKE_WAIT_MAX_MS);
+    expect(calls.ready).toBe(1 + 112);
   });
 });
 

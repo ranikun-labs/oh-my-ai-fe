@@ -179,7 +179,7 @@ export async function awaitServerReady(deps: WaitDeps, signal: AbortSignal): Pro
     if (signal.aborted) return { kind: 'cancelled' };
     if (poll.kind === 'ready') return { kind: 'ready', waited: true };
     if (poll.kind === 'rate_limited') return { kind: 'rate_limited' };
-    if (poll.kind === 'error') return { kind: 'retry' };
-    // not_ready면 다음 간격까지 기다린다. wake는 다시 부르지 않는다.
+    // 기동 중 일시 5xx·네트워크 오류는 대기를 끝내지 않는다. 9분 상한까지 같은 간격으로 계속 조회한다.
+    // not_ready와 error 모두 다음 간격을 기다린다. wake는 다시 부르지 않는다.
   }
 }
