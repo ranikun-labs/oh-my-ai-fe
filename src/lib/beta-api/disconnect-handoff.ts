@@ -1,25 +1,35 @@
-// 연결 해제 흐름(Identity 확정값, Foundation §10.2.b). 세 단계다.
-//  ① POST {OAUTH_HOST}/disconnect/start  → interactionUid·bindingHash (호스트·경로 미정 → null)
-//  ② POST /api/v1/auth/dev-ai/disconnect/handoff (Bearer, JSON) → nonce·expiresAt (호스트 미정 → null)
-//  ③ POST {OAUTH_HOST}/disconnect/consume → status==='completed'일 때만 완료 (경로 미정 → null)
-// 완료는 ③의 status==='completed'로만 판정한다. ② 200이나 HTTP 200만으로는 완료가 아니다.
-// 실행 경계(runDisconnect)는 기능 플래그와 네 개 설정값이 모두 확정되지 않으면 어떤 단계도 호출하지 않고 미완료로 끝낸다.
+// 연결 해제 흐름(Identity 정본, Foundation §10.2.b). FE는 두 번 최상위 이동하고, 그 사이에 ②만 fetch로 보낸다.
+//  ① 최상위 이동: {OAUTH_HOST}/disconnect/start?clientId=..&disconnectKey=..  (GET, 응답은 OAuth 호스트 화면)
+//     복귀: 서버가 303으로 FE 해제 화면에 돌려보내며 #interactionUid=..&bindingHash=.. 만 fragment로 준다.
+//  ② fetch POST /api/v1/auth/dev-ai/disconnect/handoff (Bearer, credentials omit) → nonce
+//  ④ 최상위 이동: {OAUTH_HOST}/disconnect/consume#nonce=..&interactionUid=..  (POST가 아님. 결과 화면은 OAuth 호스트가 맡는다)
+// FE는 "완료"를 표시하지 않는다. 결과를 받지도 않는다. nonce는 ④ 이동 직전 fragment에만 들어가며 어디에도 저장하지 않는다.
+// 운영 상수가 null이거나 기능 플래그가 꺼져 있으면 어떤 이동도 하지 않는다.
 import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
 
 // 기능 플래그. 켜기 전까지 false다.
 export const DISCONNECT_FLOW_ENABLED = false;
 
-// ①③ 미정 값. 확정 전까지 null을 유지한다.
+// 운영 상수. 확정 전까지 null을 유지한다.
 export const OAUTH_HOST: string | null = null;
 export const DISCONNECT_START_PATH: string | null = null;
 export const DISCONNECT_CONSUME_PATH: string | null = null;
 
-// ② 경로는 확정이다. 호스트는 확정되지 않았다. Beta API 승인 Origin과 같다는 근거가 없으므로 별도 값으로 두고 null을 유지한다.
+// ② 경로는 확정이다. ② 호스트는 확정되지 않았다. Beta API 승인 Origin과 같다는 근거가 없으므로 null을 유지한다.
 export const DISCONNECT_HANDOFF_PATH = '/api/v1/auth/dev-ai/disconnect/handoff';
 export const DISCONNECT_HANDOFF_ORIGIN: string | null = null;
 
+// ② 요청 본문의 clientId. 확정 전까지 null이라 어떤 이동도 하지 않는다.
+export const DISCONNECT_CLIENT_ID: string | null = null;
+
+// ①에서 시작한 interaction의 수명(초). 서버 TTL과 같다.
+export const DISCONNECT_INTERACTION_TTL_S = 600;
+// disconnectKey와 ① 시작 시각만 저장하는 세션 키. nonce는 여기에 들어가지 않는다.
+export const DISCONNECT_SESSION_STORAGE_KEY = 'omai.disconnect.session';
+
 export interface DisconnectConfig {
   enabled: boolean;
+  clientId: string | null;
   oauthHost: string | null;
   startPath: string | null;
   consumePath: string | null;
@@ -28,26 +38,12 @@ export interface DisconnectConfig {
 
 export const DISCONNECT_CONFIG: DisconnectConfig = {
   enabled: DISCONNECT_FLOW_ENABLED,
+  clientId: DISCONNECT_CLIENT_ID,
   oauthHost: OAUTH_HOST,
   startPath: DISCONNECT_START_PATH,
   consumePath: DISCONNECT_CONSUME_PATH,
   handoffOrigin: DISCONNECT_HANDOFF_ORIGIN,
 };
-
-// 플래그가 켜지고 네 값이 모두 확정된 경우에만 true다. 하나라도 빠지면 ①②③ 어느 것도 호출하지 않는다.
-const isSet = (value: string | null): value is string =>
-  typeof value === 'string' && value.length > 0;
-
-// 플래그가 켜지고, 네 값이 모두 비어 있지 않으며, ② 승인 Origin이 정규형일 때만 true다. 하나라도 빠지면 ①②③ 어느 것도 호출하지 않는다.
-export function isDisconnectReady(config: DisconnectConfig): boolean {
-  return (
-    config.enabled === true &&
-    isSet(config.oauthHost) &&
-    isSet(config.startPath) &&
-    isSet(config.consumePath) &&
-    parseHandoffOrigin(config.handoffOrigin) !== null
-  );
-}
 
 // 인쇄 가능 ASCII, 공백 없음, 1~128자. disconnectKey·interactionUid·clientId·nonce에 쓴다.
 const TOKEN_FORMAT = /^[\x21-\x7e]{1,128}$/;
@@ -73,91 +69,6 @@ export function newDisconnectKey(
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// ---- 상태 기계 (순수 함수, nonce는 상태에 넣지 않는다) ----
-
-export type DisconnectPhase =
-  'idle' | 'starting' | 'handing_off' | 'consuming' | 'completed' | 'incomplete';
-
-export type DisconnectEvent =
-  | { type: 'START' }
-  | { type: 'START_OK' }
-  | { type: 'HANDOFF_OK' }
-  | { type: 'CONSUME_COMPLETED' }
-  | { type: 'CONSUME_OTHER' }
-  | { type: 'FAILED'; reason: string }
-  | { type: 'TIMEOUT' };
-
-export interface DisconnectState {
-  phase: DisconnectPhase;
-  // 미완료 사유(화면에 쓰지 않는 내부 기록). 종료 단계에서만 채운다.
-  reason: string | null;
-}
-
-export const INITIAL_DISCONNECT_STATE: DisconnectState = { phase: 'idle', reason: null };
-
-// 완료는 consuming 상태에서 CONSUME_COMPLETED일 때만 생긴다. 그 밖의 이벤트는 모두 미완료나 무시다.
-export function nextDisconnectState(
-  state: DisconnectState,
-  event: DisconnectEvent,
-): DisconnectState {
-  if (state.phase === 'completed' || state.phase === 'incomplete') return state;
-  switch (event.type) {
-    case 'START':
-      return state.phase === 'idle' ? { phase: 'starting', reason: null } : state;
-    case 'START_OK':
-      return state.phase === 'starting' ? { phase: 'handing_off', reason: null } : state;
-    case 'HANDOFF_OK':
-      return state.phase === 'handing_off' ? { phase: 'consuming', reason: null } : state;
-    case 'CONSUME_COMPLETED':
-      return state.phase === 'consuming' ? { phase: 'completed', reason: null } : state;
-    case 'CONSUME_OTHER':
-      return state.phase === 'consuming' ? { phase: 'incomplete', reason: 'not_completed' } : state;
-    case 'TIMEOUT':
-      return state.phase === 'idle' ? state : { phase: 'incomplete', reason: 'timeout' };
-    case 'FAILED':
-      return state.phase === 'idle' ? state : { phase: 'incomplete', reason: event.reason };
-  }
-}
-
-// 화면은 3상태만 쓴다. 시작 전(idle)은 화면에 올리지 않는다.
-export type DisconnectScreen = 'in_progress' | 'completed' | 'incomplete';
-
-export function disconnectScreenOf(state: DisconnectState): DisconnectScreen | null {
-  switch (state.phase) {
-    case 'idle':
-      return null;
-    case 'starting':
-    case 'handing_off':
-    case 'consuming':
-      return 'in_progress';
-    case 'completed':
-      return 'completed';
-    case 'incomplete':
-      return 'incomplete';
-  }
-}
-
-export const DISCONNECT_SCREEN_COPY: Record<DisconnectScreen, string> = {
-  in_progress: '연결 해제를 진행하고 있어요. 잠시만 기다려 주세요.',
-  completed: '연결 해제가 완료됐어요.',
-  incomplete: '지금은 연결 해제를 확인할 수 없어요. 잠시 후 처음부터 다시 시도해 주세요.',
-};
-
-// ---- ② handoff 요청 빌더와 응답 분류 ----
-
-export interface HandoffInput {
-  accessToken: string;
-  clientId: string;
-  disconnectKey: string;
-  bindingHash: string;
-  interactionUid: string;
-}
-
-export interface BuiltRequest {
-  url: string;
-  init: RequestInit;
-}
-
 // ② 전용 승인 Origin 검사. URL 파싱 결과의 origin 문자열이 입력과 정확히 같을 때만 통과한다.
 // 그래서 경로·쿼리·fragment·userinfo·기본 포트 명시(:443)·대문자 호스트·끝 슬래시는 모두 거부된다.
 // Beta API 승인 Origin과 같은 값도 거부한다(같은 Origin으로 Bearer를 보내지 않는다).
@@ -173,6 +84,81 @@ export function parseHandoffOrigin(value: unknown): string | null {
   if (url.origin !== value) return null;
   if (url.origin === APPROVED_BETA_API_ORIGIN) return null;
   return url.origin;
+}
+
+// 운영 URL 조립에 쓰는 https 호스트다. 경로·쿼리·fragment가 있으면 거부한다.
+function parseOauthHost(value: unknown): URL | null {
+  if (typeof value !== 'string' || value.length === 0) return null;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.origin !== value.replace(/\/$/, '')) return null;
+  return url;
+}
+
+const isSet = (value: string | null): value is string =>
+  typeof value === 'string' && value.length > 0;
+
+// 플래그가 켜지고, 네 값이 모두 비어 있지 않으며, 호스트와 ② Origin이 정규형일 때만 true다.
+export function isDisconnectReady(config: DisconnectConfig): boolean {
+  return (
+    config.enabled === true &&
+    isSet(config.clientId) &&
+    isSet(config.oauthHost) &&
+    isSet(config.startPath) &&
+    isSet(config.consumePath) &&
+    parseOauthHost(config.oauthHost) !== null &&
+    parseHandoffOrigin(config.handoffOrigin) !== null
+  );
+}
+
+// ① URL: 쿼리에 clientId·disconnectKey만 싣는다.
+export function buildStartUrl(
+  config: DisconnectConfig,
+  clientId: string,
+  disconnectKey: string,
+): string | null {
+  if (!isDisconnectReady(config)) return null;
+  if (!isValidDisconnectValue(clientId) || !isValidDisconnectValue(disconnectKey)) return null;
+  const host = parseOauthHost(config.oauthHost);
+  if (host === null || config.startPath === null) return null;
+  const url = new URL(config.startPath, host.origin);
+  url.search = new URLSearchParams({ clientId, disconnectKey }).toString();
+  return url.toString();
+}
+
+// ④ URL: nonce와 interactionUid는 fragment에만 싣는다. 쿼리에는 아무것도 싣지 않는다(nonce를 query에 넣는 것은 금지).
+export function buildConsumeUrl(
+  config: DisconnectConfig,
+  nonce: string,
+  interactionUid: string,
+): string | null {
+  if (!isDisconnectReady(config)) return null;
+  if (!isValidDisconnectValue(nonce) || !isValidDisconnectValue(interactionUid)) return null;
+  const host = parseOauthHost(config.oauthHost);
+  if (host === null || config.consumePath === null) return null;
+  const url = new URL(config.consumePath, host.origin);
+  url.search = '';
+  url.hash = new URLSearchParams({ nonce, interactionUid }).toString();
+  return url.toString();
+}
+
+// ---- ② handoff 요청 빌더와 응답 분류 ----
+
+export interface HandoffInput {
+  accessToken: string;
+  clientId: string;
+  disconnectKey: string;
+  bindingHash: string;
+  interactionUid: string;
+}
+
+export interface BuiltRequest {
+  url: string;
+  init: RequestInit;
 }
 
 // approvedHandoffOrigin은 ② 전용 승인 Origin이다. 기본값은 확정 전까지 null이므로 요청을 만들지 않는다.
@@ -194,7 +180,6 @@ export function buildHandoffRequest(
       headers: {
         'Content-Type': 'application/json',
         // 인증은 Bearer 헤더만 쓴다. 쿠키는 보내지 않는다(credentials omit).
-        // 근거: 쿠키 __Host-devai_bind는 OAuth 호스트 전용이고, ②는 CSRF 토큰도 필요 없다.
         Authorization: `Bearer ${input.accessToken}`,
       },
       body: JSON.stringify({
@@ -256,7 +241,7 @@ export async function classifyHandoffResponse(
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
 // ② 전송 경계. 빌더 → fetch → 응답 분류를 한 곳에서 잇는다. 빌더가 null이면 fetch를 호출하지 않는다.
-// origin은 이 전송기가 쓰는 승인 Origin이다. runDisconnect가 실행 설정의 handoffOrigin과 같은지 확인한다.
+// origin은 이 전송기가 쓰는 승인 Origin이다. 복귀 처리(resumeDisconnect)가 실행 설정의 handoffOrigin과 같은지 확인한다.
 export type HandoffFn = (input: Omit<HandoffInput, 'accessToken'>) => Promise<HandoffResult>;
 export type HandoffTransport = HandoffFn & { readonly origin: string | null };
 
@@ -266,162 +251,169 @@ export function createHandoffTransport(opts: {
   approvedHandoffOrigin: string | null;
   nowSeconds?: () => number;
 }): HandoffTransport {
+  // 생성할 때 한 번만 고정한다. 이후 opts 객체가 바뀌어도 검증된 Origin·토큰·fetch를 쓴다.
+  // 알려진 한계: 정규형 punycode·비기본 포트·끝점 호스트는 지금 허용된다. 실제 호스트가 정해지면 정확히 일치하는 목록으로 좁힌다.
+  const origin = opts.approvedHandoffOrigin;
+  const accessToken = opts.accessToken;
+  const doFetch = opts.fetch;
+  const nowSeconds = opts.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
   const send: HandoffFn = async (input) => {
-    const built = buildHandoffRequest(
-      { ...input, accessToken: opts.accessToken },
-      opts.approvedHandoffOrigin,
-    );
+    const built = buildHandoffRequest({ ...input, accessToken }, origin);
     if (built === null) return { kind: 'failed' };
     // 동기 throw와 네트워크 예외는 모두 응답 없음(null)으로 바꿔 실패로 분류한다.
     const res = await Promise.resolve()
-      .then(() => opts.fetch(built.url, built.init))
+      .then(() => doFetch(built.url, built.init))
       .catch(() => null);
-    return classifyHandoffResponse(res, opts.nowSeconds?.() ?? Math.floor(Date.now() / 1000));
+    return classifyHandoffResponse(res, nowSeconds());
   };
-  return Object.assign(send, { origin: opts.approvedHandoffOrigin });
+  return Object.assign(send, { origin });
 }
 
-// ---- 흐름 실행기 ----
+// ---- 이동 흐름 ----
 
-export interface DisconnectDeps {
-  start: (input: {
-    disconnectKey: string;
-    clientId: string;
-  }) => Promise<{ interactionUid: string; bindingHash: string } | null>;
-  handoff: HandoffTransport;
-  consume: (nonce: string, interactionUid: string) => Promise<{ status: string } | null>;
+// 세션 저장소. disconnectKey와 ① 시작 시각만 저장한다. 구현체는 sessionStorage를 기본으로 쓴다.
+export interface KeyValueStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
 }
 
-export interface DisconnectRun {
-  state: DisconnectState;
+export interface FlowDeps {
+  store: KeyValueStore;
+  // 최상위 이동. fetch·iframe·팝업은 쓰지 않는다.
+  assign: (url: string) => void;
+  // 복귀 뒤 민감한 fragment를 지운다(pathname만 남긴다).
+  replaceUrl: (url: string) => void;
+  // 현재 시각(초).
+  now: () => number;
+  newKey?: () => string;
 }
 
-export interface RunOptions {
-  clientId: string;
-  timeoutMs?: number;
-  config?: DisconnectConfig;
-  nowSeconds?: () => number;
-  // 같은 해제 세션 안에서 이미 쓴 interactionUid 집합. 재사용을 막는다.
-  seenUids?: Set<string>;
+interface StoredSession {
+  disconnectKey: string;
+  startedAt: number;
 }
 
-// 단계 하나를 시간 제한과 함께 실행한다. 동기 예외·비동기 거절·타임아웃은 모두 null(실패)이다.
-async function withTimeout<T>(task: () => Promise<T>, ms: number): Promise<T | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), ms);
-  });
-  const guarded = (async () => task())().catch(() => null);
+function readStoredSession(store: KeyValueStore): StoredSession | null {
+  const raw = store.getItem(DISCONNECT_SESSION_STORAGE_KEY);
+  if (raw === null) return null;
   try {
-    return await Promise.race([guarded, timeout]);
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
+    const parsed = JSON.parse(raw) as { disconnectKey?: unknown; startedAt?: unknown };
+    if (!isValidDisconnectValue(parsed.disconnectKey)) return null;
+    if (typeof parsed.startedAt !== 'number' || !Number.isFinite(parsed.startedAt)) return null;
+    return { disconnectKey: parsed.disconnectKey, startedAt: parsed.startedAt };
+  } catch {
+    return null;
   }
 }
 
-// 한 번의 시도를 ①부터 실행한다. nonce·interactionUid·bindingHash는 시도마다 새로 받고 재사용하지 않는다.
-export async function runDisconnect(
-  disconnectKey: string,
-  deps: DisconnectDeps,
-  options: RunOptions,
-): Promise<DisconnectRun> {
-  const timeoutMs = options.timeoutMs ?? DISCONNECT_TIMEOUT_MS;
-  const config = options.config ?? DISCONNECT_CONFIG;
-  const now = options.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
-  const seenUids = options.seenUids ?? new Set<string>();
-  let state: DisconnectState = INITIAL_DISCONNECT_STATE;
-  const apply = (event: DisconnectEvent) => {
-    state = nextDisconnectState(state, event);
-  };
-  const fail = (reason: string): DisconnectRun => {
-    apply({ type: 'FAILED', reason });
-    return { state };
-  };
+export type StartResult = { kind: 'navigating' } | { kind: 'unavailable' };
 
-  // 기능 플래그나 설정값이 미확정이면 어떤 단계도 호출하지 않는다.
-  if (!isDisconnectReady(config)) {
-    apply({ type: 'START' });
-    return fail('unavailable');
-  }
-  // 전송기의 승인 Origin과 실행 설정의 handoffOrigin은 같은 승인 설정에서 와야 한다. 다르면 차단한다.
-  if (deps.handoff.origin !== config.handoffOrigin) {
-    apply({ type: 'START' });
-    return fail('config_mismatch');
-  }
-  if (!isValidDisconnectValue(disconnectKey)) {
-    apply({ type: 'START' });
-    return fail('invalid_key');
-  }
-
-  apply({ type: 'START' });
-  const started = await withTimeout(
-    () => deps.start({ disconnectKey, clientId: options.clientId }),
-    timeoutMs,
+// ①: 같은 세션에 저장된 disconnectKey가 있으면 재사용하고, 없으면 새로 만든다. 그다음 최상위 이동한다.
+export function startDisconnect(
+  deps: FlowDeps,
+  config: DisconnectConfig,
+  clientId: string,
+): StartResult {
+  if (!isDisconnectReady(config)) return { kind: 'unavailable' };
+  const stored = readStoredSession(deps.store);
+  const disconnectKey = stored?.disconnectKey ?? (deps.newKey ?? newDisconnectKey)();
+  const url = buildStartUrl(config, clientId, disconnectKey);
+  if (url === null) return { kind: 'unavailable' };
+  deps.store.setItem(
+    DISCONNECT_SESSION_STORAGE_KEY,
+    JSON.stringify({ disconnectKey, startedAt: deps.now() }),
   );
-  if (
-    started === null ||
-    !isValidDisconnectValue(started.interactionUid) ||
-    !isValidBindingHash(started.bindingHash) ||
-    seenUids.has(started.interactionUid)
-  ) {
-    return fail('start_failed');
-  }
-  seenUids.add(started.interactionUid);
-  apply({ type: 'START_OK' });
-
-  // ②는 이번 시도의 bindingHash·interactionUid만 쓴다. 이전 시도 값은 재사용하지 않는다.
-  const handoff = await withTimeout(
-    () =>
-      deps.handoff({
-        clientId: options.clientId,
-        disconnectKey,
-        bindingHash: started.bindingHash,
-        interactionUid: started.interactionUid,
-      }),
-    timeoutMs,
-  );
-  if (handoff === null || handoff.kind !== 'ok') return fail('handoff_failed');
-  apply({ type: 'HANDOFF_OK' });
-
-  // ③ 전달 직전에 nonce 만료와 형식을 다시 확인한다. nonce는 지역 변수로만 쓰고 저장하지 않는다.
-  if (handoff.expiresAt - now() <= 0) return fail('nonce_expired');
-  if (!isValidDisconnectValue(handoff.nonce)) return fail('nonce_invalid');
-
-  const consumed = await withTimeout(
-    () => deps.consume(handoff.nonce, started.interactionUid),
-    timeoutMs,
-  );
-  if (consumed === null) {
-    apply({ type: 'TIMEOUT' });
-    return { state };
-  }
-  apply(
-    consumed.status === 'completed' ? { type: 'CONSUME_COMPLETED' } : { type: 'CONSUME_OTHER' },
-  );
-  return { state };
+  deps.assign(url);
+  return { kind: 'navigating' };
 }
 
-// 해제 한 건의 수명. disconnectKey는 여기서 한 번 만들고, 재시도 동안 같은 값을 쓴다.
-export interface DisconnectSession {
-  readonly key: string;
-  run(): Promise<DisconnectRun>;
+export type ResumeResult =
+  | { kind: 'consume_navigating' }
+  | { kind: 'restart_required'; reason: string }
+  | { kind: 'failed'; reason: string }
+  | { kind: 'unavailable' };
+
+export interface ReturnLocation {
+  pathname: string;
+  search: string;
+  hash: string;
 }
 
-export function createDisconnectSession(
-  deps: DisconnectDeps,
-  options: RunOptions & { disconnectKey?: string },
-): DisconnectSession {
-  let key = options.disconnectKey ?? '';
-  if (options.disconnectKey === undefined) {
-    try {
-      key = newDisconnectKey();
-    } catch {
-      key = ''; // 난수 생성 실패는 invalid_key 미완료로 처리된다.
-    }
+// 복귀: 서버가 돌려준 fragment를 읽고 곧바로 지운다. 값은 ②와 ④에만 쓴다.
+export async function resumeDisconnect(
+  deps: FlowDeps,
+  config: DisconnectConfig,
+  clientId: string,
+  transport: HandoffTransport,
+  location: ReturnLocation,
+): Promise<ResumeResult> {
+  const fragment = location.hash;
+  const search = location.search;
+  // fragment를 먼저 지운다. 이후 실패해도 값이 주소창에 남지 않는다.
+  deps.replaceUrl(location.pathname);
+
+  if (!isDisconnectReady(config)) return { kind: 'unavailable' };
+  if (transport.origin !== config.handoffOrigin)
+    return { kind: 'failed', reason: 'config_mismatch' };
+
+  // query에 값이 있으면 사용하지 않는다(무시·거부).
+  if (/(^|[?&])(interactionUid|bindingHash|nonce)=/.test(search)) {
+    return { kind: 'restart_required', reason: 'query_values' };
   }
-  const seenUids = new Set<string>();
-  return {
-    key,
-    run: () => runDisconnect(key, deps, { ...options, seenUids }),
-  };
+
+  const params = new URLSearchParams(fragment.replace(/^#/, ''));
+  const keys = Array.from(params.keys()).sort();
+  if (keys.length !== 2 || keys[0] !== 'bindingHash' || keys[1] !== 'interactionUid') {
+    return { kind: 'restart_required', reason: 'bad_fragment' };
+  }
+  const interactionUid = params.get('interactionUid');
+  const bindingHash = params.get('bindingHash');
+  if (!isValidDisconnectValue(interactionUid) || !isValidBindingHash(bindingHash)) {
+    return { kind: 'restart_required', reason: 'bad_fragment' };
+  }
+
+  const stored = readStoredSession(deps.store);
+  if (stored === null) return { kind: 'restart_required', reason: 'no_session' };
+  if (deps.now() - stored.startedAt > DISCONNECT_INTERACTION_TTL_S) {
+    return { kind: 'restart_required', reason: 'expired' };
+  }
+
+  const handoff = await transport({
+    clientId,
+    disconnectKey: stored.disconnectKey,
+    bindingHash,
+    interactionUid,
+  });
+  if (handoff.kind !== 'ok') return { kind: 'failed', reason: 'handoff_failed' };
+
+  // nonce는 이 함수 안의 지역 변수로만 쓰고, ④ 이동 직전 fragment에만 넣는다.
+  const url = buildConsumeUrl(config, handoff.nonce, interactionUid);
+  if (url === null) return { kind: 'unavailable' };
+  deps.assign(url);
+  return { kind: 'consume_navigating' };
+}
+
+// ---- 화면 ----
+
+// FE 화면은 세 상태만 쓴다. "완료"는 표시하지 않는다. 결과는 OAuth 호스트 화면이 맡는다.
+export type DisconnectScreen = 'in_progress' | 'restart' | 'unavailable';
+
+export const DISCONNECT_SCREEN_COPY: Record<DisconnectScreen, string> = {
+  in_progress: '연결 해제 화면으로 이동하고 있어요. 결과는 인증 화면에서 확인해 주세요.',
+  restart: '연결 해제를 처음부터 다시 시도해 주세요.',
+  unavailable: '지금은 연결 해제를 시작할 수 없어요.',
+};
+
+export function disconnectScreenOf(result: StartResult | ResumeResult): DisconnectScreen {
+  switch (result.kind) {
+    case 'navigating':
+    case 'consume_navigating':
+      return 'in_progress';
+    case 'restart_required':
+    case 'failed':
+      return 'restart';
+    case 'unavailable':
+      return 'unavailable';
+  }
 }

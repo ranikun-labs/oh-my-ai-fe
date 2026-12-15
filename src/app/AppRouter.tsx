@@ -7,6 +7,7 @@ import {
   buildConnectSectionPath,
 } from '@/constants/routes';
 import { BetaApplyPage } from '@/pages/beta/BetaApplyPage';
+import { DisconnectReturnPage } from '@/pages/beta/DisconnectReturnPage';
 import { BetaLandingPage } from '@/pages/beta/BetaLandingPage';
 import { BetaNotFoundPage } from '@/pages/beta/BetaNotFoundPage';
 import { BetaResultPage } from '@/pages/beta/BetaResultPage';
@@ -32,10 +33,7 @@ export function AppRouter() {
           element={<Navigate to={buildConnectSectionPath('availability')} replace />}
         />
         <Route path={BETA_ROUTE_PATHS.oauthConsent} element={<OAuthConsentPage />} />
-        <Route
-          path={BETA_LEGACY_ROUTE_PATHS.oauthDisconnect}
-          element={<Navigate to={buildConnectSectionPath('disconnect')} replace />}
-        />
+        <Route path={BETA_LEGACY_ROUTE_PATHS.oauthDisconnect} element={<DisconnectReturnPage />} />
         <Route path="*" element={<BetaNotFoundPage />} />
       </Route>
     </Routes>
