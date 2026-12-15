@@ -8,9 +8,10 @@ import { setReferrerPolicy } from '@/lib/referrer-policy';
 import { betaApi, SHARED_IDENTITY_AUTH_URL } from '@/lib/beta-api';
 import { acceptedView, acceptFailureCopy, type AcceptedView } from '@/lib/beta-api/screens';
 import type { AcceptResult, ConfirmResult } from '@/lib/beta-api/client';
-import type { InviteResponse, InviteState, InviteView } from '@/pages/beta/inviteState';
+import type { InviteResponse, InviteState, InviteView, OpPhase } from '@/pages/beta/inviteState';
 import {
   inviteConfirmedValid,
+  inviteOpPhase,
   inviteRequestHold,
   inviteStoreBlock,
   isAcceptReady,
@@ -73,6 +74,17 @@ export function InvitePage() {
     }
   }, []);
 
+  // 새로고침 뒤에도 저장된 수락 기록으로 수락 가능 여부를 본다(R-01). 상태 기계는 바꾸지 않고 읽기만 한다.
+  const [acceptPhase] = useState<OpPhase | null>(() => {
+    const stored = tokenPresent ? readInviteToken() : null;
+    return stored === null ? null : inviteOpPhase(stored, 'accept');
+  });
+  // 진행 중·소진·완료 기록이 있으면 수락을 켜지 않는다. 재시도 가능(retryable)은 허용한다.
+  const acceptRecordClosed =
+    acceptPhase === 'inflight' ||
+    acceptPhase === 'retry_inflight' ||
+    acceptPhase === 'exhausted' ||
+    acceptPhase === 'done';
   // 확인 결과(서버가 유효라고 답한 때만 'valid'). 토큰이 없으면 무효 상태다.
   // 새로고침 뒤에도 저장된 유효 확인 기록이 있으면 첫 렌더부터 유효로 본다(네트워크 없음).
   const [confirmView, setConfirmView] = useState<InviteView | null>(() => {
@@ -114,8 +126,20 @@ export function InvitePage() {
   const apiReady = betaApi.isAvailable();
   // 재시도 가능한 결과(retry)가 아니면 수락 결과가 끝난 것이다. 끝난 뒤에는 버튼과 유효 문구를 함께 닫는다.
   const acceptClosed = outcome !== null && outcome.view !== 'retry';
-  const acceptReady = isAcceptReady(state, BETA_PUBLIC_API_ENABLED) && apiReady && !acceptClosed;
-  const status = describeStatus(acceptClosed, state, acceptReady);
+  const acceptReady =
+    isAcceptReady(state, BETA_PUBLIC_API_ENABLED) &&
+    apiReady &&
+    !acceptClosed &&
+    !acceptRecordClosed;
+  // 상단 상태 문구가 실제 상태(미확인·차단·소진)를 말하도록 한다(N-01).
+  const hold: 'unknown' | 'blocked' | 'exhausted' | null = entry.unknown
+    ? 'unknown'
+    : entry.blocked
+      ? 'blocked'
+      : acceptPhase === 'exhausted'
+        ? 'exhausted'
+        : null;
+  const status = describeStatus(acceptClosed, state, acceptReady, hold);
   // 수락 결과. 성공은 서버가 accepted를 돌려준 때만이다. 실패는 '무효' 문구 하나로 보여 준다.
   // 수락은 1회용 보호 장치를 이 순서로 거친다: 보낼 수 있는지 확인 → 요청 기록 시작 → 요청 → 응답 반영(토큰 해시 일치 확인, 종결, 토큰 삭제).
   // 요청 기록이 진행 중이면 버튼을 잠근다. 결과는 한 가지 상태만 보여 준다(성공과 무효를 함께 보이지 않는다).
@@ -180,6 +204,14 @@ export function InvitePage() {
             </p>
             <p>새 탭에서 다시 열어 주세요.</p>
           </div>
+        ) : acceptPhase === 'exhausted' ? (
+          <div className="beta-alert beta-alert-danger" role="status">
+            <p>지금은 수락 결과를 확인할 수 없어요. 문의 채널로 알려 주세요.</p>
+          </div>
+        ) : acceptPhase === 'done' ? (
+          <p className="beta-alert beta-alert-warn" role="status">
+            이미 처리된 초대예요. 로그인해 보시고, 안 되면 문의해 주세요.
+          </p>
         ) : state === 'invalid' ? (
           <div className="beta-alert beta-alert-danger" role="status">
             <p>
@@ -266,7 +298,12 @@ function describeStatus(
   settled: boolean,
   state: InviteState | null,
   acceptReady: boolean,
+  hold: 'unknown' | 'blocked' | 'exhausted' | null,
 ): { label: string; next: string } {
+  if (hold === 'unknown') return { label: '처리 결과 미확인', next: '아래 안내를 확인해 주세요.' };
+  if (hold === 'blocked')
+    return { label: '이 탭에서 처리 불가', next: '아래 안내를 확인해 주세요.' };
+  if (hold === 'exhausted') return { label: '재시도 소진', next: '아래 안내를 확인해 주세요.' };
   if (settled) return { label: '수락 결과 나옴', next: '아래 안내를 따라 주세요.' };
   if (state === 'valid') {
     return {

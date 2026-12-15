@@ -10,6 +10,16 @@ import {
   storeInviteToken,
 } from '@/pages/beta/inviteState';
 
+const REQUESTS_KEY = 'omai.beta.inviteRequests';
+
+// 확인을 유효로 기록해 둔다(저장된 확인 기록 복원 상태를 만든다).
+function seedValidConfirm(token: string) {
+  expect(storeInviteToken(token)).toBe(true);
+  const confirm = beginInviteAttempt(token, 'confirm');
+  expect(confirm).not.toBeNull();
+  expect(settleInviteAttempt(token, 'confirm', confirm!.id, { kind: 'confirm_valid' })).toBe(true);
+}
+
 // 확인 연결을 켠 상태에서 확인·수락 결과에 따른 화면을 검증한다.
 vi.mock('@/constants/beta-api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/constants/beta-api')>();
@@ -156,6 +166,55 @@ describe('invite confirm wiring (R-04, n-1, token exposure)', () => {
     expect(window.location.href).not.toContain('q-leak-secret');
     expect(readInviteToken()).toBeNull();
     expect(api.confirmInvite).not.toHaveBeenCalled();
+  });
+
+  // R-01: 새로고침 뒤 수락 기록이 진행 중이면 수락 버튼을 켜지 않는다. 수정 전 코드에서는 FAIL이어야 한다.
+  it('keeps accept disabled after a reload when the stored accept request is in flight (R-01)', () => {
+    seedValidConfirm(TOKEN);
+    expect(beginInviteAttempt(TOKEN, 'accept')).not.toBeNull();
+    renderInvite();
+    expect(screen.getByRole('button', { name: /초대 수락/ })).toBeDisabled();
+    expect(screen.getByText(/처리 상태를 확인할 수 없어요/)).toBeVisible();
+    expect(screen.getByText(/현재 상태: 처리 결과 미확인/)).toBeVisible();
+    expect(api.acceptInvite).not.toHaveBeenCalled();
+  });
+
+  // R-01: 재시도가 소진된 뒤 새로고침해도 수락을 켜지 않는다.
+  it('keeps accept disabled after a reload when the retry budget is exhausted (R-01)', async () => {
+    seedValidConfirm(TOKEN);
+    api.acceptInvite.mockResolvedValue({ kind: 'retryable' });
+    const first = renderInvite();
+    const button = await screen.findByRole('button', { name: '초대 수락' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await waitFor(() => expect(api.acceptInvite).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: '초대 수락' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: '초대 수락' }));
+    await waitFor(() => expect(api.acceptInvite).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(
+        screen.getByText(/지금은 결과를 확인할 수 없어요|결과를 확인할 수 없어요/),
+      ).toBeVisible(),
+    );
+    first.unmount();
+
+    renderInvite();
+    expect(screen.getByRole('button', { name: /초대 수락/ })).toBeDisabled();
+    expect(screen.getByText(/현재 상태: 재시도 소진/)).toBeVisible();
+    expect(api.acceptInvite).toHaveBeenCalledTimes(2);
+  });
+
+  // R-01: 수락 기록이 완료(done)로 남아 있으면 수락을 켜지 않는다.
+  it('keeps accept disabled after a reload when the stored accept request is done (R-01)', () => {
+    seedValidConfirm(TOKEN);
+    const accept = beginInviteAttempt(TOKEN, 'accept');
+    expect(accept).not.toBeNull();
+    const raw = JSON.parse(window.sessionStorage.getItem(REQUESTS_KEY) ?? '{}');
+    raw[accept!.tokenHash].accept.phase = 'done';
+    window.sessionStorage.setItem(REQUESTS_KEY, JSON.stringify(raw));
+    renderInvite();
+    expect(screen.getByRole('button', { name: /초대 수락/ })).toBeDisabled();
+    expect(screen.getByText(/이미 처리된 초대예요/)).toBeVisible();
   });
 
   it('shows the blocked notice when the token changed during the confirm request', async () => {

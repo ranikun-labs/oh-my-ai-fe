@@ -45,6 +45,23 @@ describe('beta origin configuration', () => {
     ).toBeNull();
   });
 
+  // R-02: 공백이 붙은 값은 trim하지 않고 원문 그대로 거부한다. 수정 전 코드에서는 FAIL이어야 한다.
+  it('rejects origin and MCP values with leading or trailing whitespace (R-02)', () => {
+    const resolved = resolveBetaOrigins(
+      {
+        VITE_BETA_API_ORIGIN: ' https://api.devai.ranikunlabs.com',
+        VITE_MCP_SERVER_URL: 'https://mcp.devai.ranikunlabs.com/mcp ',
+      },
+      true,
+    );
+    expect(resolved.betaApiOrigin).toBeNull();
+    expect(resolved.mcpServerUrl).toBeNull();
+    expect(
+      resolveBetaOrigins({ VITE_BETA_API_ORIGIN: 'https://api.devai.ranikunlabs.com ' }, true)
+        .betaApiOrigin,
+    ).toBeNull();
+  });
+
   it('treats blank, non-https, and malformed values as null', () => {
     const resolved = resolveBetaOrigins(
       {

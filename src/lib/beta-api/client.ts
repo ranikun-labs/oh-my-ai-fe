@@ -1,12 +1,13 @@
 // Beta 공개 API 클라이언트. 주소는 생성 시 인자로 받고 형식을 검증한다.
 // 주소가 null이거나 형식이 틀리거나 기능 스위치가 OFF면 fetch를 한 번도 부르지 않고 'unavailable'을 돌려준다.
 // getSignupState는 서버 간 호출 API라 FE에서 부르지 않는다(Foundation 정본 §3.11.6, 외부에 열지 않음).
+import { BETA_API_FIXED_PATHS } from '@/constants/beta-api';
 import { parseApprovedApiOrigin } from '@/lib/beta-api/origin';
 
 export const BETA_API_PATHS = {
   apply: '/beta/apply',
-  inviteConfirm: '/beta/invite',
-  inviteAccept: '/beta/invite/accept',
+  inviteConfirm: BETA_API_FIXED_PATHS.inviteConfirm,
+  inviteAccept: BETA_API_FIXED_PATHS.inviteAccept,
 } as const;
 
 export type ApplyResult =

@@ -17,11 +17,17 @@ export interface BetaApiEndpoints {
   oauthDisconnectPath: string | null;
 }
 
+// 고정 경로의 단일 출처. 요청 빌더와 API 클라이언트가 모두 이 값을 쓴다(두 계층 경로 중복 제거).
+export const BETA_API_FIXED_PATHS = {
+  inviteConfirm: '/beta/invite',
+  inviteAccept: '/beta/invite/accept',
+} as const;
+
 export const BETA_API_ENDPOINTS: BetaApiEndpoints = {
   baseUrl: null,
   applyPath: null,
-  inviteCheckPath: null,
-  inviteAcceptPath: null,
+  inviteCheckPath: BETA_API_FIXED_PATHS.inviteConfirm,
+  inviteAcceptPath: BETA_API_FIXED_PATHS.inviteAccept,
   sharedIdentityAuthUrl: null,
   mcpServerUrl: null,
   oauthConsentPath: null,
@@ -53,8 +59,10 @@ export interface ResolvedBetaOrigins {
 
 // 값을 https 절대 URL로만 받는다. 비었거나 형식이 틀리면 null(fail-closed). 기본값으로 가짜 도메인을 넣지 않는다.
 function readHttpsUrl(value: string | undefined): string | null {
-  const trimmed = value?.trim() ?? '';
-  if (trimmed === '') return null;
+  // 공백을 잘라 내지 않는다(R-02). 앞뒤 공백이 붙은 원문은 형식이 맞아도 거부한다.
+  const raw = value ?? '';
+  if (raw.trim() === '' || raw !== raw.trim()) return null;
+  const trimmed = raw;
   try {
     const url = new URL(trimmed);
     return url.protocol === 'https:' ? trimmed : null;
