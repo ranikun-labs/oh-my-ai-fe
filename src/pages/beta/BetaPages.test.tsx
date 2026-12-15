@@ -178,11 +178,29 @@ describe('beta landing readiness states', () => {
       'href',
       '/oauth/consent',
     );
-    expect(screen.getByRole('link', { name: '연결 해제 방법 보기' })).toHaveAttribute(
-      'href',
-      '/connect#disconnect',
-    );
     expect(screen.getByText(/Dev AI 도구를 Claude에서 연결해요/)).toBeVisible();
+  });
+
+  it('uses the same three connection steps as the guide and no old tool count', () => {
+    const { container } = renderAt('/connect');
+    const steps = Array.from(
+      container.querySelectorAll('section[aria-labelledby="onboard-title"] ol > li'),
+    ).map((li) => li.textContent ?? '');
+    expect(steps).toHaveLength(3);
+    expect(steps[0]).toMatch(/^서버 등록:/);
+    expect(steps[1]).toMatch(/^권한 허용: 허용 범위를 확인하고 허용해요\./);
+    expect(steps[2]).toMatch(/^첫 호출 확인:/);
+    expect(container.textContent).not.toMatch(/문서 찾기 1개|연결 해제: 더 이상/);
+  });
+
+  it('separates removing the connection in Claude from revoking Dev AI permission', () => {
+    const { container } = renderAt('/connect');
+    const section = container.querySelector<HTMLElement>('section#disconnect');
+    expect(section).not.toBeNull();
+    const terms = Array.from(section!.querySelectorAll('dt')).map((dt) => dt.textContent);
+    expect(terms).toEqual(['Claude에서 제거', 'Dev AI 권한 폐기']);
+    expect(section!.textContent).toMatch(/지금은 실행할 수 없어요\(준비 중\)/);
+    expect(section!.textContent).not.toMatch(/문서 찾기/);
   });
 
   it('labels connection states as guidance, not as a live connection', () => {
