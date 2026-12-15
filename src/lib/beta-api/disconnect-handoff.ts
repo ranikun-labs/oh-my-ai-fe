@@ -48,8 +48,6 @@ export const DISCONNECT_CONFIG: DisconnectConfig = {
 // 인쇄 가능 ASCII, 공백 없음, 1~128자. disconnectKey·interactionUid·clientId·nonce에 쓴다.
 const TOKEN_FORMAT = /^[\x21-\x7e]{1,128}$/;
 const BINDING_HASH_FORMAT = /^[0-9a-f]{64}$/;
-// nonce 수명 상한(초). 서버 응답의 expiresAt이 이 범위를 넘으면 실패로 본다.
-const NONCE_MAX_LIFETIME_S = 60;
 export const DISCONNECT_TIMEOUT_MS = 15_000;
 
 export function isValidDisconnectValue(value: unknown): value is string {
@@ -115,6 +113,17 @@ export function isDisconnectReady(config: DisconnectConfig): boolean {
   );
 }
 
+// ①·④ URL은 운영 호스트와 같은 origin일 때만 만든다. 절대 URL이나 //host 경로처럼 다른 origin을 가리키면 거부한다.
+function sameOriginUrl(host: URL, path: string): URL | null {
+  let url: URL;
+  try {
+    url = new URL(path, host.origin);
+  } catch {
+    return null;
+  }
+  return url.origin === host.origin ? url : null;
+}
+
 // ① URL: 쿼리에 clientId·disconnectKey만 싣는다.
 export function buildStartUrl(
   config: DisconnectConfig,
@@ -125,7 +134,8 @@ export function buildStartUrl(
   if (!isValidDisconnectValue(clientId) || !isValidDisconnectValue(disconnectKey)) return null;
   const host = parseOauthHost(config.oauthHost);
   if (host === null || config.startPath === null) return null;
-  const url = new URL(config.startPath, host.origin);
+  const url = sameOriginUrl(host, config.startPath);
+  if (url === null) return null;
   url.search = new URLSearchParams({ clientId, disconnectKey }).toString();
   return url.toString();
 }
@@ -140,7 +150,8 @@ export function buildConsumeUrl(
   if (!isValidDisconnectValue(nonce) || !isValidDisconnectValue(interactionUid)) return null;
   const host = parseOauthHost(config.oauthHost);
   if (host === null || config.consumePath === null) return null;
-  const url = new URL(config.consumePath, host.origin);
+  const url = sameOriginUrl(host, config.consumePath);
+  if (url === null) return null;
   url.search = '';
   url.hash = new URLSearchParams({ nonce, interactionUid }).toString();
   return url.toString();
@@ -197,7 +208,7 @@ export function buildHandoffRequest(
 }
 
 export type HandoffResult =
-  | { kind: 'ok'; nonce: string; expiresAt: number }
+  | { kind: 'ok'; nonce: string; expiresAt: number | null }
   | {
       kind: 'error';
       code:
@@ -214,10 +225,7 @@ const ERROR_CODE_BY_STATUS: Record<number, Extract<HandoffResult, { kind: 'error
 };
 
 // 응답 본문의 error 문구는 읽지 않는다(상태 코드로만 분류한다). 본문 내용은 결과에 담지 않는다.
-export async function classifyHandoffResponse(
-  res: Response | null,
-  nowSeconds: number = Math.floor(Date.now() / 1000),
-): Promise<HandoffResult> {
+export async function classifyHandoffResponse(res: Response | null): Promise<HandoffResult> {
   if (res === null) return { kind: 'failed' };
   if (res.status !== 200) {
     return { kind: 'error', code: ERROR_CODE_BY_STATUS[res.status] ?? 'unknown' };
@@ -230,18 +238,17 @@ export async function classifyHandoffResponse(
   }
   const record = body as { nonce?: unknown; expiresAt?: unknown } | null;
   if (!record || !isValidDisconnectValue(record.nonce)) return { kind: 'failed' };
+  // expiresAt은 선택 항목이다. 있으면 숫자 형식만 본다. 단위는 epoch 초다(Identity 확인). 시계 차이로는 실패시키지 않는다.
+  if (record.expiresAt === undefined) return { kind: 'ok', nonce: record.nonce, expiresAt: null };
   if (typeof record.expiresAt !== 'number' || !Number.isFinite(record.expiresAt)) {
     return { kind: 'failed' };
   }
-  const remaining = record.expiresAt - nowSeconds;
-  if (remaining <= 0 || remaining > NONCE_MAX_LIFETIME_S) return { kind: 'failed' };
   return { kind: 'ok', nonce: record.nonce, expiresAt: record.expiresAt };
 }
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
-// ② 전송 경계. 빌더 → fetch → 응답 분류를 한 곳에서 잇는다. 빌더가 null이면 fetch를 호출하지 않는다.
-// origin은 이 전송기가 쓰는 승인 Origin이다. 복귀 처리(resumeDisconnect)가 실행 설정의 handoffOrigin과 같은지 확인한다.
+// ② 전송 경계. 승인 Origin·토큰·fetch는 생성할 때 고정한다. 응답이 timeoutMs 안에 없으면 요청을 중단하고 실패로 본다.
 export type HandoffFn = (input: Omit<HandoffInput, 'accessToken'>) => Promise<HandoffResult>;
 export type HandoffTransport = HandoffFn & { readonly origin: string | null };
 
@@ -249,22 +256,32 @@ export function createHandoffTransport(opts: {
   fetch: FetchLike;
   accessToken: string;
   approvedHandoffOrigin: string | null;
-  nowSeconds?: () => number;
+  timeoutMs?: number;
 }): HandoffTransport {
-  // 생성할 때 한 번만 고정한다. 이후 opts 객체가 바뀌어도 검증된 Origin·토큰·fetch를 쓴다.
-  // 알려진 한계: 정규형 punycode·비기본 포트·끝점 호스트는 지금 허용된다. 실제 호스트가 정해지면 정확히 일치하는 목록으로 좁힌다.
   const origin = opts.approvedHandoffOrigin;
   const accessToken = opts.accessToken;
   const doFetch = opts.fetch;
-  const nowSeconds = opts.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
+  const timeoutMs = opts.timeoutMs ?? DISCONNECT_TIMEOUT_MS;
   const send: HandoffFn = async (input) => {
     const built = buildHandoffRequest({ ...input, accessToken }, origin);
     if (built === null) return { kind: 'failed' };
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = new Promise<null>((resolve) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        resolve(null);
+      }, timeoutMs);
+    });
     // 동기 throw와 네트워크 예외는 모두 응답 없음(null)으로 바꿔 실패로 분류한다.
-    const res = await Promise.resolve()
-      .then(() => doFetch(built.url, built.init))
+    const sent = Promise.resolve()
+      .then(() => doFetch(built.url, { ...built.init, signal: controller.signal }))
       .catch(() => null);
-    return classifyHandoffResponse(res, nowSeconds());
+    try {
+      return await classifyHandoffResponse(await Promise.race([sent, timedOut]));
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
   };
   return Object.assign(send, { origin });
 }
@@ -309,15 +326,13 @@ function readStoredSession(store: KeyValueStore): StoredSession | null {
 
 export type StartResult = { kind: 'navigating' } | { kind: 'unavailable' };
 
-// ①: 같은 세션에 저장된 disconnectKey가 있으면 재사용하고, 없으면 새로 만든다. 그다음 최상위 이동한다.
-export function startDisconnect(
+// ①을 한 번 시작한다. 키와 시작 시각을 새로 적고 최상위 이동한다.
+function beginInteraction(
   deps: FlowDeps,
   config: DisconnectConfig,
   clientId: string,
+  disconnectKey: string,
 ): StartResult {
-  if (!isDisconnectReady(config)) return { kind: 'unavailable' };
-  const stored = readStoredSession(deps.store);
-  const disconnectKey = stored?.disconnectKey ?? (deps.newKey ?? newDisconnectKey)();
   const url = buildStartUrl(config, clientId, disconnectKey);
   if (url === null) return { kind: 'unavailable' };
   deps.store.setItem(
@@ -326,6 +341,28 @@ export function startDisconnect(
   );
   deps.assign(url);
   return { kind: 'navigating' };
+}
+
+// 사용자가 해제를 새로 시작한다. 항상 새 disconnectKey를 만들어 저장된 키를 덮어쓴다.
+export function startDisconnect(
+  deps: FlowDeps,
+  config: DisconnectConfig,
+  clientId: string,
+): StartResult {
+  if (!isDisconnectReady(config)) return { kind: 'unavailable' };
+  return beginInteraction(deps, config, clientId, (deps.newKey ?? newDisconnectKey)());
+}
+
+// /oauth/disconnect#retry로 돌아온 경우다. 저장된 키가 있으면 재사용하고, 없으면 새 키로 처리한다.
+export function retryDisconnect(
+  deps: FlowDeps,
+  config: DisconnectConfig,
+  clientId: string,
+): StartResult {
+  if (!isDisconnectReady(config)) return { kind: 'unavailable' };
+  const stored = readStoredSession(deps.store);
+  const disconnectKey = stored?.disconnectKey ?? (deps.newKey ?? newDisconnectKey)();
+  return beginInteraction(deps, config, clientId, disconnectKey);
 }
 
 export type ResumeResult =
@@ -338,6 +375,12 @@ export interface ReturnLocation {
   pathname: string;
   search: string;
   hash: string;
+}
+
+// 형식 오류일 때만 저장된 키를 지운다. 만료만으로는 지우지 않는다.
+function rejectFormat(deps: FlowDeps, reason: string): ResumeResult {
+  deps.store.removeItem(DISCONNECT_SESSION_STORAGE_KEY);
+  return { kind: 'restart_required', reason };
 }
 
 // 복귀: 서버가 돌려준 fragment를 읽고 곧바로 지운다. 값은 ②와 ④에만 쓴다.
@@ -358,23 +401,23 @@ export async function resumeDisconnect(
     return { kind: 'failed', reason: 'config_mismatch' };
 
   // query에 값이 있으면 사용하지 않는다(무시·거부).
-  if (/(^|[?&])(interactionUid|bindingHash|nonce)=/.test(search)) {
-    return { kind: 'restart_required', reason: 'query_values' };
-  }
+  if (/(^|[?&])(interactionUid|bindingHash|nonce)=/.test(search))
+    return rejectFormat(deps, 'query_values');
 
   const params = new URLSearchParams(fragment.replace(/^#/, ''));
   const keys = Array.from(params.keys()).sort();
   if (keys.length !== 2 || keys[0] !== 'bindingHash' || keys[1] !== 'interactionUid') {
-    return { kind: 'restart_required', reason: 'bad_fragment' };
+    return rejectFormat(deps, 'bad_fragment');
   }
   const interactionUid = params.get('interactionUid');
   const bindingHash = params.get('bindingHash');
   if (!isValidDisconnectValue(interactionUid) || !isValidBindingHash(bindingHash)) {
-    return { kind: 'restart_required', reason: 'bad_fragment' };
+    return rejectFormat(deps, 'bad_fragment');
   }
 
   const stored = readStoredSession(deps.store);
   if (stored === null) return { kind: 'restart_required', reason: 'no_session' };
+  // 600초가 지나도 키는 지우지 않는다. 만료 판정은 시작 시각으로만 한다.
   if (deps.now() - stored.startedAt > DISCONNECT_INTERACTION_TTL_S) {
     return { kind: 'restart_required', reason: 'expired' };
   }
@@ -392,6 +435,11 @@ export async function resumeDisconnect(
   if (url === null) return { kind: 'unavailable' };
   deps.assign(url);
   return { kind: 'consume_navigating' };
+}
+
+// 액세스 토큰 출처는 Identity 계약에서 아직 정해지지 않았다. 값이 없으면 ②를 하지 않는다.
+export function readDisconnectAccessToken(): string | null {
+  return null;
 }
 
 // ---- 화면 ----
