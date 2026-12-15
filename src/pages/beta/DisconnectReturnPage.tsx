@@ -14,6 +14,7 @@ import {
   isValidDisconnectValue,
   loginForDisconnect,
   resumeDisconnect,
+  checkReturnSession,
   type DisconnectScreen,
   type FlowDeps,
   type KeyValueStore,
@@ -21,7 +22,7 @@ import {
   type StartResult,
 } from '@/lib/beta-api/disconnect-handoff';
 
-type Phase = 'redirect_to_connect' | 'retry_confirm' | 'login' | DisconnectScreen;
+type Phase = 'redirect_to_connect' | 'retry_confirm' | 'busy_retry' | 'login' | DisconnectScreen;
 
 interface ReturnValues {
   interactionUid: string;
@@ -67,23 +68,21 @@ function flowDeps(): FlowDeps {
   };
 }
 
-// 주소 복귀 상태는 렌더링 전에 순수하게 계산한다(StrictMode 이중 호출에도 같은 값).
-interface Initial {
-  phase: Phase;
-  values: ReturnValues | null;
-}
-
-function initialState(hash: string): Initial {
+// 복귀 상태는 렌더링 전에 순수하게 계산한다. 로그인 폼은 로컬 세션 확인을 통과할 때만 보인다.
+// 세션이 없으면 로그인 요청 없이 /connect#disconnect로 보낸다. 세션이 오래됐으면 '다시 시도' 버튼만 보인다.
+function initialPhase(hash: string): Phase {
   if (hash === '#retry') {
     const check = inspectRetry(flowDeps(), DISCONNECT_CONFIG);
-    if (check.kind === 'confirm') return { phase: 'retry_confirm', values: null };
-    if (check.kind === 'no_session') return { phase: 'redirect_to_connect', values: null };
-    return { phase: 'unavailable', values: null };
+    if (check.kind === 'confirm') return 'retry_confirm';
+    if (check.kind === 'no_session') return 'redirect_to_connect';
+    return 'unavailable';
   }
-  const values = parseReturnValues(hash);
-  if (values === null) return { phase: 'redirect_to_connect', values: null };
-  if (!isDisconnectReady(DISCONNECT_CONFIG)) return { phase: 'unavailable', values: null };
-  return { phase: 'login', values };
+  if (parseReturnValues(hash) === null) return 'redirect_to_connect';
+  if (!isDisconnectReady(DISCONNECT_CONFIG)) return 'unavailable';
+  const session = checkReturnSession(safeSessionStore(), Math.floor(Date.now() / 1000));
+  if (session === 'no_session') return 'redirect_to_connect';
+  if (session === 'expired') return 'retry_confirm';
+  return 'login';
 }
 
 const LOGIN_MESSAGE = {
@@ -98,16 +97,20 @@ function phaseOf(result: ResumeResult): Phase {
   if (result.kind === 'restart_required') {
     return result.reason === 'expired' ? 'retry_confirm' : 'redirect_to_connect';
   }
+  // ② 503은 "진행 중"으로 안내하고, 사용자가 누를 때만 처음부터 다시 시작한다.
+  if (result.kind === 'failed' && result.reason === 'unavailable') return 'busy_retry';
   return disconnectScreenOf(result);
 }
 
 export function DisconnectReturnPage() {
-  const [initial] = useState(() => initialState(window.location.hash));
-  const [phase, setPhase] = useState<Phase>(initial.phase);
+  // 상태 값은 state에, fragment 값은 ref에만 둔다(첫 렌더에서 한 번만 읽는다).
+  const [phase, setPhase] = useState<Phase>(() => initialPhase(window.location.hash));
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // fragment 값은 메모리에만 둔다. 한 번 쓰면 비운다.
-  const valuesRef = useRef<ReturnValues | null>(initial.values);
+  const valuesRef = useRef<ReturnValues | null | undefined>(undefined);
+  if (valuesRef.current === undefined) {
+    valuesRef.current = phase === 'login' ? parseReturnValues(window.location.hash) : null;
+  }
   const cleared = useRef(false);
 
   // 주소의 fragment(#retry 포함)는 렌더링 직후 한 번 지운다.
@@ -136,7 +139,7 @@ export function DisconnectReturnPage() {
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const values = valuesRef.current;
-    if (busy || phase !== 'login' || values === null) return;
+    if (busy || phase !== 'login' || values == null) return;
     const form = event.currentTarget;
     const userId = String((form.elements.namedItem('userId') as HTMLInputElement).value);
     const passwordInput = form.elements.namedItem('password') as HTMLInputElement;
@@ -219,6 +222,21 @@ export function DisconnectReturnPage() {
             </p>
           ) : null}
         </form>
+      </section>
+    );
+  }
+  if (phase === 'busy_retry') {
+    return (
+      <section className="beta-section" aria-labelledby="disconnect-return-title">
+        <h1 id="disconnect-return-title" className="beta-h2">
+          연결 해제
+        </h1>
+        <p className="beta-lead" role="status">
+          진행 중이에요. 버튼을 누르면 처음부터 다시 시작해요.
+        </p>
+        <button type="button" className="beta-btn beta-btn-primary" onClick={confirmNow}>
+          다시 시작
+        </button>
       </section>
     );
   }
