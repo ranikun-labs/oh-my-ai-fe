@@ -453,9 +453,68 @@ export async function resumeDisconnect(
   return { kind: 'consume_navigating' };
 }
 
-// 액세스 토큰 출처는 Identity 계약에서 아직 정해지지 않았다. 값이 없으면 ②를 하지 않는다.
-export function readDisconnectAccessToken(): string | null {
-  return null;
+// ---- 해제 화면 안 로그인 (accessToken은 화면 메모리에만 둔다) ----
+export const DISCONNECT_LOGIN_PATH = '/api/v1/auth/login';
+const ACCESS_TOKEN_FORMAT = /^[\x21-\x7e]{1,4096}$/;
+
+export type LoginResult =
+  | { kind: 'ok'; accessToken: string }
+  | { kind: 'invalid' }
+  | { kind: 'unavailable' }
+  | { kind: 'failed' };
+
+// 로그인 요청. 승인 Origin은 ② 전용 검사를 그대로 쓴다. credentials는 omit이다.
+// 응답에서 accessToken만 꺼낸다. 오류 본문은 읽지 않는다. 호출자는 토큰을 저장하거나 기록하지 않는다.
+export async function loginForDisconnect(opts: {
+  fetch: FetchLike;
+  approvedHandoffOrigin: string | null;
+  userId: string;
+  password: string;
+  timeoutMs?: number;
+}): Promise<LoginResult> {
+  const origin = parseHandoffOrigin(opts.approvedHandoffOrigin);
+  if (origin === null) return { kind: 'failed' };
+  if (opts.userId.trim() === '' || opts.password === '') return { kind: 'invalid' };
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve(null);
+    }, opts.timeoutMs ?? DISCONNECT_TIMEOUT_MS);
+  });
+  const sent = Promise.resolve()
+    .then(() =>
+      opts.fetch(origin + DISCONNECT_LOGIN_PATH, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: opts.userId, password: opts.password }),
+        credentials: 'omit',
+        redirect: 'error',
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
+        signal: controller.signal,
+      }),
+    )
+    .catch(() => null);
+  try {
+    const res = await Promise.race([sent, timedOut]);
+    if (res === null) return { kind: 'failed' };
+    if (res.status === 400 || res.status === 401) return { kind: 'invalid' };
+    if (res.status === 503) return { kind: 'unavailable' };
+    if (res.status !== 200) return { kind: 'failed' };
+    let body: unknown;
+    try {
+      body = await res.json();
+    } catch {
+      return { kind: 'failed' };
+    }
+    const token = (body as { accessToken?: unknown } | null)?.accessToken;
+    if (typeof token !== 'string' || !ACCESS_TOKEN_FORMAT.test(token)) return { kind: 'failed' };
+    return { kind: 'ok', accessToken: token };
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 // ---- 화면 ----
