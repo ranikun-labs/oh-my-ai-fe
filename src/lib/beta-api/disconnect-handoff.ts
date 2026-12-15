@@ -446,8 +446,8 @@ export async function resumeDisconnect(
 
   const stored = readStoredSession(deps.store);
   if (stored === null) return { kind: 'restart_required', reason: 'no_session' };
-  // 600초가 지나도 키는 지우지 않는다. 만료 판정은 시작 시각으로만 한다.
-  if (deps.now() - stored.startedAt > DISCONNECT_INTERACTION_TTL_S) {
+  // 600초가 지나도 키는 지우지 않는다. 만료 판정은 checkReturnSession과 같은 기준(음수 경과 포함)을 쓴다.
+  if (checkReturnSession(deps.store, deps.now()) !== 'ok') {
     return { kind: 'restart_required', reason: 'expired' };
   }
 

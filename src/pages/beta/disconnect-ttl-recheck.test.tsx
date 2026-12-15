@@ -204,3 +204,82 @@ describe('login request re-check and submit lock (R-01, R-03)', () => {
     expect(url.searchParams.get('disconnectKey')).toBe('key-ttl-1');
   });
 });
+
+describe('resume expiry unification and submit recovery (D-m01, D-m02, D-m03)', () => {
+  const NOW_S = 1_700_000_000;
+  let dateSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    nav.urls.length = 0;
+    dateSpy = vi.spyOn(Date, 'now').mockReturnValue(NOW_S * 1000);
+    window.sessionStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({ disconnectKey: 'key-ttl-1', startedAt: NOW_S }),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    window.sessionStorage.clear();
+    window.localStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('FAIL→PASS (D-m01): the clock moving before the start time during the login wait sends no ② request', async () => {
+    const fetch = vi.fn(async (url: string) => {
+      if (url.endsWith(LOGIN)) {
+        // 로그인 응답을 기다리는 동안 시계가 시작 시각 이전으로 간다.
+        dateSpy.mockReturnValue((NOW_S - 10) * 1000);
+        return new Response(JSON.stringify({ accessToken: TOKEN }), { status: 200 });
+      }
+      return new Response('', { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetch);
+    forgedFragment();
+    renderPage();
+    await screen.findByLabelText('비밀번호');
+    fillAndSubmit();
+    expect(await screen.findByRole('button', { name: '다시 시도' })).toBeVisible();
+    const handoffCalls = fetch.mock.calls.filter((call) => String(call[0]).endsWith(HANDOFF));
+    expect(handoffCalls).toHaveLength(0);
+    expect(nav.urls).toHaveLength(0);
+  });
+
+  it('a storage read that throws shows the failed copy, releases the lock, and leaks no secret', async () => {
+    const fetch = vi.fn(async () => new Response('', { status: 401 }));
+    vi.stubGlobal('fetch', fetch);
+    forgedFragment();
+    renderPage();
+    await screen.findByLabelText('비밀번호');
+    fillFields();
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('storage blocked');
+    });
+    fireEvent.submit(document.querySelector('form[aria-label="연결 해제 로그인"]')!);
+    expect(await screen.findByText('요청을 처리하지 못했어요. 다시 시도해 주세요.')).toBeVisible();
+    expect(loginCalls(fetch)).toHaveLength(0);
+    expect(document.body.innerHTML).not.toContain(PASSWORD);
+    // 잠금이 풀렸으므로 저장소가 복구되면 다시 제출할 수 있다.
+    getItem.mockRestore();
+    fillFields();
+    fireEvent.submit(document.querySelector('form[aria-label="연결 해제 로그인"]')!);
+    await waitFor(() => expect(loginCalls(fetch)).toHaveLength(1));
+  });
+
+  it('after a login failure, one real resubmit sends exactly one more login request', async () => {
+    const fetch = vi.fn(async () => new Response('', { status: 401 }));
+    vi.stubGlobal('fetch', fetch);
+    forgedFragment();
+    renderPage();
+    await screen.findByLabelText('비밀번호');
+    fillAndSubmit();
+    expect(await screen.findByText('아이디 또는 비밀번호를 확인해 주세요.')).toBeVisible();
+    expect(loginCalls(fetch)).toHaveLength(1);
+    fillFields();
+    fireEvent.submit(document.querySelector('form[aria-label="연결 해제 로그인"]')!);
+    await waitFor(() => expect(loginCalls(fetch)).toHaveLength(2));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(loginCalls(fetch)).toHaveLength(2);
+  });
+});
