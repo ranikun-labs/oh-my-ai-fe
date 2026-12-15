@@ -35,13 +35,17 @@ export const DISCONNECT_CONFIG: DisconnectConfig = {
 };
 
 // 플래그가 켜지고 네 값이 모두 확정된 경우에만 true다. 하나라도 빠지면 ①②③ 어느 것도 호출하지 않는다.
+const isSet = (value: string | null): value is string =>
+  typeof value === 'string' && value.length > 0;
+
+// 플래그가 켜지고, 네 값이 모두 비어 있지 않으며, ② 승인 Origin이 정규형일 때만 true다. 하나라도 빠지면 ①②③ 어느 것도 호출하지 않는다.
 export function isDisconnectReady(config: DisconnectConfig): boolean {
   return (
     config.enabled === true &&
-    config.oauthHost !== null &&
-    config.startPath !== null &&
-    config.consumePath !== null &&
-    config.handoffOrigin !== null
+    isSet(config.oauthHost) &&
+    isSet(config.startPath) &&
+    isSet(config.consumePath) &&
+    parseHandoffOrigin(config.handoffOrigin) !== null
   );
 }
 
@@ -154,10 +158,21 @@ export interface BuiltRequest {
   init: RequestInit;
 }
 
-// ② 전용 승인 Origin 검사. Beta API 승인 Origin과 같은 값이면 거부한다(같은 Origin으로 Bearer를 보내지 않는다).
-export function parseHandoffOrigin(value: string | null): string | null {
-  if (value === null || value === APPROVED_BETA_API_ORIGIN) return null;
-  return /^https:\/\/[a-z0-9.-]+(:\d{1,5})?$/.test(value) ? value : null;
+// ② 전용 승인 Origin 검사. URL 파싱 결과의 origin 문자열이 입력과 정확히 같을 때만 통과한다.
+// 그래서 경로·쿼리·fragment·userinfo·기본 포트 명시(:443)·대문자 호스트·끝 슬래시는 모두 거부된다.
+// Beta API 승인 Origin과 같은 값도 거부한다(같은 Origin으로 Bearer를 보내지 않는다).
+export function parseHandoffOrigin(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length === 0) return null;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:') return null;
+  if (url.origin !== value) return null;
+  if (url.origin === APPROVED_BETA_API_ORIGIN) return null;
+  return url.origin;
 }
 
 // approvedHandoffOrigin은 ② 전용 승인 Origin이다. 기본값은 확정 전까지 null이므로 요청을 만들지 않는다.
@@ -241,29 +256,39 @@ export async function classifyHandoffResponse(
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
 // ② 전송 경계. 빌더 → fetch → 응답 분류를 한 곳에서 잇는다. 빌더가 null이면 fetch를 호출하지 않는다.
+// origin은 이 전송기가 쓰는 승인 Origin이다. runDisconnect가 실행 설정의 handoffOrigin과 같은지 확인한다.
+export type HandoffFn = (input: Omit<HandoffInput, 'accessToken'>) => Promise<HandoffResult>;
+export type HandoffTransport = HandoffFn & { readonly origin: string | null };
+
 export function createHandoffTransport(opts: {
   fetch: FetchLike;
   accessToken: string;
   approvedHandoffOrigin: string | null;
   nowSeconds?: () => number;
-}): (input: Omit<HandoffInput, 'accessToken'>) => Promise<HandoffResult> {
-  return async (input) => {
+}): HandoffTransport {
+  const send: HandoffFn = async (input) => {
     const built = buildHandoffRequest(
       { ...input, accessToken: opts.accessToken },
       opts.approvedHandoffOrigin,
     );
     if (built === null) return { kind: 'failed' };
-    // 네트워크 예외는 응답 없음(null)으로 바꿔 실패로 분류한다.
-    const res = await opts.fetch(built.url, built.init).catch(() => null);
+    // 동기 throw와 네트워크 예외는 모두 응답 없음(null)으로 바꿔 실패로 분류한다.
+    const res = await Promise.resolve()
+      .then(() => opts.fetch(built.url, built.init))
+      .catch(() => null);
     return classifyHandoffResponse(res, opts.nowSeconds?.() ?? Math.floor(Date.now() / 1000));
   };
+  return Object.assign(send, { origin: opts.approvedHandoffOrigin });
 }
 
 // ---- 흐름 실행기 ----
 
 export interface DisconnectDeps {
-  start: (disconnectKey: string) => Promise<{ interactionUid: string; bindingHash: string } | null>;
-  handoff: (input: Omit<HandoffInput, 'accessToken'>) => Promise<HandoffResult>;
+  start: (input: {
+    disconnectKey: string;
+    clientId: string;
+  }) => Promise<{ interactionUid: string; bindingHash: string } | null>;
+  handoff: HandoffTransport;
   consume: (nonce: string, interactionUid: string) => Promise<{ status: string } | null>;
 }
 
@@ -318,13 +343,21 @@ export async function runDisconnect(
     apply({ type: 'START' });
     return fail('unavailable');
   }
+  // 전송기의 승인 Origin과 실행 설정의 handoffOrigin은 같은 승인 설정에서 와야 한다. 다르면 차단한다.
+  if (deps.handoff.origin !== config.handoffOrigin) {
+    apply({ type: 'START' });
+    return fail('config_mismatch');
+  }
   if (!isValidDisconnectValue(disconnectKey)) {
     apply({ type: 'START' });
     return fail('invalid_key');
   }
 
   apply({ type: 'START' });
-  const started = await withTimeout(() => deps.start(disconnectKey), timeoutMs);
+  const started = await withTimeout(
+    () => deps.start({ disconnectKey, clientId: options.clientId }),
+    timeoutMs,
+  );
   if (
     started === null ||
     !isValidDisconnectValue(started.interactionUid) ||
@@ -336,6 +369,7 @@ export async function runDisconnect(
   seenUids.add(started.interactionUid);
   apply({ type: 'START_OK' });
 
+  // ②는 이번 시도의 bindingHash·interactionUid만 쓴다. 이전 시도 값은 재사용하지 않는다.
   const handoff = await withTimeout(
     () =>
       deps.handoff({
