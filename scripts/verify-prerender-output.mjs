@@ -56,13 +56,15 @@ export function verifyPrerenderOutput({ root, manifest, redirectsText }) {
       errors.push(`unexpected html file (stale build or leak): ${file}`);
   }
 
-  for (const { outFile } of APPROVED_PAGES) {
+  for (const { path, outFile } of APPROVED_PAGES) {
     const output = join(dist, outFile);
     if (!existsSync(output)) continue;
     const html = readFileSync(output, 'utf8');
     if (!html.includes('lang="ko"')) errors.push(`wrong lang in ${outFile}`);
     if (!html.includes('data-render-mode="prerender"'))
       errors.push(`missing prerender marker in ${outFile}`);
+    if (!html.includes(`data-render-path="${path}"`))
+      errors.push(`render path does not match ${path} in ${outFile}`);
     if (!html.includes(`<title>${PRODUCT_TITLE}</title>`))
       errors.push(`wrong product title in ${outFile}`);
   }

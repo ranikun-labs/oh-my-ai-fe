@@ -16,7 +16,8 @@ async function main() {
   }
   const { render, PRERENDER_MANIFEST } = await import(ssrEntry);
   for (const { path, outFile, locale } of PRERENDER_MANIFEST) {
-    const markedRoot = `<div id="root" data-render-mode="prerender">${render(path)}</div>`;
+    // data-render-path: 이 HTML이 그린 경로. 같은 파일이 SPA 폴백으로도 쓰이므로 클라이언트가 이 값으로 hydrate 여부를 정한다.
+    const markedRoot = `<div id="root" data-render-mode="prerender" data-render-path="${path}">${render(path)}</div>`;
     const html = template
       .replace(rootPlaceholder, markedRoot)
       .replace(langPlaceholder, `<html lang="${locale}">`);

@@ -9,8 +9,8 @@ import {
 } from './verify-prerender-output.mjs';
 
 // 정상 fixture를 만든 뒤 한 가지씩 깨서 검사가 실패하는지 확인한다(반례 테스트).
-function page({ title = PRODUCT_TITLE, lang = 'ko', marker = true, extra = '' } = {}) {
-  return `<!doctype html><html lang="${lang}"><head><title>${title}</title></head><body><div id="root"${marker ? ' data-render-mode="prerender"' : ''}>${extra}</div></body></html>`;
+function page({ title = PRODUCT_TITLE, lang = 'ko', marker = true, extra = '', path = '/' } = {}) {
+  return `<!doctype html><html lang="${lang}"><head><title>${title}</title></head><body><div id="root"${marker ? ' data-render-mode="prerender"' : ''} data-render-path="${path}">${extra}</div></body></html>`;
 }
 
 function makeFixture(mutate = () => {}) {
@@ -18,7 +18,10 @@ function makeFixture(mutate = () => {}) {
   const dist = join(root, 'dist');
   for (const { outFile } of APPROVED_PAGES) {
     mkdirSync(join(dist, outFile, '..'), { recursive: true });
-    writeFileSync(join(dist, outFile), page());
+    writeFileSync(
+      join(dist, outFile),
+      page({ path: APPROVED_PAGES.find((p) => p.outFile === outFile).path }),
+    );
   }
   writeFileSync(join(dist, 'assets.js'), 'console.log("product");');
   mkdirSync(join(root, 'public'), { recursive: true });
@@ -84,6 +87,13 @@ describe('prerender output verifier', () => {
       state.manifest = [...state.manifest, { path: '/ko', outFile: 'ko/index.html', locale: 'ko' }];
     });
     expect(errors).toContain('manifest does not match the approved page list');
+  });
+
+  it('fails when a page records a different render path than its own (fallback shell case)', () => {
+    const errors = run(({ dist }) => {
+      writeFileSync(join(dist, 'beta', 'index.html'), page({ path: '/' }));
+    });
+    expect(errors).toContain('render path does not match /beta in beta/index.html');
   });
 
   it('fails when the SPA fallback rule is missing', () => {
