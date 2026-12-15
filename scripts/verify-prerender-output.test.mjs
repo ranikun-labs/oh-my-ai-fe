@@ -24,12 +24,11 @@ function makeFixture(mutate = () => {}) {
     );
   }
   writeFileSync(join(dist, 'assets.js'), 'console.log("product");');
-  mkdirSync(join(root, 'public'), { recursive: true });
-  writeFileSync(join(root, 'public', '_redirects'), '/* /index.html 200\n');
+  // Vite는 public/을 dist/로 복사한다. 검증기는 빌드 결과물 dist/_redirects를 본다.
+  writeFileSync(join(dist, '_redirects'), '/* /index.html 200\n');
   const state = {
     root,
     manifest: APPROVED_PAGES.map((p) => ({ ...p, locale: 'ko' })),
-    redirectsText: '/* /index.html 200\n',
   };
   mutate({ root, dist, state });
   return { state, cleanup: () => rmSync(root, { recursive: true, force: true }) };
@@ -96,11 +95,52 @@ describe('prerender output verifier', () => {
     expect(errors).toContain('render path does not match /beta in beta/index.html');
   });
 
-  it('fails when the SPA fallback rule is missing', () => {
-    const errors = run(({ state }) => {
-      state.redirectsText = '';
+  it('fails when dist/_redirects is missing', () => {
+    const errors = run(({ dist }) => {
+      rmSyncFile(join(dist, '_redirects'));
     });
-    expect(errors.some((e) => e.includes('SPA fallback'))).toBe(true);
+    expect(errors.some((e) => e.includes('dist/_redirects is missing'))).toBe(true);
+  });
+
+  it('fails when dist/_redirects is empty', () => {
+    const errors = run(({ dist }) => {
+      writeFileSync(join(dist, '_redirects'), '');
+    });
+    expect(errors.some((e) => e.includes('dist/_redirects must be exactly'))).toBe(true);
+  });
+
+  it('fails when dist/_redirects has an extra rule even if the fallback line is present', () => {
+    const errors = run(({ dist }) => {
+      writeFileSync(join(dist, '_redirects'), '/app/* /index.html 200\n/* /index.html 200\n');
+    });
+    expect(errors.some((e) => e.includes('dist/_redirects must be exactly'))).toBe(true);
+  });
+
+  it('fails when the fallback rule has a different status code', () => {
+    const errors = run(({ dist }) => {
+      writeFileSync(join(dist, '_redirects'), '/* /index.html 404\n');
+    });
+    expect(errors.some((e) => e.includes('dist/_redirects must be exactly'))).toBe(true);
+  });
+
+  it('accepts the fallback rule with surrounding whitespace and blank lines', () => {
+    expect(
+      run(({ dist }) => {
+        writeFileSync(join(dist, '_redirects'), '\n  /* /index.html 200  \n\n');
+      }),
+    ).toEqual([]);
+  });
+
+  it('fails on a Starter string in a file with no or unlisted extension', () => {
+    const errors = run(({ dist }) => {
+      writeFileSync(
+        join(dist, 'manifest.webmanifest'),
+        '{"name":"A minimal React product foundation"}',
+      );
+      writeFileSync(join(dist, 'LICENSE'), 'Starter App');
+    });
+    expect(errors.some((e) => e.includes('found in manifest.webmanifest'))).toBe(true);
+    expect(errors.some((e) => e.includes('found in LICENSE'))).toBe(true);
   });
 });
 
