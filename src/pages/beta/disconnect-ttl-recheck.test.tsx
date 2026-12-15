@@ -18,7 +18,7 @@ vi.mock('@/lib/beta-api/disconnect-handoff', async (importOriginal) => {
       oauthHost: 'https://oauth.example.test',
       startPath: '/disconnect/start',
       consumePath: '/disconnect/consume',
-      handoffOrigin: 'https://handoff.example.test',
+      handoffOrigin: 'https://api.devai.ranikunlabs.com',
     },
     confirmRetry: (
       deps: import('@/lib/beta-api/disconnect-handoff').FlowDeps,

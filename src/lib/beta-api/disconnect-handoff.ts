@@ -70,18 +70,11 @@ export function newDisconnectKey(
 // ② 전용 승인 Origin 검사. URL 파싱 결과의 origin 문자열이 입력과 정확히 같을 때만 통과한다.
 // 그래서 경로·쿼리·fragment·userinfo·기본 포트 명시(:443)·대문자 호스트·끝 슬래시는 모두 거부된다.
 // Beta API 승인 Origin과 같은 값도 거부한다(같은 Origin으로 Bearer를 보내지 않는다).
+// ②·로그인 Origin은 Beta API Origin(APPROVED_BETA_API_ORIGIN)과 문자열이 정확히 같을 때만 허용한다.
+// 계약 근거: Identity 계약 f3e470c §10.2.b:1101의 Core 호스트 = api.devai.ranikunlabs.com = APPROVED_BETA_API_ORIGIN.
+// 다른 호스트·http·포트·경로·trailing slash 변형은 모두 거부한다. 새 호스트는 추가하지 않는다.
 export function parseHandoffOrigin(value: unknown): string | null {
-  if (typeof value !== 'string' || value.length === 0) return null;
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== 'https:') return null;
-  if (url.origin !== value) return null;
-  if (url.origin === APPROVED_BETA_API_ORIGIN) return null;
-  return url.origin;
+  return typeof value === 'string' && value === APPROVED_BETA_API_ORIGIN ? value : null;
 }
 
 // 운영 URL 조립에 쓰는 https 호스트다. 경로·쿼리·fragment가 있으면 거부한다.
