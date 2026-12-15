@@ -11,9 +11,10 @@ import {
   storeInviteToken,
 } from '@/pages/beta/inviteState';
 
-// 운영 빌더는 beta-api.ts의 승인 상수만 읽는다. 여기서는 그 상수를 테스트 값으로 바꿔 빌더 동작을 확인한다.
+// 운영 빌더는 beta-api.ts의 승인 상수만 읽는다. 여기서는 그 상수를 승인 정책 값으로 맞춰 빌더 동작을 확인한다.
+// 전제 변경(M-02 통합): 테스트 Origin을 APPROVED_BETA_API_ORIGIN과 같은 값으로 바꿨다. 검증 강도는 그대로(미승인 Origin 거부 케이스 유지).
 vi.mock('@/constants/beta-api', () => ({
-  BETA_API_ORIGIN: 'https://api.test.example',
+  BETA_API_ORIGIN: 'https://api.devai.ranikunlabs.com',
   BETA_API_ENDPOINTS: {
     inviteCheckPath: '/api/beta/invite/check',
     inviteAcceptPath: '/api/beta/invite/accept',
@@ -22,7 +23,7 @@ vi.mock('@/constants/beta-api', () => ({
 
 // 승인 목적지 테스트 값(위 mock과 같다). 내부 검증 함수 allowedInviteUrl의 세 번째 인자로 넘긴다.
 const DEST: InviteDestinations = {
-  origin: 'https://api.test.example',
+  origin: 'https://api.devai.ranikunlabs.com',
   paths: { confirm: '/api/beta/invite/check', accept: '/api/beta/invite/accept' },
 };
 
@@ -33,7 +34,7 @@ describe('invite confirm and accept requests', () => {
     storeInviteToken('confirm-token-1');
     const request = buildInviteConfirmRequest('confirm-token-1');
     expect(request?.method).toBe('POST');
-    expect(request?.url).toBe('https://api.test.example/api/beta/invite/check');
+    expect(request?.url).toBe('https://api.devai.ranikunlabs.com/api/beta/invite/check');
     expect(request?.url).not.toContain('confirm-token-1');
     expect(request?.body).toBe(JSON.stringify({ token: 'confirm-token-1' }));
   });
@@ -43,7 +44,7 @@ describe('invite confirm and accept requests', () => {
     confirmValid('accept-token-5');
     const request = buildInviteAcceptRequest('accept-token-5');
     expect(request?.method).toBe('POST');
-    expect(request?.url).toBe('https://api.test.example/api/beta/invite/accept');
+    expect(request?.url).toBe('https://api.devai.ranikunlabs.com/api/beta/invite/accept');
     expect(request?.url).not.toContain('accept-token-5');
     expect(request?.body).toBe(JSON.stringify({ token: 'accept-token-5' }));
   });
@@ -220,7 +221,7 @@ describe('M-03: only the approved origin and fixed paths are allowed', () => {
 
   it('allows exactly the approved origin plus the fixed path', () => {
     expect(allowedInviteUrl('confirm', DEST, DEST)).toBe(
-      'https://api.test.example/api/beta/invite/check',
+      'https://api.devai.ranikunlabs.com/api/beta/invite/check',
     );
   });
 
@@ -245,7 +246,7 @@ describe('M-03: only the approved origin and fixed paths are allowed', () => {
     ],
     ['path null', { ...DEST, paths: { ...DEST.paths, confirm: null } }],
     ['origin null', { ...DEST, origin: null }],
-    ['origin with a path', { ...DEST, origin: 'https://api.test.example/x' }],
+    ['origin with a path', { ...DEST, origin: 'https://api.devai.ranikunlabs.com/x' }],
     ['origin not https', { ...DEST, origin: 'http://api.test.example' }],
   ] as Array<[string, InviteDestinations]>)('refuses %s', (_label, requested) => {
     expect(allowedInviteUrl('confirm', requested, DEST)).toBeNull();

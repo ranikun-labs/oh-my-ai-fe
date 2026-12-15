@@ -1,4 +1,5 @@
 import { BETA_API_ENDPOINTS, BETA_API_ORIGIN } from '@/constants/beta-api';
+import { parseApprovedApiOrigin } from '@/lib/beta-api/origin';
 import {
   beginInviteAttempt,
   canSendInviteToken,
@@ -47,6 +48,8 @@ export function allowedInviteUrl(
   const origin = approved.origin;
   const path = approved.paths[op];
   if (!origin || !path) return null;
+  // 승인 Origin 정책은 API 클라이언트와 같은 함수(parseApprovedApiOrigin)로 검사한다.
+  if (parseApprovedApiOrigin(origin) !== origin) return null;
   if (requested.origin !== origin || requested.paths[op] !== path) return null;
   if (!ORIGIN_PATTERN.test(origin)) return null;
   if (!PATH_PATTERN.test(path)) return null;

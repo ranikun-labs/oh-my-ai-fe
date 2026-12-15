@@ -32,10 +32,6 @@ export const BETA_API_ENDPOINTS: BetaApiEndpoints = {
 // 이유: URL은 서버 접근 로그·브라우저 기록·Referer에 남을 수 있다.
 export const INVITE_TOKEN_TRANSPORT = 'body' as const;
 
-// 승인된 API Origin(고정). 값이 정해지기 전까지 null이라 요청 빌더는 아무 요청도 만들지 않는다.
-// 허용 목적지는 이 Origin과 위 inviteCheckPath·inviteAcceptPath 두 경로뿐이다.
-export const BETA_API_ORIGIN: string | null = null;
-
 // 빌드 시 주입되는 Origin 변수 이름(확정, RPL-519). 값은 저장소에 쓰지 않고 `.env.example`에는 이름만 둔다.
 export const BETA_ORIGIN_ENV_KEYS = {
   app: 'VITE_APP_ORIGIN',
@@ -83,6 +79,10 @@ export function resolveBetaOrigins(
 }
 
 export const BETA_ORIGINS = resolveBetaOrigins(import.meta.env);
+
+// 요청 빌더가 쓰는 Origin. 환경 입력을 정책 상수(APPROVED_BETA_API_ORIGIN)와 대조한 값이고, 스위치가 OFF면 null이다.
+// 허용 목적지는 이 Origin과 위 inviteCheckPath·inviteAcceptPath 두 경로뿐이다.
+export const BETA_API_ORIGIN: string | null = BETA_ORIGINS.betaApiOrigin;
 
 // 연결 해제 경로 두 개(m1). 시작 경로(최상위 이동)와 해제 요청 경로(OAuth Lambda)를 나눈다.
 // 실제 값은 Foundation 계약 PR 확정 전까지 null이다. null이면 해제 호출을 하지 않는다.
