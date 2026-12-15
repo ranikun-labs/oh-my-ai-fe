@@ -20,6 +20,9 @@ export const OAUTH_AVAILABILITY: FeatureAvailability = 'preparing';
 export const MCP_COLD_START_MINUTES = 2;
 
 export const LOCAL_HARNESS_DOCS_URL = 'https://github.com/ranikun-labs/oh-my-ai#readme';
+// 랜딩의 Local Harness 카드·CTA가 연결하는 설치 안내 앵커(oh-my-ai README "AI 설치 가이드" 절).
+export const LOCAL_HARNESS_INSTALL_GUIDE_URL =
+  'https://github.com/ranikun-labs/oh-my-ai#ai-설치-가이드';
 
 export type ClientSupportStatus = 'documented' | 'unconfirmed' | 'blocked';
 

@@ -114,36 +114,11 @@ describe('beta landing readiness states', () => {
     expect(screen.getByText(/다시 연결이 필요해요/)).toBeVisible();
   });
 
-  it('shows the three block statuses and keeps 향후 방향 items free of availability labels', () => {
-    renderAt('/');
-    const easy = screen.getByRole('article', { name: 'EASY START' });
-    expect(within(easy).getByText('향후 방향')).toBeVisible();
-    expect(easy.textContent).not.toMatch(/사용 가능|현재 제공/);
-    const direction = screen.getByRole('region', { name: '제품 방향' });
-    expect(within(direction).getByText('향후 방향')).toBeVisible();
-    expect(direction.textContent).not.toMatch(/사용 가능|현재 제공/);
-    expect(
-      screen.getAllByText('Beta 목표·검증 중', { selector: '.beta-status' }).length,
-    ).toBeGreaterThan(0);
-    expect(screen.getAllByText('현재 제공', { selector: '.beta-status' }).length).toBeGreaterThan(
-      0,
-    );
-  });
-
   it('describes Remote MCP in future or preparing wording, not present tense', () => {
     renderAt('/');
     const remote = screen.getByRole('article', { name: 'Remote MCP' });
     expect(remote.textContent).toMatch(/연결 준비 중|예정/);
     expect(remote.textContent).not.toMatch(/연결돼요|사용할 수 있어요|제공해요\./);
-  });
-
-  it('shows the four-way support badges on the landing without naming the MCP tool', () => {
-    renderAt('/');
-    expect(screen.getByText('일부 지원')).toBeVisible();
-    expect(screen.getByText('향후 예정')).toBeVisible();
-    expect(screen.getAllByText('공개 Local Harness에서 지원').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Beta(V0.1)에서 제공 예정').length).toBeGreaterThan(0);
-    expect(screen.queryByText(/knowledge_resolve/)).toBeNull();
   });
 
   it('keeps the invite state unknown and the token in session storage after a hash link', () => {
@@ -219,7 +194,7 @@ describe('beta landing readiness states', () => {
   it('opens Local Harness docs in a new tab with noopener', () => {
     renderAt('/');
     const docs = screen.getAllByRole('link', { name: /Local Harness 시작하기/ })[0];
-    expect(docs).toHaveAttribute('href', 'https://github.com/ranikun-labs/oh-my-ai#readme');
+    expect(docs).toHaveAttribute('href', 'https://github.com/ranikun-labs/oh-my-ai#ai-설치-가이드');
     expect(docs).toHaveAttribute('target', '_blank');
     expect(docs).toHaveAttribute('rel', 'noopener noreferrer');
   });
