@@ -95,6 +95,19 @@ describe('invite confirm wiring (R-04, n-1, token exposure)', () => {
     expect(window.sessionStorage.getItem('omai.beta.inviteRequests')).toBeNull();
   });
 
+  it('shows the blocked notice when the token changed during the confirm request', async () => {
+    expect(storeInviteToken(TOKEN)).toBe(true);
+    api.confirmInvite.mockImplementation(async () => {
+      // 요청 도중 저장 토큰이 바뀌면 응답을 버리고 차단 안내만 보여 준다(다른 토큰 보존).
+      window.sessionStorage.setItem('omai.beta.inviteToken', 'tok-other-replaced');
+      return { kind: 'invalid' };
+    });
+    renderInvite();
+    await waitFor(() => expect(screen.getByText(/이 탭에서 처리할 수 없어요/)).toBeVisible());
+    expect(screen.queryByText(/유효한 초대예요/)).toBeNull();
+    expect(screen.queryByText(/가입 화면/)).toBeNull();
+  });
+
   it('never puts the token into console output or the URL', async () => {
     const logs: unknown[] = [];
     for (const level of ['log', 'info', 'warn', 'error', 'debug'] as const) {
