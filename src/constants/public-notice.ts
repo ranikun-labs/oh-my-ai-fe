@@ -31,11 +31,15 @@ export const PRIVACY_NOTICE = {
     '보관 기간은 최대 기간이에요. 더 이상 필요 없거나 법적 의무가 생기면 더 일찍 처리해요.',
   // 삭제 요청은 접수 후 30일 이내 처리한다.
   deletionProcessingDays: 30,
-  // 삭제 요청 비공개 채널 주소. 실제 수신을 검증하기 전까지 공개하지 않으므로 null이다(준비 중).
-  deletionRequestChannel: null as string | null,
-  // 일반 문의 채널도 수신 검증 후 공개한다. 지금은 준비 중이다.
-  generalContactChannel: null as string | null,
+  // 삭제 요청 채널. 수신 검증 완료(2026-12-15).
+  deletionRequestChannel: 'support@ranikunlabs.com' as string | null,
+  // 일반 문의 채널. 수신 검증 완료(2026-12-15).
+  generalContactChannel: 'support@ranikunlabs.com' as string | null,
   consentMethod: '신청 양식의 필수 동의 체크박스로 받아요.',
 } as const;
 
 export const PENDING_LABEL = '준비 중';
+
+// 방문 통계 고지. 신청 양식 수집 항목(APPLY_FIELDS)과 섞지 않는다. 분석 스크립트는 코드에 두지 않고 Cloudflare 대시보드에서 켠다.
+export const ANALYTICS_NOTICE_TEXT =
+  '방문 통계는 Cloudflare Web Analytics로 집계해요. 쿠키를 쓰지 않고 개인을 식별하지 않아요.';
