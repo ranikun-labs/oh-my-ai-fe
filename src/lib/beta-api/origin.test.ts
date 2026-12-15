@@ -1,4 +1,6 @@
-import { parseApiOrigin, parseMcpServerUrl } from '@/lib/beta-api/origin';
+import { parseApiOrigin, parseHttpsHref, parseMcpServerUrl } from '@/lib/beta-api/origin';
+
+const MCP = 'https://mcp.devai.ranikunlabs.com/mcp';
 
 describe('origin format checks', () => {
   it('accepts a plain https origin only', () => {
@@ -22,21 +24,39 @@ describe('origin format checks', () => {
     expect(parseApiOrigin(null)).toBeNull();
   });
 
-  it('allows a full MCP URL with a path but rejects userinfo and fragment', () => {
-    expect(parseMcpServerUrl('https://mcp.example.test/mcp')).toBe('https://mcp.example.test/mcp');
-    expect(parseMcpServerUrl('https://user@mcp.example.test/mcp')).toBeNull();
-    expect(parseMcpServerUrl('https://mcp.example.test/mcp#f')).toBeNull();
-    expect(parseMcpServerUrl('http://mcp.example.test/mcp')).toBeNull();
+  it('accepts the confirmed MCP URL with its path', () => {
+    expect(parseMcpServerUrl(MCP)).toBe(MCP);
   });
 
-  it('rejects an MCP URL that contains # or @ anywhere in the raw value', () => {
-    expect(parseMcpServerUrl('https://mcp.example.test/mcp?x=a@b')).toBeNull();
-    expect(parseMcpServerUrl('https://mcp.example.test/a#b')).toBeNull();
-    expect(parseMcpServerUrl('https://mcp.example.test/a@b')).toBeNull();
+  it('rejects any MCP host outside the allowlist', () => {
+    expect(parseMcpServerUrl('https://mcp.example.test/mcp')).toBeNull();
+    expect(parseMcpServerUrl('https://evil.devai.ranikunlabs.com/mcp')).toBeNull();
+    expect(parseMcpServerUrl('https://devai.ranikunlabs.com/mcp')).toBeNull();
   });
 
-  it('rejects an MCP URL whose normalized href differs from the raw value', () => {
-    expect(parseMcpServerUrl('https://MCP.example.test/mcp')).toBeNull();
-    expect(parseMcpServerUrl('https://mcp.example.test:443/mcp')).toBeNull();
+  it('rejects trailing dot, IP literal, punycode, and uppercase host variants', () => {
+    expect(parseMcpServerUrl('https://mcp.devai.ranikunlabs.com./mcp')).toBeNull();
+    expect(parseMcpServerUrl('https://203.0.113.7/mcp')).toBeNull();
+    expect(parseMcpServerUrl('https://[2001:db8::1]/mcp')).toBeNull();
+    expect(parseMcpServerUrl('https://xn--mcp-example.devai.ranikunlabs.com/mcp')).toBeNull();
+    expect(parseMcpServerUrl('https://MCP.devai.ranikunlabs.com/mcp')).toBeNull();
+  });
+
+  it('rejects userinfo, fragment, and any # or @ in the raw MCP value', () => {
+    expect(parseMcpServerUrl('https://user@mcp.devai.ranikunlabs.com/mcp')).toBeNull();
+    expect(parseMcpServerUrl(`${MCP}#f`)).toBeNull();
+    expect(parseMcpServerUrl(`${MCP}?x=a@b`)).toBeNull();
+    expect(parseMcpServerUrl(`${MCP}?x=#`)).toBeNull();
+  });
+
+  it('rejects http for the MCP URL', () => {
+    expect(parseMcpServerUrl('http://mcp.devai.ranikunlabs.com/mcp')).toBeNull();
+  });
+
+  it('checks the Identity href as https only', () => {
+    expect(parseHttpsHref('https://auth.example.test/signup')).toBe(
+      'https://auth.example.test/signup',
+    );
+    expect(parseHttpsHref('http://auth.example.test/signup')).toBeNull();
   });
 });

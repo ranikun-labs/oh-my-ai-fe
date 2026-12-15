@@ -1,7 +1,7 @@
 # Cloudflare Pages 빌드 설정 (공개 Intro 준비)
 
 > **문서만 있다.** 이 PR은 Cloudflare 프로젝트를 만들거나 연결하지 않고 배포하지 않는다. 실제 연결과 배포는 Owner 승인 뒤 Infra가 한다(Owner Gate).
-> 호스팅 방식은 우선 구성안이다(Owner 위임, RPL-519). 도메인 최종값은 Infra 확인 뒤 정한다.
+> 확정 Origin: FE `https://devai.ranikunlabs.com`, Beta API `https://api.devai.ranikunlabs.com`, MCP `https://mcp.devai.ranikunlabs.com/mcp`. OAuth issuer는 아직 없음(null). 호스팅 방식은 우선 구성안이다(Owner 위임, RPL-519).
 
 ## 1. 빌드 설정
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { BETA_PUBLIC_API_ENABLED } from '@/constants/beta-api';
@@ -7,9 +7,10 @@ import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { setReferrerPolicy } from '@/lib/referrer-policy';
 import { betaApi, SHARED_IDENTITY_AUTH_URL } from '@/lib/beta-api';
 import { acceptedView, acceptFailureCopy, type AcceptedView } from '@/lib/beta-api/screens';
-import type { AcceptResult } from '@/lib/beta-api/client';
-import type { InviteResponse } from '@/pages/beta/inviteState';
+import type { AcceptResult, ConfirmResult } from '@/lib/beta-api/client';
+import type { InviteResponse, InviteState, InviteView } from '@/pages/beta/inviteState';
 import {
+  inviteConfirmedValid,
   inviteRequestHold,
   inviteStoreBlock,
   isAcceptReady,
@@ -18,7 +19,6 @@ import {
   canSendInviteToken,
   parseInviteHash,
   readInviteToken,
-  resolveInviteState,
   storeInviteToken,
 } from '@/pages/beta/inviteState';
 
@@ -72,7 +72,38 @@ export function InvitePage() {
     }
   }, []);
 
-  const state = resolveInviteState(tokenPresent);
+  // 확인 결과(서버가 유효라고 답한 때만 'valid'). 토큰이 없으면 무효 상태다.
+  // 새로고침 뒤에도 저장된 유효 확인 기록이 있으면 첫 렌더부터 유효로 본다(네트워크 없음).
+  const [confirmView, setConfirmView] = useState<InviteView | null>(() => {
+    const stored = tokenPresent ? readInviteToken() : null;
+    return stored !== null && inviteConfirmedValid(stored) ? 'valid' : null;
+  });
+  const state: InviteState | null = tokenPresent ? stateFromConfirm(confirmView) : 'invalid';
+  // 확인은 토큰이 있을 때 1회 보낸다(확인은 토큰을 소비하지 않는다). 저장된 확인 기록이 이미 유효면 네트워크 없이 그 결과를 쓴다.
+  // 확인 준비가 안 됐으면(API 꺼짐·주소 없음) 기록도 요청도 만들지 않는다(n-1, 플래그 OFF 시 0건).
+  const confirmStarted = useRef(false);
+  useEffect(() => {
+    if (!tokenPresent || confirmStarted.current) return;
+    const token = readInviteToken();
+    if (token === null) return;
+    if (inviteConfirmedValid(token)) {
+      confirmStarted.current = true;
+      return;
+    }
+    if (!betaApi.isAvailable() || !canSendInviteToken()) return;
+    const begun = beginInviteAttempt(token, 'confirm');
+    if (!begun) return;
+    confirmStarted.current = true;
+    void betaApi.confirmInvite(token).then((result) => {
+      const settled = applySettlementForRequest(
+        begun.tokenHash,
+        begun.id,
+        'confirm',
+        toConfirmResponse(result),
+      );
+      setConfirmView(settled.applied ? settled.settlement.view : 'blocked');
+    });
+  }, [tokenPresent]);
   // 유효 문구와 수락 버튼은 같은 조건으로만 켜진다.
   const acceptReady = isAcceptReady(state, BETA_PUBLIC_API_ENABLED);
   // 수락 결과. 성공은 서버가 accepted를 돌려준 때만이다. 실패는 '무효' 문구 하나로 보여 준다.
@@ -83,6 +114,7 @@ export function InvitePage() {
   const [next, setNext] = useState<AcceptedView | null>(null);
   async function handleAccept() {
     if (!acceptReady || busy) return;
+    if (!betaApi.isAvailable()) return; // n-1: 준비 안 됐으면 요청 기록을 시작하지 않는다
     const token = readInviteToken();
     if (token === null) return;
     if (!canSendInviteToken()) return; // 1. 보낼 수 있는 상태인지(종결·차단 확인)
@@ -147,6 +179,14 @@ export function InvitePage() {
           <p className="beta-alert" role="status">
             유효한 초대예요. 아래에서 수락할 수 있어요.
           </p>
+        ) : confirmView === 'retry' ? (
+          <p className="beta-alert beta-alert-warn" role="status">
+            초대 확인 연결이 불안정했어요. 잠시 후 페이지를 다시 열어 주세요.
+          </p>
+        ) : confirmView === 'retry_exhausted' ? (
+          <div className="beta-alert beta-alert-danger" role="status">
+            <p>지금은 확인 결과를 알 수 없어요. 문의 채널로 알려 주세요.</p>
+          </div>
         ) : (
           <p className="beta-alert beta-alert-warn" role="status">
             초대 확인이 아직 열리지 않아서 이 초대가 유효한지 지금은 알 수 없어요.
@@ -204,6 +244,27 @@ export function InvitePage() {
 type AcceptOutcome = { view: InviteSettlementView };
 type InviteSettlementView =
   'valid' | 'accepted' | 'invalid' | 'already_accepted' | 'retry' | 'retry_exhausted' | 'blocked';
+
+function stateFromConfirm(view: InviteView | null): InviteState | null {
+  if (view === 'valid') return 'valid';
+  if (view === 'invalid') return 'invalid';
+  return null;
+}
+
+// 확인 클라이언트 결과를 상태 기계의 응답 형식으로 바꾼다. 응답 본문의 토큰은 다루지 않는다.
+function toConfirmResponse(result: ConfirmResult): InviteResponse {
+  switch (result.kind) {
+    case 'valid':
+      return { kind: 'confirm_valid' };
+    case 'invalid':
+      return { kind: 'confirm_invalid' };
+    case 'retryable':
+      return { kind: 'retryable', reason: 'server' };
+    // 호출 전에 준비 여부를 확인하므로 여기 오지 않는다. 오더라도 기록이 남지 않게 재시도 응답으로 닫는다.
+    case 'unavailable':
+      return { kind: 'retryable', reason: 'no_response' };
+  }
+}
 
 // 수락 클라이언트 결과를 상태 기계의 응답 형식으로 바꾼다. 준비 중(unavailable)은 요청 기록을 남기지 않으므로 여기 오지 않는다.
 function toInviteResponse(result: AcceptResult): InviteResponse | null {
