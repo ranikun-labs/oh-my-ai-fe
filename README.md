@@ -18,24 +18,25 @@ corepack pnpm dev
 
 ## Routes
 
-Public locale comes from the URL:
+The current product routes are the Dev AI beta pages. They are defined in
+`src/constants/routes.ts` and assembled only in `src/app/AppRouter.tsx`:
 
 ```text
-/                 replace redirect to /ko
-/:locale          Starter template example (not a product route; not rendered)
-/:locale/features Starter template example (not a product route; not rendered)
+/                   product landing (pre-rendered)
+/beta               application form (pre-rendered)
+/connect            connection status and disconnect (pre-rendered)
+/login              login (pre-rendered)
+/beta/result        application result (SPA only, not pre-rendered)
+/invite             invite link check (SPA only, not pre-rendered)
+/oauth/consent      OAuth consent (SPA only, not pre-rendered)
+/status             legacy redirect to /connect#availability
+/oauth/disconnect   legacy redirect to /connect#disconnect
+*                   product not-found page
 ```
 
-Unsupported public locales render the public not-found screen.
-
-The app uses local storage, then the browser locale, then `ko`:
-
-```text
-/app
-/app/items
-/app/items/:id
-/app/settings
-```
+The Starter paths `/:locale`, `/:locale/features`, and `/app/*` are not registered. Any of them
+shows the product not-found page. The `/app/*` bottom tabs in `src/constants/navigation.ts` and the
+Starter example pages are kept only as a template reference until they are removed.
 
 Route constants and builders live in `src/constants/routes.ts`. Change routes there first, then
 update `src/app/AppRouter.tsx` and the pre-render manifest. Bottom tabs are configured once in
@@ -90,23 +91,21 @@ both typed message resources, public path generation, pre-render expectations, a
 
 ### Pre-rendering
 
-`pnpm build` produces static HTML for `/ko`, `/en`, `/ko/features`, and `/en/features`. App routes
-remain SPA routes and use the unmarked `dist/index.html` shell as the host fallback. Update
-`src/prerender/manifest.ts` and `scripts/verify-prerender-output.mjs` together when public paths
-change.
+`pnpm build` produces static HTML for `/`, `/beta`, `/connect`, and `/login` (the approved list in
+`src/prerender/manifest.ts`). Other routes stay SPA-only and use the unmarked `dist/index.html`
+shell as the host fallback. Update `src/prerender/manifest.ts` and
+`scripts/verify-prerender-output.mjs` together when public paths change.
 
 ### SPA Host Rewrite
 
-The app uses `BrowserRouter`, so direct navigation and page refreshes under `/app/*` need the host
-to fall back to `index.html`:
+The app uses `BrowserRouter`, so direct navigation and page refreshes on SPA-only routes such as
+`/invite` need the host to fall back to `index.html`:
 
-- The four public routes (`/ko`, `/en`, `/ko/features`, `/en/features`) are pre-rendered and can be
-  served as static files directly.
-- `/app/*` routes are client-rendered only. Any unknown path under `/app` must be rewritten to
-  `index.html` by the static host or CDN, or direct links and refreshes will 404.
-- Host-specific rewrite config (for example a `_redirects` or `vercel.json` file) is intentionally
-  not included, to keep the template platform-neutral. Add the rewrite rule for your chosen host
-  before shipping.
+- `public/_redirects` contains the fallback rule `/* /index.html 200`. Vite copies it to
+  `dist/_redirects`, and `pnpm verify:prerender` checks that the built file has exactly that rule.
+- The four pre-rendered pages are served as static files. Unknown paths fall back to the SPA shell.
+- If you deploy to a host that does not read `_redirects`, add the same fallback in that host's
+  format and keep `verify:prerender` in the release check, or direct links and refreshes will 404.
 
 ### Compliance notice
 
