@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router';
 
 import { buildConnectSectionPath } from '@/constants/routes';
+import { useServerWait } from '@/components/beta/useServerWait';
+import { flowDeps, safeSessionStore } from '@/lib/beta-api/disconnect-browser';
 import {
   DISCONNECT_CONFIG,
   DISCONNECT_SCREEN_COPY,
@@ -16,13 +18,23 @@ import {
   resumeDisconnect,
   checkReturnSession,
   type DisconnectScreen,
-  type FlowDeps,
-  type KeyValueStore,
   type ResumeResult,
   type StartResult,
 } from '@/lib/beta-api/disconnect-handoff';
+import { WAKE_FLOW_ENABLED, createWakeTransport } from '@/lib/beta-api/wake';
 
-type Phase = 'redirect_to_connect' | 'retry_confirm' | 'busy_retry' | 'login' | DisconnectScreen;
+// waking: 서버 준비 대기 중. wake_retry·wake_rate_limited: 대기가 끝나 다시 시도를 누를 수 있는 상태.
+type Phase =
+  | 'redirect_to_connect'
+  | 'retry_confirm'
+  | 'busy_retry'
+  | 'login'
+  | 'waking'
+  | 'wake_retry'
+  | 'wake_rate_limited'
+  | DisconnectScreen;
+
+const WAKE_READY_MESSAGE = '서버가 준비됐어요. 다시 로그인해 주세요.';
 
 interface ReturnValues {
   interactionUid: string;
@@ -38,34 +50,6 @@ function parseReturnValues(hash: string): ReturnValues | null {
   const bindingHash = params.get('bindingHash');
   if (!isValidDisconnectValue(interactionUid) || !isValidBindingHash(bindingHash)) return null;
   return { interactionUid, bindingHash };
-}
-
-// 세션 저장소. 저장 실패(사생활 보호 모드 등)는 값이 없는 것으로 본다.
-function safeSessionStore(): KeyValueStore {
-  const empty: KeyValueStore = {
-    getItem: () => null,
-    setItem: () => undefined,
-    removeItem: () => undefined,
-  };
-  try {
-    const store = window.sessionStorage;
-    return {
-      getItem: (key) => store.getItem(key),
-      setItem: (key, value) => store.setItem(key, value),
-      removeItem: (key) => store.removeItem(key),
-    };
-  } catch {
-    return empty;
-  }
-}
-
-function flowDeps(): FlowDeps {
-  return {
-    store: safeSessionStore(),
-    assign: (url) => window.location.assign(url),
-    replaceUrl: (url) => window.history.replaceState(null, '', url),
-    now: () => Math.floor(Date.now() / 1000),
-  };
 }
 
 // 복귀 상태는 렌더링 전에 순수하게 계산한다. 로그인 폼은 로컬 세션 확인을 통과할 때만 보인다.
@@ -138,6 +122,57 @@ export function DisconnectReturnPage() {
     setPhase(disconnectScreenOf(result));
   };
 
+  const { run } = useServerWait();
+
+  // 기능이 꺼져 있거나 Origin이 비어 있으면 null이다. 그때는 요청을 보내지 않는다.
+  const wakeTransport = () =>
+    createWakeTransport({
+      fetch: (url, init) => fetch(url, init),
+      approvedOrigin: DISCONNECT_CONFIG.handoffOrigin,
+      enabled: WAKE_FLOW_ENABLED,
+    });
+
+  // 준비된 뒤에도 해제 세션이 살아 있을 때만 다시 로그인 폼을 보인다. 만료되면 처음부터 다시 시도로 보낸다.
+  const afterServerReady = () => {
+    const session = checkReturnSession(safeSessionStore(), Math.floor(Date.now() / 1000));
+    if (session === 'no_session') {
+      setPhase('redirect_to_connect');
+    } else if (session === 'expired') {
+      setPhase('retry_confirm');
+    } else {
+      setMessage(WAKE_READY_MESSAGE);
+      setPhase('login');
+    }
+  };
+
+  const waitForServer = async () => {
+    const transport = wakeTransport();
+    if (transport === null) {
+      setPhase('login');
+      return;
+    }
+    const outcome = await run(transport);
+    if (outcome === null || outcome.kind === 'cancelled') return;
+    if (outcome.kind === 'rate_limited') {
+      setPhase('wake_rate_limited');
+    } else if (outcome.kind === 'retry') {
+      setPhase('wake_retry');
+    } else {
+      afterServerReady();
+    }
+  };
+
+  // '다시 시도'는 세션을 다시 확인한 뒤 ready부터 다시 한다. wake는 이 대기에서 1회만 보낸다.
+  const retryWake = () => {
+    const session = checkReturnSession(safeSessionStore(), Math.floor(Date.now() / 1000));
+    if (session !== 'ok') {
+      setPhase(session === 'no_session' ? 'redirect_to_connect' : 'retry_confirm');
+      return;
+    }
+    setPhase('waking');
+    void waitForServer();
+  };
+
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const values = valuesRef.current;
@@ -167,6 +202,14 @@ export function DisconnectReturnPage() {
       });
       if (login.kind !== 'ok') {
         setBusy(false);
+        // 503·5xx·네트워크 실패는 서버가 아직 깨어나는 중일 수 있다. 준비를 기다린 뒤에만 다시 로그인을 안내한다.
+        // 잘못된 아이디·비밀번호는 기다리지 않는다. 비밀번호는 저장하지 않고 다시 보내지도 않는다.
+        if (login.kind !== 'invalid' && wakeTransport() !== null) {
+          setMessage(null);
+          setPhase('waking');
+          void waitForServer();
+          return;
+        }
         setMessage(LOGIN_MESSAGE[login.kind]);
         return;
       }
@@ -245,6 +288,35 @@ export function DisconnectReturnPage() {
             </p>
           ) : null}
         </form>
+      </section>
+    );
+  }
+  if (phase === 'waking') {
+    return (
+      <section className="beta-section" aria-labelledby="disconnect-return-title">
+        <h1 id="disconnect-return-title" className="beta-h2">
+          연결 해제
+        </h1>
+        <p className="beta-lead" role="status">
+          서버를 깨우는 중입니다. 최대 약 10분 걸릴 수 있어요. 준비되면 다시 로그인하도록 안내해요.
+        </p>
+      </section>
+    );
+  }
+  if (phase === 'wake_retry' || phase === 'wake_rate_limited') {
+    return (
+      <section className="beta-section" aria-labelledby="disconnect-return-title">
+        <h1 id="disconnect-return-title" className="beta-h2">
+          연결 해제
+        </h1>
+        <p className="beta-lead" role="status">
+          {phase === 'wake_rate_limited'
+            ? '요청이 많아요. 잠시 후 다시 시도해 주세요.'
+            : '서버가 아직 준비되지 않았어요. 다시 시도해 주세요.'}
+        </p>
+        <button type="button" className="beta-btn beta-btn-primary" onClick={retryWake}>
+          다시 시도
+        </button>
       </section>
     );
   }
