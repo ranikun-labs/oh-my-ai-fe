@@ -3,57 +3,49 @@ import { MemoryRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';
 
-describe('application router', () => {
-  it('renders the beta landing at root without redirecting', () => {
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <AppRouter />
-      </MemoryRouter>,
-    );
+// 라우터는 제품 라우트만 렌더한다. 직접 URL 접근(새로고침과 같은 진입)은 각 제품 화면을 그대로 보여 준다.
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <AppRouter />
+    </MemoryRouter>,
+  );
+}
+
+describe('product routing', () => {
+  it('renders the beta landing at root', () => {
+    renderAt('/');
     expect(screen.getByRole('heading', { level: 1, name: /AI를 더 쉽게/ })).toBeInTheDocument();
   });
 
-  it('keeps the Korean public foundation home on its locale route', async () => {
-    render(
-      <MemoryRouter initialEntries={['/ko']}>
-        <AppRouter />
-      </MemoryRouter>,
-    );
-    expect(await screen.findByRole('heading', { name: /React 기반/ })).toBeInTheDocument();
+  it.each([
+    ['/invite', '초대 링크 확인'],
+    ['/beta', '신청'],
+  ])('renders %s directly, as on a refresh', (path, text) => {
+    renderAt(path);
+    expect(screen.getByRole('heading', { level: 1, name: new RegExp(text) })).toBeVisible();
   });
 
-  it('renders English and unsupported public locale boundaries', () => {
-    const { unmount } = render(
-      <MemoryRouter initialEntries={['/en/features']}>
-        <AppRouter />
-      </MemoryRouter>,
-    );
-    expect(screen.getByRole('heading', { name: 'A verifiable product foundation' })).toBeVisible();
-    unmount();
-    render(
-      <MemoryRouter initialEntries={['/fr']}>
-        <AppRouter />
-      </MemoryRouter>,
-    );
-    expect(screen.getByRole('heading', { name: '페이지를 찾을 수 없습니다' })).toBeVisible();
+  it('renders the connect page directly', () => {
+    renderAt('/connect');
+    expect(screen.getByRole('heading', { level: 1 })).toBeVisible();
   });
 
-  it('marks Items active on an encoded detail route', () => {
-    render(
-      <MemoryRouter initialEntries={['/app/items/folder%2Fitem%201']}>
-        <AppRouter />
-      </MemoryRouter>,
-    );
-    expect(screen.getByText('folder/item 1')).toBeVisible();
-    expect(screen.getByRole('link', { name: '항목' })).toHaveAttribute('aria-current', 'page');
-  });
-
-  it('renders an encoded unicode item id without double decoding', () => {
-    render(
-      <MemoryRouter initialEntries={[`/app/items/${encodeURIComponent('한글 항목')}`]}>
-        <AppRouter />
-      </MemoryRouter>,
-    );
-    expect(screen.getByText('한글 항목')).toBeVisible();
+  it.each([
+    '/ko',
+    '/en',
+    '/ko/features',
+    '/en/features',
+    '/app',
+    '/app/items',
+    '/app/items/folder%2Fitem%201',
+    '/app/settings',
+    '/zz/none/x',
+  ])('shows the product not-found page for the Starter or unknown path %s', (path) => {
+    renderAt(path);
+    expect(screen.getByRole('heading', { name: '페이지를 찾을 수 없어요' })).toBeVisible();
+    expect(
+      screen.queryByText(/React Product Foundation|Starter App|Sample Items|예시 항목/),
+    ).toBeNull();
   });
 });

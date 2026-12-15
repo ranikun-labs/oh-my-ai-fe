@@ -6,6 +6,7 @@ export function isSupportedLocale(value: string): value is Locale {
   return SUPPORTED_LOCALES.includes(value as Locale);
 }
 
+// Starter 템플릿 경로. 제품 라우트가 아니다(라우터에서 렌더하지 않는다). 템플릿 파일 정리 전까지 상수만 남긴다.
 export const PUBLIC_ROUTE_PATHS = {
   localeHome: '/:locale',
   features: '/:locale/features',
@@ -37,6 +38,7 @@ export const BETA_CONNECT_SECTIONS = {
 export const buildConnectSectionPath = (section: keyof typeof BETA_CONNECT_SECTIONS) =>
   `${BETA_ROUTE_PATHS.connect}#${BETA_CONNECT_SECTIONS[section]}`;
 
+// Starter 템플릿 앱 경로. 제품 라우트가 아니다(라우터에서 렌더하지 않는다).
 export const APP_BASE = '/app';
 export const APP_ROUTE_PATHS = {
   home: APP_BASE,
