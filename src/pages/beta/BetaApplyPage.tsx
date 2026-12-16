@@ -46,81 +46,79 @@ export function BetaApplyPage() {
         <h1 id="apply-title" className="beta-h2">
           무료 베타 신청
         </h1>
-        {preparing ? (
-          <p className="beta-lead" role="status">
-            신청 접수 준비 중이에요. 열리면 이 페이지에서 신청할 수 있어요. 지금은 입력 내용을 받지
-            않아서 저장되지 않아요.
-          </p>
-        ) : null}
 
         {/* 입력값은 POST 본문으로만 보낸다. GET이나 URL 쿼리로 실리지 않게 method를 명시한다. */}
-        <form
-          className="beta-form"
-          aria-label="무료 베타 신청 양식"
-          method="post"
-          noValidate
-          onSubmit={handleSubmit}
-        >
-          {APPLY_FIELDS.map((field) => (
-            <div className="beta-field" key={field.id}>
-              <div className="beta-row">
-                <label htmlFor={`apply-${field.id}`} className="beta-label">
-                  {field.label}
-                </label>
-                <span className="beta-note">{field.required ? '필수' : '선택'}</span>
+        {preparing ? (
+          <ApplyClosedNotice />
+        ) : (
+          <form
+            className="beta-form"
+            aria-label="무료 베타 신청 양식"
+            method="post"
+            noValidate
+            onSubmit={handleSubmit}
+          >
+            {APPLY_FIELDS.map((field) => (
+              <div className="beta-field" key={field.id}>
+                <div className="beta-row">
+                  <label htmlFor={`apply-${field.id}`} className="beta-label">
+                    {field.label}
+                  </label>
+                  <span className="beta-note">{field.required ? '필수' : '선택'}</span>
+                </div>
+                {field.inputType === 'textarea' ? (
+                  <textarea
+                    id={`apply-${field.id}`}
+                    name={field.id}
+                    className="beta-input"
+                    rows={4}
+                    disabled={preparing}
+                  />
+                ) : (
+                  <input
+                    id={`apply-${field.id}`}
+                    name={field.id}
+                    type={field.inputType}
+                    className="beta-input"
+                    autoComplete={field.id === 'email' ? 'email' : 'name'}
+                    required={field.required}
+                    disabled={preparing}
+                  />
+                )}
               </div>
-              {field.inputType === 'textarea' ? (
-                <textarea
-                  id={`apply-${field.id}`}
-                  name={field.id}
-                  className="beta-input"
-                  rows={4}
-                  disabled={preparing}
-                />
-              ) : (
+            ))}
+            <div className="beta-field">
+              <label className="beta-row" htmlFor="apply-consent">
                 <input
-                  id={`apply-${field.id}`}
-                  name={field.id}
-                  type={field.inputType}
-                  className="beta-input"
-                  autoComplete={field.id === 'email' ? 'email' : 'name'}
-                  required={field.required}
+                  id="apply-consent"
+                  name="consent"
+                  type="checkbox"
+                  required
+                  checked={consent}
+                  aria-describedby="apply-consent-hint"
+                  onChange={(event) => setConsent(event.target.checked)}
                   disabled={preparing}
                 />
+                <span>{CONSENT_TEXT}</span>
+              </label>
+              <p className="beta-note">보관 기간: {PRIVACY_NOTICE.retentionRules.join(' ')}</p>
+              {consent ? null : (
+                <p id="apply-consent-hint" className="beta-note">
+                  동의해야 신청할 수 있어요.
+                </p>
               )}
             </div>
-          ))}
-          <div className="beta-field">
-            <label className="beta-row" htmlFor="apply-consent">
-              <input
-                id="apply-consent"
-                name="consent"
-                type="checkbox"
-                required
-                checked={consent}
-                aria-describedby="apply-consent-hint"
-                onChange={(event) => setConsent(event.target.checked)}
-                disabled={preparing}
-              />
-              <span>{CONSENT_TEXT}</span>
-            </label>
-            <p className="beta-note">보관 기간: {PRIVACY_NOTICE.retentionRules.join(' ')}</p>
-            {consent ? null : (
-              <p id="apply-consent-hint" className="beta-note">
-                동의해야 신청할 수 있어요.
-              </p>
-            )}
-          </div>
-          <button
-            type="submit"
-            className="beta-btn beta-btn-primary"
-            disabled={preparing || !consent}
-            aria-describedby={consent ? undefined : 'apply-consent-hint'}
-          >
-            신청 준비 중
-          </button>
-          {result ? <ApplyResultNote result={result} /> : null}
-        </form>
+            <button
+              type="submit"
+              className="beta-btn beta-btn-primary"
+              disabled={preparing || !consent}
+              aria-describedby={consent ? undefined : 'apply-consent-hint'}
+            >
+              신청 준비 중
+            </button>
+            {result ? <ApplyResultNote result={result} /> : null}
+          </form>
+        )}
         <p className="beta-note">{MAIL_PURPOSE_TEXT}</p>
         <p className="beta-note">신청 후 결과는 결과 안내 화면에서 확인하는 방법을 볼 수 있어요.</p>
         <Link className="beta-link" to={BETA_ROUTE_PATHS.betaResult}>
@@ -158,5 +156,29 @@ function ApplyResultNote({ result }: { result: ApplyResult }) {
     <p className="beta-note" role="status">
       {copy[result.kind]}
     </p>
+  );
+}
+
+// 접수 OFF 안내. 입력 폼과 제출 버튼을 렌더하지 않는다. 가이드와 개인정보 안내 경로만 남긴다.
+// 개인정보 안내는 같은 페이지 하단의 기존 고지 영역(#notice-title)을 가리킨다.
+function ApplyClosedNotice() {
+  return (
+    <div className="beta-notice">
+      <p className="beta-lead" role="status">
+        신청 접수 준비 중이에요. 지금은 입력 내용을 받지 않아서 저장되지 않아요.
+      </p>
+      <h2 id="closed-title" className="beta-h3">
+        접수 시작 시 안내해요
+      </h2>
+      <p>지금은 신청을 받지 않아요. 접수가 시작되면 이 화면에서 신청할 수 있어요.</p>
+      <div className="beta-row">
+        <Link className="beta-link" to={BETA_ROUTE_PATHS.guide}>
+          그동안 사용 가이드 보기
+        </Link>
+        <a className="beta-link" href="#notice-title">
+          개인정보 안내 보기
+        </a>
+      </div>
+    </div>
   );
 }

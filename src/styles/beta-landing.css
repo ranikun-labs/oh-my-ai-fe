@@ -990,3 +990,13 @@ textarea.beta-input {
     overflow: visible;
   }
 }
+
+/* 신청 접수 OFF 안내 블록. 폼 대신 한 번만 보인다. */
+.beta-notice {
+  display: grid;
+  gap: var(--beta-space-12);
+  border-left: 4px solid var(--product-green);
+  background: var(--beta-card);
+  border-radius: var(--beta-radius-control);
+  padding: var(--beta-space-16) var(--beta-space-20);
+}

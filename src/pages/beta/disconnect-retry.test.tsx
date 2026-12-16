@@ -42,7 +42,7 @@ describe('#retry on the return page (NEW-MAJOR-1)', () => {
 
   it('without a stored key: no write and no key creation, goes to /connect#disconnect', async () => {
     renderAt('#retry');
-    expect(await screen.findByRole('heading', { name: 'Remote MCP 연결' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: '평소 쓰는 AI에 연결해요' })).toBeVisible();
     expect(window.sessionStorage.getItem(KEY_STORAGE)).toBeNull();
     expect(window.location.hash).toBe('');
   });

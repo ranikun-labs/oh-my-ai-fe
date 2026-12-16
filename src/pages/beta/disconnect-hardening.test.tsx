@@ -57,7 +57,7 @@ describe('return page hardening (MINOR-1, MINOR-2, 503)', () => {
     vi.stubGlobal('fetch', fetch);
     forgedFragment();
     renderPage();
-    expect(await screen.findByRole('heading', { name: 'Remote MCP 연결' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: '평소 쓰는 AI에 연결해요' })).toBeVisible();
     expect(document.querySelector('input[type="password"]')).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
   });

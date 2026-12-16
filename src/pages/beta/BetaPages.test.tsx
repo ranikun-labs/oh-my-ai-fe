@@ -25,14 +25,14 @@ describe('beta landing readiness states', () => {
     expect(screen.queryByRole('link', { name: '로그인' })).toBeNull();
   });
 
-  it('shows the beta form with three fields and the submit button disabled', () => {
+  it('shows the closed notice instead of the apply form while the feature is off', () => {
     renderAt('/beta');
     expect(screen.getByRole('heading', { name: '무료 베타 신청' })).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('신청 접수 준비 중');
-    expect(screen.getByLabelText('이메일')).toBeDisabled();
-    expect(screen.getByLabelText('이름')).toBeDisabled();
-    expect(screen.getByLabelText('사용 목적')).toBeDisabled();
-    expect(screen.getByRole('button', { name: '신청 준비 중' })).toBeDisabled();
+    expect(screen.getByRole('heading', { name: '접수 시작 시 안내해요' })).toBeVisible();
+    expect(screen.queryByLabelText('이메일')).toBeNull();
+    expect(screen.queryByLabelText('이름')).toBeNull();
+    expect(screen.queryByRole('button', { name: '신청 준비 중' })).toBeNull();
   });
 
   it('never shows the received message while the apply API is not live', () => {
@@ -100,7 +100,7 @@ describe('beta landing readiness states', () => {
 
   it('redirects the old /status address to the availability section of /connect', () => {
     renderAt('/status');
-    expect(screen.getByRole('heading', { name: 'Remote MCP 연결' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: '평소 쓰는 AI에 연결해요' })).toBeVisible();
     expect(document.getElementById('availability')).not.toBeNull();
     expect(screen.getByRole('row', { name: /Remote MCP 서버/ })).toBeVisible();
     expect(screen.getByText(/실시간 상태가 아니에요/)).toBeVisible();
@@ -108,7 +108,7 @@ describe('beta landing readiness states', () => {
 
   it('redirects the old /oauth/disconnect address to the disconnect section of /connect', () => {
     renderAt('/oauth/disconnect');
-    expect(screen.getByRole('heading', { name: 'Remote MCP 연결' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: '평소 쓰는 AI에 연결해요' })).toBeVisible();
     expect(document.getElementById('disconnect')).not.toBeNull();
     expect(screen.getByRole('button', { name: '연결 해제 · 준비 중' })).toBeDisabled();
     expect(screen.getByText(/다시 연결이 필요해요/)).toBeVisible();
