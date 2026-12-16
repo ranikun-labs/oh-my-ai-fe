@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
 import { BetaLandingPage } from '@/pages/beta/BetaLandingPage';
-import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { BETA_ROUTE_PATHS, buildGuideSectionPath } from '@/constants/routes';
 
 function renderLanding() {
   return render(
@@ -17,6 +17,8 @@ const ALLOWED_CTA_HREFS = new Set<string>([
   BETA_ROUTE_PATHS.guide,
   BETA_ROUTE_PATHS.beta,
   BETA_ROUTE_PATHS.connect,
+  buildGuideSectionPath('general'),
+  buildGuideSectionPath('developer'),
   '#notice-title',
 ]);
 
@@ -48,19 +50,26 @@ describe('Dev AI home (C 구성, flags off)', () => {
     expect(h1s[0]).toHaveTextContent('AI와 일하는 방법을, 더 명확하게.');
   });
 
-  it('shows the four features with the same V0.1 status', () => {
+  it('shows the four features under one V0.1 출시 예정 badge in the section heading', () => {
     const { container } = renderLanding();
-    const items = container.querySelectorAll('.beta-feature-grid > li');
+    const section = container.querySelector<HTMLElement>(
+      'section[aria-labelledby="features-title"]',
+    )!;
+    expect(section.querySelector('h2 .beta-badge')).toHaveTextContent('V0.1 출시 예정');
+    const items = section.querySelectorAll('.beta-feature-item');
     expect(Array.from(items).map((li) => li.querySelector('h3')?.textContent)).toEqual([
       '문서 찾기',
       '작업 경로',
       '절차',
       '검수 확인',
     ]);
-    items.forEach((li) =>
-      expect(li.querySelector('.beta-status')).toHaveTextContent('V0.1 출시 예정'),
-    );
     expect(container.textContent).not.toMatch(/사용 가능|지금 사용할 수|현재 제공/);
+  });
+
+  it('states the beta and AI connection scope next to the value statement', () => {
+    const { container } = renderLanding();
+    expect(container.textContent).toMatch(/초대받은 개발자 중심/);
+    expect(container.textContent).toMatch(/Claude를 먼저 검증하고, 다른 AI는\s*연결 검증 예정/);
   });
 
   it('keeps forbidden internal names and claims out of the home copy', () => {
@@ -107,7 +116,7 @@ describe('Dev AI home (C 구성, flags off)', () => {
   it('shows the application as not yet open with a link to the apply status page', () => {
     renderLanding();
     expect(screen.getAllByText('신청 접수 준비 중').length).toBeGreaterThan(0);
-    for (const link of screen.getAllByRole('link', { name: '신청 안내 보기' })) {
+    for (const link of screen.getAllByRole('link', { name: '베타 신청 안내' })) {
       expect(link).toHaveAttribute('href', BETA_ROUTE_PATHS.beta);
     }
     expect(screen.queryByRole('link', { name: '무료 베타 신청' })).toBeNull();
@@ -136,13 +145,15 @@ describe('Dev AI home (C 구성, flags off)', () => {
     expect(container.textContent).not.toMatch(/\d+\s*명/);
   });
 
-  it('links the usage guide from the hero', () => {
-    renderLanding();
-    const hero = document.querySelector<HTMLElement>('section[aria-labelledby="hero-title"]');
-    expect(within(hero!).getByRole('link', { name: '사용 가이드 보기' })).toHaveAttribute(
-      'href',
-      BETA_ROUTE_PATHS.guide,
-    );
+  it('makes the guide the primary hero action while the beta is off', () => {
+    const { container } = renderLanding();
+    const hero = container.querySelector<HTMLElement>('section[aria-labelledby="hero-title"]')!;
+    const primary = hero.querySelector('.beta-btn-primary');
+    const secondary = hero.querySelector('.beta-btn-second');
+    expect(primary).toHaveTextContent('사용 가이드 보기');
+    expect(primary).toHaveAttribute('href', BETA_ROUTE_PATHS.guide);
+    expect(secondary).toHaveTextContent('베타 신청 안내');
+    expect(secondary).toHaveAttribute('href', BETA_ROUTE_PATHS.beta);
   });
 });
 

@@ -278,15 +278,15 @@ textarea.beta-input {
 }
 
 .beta-hero h1 {
-  font-size: 60px;
+  font-size: 64px;
   line-height: 1.12;
-  letter-spacing: -0.035em;
-  font-weight: 700;
+  letter-spacing: -0.04em;
+  font-weight: 780;
   color: var(--beta-strong);
 }
 
 .beta-h2 {
-  font-size: 30px;
+  font-size: 34px;
   letter-spacing: -0.02em;
   font-weight: 700;
   color: var(--beta-strong);
@@ -299,7 +299,7 @@ textarea.beta-input {
 }
 
 .beta-lead {
-  font-size: 17px;
+  font-size: 19px;
   color: var(--beta-secondary);
   max-width: 32em;
 }
@@ -323,7 +323,7 @@ textarea.beta-input {
 
 .beta-ways {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--beta-space-24);
   padding-bottom: var(--beta-space-48);
 }
@@ -427,7 +427,19 @@ textarea.beta-input {
   }
 
   .beta-hero h1 {
-    font-size: 38px;
+    font-size: 40px;
+  }
+
+  .beta-h2 {
+    font-size: 27px;
+  }
+
+  .beta-h3 {
+    font-size: 19px;
+  }
+
+  .beta-lead {
+    font-size: 17px;
   }
 
   .beta-wrap {
@@ -689,11 +701,11 @@ textarea.beta-input {
 }
 
 .beta-grid-3 {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .beta-feature-grid {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .beta-feature-grid .beta-card {
@@ -707,7 +719,7 @@ textarea.beta-input {
 }
 
 .beta-steps {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .beta-steps li {
@@ -786,7 +798,7 @@ textarea.beta-input {
 
 @media (max-width: 900px) {
   .beta-feature-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -794,7 +806,7 @@ textarea.beta-input {
   .beta-grid-3,
   .beta-feature-grid,
   .beta-steps {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .beta-band {
@@ -803,5 +815,178 @@ textarea.beta-input {
 
   .beta-flow {
     padding: var(--beta-space-24);
+  }
+}
+
+/* ── B+ 가이드·공통 구성 ────────────────────────────────────────────
+   가로 넘침 방지 규칙: 그리드 열과 자식은 min-width 0으로 두고,
+   가로 스크롤은 목차(.beta-toc)와 표(.beta-table-wrap) 안에서만 허용한다. */
+.beta-landing .beta-section,
+.beta-landing .beta-panel,
+.beta-landing .beta-card,
+.beta-landing main > * {
+  min-width: 0;
+}
+
+.beta-landing .beta-doc-body,
+.beta-landing .beta-panel p,
+.beta-landing .beta-panel li {
+  overflow-wrap: anywhere;
+}
+
+.beta-page-head {
+  display: grid;
+  gap: var(--beta-space-12);
+  padding: var(--beta-space-32) 0 var(--beta-space-8);
+}
+
+.beta-landing .beta-eyebrow {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--product-green);
+}
+
+.beta-h4 {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--beta-strong);
+}
+
+.beta-badge {
+  display: inline-block;
+  vertical-align: middle;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--beta-info-fg);
+  background: var(--beta-info-bg);
+  border-radius: var(--beta-radius-full);
+  padding: 2px 10px;
+}
+
+.beta-scope {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--beta-strong);
+}
+
+.beta-req {
+  color: var(--beta-body);
+  background: var(--product-paper);
+  border-left: 3px solid var(--product-green);
+  border-radius: var(--beta-radius-control);
+  padding: var(--beta-space-12) var(--beta-space-16);
+}
+
+.beta-callout {
+  color: var(--beta-strong);
+  border-left: 4px solid var(--product-green);
+  background: var(--beta-card);
+  border-radius: var(--beta-radius-control);
+  padding: var(--beta-space-12) var(--beta-space-16);
+}
+
+.beta-table-wrap {
+  overflow-x: auto;
+}
+
+.beta-doc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--beta-space-24);
+  padding-bottom: var(--beta-space-48);
+}
+
+.beta-doc-body {
+  display: grid;
+  gap: var(--beta-space-16);
+  min-width: 0;
+}
+
+/* 목차: 모바일에서는 목차 안에서만 가로로 넘긴다(문서 본문은 넘치지 않는다). */
+.beta-toc {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.beta-toc ul {
+  display: flex;
+  gap: var(--beta-space-8);
+  overflow-x: auto;
+  padding-bottom: var(--beta-space-4, 4px);
+}
+
+.beta-toc li {
+  flex: none;
+}
+
+.beta-toc a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--beta-touch-min);
+  padding: 0 var(--beta-space-12);
+  border-radius: var(--beta-radius-full);
+  background: var(--beta-card);
+  color: var(--beta-strong);
+  text-decoration: none;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.beta-faq dt {
+  font-weight: 700;
+  color: var(--beta-strong);
+  margin-top: var(--beta-space-12);
+}
+
+.beta-faq dd {
+  margin: 4px 0 0;
+  color: var(--beta-body);
+}
+
+.beta-feature-item {
+  display: grid;
+  gap: var(--beta-space-8);
+  border-top: 2px solid var(--product-green);
+  padding-top: var(--beta-space-16);
+}
+
+.beta-tabs {
+  display: flex;
+  gap: var(--beta-space-8);
+  border-bottom: 1px solid var(--beta-line);
+  margin-bottom: var(--beta-space-16);
+}
+
+.beta-tab {
+  min-height: var(--beta-touch-min);
+  padding: 0 var(--beta-space-16);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--beta-secondary);
+  cursor: pointer;
+}
+
+.beta-tab[aria-selected='true'] {
+  color: var(--beta-strong);
+  border-bottom-color: var(--product-green);
+}
+
+@media (min-width: 900px) {
+  .beta-doc {
+    grid-template-columns: 220px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .beta-toc {
+    position: sticky;
+    top: var(--beta-space-24);
+  }
+
+  .beta-toc ul {
+    flex-direction: column;
+    overflow: visible;
   }
 }

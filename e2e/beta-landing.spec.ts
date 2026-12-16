@@ -108,8 +108,35 @@ test('home does not show the internal F1~F6 status table', async ({ page }) => {
 
 test('direct load and reload of /guide keeps the guide heading', async ({ page }) => {
   await page.goto('/guide');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Dev AI 사용 가이드');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Dev AI와 일하는 방법');
   const response = await page.reload();
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Dev AI 사용 가이드');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Dev AI와 일하는 방법');
+});
+
+// 390·1024·1440에서 가로 넘침이 없어야 한다. 넘치면 scrollWidth가 clientWidth보다 커진다.
+// 가로 스크롤은 목차와 표 안에서만 허용한다.
+for (const width of [390, 1024, 1440]) {
+  for (const path of ['/', '/guide', '/beta', '/connect', '/login']) {
+    test(`no horizontal page overflow at ${width}px on ${path}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      const widths = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        client: document.documentElement.clientWidth,
+      }));
+      expect(widths.scroll).toBe(widths.client);
+    });
+  }
+}
+
+// 신청 입력값은 URL에 실리지 않는다. 현재 신청은 접수 준비 중이라 입력이 비활성이고, 쿼리가 생기지 않아야 한다.
+test('apply page keeps the URL free of query parameters', async ({ page }) => {
+  await page.goto('/beta');
+  await expect(page.getByRole('heading', { level: 1, name: '무료 베타 신청' })).toBeVisible();
+  expect(new URL(page.url()).search).toBe('');
+  await expect(
+    page.locator('form[aria-label="무료 베타 신청 양식"] input[name="email"]'),
+  ).toBeDisabled();
+  expect(new URL(page.url()).search).toBe('');
 });
