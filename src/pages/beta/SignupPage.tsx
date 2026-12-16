@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
-import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/beta/PasswordInput';
 import { SIGNUP_SUBMIT_TARGET } from '@/constants/beta-api';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 
@@ -66,7 +66,7 @@ export function SignupPage({ submitTarget = SIGNUP_SUBMIT_TARGET, submit }: Sign
             <label htmlFor="signup-password" className="beta-label">
               비밀번호
             </label>
-            <Input
+            <PasswordInput
               id="signup-password"
               name="password"
               type="password"
@@ -90,7 +90,7 @@ export function SignupPage({ submitTarget = SIGNUP_SUBMIT_TARGET, submit }: Sign
             <label htmlFor="signup-password-confirm" className="beta-label">
               비밀번호 확인
             </label>
-            <Input
+            <PasswordInput
               id="signup-password-confirm"
               name="passwordConfirm"
               type="password"
