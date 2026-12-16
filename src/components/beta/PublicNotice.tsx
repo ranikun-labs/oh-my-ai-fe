@@ -67,6 +67,7 @@ export function PublicNoticeSummary() {
         개인정보와 고객 지원
       </h2>
       <p className="beta-note">{MARKETING_USE_TEXT}</p>
+      <p className="beta-note">{ANALYTICS_NOTICE_TEXT}</p>
       <dl className="beta-kv">
         <dt>일반 문의</dt>
         <dd>{PRIVACY_NOTICE.generalContactChannel ?? PENDING_LABEL}</dd>
