@@ -1,6 +1,7 @@
 import {
   APPLY_FIELDS,
   COLLECTED_USAGE_TEXT,
+  MAIL_PURPOSE_TEXT,
   MARKETING_USE_TEXT,
   PRIVACY_NOTICE,
 } from '@/constants/public-notice';
@@ -14,6 +15,9 @@ const OPERATOR = 'Ranikun Labs(개인 운영)';
 const COLLECTED_ITEMS = APPLY_FIELDS.map(
   (field) => `${field.label}(${field.required ? '필수' : '선택'})`,
 ).join(', ');
+
+// 발신 전용 주소. 문의와 회신은 PRIVACY_NOTICE 상수(support)로 받는다.
+const MAIL_SENDER = 'no-reply@ranikunlabs.com';
 
 const LEGAL_BASES = [
   '신청 정보(이메일·이름·소개): 수집·이용 동의',
@@ -67,6 +71,11 @@ export function PrivacyPolicyPage() {
                 <dd>{COLLECTED_USAGE_TEXT}</dd>
                 <dt>마케팅</dt>
                 <dd>{MARKETING_USE_TEXT}</dd>
+                <dt>메일 발송</dt>
+                <dd>
+                  {MAIL_PURPOSE_TEXT} 발신 주소는 {MAIL_SENDER}이고, 회신과 문의는{' '}
+                  {PRIVACY_NOTICE.generalContactChannel ?? '문의 채널 준비 중'}으로 받아요.
+                </dd>
                 <dt>법적 근거</dt>
                 <dd>
                   <ul>
@@ -88,8 +97,22 @@ export function PrivacyPolicyPage() {
                 <dd>최대 90일 보관 후 삭제해요(삭제 처리에 시간이 걸릴 수 있어요).</dd>
                 <dt>삭제 요청</dt>
                 <dd>삭제 요청은 지체 없이 처리하고 결과를 알려 드려요.</dd>
+                <dt>백업</dt>
+                <dd>
+                  백업은 최대 35일 보관 후 순차 삭제되며, 백업을 복원하는 경우 이미 삭제한
+                  개인정보를 다시 삭제한 뒤에만 서비스에 연결해요.
+                </dd>
                 <dt>가입 후 계정 정보</dt>
                 <dd>기존 계정 정책을 따라요.</dd>
+              </dl>
+            ) : null}
+            {title === '제3자 제공' ? (
+              <dl className="beta-kv">
+                <dt>초대 메일 수신 주소</dt>
+                <dd>
+                  초대 메일을 보내려면 수신 주소를 AWS SES에 등록하고 검증해요. 베타가 끝나거나
+                  탈퇴하면 이 등록을 삭제해요. 모든 신청자에게 자동으로 초대가 가는 것은 아니에요.
+                </dd>
               </dl>
             ) : null}
             {title === '이용자 권리' ? (
@@ -102,6 +125,9 @@ export function PrivacyPolicyPage() {
             ) : null}
             {title === '문의' ? (
               <dl className="beta-kv">
+                {/* 법령 원문 미확인: 개인정보 보호법 제30조 제1항·시행령 제31조 확인을 시도했으나 조문 본문을 읽지 못했다. 성명 대신 부서 명칭과 연락처만 쓴다. */}
+                <dt>개인정보 보호 담당</dt>
+                <dd>Ranikun Labs(개인 운영) 개인정보 보호 담당</dd>
                 <dt>일반 문의</dt>
                 <dd>{PRIVACY_NOTICE.generalContactChannel ?? '문의 채널 준비 중'}</dd>
               </dl>

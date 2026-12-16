@@ -45,6 +45,11 @@ describe('privacy policy page', () => {
     }
     expect(text).toContain('신청 검토와 초대 안내에 사용');
     expect(text).toContain('만 14세 미만은 신청할 수 없어요.');
+    expect(text).toContain('Ranikun Labs(개인 운영) 개인정보 보호 담당');
+    expect(text).toContain('no-reply@ranikunlabs.com');
+    expect(text).toContain('백업은 최대 35일 보관 후 순차 삭제되며');
+    expect(text).toContain('AWS SES에 등록하고 검증해요');
+    expect(text).toContain('모든 신청자에게 자동으로 초대가 가는 것은 아니에요.');
     expect(text).toContain('연령 미충족을 알게 되면 신청을 거절하고 정보를 삭제해요.');
     expect(text).toContain(
       '신청한 날부터 30일이 지나면 만료되어 더 이상 처리하지 않으며, 이후 삭제해요.',
@@ -73,9 +78,7 @@ describe('privacy policy page', () => {
       '미실시',
       '검토 중',
       '게시일에 확정',
-      '보호책임자',
       '국외 이전',
-      '백업',
       '시행일',
       'AWS, SES',
       'Amazon Web Services',
@@ -83,7 +86,6 @@ describe('privacy policy page', () => {
       'AWS 서울',
       'ap-northeast-2',
       '연령 인증',
-      '35일',
       '10일',
       '파기',
       '처리할 수 있',
