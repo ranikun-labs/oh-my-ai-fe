@@ -37,6 +37,8 @@ export interface ApplyInput {
   name: string;
   introduction: string;
   consent: boolean;
+  // 만 14세 이상 자기확인. 서버 필드명 ageConfirmed는 BE(#475)와 맞춘다.
+  ageConfirmed: boolean;
 }
 
 export function createBetaApiClient(config: BetaApiConfig) {
@@ -96,11 +98,12 @@ export function createBetaApiClient(config: BetaApiConfig) {
     // 신청 제출. 동의가 없으면 요청을 만들지 않는다. 성공은 서버가 received를 돌려줄 때만 표시한다.
     async submitApply(input: ApplyInput): Promise<ApplyResult> {
       if (!base) return { kind: 'unavailable' };
-      if (!input.consent) return { kind: 'input_error' };
+      if (!input.consent || !input.ageConfirmed) return { kind: 'input_error' };
       const res = await post(BETA_API_PATHS.apply, {
         email: input.email,
         name: input.name,
         introduction: input.introduction,
+        ageConfirmed: input.ageConfirmed,
       });
       if (!res) return { kind: 'retryable' };
       if (res.status === 200) {

@@ -6,6 +6,7 @@ import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { betaApi } from '@/lib/beta-api';
 import type { ApplyResult } from '@/lib/beta-api/client';
 import {
+  AGE_CONFIRM_TEXT,
   APPLY_FIELDS,
   CONSENT_TEXT,
   MAIL_PURPOSE_TEXT,
@@ -19,20 +20,28 @@ export function BetaApplyPage() {
   const preparing = BETA_APPLICATION_AVAILABILITY === 'preparing';
   // 필수 동의 체크박스. 기본값은 해제이며, 동의하지 않으면 제출 버튼을 켜지 않는다.
   const [consent, setConsent] = useState(false);
+  // 만 14세 이상 자기확인 체크박스. 개인정보 동의와 별도이며, 기본값은 해제다. 연령 인증이 아니라 신청자의 자기 선언이다.
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [result, setResult] = useState<ApplyResult | null>(null);
   // 제출 결과는 서버 응답만 반영한다. received일 때만 접수로 보여 준다.
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (preparing || !consent) return;
+    if (preparing || !consent || !ageConfirmed) return;
     const data = new FormData(event.currentTarget);
     const next = await betaApi.submitApply({
       email: String(data.get('email') ?? ''),
       name: String(data.get('name') ?? ''),
       introduction: String(data.get('introduction') ?? ''),
       consent,
+      ageConfirmed,
     });
     setResult(next);
   }
+  // 제출을 막고 있는 체크박스의 안내 문구를 버튼에 연결한다.
+  const missingHints =
+    [consent ? null : 'apply-consent-hint', ageConfirmed ? null : 'apply-age-hint']
+      .filter(Boolean)
+      .join(' ') || undefined;
   return (
     <div className="beta-section">
       <section aria-labelledby="apply-title" className="beta-panel">
@@ -95,7 +104,7 @@ export function BetaApplyPage() {
                   type="checkbox"
                   required
                   checked={consent}
-                  aria-describedby="apply-consent-hint"
+                  aria-describedby={consent ? undefined : 'apply-consent-hint'}
                   onChange={(event) => setConsent(event.target.checked)}
                   disabled={preparing}
                 />
@@ -108,11 +117,31 @@ export function BetaApplyPage() {
                 </p>
               )}
             </div>
+            <div className="beta-field">
+              <label className="beta-row" htmlFor="apply-age">
+                <input
+                  id="apply-age"
+                  name="ageConfirmed"
+                  type="checkbox"
+                  required
+                  checked={ageConfirmed}
+                  aria-describedby={ageConfirmed ? undefined : 'apply-age-hint'}
+                  onChange={(event) => setAgeConfirmed(event.target.checked)}
+                  disabled={preparing}
+                />
+                <span>{AGE_CONFIRM_TEXT}</span>
+              </label>
+              {ageConfirmed ? null : (
+                <p id="apply-age-hint" className="beta-note">
+                  만 14세 이상이어야 신청할 수 있어요.
+                </p>
+              )}
+            </div>
             <button
               type="submit"
               className="beta-btn beta-btn-primary"
-              disabled={preparing || !consent}
-              aria-describedby={consent ? undefined : 'apply-consent-hint'}
+              disabled={preparing || !consent || !ageConfirmed}
+              aria-describedby={missingHints || undefined}
             >
               {preparing ? '신청 준비 중' : '신청하기'}
             </button>

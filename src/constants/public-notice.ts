@@ -38,6 +38,9 @@ export const PRIVACY_NOTICE = {
   consentMethod: '신청 양식의 필수 동의 체크박스로 받아요.',
 } as const;
 
+// 만 14세 이상 자기확인 체크박스 문구. 기본값은 해제이며, 연령 인증이 아니라 신청자 본인의 선언이다.
+export const AGE_CONFIRM_TEXT = '만 14세 이상입니다';
+
 export const PENDING_LABEL = '준비 중';
 
 // 방문 통계 고지. 신청 양식 수집 항목(APPLY_FIELDS)과 섞지 않는다. 분석 스크립트는 코드에 두지 않고 Cloudflare 대시보드에서 켠다.

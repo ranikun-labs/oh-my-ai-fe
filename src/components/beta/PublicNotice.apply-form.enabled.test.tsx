@@ -43,9 +43,10 @@ describe('apply form contract (availability ON)', () => {
     expect(screen.getByRole('button', { name: '신청하기' })).toBeDisabled();
   });
 
-  it('does not add a marketing consent checkbox', () => {
+  it('has the consent and age checkboxes only, with no marketing consent checkbox', () => {
     renderAt('/beta');
-    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+    expect(screen.getByRole('checkbox', { name: '만 14세 이상입니다' })).not.toBeChecked();
     // premise changed: the consent summary now says 마케팅에는 쓰지 않아요. Only a marketing consent label is forbidden.
     expect(screen.queryByLabelText(/마케팅 동의/)).toBeNull();
   });
