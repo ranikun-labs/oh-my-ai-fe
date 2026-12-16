@@ -50,6 +50,9 @@ export const BETA_GUIDE_SECTIONS = {
   privacy: 'privacy',
 } as const;
 
+// 전문 개인정보 안내(#notice-title)가 있는 신청 화면 위치. 요약 안내는 여기로 보낸다. /privacy 페이지가 아니다.
+export const buildBetaNoticePath = () => `${BETA_ROUTE_PATHS.beta}#notice-title`;
+
 export const buildGuideSectionPath = (section: keyof typeof BETA_GUIDE_SECTIONS) =>
   `${BETA_ROUTE_PATHS.guide}#${BETA_GUIDE_SECTIONS[section]}`;
 
