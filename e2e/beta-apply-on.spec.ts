@@ -2,7 +2,9 @@
 // 운영 플래그는 바꾸지 않는다. 신청 API는 page.route로 막아 실제 서버에 보내지 않는다.
 import { expect, test } from '@playwright/test';
 
-const ON_BASE = process.env.BETA_ON_BASE_URL;
+// e2e 타입 설정에는 node 타입이 없어서 process를 직접 쓰지 않고 전역에서 읽는다.
+const ON_BASE = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
+  ?.env?.BETA_ON_BASE_URL;
 const API_APPLY = 'https://api.devai.ranikunlabs.com/beta/apply';
 
 test.skip(!ON_BASE, 'BETA_ON_BASE_URL이 없으면 ON 빌드 검사는 건너뛴다.');
