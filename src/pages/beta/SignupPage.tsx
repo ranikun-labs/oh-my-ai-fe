@@ -55,6 +55,7 @@ export function SignupPage({ submitTarget = SIGNUP_SUBMIT_TARGET, submit }: Sign
         <p className="beta-lead">초대 수락 뒤 이어지는 가입 화면이에요. 비밀번호를 정해 주세요.</p>
 
         <form
+          method="post"
           className="beta-form"
           aria-labelledby="signup-title"
           noValidate

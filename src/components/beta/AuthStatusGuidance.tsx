@@ -38,7 +38,7 @@ const COPY: Record<
   approval_pending: {
     title: '신청을 검토하고 있어요',
     state: '운영자 승인 대기',
-    next: '승인 결과는 초대 메일로만 알려 드려요. 메일을 기다려 주세요.',
+    next: '승인된 경우에만 초대 메일을 보내요.',
     tone: 'warn',
   },
 };

@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
-import { ServiceErrorGuidance } from '@/components/beta/ServiceErrorGuidance';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
 import { LOGIN_AVAILABILITY } from '@/constants/availability';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
@@ -57,6 +56,7 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
         </p>
 
         <form
+          method="post"
           className="beta-form"
           aria-labelledby="login-title"
           noValidate
@@ -130,7 +130,9 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
         ) : null}
       </section>
 
-      <ServiceErrorGuidance kind="unavailable" />
+      <p className="beta-note" role="status">
+        아직 연결 준비 중이에요. 연결이 열리면 이 화면에서 로그인할 수 있어요.
+      </p>
 
       <section aria-labelledby="login-next-title" className="beta-panel">
         <h2 id="login-next-title" className="beta-h3">

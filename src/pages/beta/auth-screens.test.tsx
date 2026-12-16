@@ -365,3 +365,88 @@ describe('route wiring', () => {
     expect(screen.getByRole('navigation', { name: '첫 연결까지의 단계' })).toBeVisible();
   });
 });
+
+describe('leak and request guards (review G-m02, G-m01)', () => {
+  const SECRET_PW = 'synthetic-secret-pw-7731';
+  const SECRET_TICKET = 'synthetic-ticket-9981';
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('writes no storage value that contains the password, email, or ticket (checked by value)', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const submit = vi.fn<SubmitFn<unknown>>().mockResolvedValue('failed');
+    renderWithRouter(<LoginPage submitTarget={SYNTHETIC_TARGET} submit={submit} />, '/login');
+    fireEvent.change(screen.getByLabelText('이메일'), { target: { value: SYNTHETIC_EMAIL } });
+    fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: SECRET_PW } });
+    fireEvent.submit(screen.getByRole('button', { name: '로그인' }).closest('form')!);
+    await screen.findByRole('alert');
+    const written = setItem.mock.calls.map(([key, value]) => `${key}=${value}`).join('\n');
+    expect(written).not.toContain(SECRET_PW);
+    expect(written).not.toContain(SYNTHETIC_EMAIL);
+    expect(written).not.toContain(SECRET_TICKET);
+  });
+
+  it('never reads the document.cookie getter on the login, signup, or consent screens', () => {
+    document.cookie = `beta_signup_ticket=${SECRET_TICKET}`;
+    const cookieGet = vi.spyOn(Document.prototype, 'cookie', 'get');
+    renderWithRouter(<LoginPage submitTarget={SYNTHETIC_TARGET} submit={vi.fn()} />, '/login');
+    renderWithRouter(
+      <SignupPage submitTarget={SYNTHETIC_TARGET} submit={vi.fn()} />,
+      '/beta/signup',
+    );
+    renderWithRouter(<OAuthConsentPage request={null} submitTarget={null} />, '/oauth/consent');
+    expect(cookieGet).not.toHaveBeenCalled();
+    document.cookie = 'beta_signup_ticket=; Max-Age=0';
+  });
+
+  it('keeps the password and ticket out of every console channel', async () => {
+    const channels = ['log', 'info', 'warn', 'error'] as const;
+    const spies = channels.map((name) => vi.spyOn(console, name).mockImplementation(() => {}));
+    const submit = vi.fn<SubmitFn<unknown>>().mockRejectedValue(new Error('offline'));
+    renderWithRouter(
+      <SignupPage submitTarget={SYNTHETIC_TARGET} submit={submit} />,
+      '/beta/signup',
+    );
+    fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: SECRET_PW } });
+    fireEvent.change(screen.getByLabelText('비밀번호 확인'), { target: { value: SECRET_PW } });
+    fireEvent.submit(screen.getByRole('button', { name: '가입하기' }).closest('form')!);
+    await screen.findByText('요청을 처리하지 못했어요');
+    for (const spy of spies) {
+      const logged = JSON.stringify(spy.mock.calls);
+      expect(logged).not.toContain(SECRET_PW);
+      expect(logged).not.toContain(SECRET_TICKET);
+    }
+  });
+
+  it('sends zero requests on signup when the two passwords match and the target is null', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const submit = vi.fn<SubmitFn<unknown>>().mockResolvedValue('failed');
+    renderWithRouter(<SignupPage submitTarget={null} submit={submit} />, '/beta/signup');
+    fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: SECRET_PW } });
+    fireEvent.change(screen.getByLabelText('비밀번호 확인'), { target: { value: SECRET_PW } });
+    fireEvent.submit(screen.getByRole('button', { name: '가입 준비 중' }).closest('form')!);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(submit).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('uses POST without an action on the login and signup forms', () => {
+    const login = renderWithRouter(<LoginPage submitTarget={null} />, '/login');
+    const loginForm = screen.getByLabelText('이메일').closest('form')!;
+    expect(loginForm).toHaveAttribute('method', 'post');
+    expect(loginForm).not.toHaveAttribute('action');
+    login.unmount();
+    renderWithRouter(<SignupPage submitTarget={null} />, '/beta/signup');
+    const signupForm = screen.getByLabelText('비밀번호').closest('form')!;
+    expect(signupForm).toHaveAttribute('method', 'post');
+    expect(signupForm).not.toHaveAttribute('action');
+  });
+});

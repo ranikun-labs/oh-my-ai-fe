@@ -2,7 +2,6 @@ import { Link } from 'react-router';
 
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { JourneyStepper } from '@/components/beta/JourneyStepper';
-import { ServiceErrorGuidance } from '@/components/beta/ServiceErrorGuidance';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
 import { CONSENT_SUBMIT_TARGET } from '@/constants/beta-api';
 import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
@@ -113,7 +112,9 @@ export function OAuthConsentPage({
         {phase === 'expired' ? <AuthStatusGuidance kind="session_expired" /> : null}
         {phase === 'network' ? <AuthStatusGuidance kind="error" /> : null}
       </section>
-      <ServiceErrorGuidance kind="unavailable" />
+      <p className="beta-note" role="status">
+        아직 연결 준비 중이에요. 연결이 열리면 이 화면에서 허용할 수 있어요.
+      </p>
     </div>
   );
 }
