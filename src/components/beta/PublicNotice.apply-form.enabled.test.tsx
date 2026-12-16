@@ -40,7 +40,7 @@ describe('apply form contract (availability ON)', () => {
     const consent = screen.getByRole('checkbox', { name: /동의해요\(필수\)/ });
     expect(consent).not.toBeChecked();
     expect(consent).toBeRequired();
-    expect(screen.getByRole('button', { name: '신청 준비 중' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '신청하기' })).toBeDisabled();
   });
 
   it('does not add a marketing consent checkbox', () => {
