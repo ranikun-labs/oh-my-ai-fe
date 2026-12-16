@@ -6,12 +6,21 @@ import {
   applyResultMessage,
   applyResultTitle,
   resolveApplyResultView,
+  type ApplyResultView,
 } from '@/pages/beta/applyResult';
 
-// `/beta/result` 신청 결과 안내. 제출 결과를 전달받는 경로가 아직 없으므로 지금은 항상 "확인 불가"다.
-// 상태 결정 로직은 applyResult.ts에 있고, 여기서는 표시만 한다.
-export function BetaResultPage() {
-  const view = resolveApplyResultView(BETA_PUBLIC_API_ENABLED, null);
+// 접수 후 초대 확인 메일 안내. 신청이 실제로 접수된(received) 화면에서만 보여 준다.
+// 모든 신청자에게 자동으로 초대가 간다는 뜻으로 읽히지 않게, 초대는 결정된 경우에만 간다고 쓴다.
+export const INVITE_CONFIRM_MAIL_NOTICE =
+  '초대가 결정되면 먼저 AWS(Amazon SES)에서 영문 확인 메일이 와요. 24시간 안에 메일 속 링크를 눌러 주세요.';
+
+// `/beta/result` 신청 결과 안내. 제출 결과를 전달받는 경로가 아직 없으므로 기본값은 항상 "확인 불가"다.
+// 상태 결정 로직은 applyResult.ts에 있고, 여기서는 표시만 한다. view는 테스트·상위 호출자가 상태를 주입하는 용도다.
+export function BetaResultPage({
+  view = resolveApplyResultView(BETA_PUBLIC_API_ENABLED, null),
+}: {
+  view?: ApplyResultView;
+}) {
   return (
     <div className="beta-section">
       <section aria-labelledby="result-title" className="beta-panel">
@@ -22,6 +31,7 @@ export function BetaResultPage() {
         <p className="beta-lead" role="status">
           {applyResultMessage(view)}
         </p>
+        {view === 'received' ? <p className="beta-note">{INVITE_CONFIRM_MAIL_NOTICE}</p> : null}
       </section>
 
       <section aria-labelledby="flow-title" className="beta-panel">
