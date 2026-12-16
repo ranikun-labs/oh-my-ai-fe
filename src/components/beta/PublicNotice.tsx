@@ -3,6 +3,8 @@ import { Link } from 'react-router';
 import { buildBetaNoticePath } from '@/constants/routes';
 import {
   ANALYTICS_NOTICE_TEXT,
+  AGE_CONFIRM_ITEM,
+  AGE_CONFIRM_PURPOSE,
   APPLY_FIELDS,
   COLLECTED_USAGE_TEXT,
   MAIL_PURPOSE_TEXT,
@@ -16,6 +18,7 @@ export function PublicNotice() {
   const collectedItems = APPLY_FIELDS.map(
     (field) => `${field.label}(${field.required ? '필수' : '선택'})`,
   ).join(', ');
+  const collectedWithAge = `${collectedItems}, ${AGE_CONFIRM_ITEM}`;
   return (
     <footer className="beta-section" aria-labelledby="notice-title">
       <h2 id="notice-title" className="beta-h3" tabIndex={-1}>
@@ -27,7 +30,7 @@ export function PublicNotice() {
         <dt>일반 문의</dt>
         <dd>{PRIVACY_NOTICE.generalContactChannel ?? PENDING_LABEL}</dd>
         <dt>수집 항목</dt>
-        <dd>{collectedItems}</dd>
+        <dd>{collectedWithAge}</dd>
         <dt>이용 목적</dt>
         <dd>{COLLECTED_USAGE_TEXT}</dd>
         <dt>마케팅</dt>
@@ -44,7 +47,12 @@ export function PublicNotice() {
           <p>{PRIVACY_NOTICE.retentionCapNote}</p>
         </dd>
         <dt>연령 기준</dt>
-        <dd>{PRIVACY_NOTICE.ageRule}</dd>
+        <dd>
+          <p>{PRIVACY_NOTICE.ageRule}</p>
+          <p>
+            {AGE_CONFIRM_ITEM}: {AGE_CONFIRM_PURPOSE}
+          </p>
+        </dd>
         <dt>동의 방식</dt>
         <dd>
           <p>{PRIVACY_NOTICE.consentMethod}</p>
@@ -52,7 +60,7 @@ export function PublicNotice() {
         </dd>
         <dt>삭제 요청</dt>
         <dd>
-          <p>비공개 채널로 받아요. {PRIVACY_NOTICE.deletionProcessingText}</p>
+          <p>{PRIVACY_NOTICE.deletionProcessingText}</p>
           <p>요청 채널: {PRIVACY_NOTICE.deletionRequestChannel ?? PENDING_LABEL}</p>
         </dd>
       </dl>

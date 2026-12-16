@@ -24,6 +24,8 @@ export const BETA_ROUTE_PATHS = {
   // 초대받은 사용자의 가입 화면. 초대 수락 뒤 이어지는 화면이라 Beta 경로(/beta/*) 아래에 둔다.
   signup: '/beta/signup',
   oauthConsent: '/oauth/consent',
+  // 개인정보 처리방침 초안 골격. 확정 전이므로 정적 출력(prerender) 대상이 아니다.
+  privacy: '/privacy',
 } as const;
 
 // 합쳐진 예전 경로. 이 주소로 들어오면 /connect의 해당 섹션으로 보낸다.
