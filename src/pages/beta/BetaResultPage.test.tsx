@@ -44,7 +44,7 @@ describe('apply result: invite confirmation mail notice', () => {
     );
     expect(screen.queryByText(INVITE_CONFIRM_MAIL_NOTICE)).toBeNull();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      '신청 결과를 확인할 수 없어요',
+      '신청 결과를 이 화면에서 확인할 수 없어요',
     );
   });
 });
