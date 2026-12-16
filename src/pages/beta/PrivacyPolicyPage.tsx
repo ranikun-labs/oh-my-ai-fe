@@ -1,4 +1,5 @@
 import {
+  AGE_CONFIRM_ITEM,
   APPLY_FIELDS,
   COLLECTED_USAGE_TEXT,
   MAIL_PURPOSE_TEXT,
@@ -57,7 +58,9 @@ export function PrivacyPolicyPage() {
             {title === '수집 항목' ? (
               <dl className="beta-kv">
                 <dt>수집 항목</dt>
-                <dd>{COLLECTED_ITEMS}</dd>
+                <dd>
+                  {COLLECTED_ITEMS}, {AGE_CONFIRM_ITEM}
+                </dd>
                 <dt>연령</dt>
                 <dd>
                   만 14세 미만은 신청할 수 없어요. 신청할 때 만 14세 이상임을 스스로 확인하는 항목에
@@ -88,15 +91,15 @@ export function PrivacyPolicyPage() {
             ) : null}
             {title === '보관·삭제' ? (
               <dl className="beta-kv">
+                {/* 보관 문구는 고지(PublicNotice)와 같은 상수를 쓴다. 문구를 여기서 따로 적지 않는다. */}
                 <dt>처리 전 신청</dt>
-                <dd>
-                  신청한 날부터 30일이 지나면 만료되어 더 이상 처리하지 않으며, 이후 삭제해요.
-                </dd>
-                <dt>거절·미가입 신청과 가입 완료 신청 기록</dt>
-                {/* 삭제는 TTL로 비동기 처리되어 시점을 보장할 수 없으므로 '시간이 걸릴 수 있어요'를 함께 쓴다. */}
-                <dd>최대 90일 보관 후 삭제해요(삭제 처리에 시간이 걸릴 수 있어요).</dd>
+                <dd>{PRIVACY_NOTICE.retentionRules[0]}</dd>
+                <dt>거절·미가입 신청</dt>
+                <dd>{PRIVACY_NOTICE.retentionRules[1]}</dd>
+                <dt>가입 완료 신청 기록</dt>
+                <dd>{PRIVACY_NOTICE.retentionRules[2]}</dd>
                 <dt>삭제 요청</dt>
-                <dd>삭제 요청은 지체 없이 처리하고 결과를 알려 드려요.</dd>
+                <dd>{PRIVACY_NOTICE.deletionProcessingText}</dd>
                 <dt>백업</dt>
                 <dd>
                   백업은 최대 35일 보관 후 순차 삭제되며, 백업을 복원하는 경우 이미 삭제한

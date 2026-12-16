@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
 import { BetaLandingPage } from '@/pages/beta/BetaLandingPage';
+import { BETA_ROUTE_PATHS, buildBetaNoticePath, buildGuideSectionPath } from '@/constants/routes';
 
 function renderLanding() {
   return render(
@@ -11,119 +12,173 @@ function renderLanding() {
   );
 }
 
-describe('beta landing (V0.1 IA)', () => {
-  it('renders the six approved sections in the fixed order', () => {
+// 홈 CTA가 가리는 곳. 라우트 상수 또는 같은 페이지의 기존 id뿐이다(M-02).
+const ALLOWED_CTA_HREFS = new Set<string>([
+  BETA_ROUTE_PATHS.guide,
+  BETA_ROUTE_PATHS.beta,
+  BETA_ROUTE_PATHS.connect,
+  buildGuideSectionPath('general'),
+  buildGuideSectionPath('developer'),
+  buildBetaNoticePath(),
+]);
+
+const FORBIDDEN_HOME_TEXT =
+  /github|oh-my-ai|readme|jira|confluence|knowledge_resolve|harness_route|harness_procedure|harness_check|local harness|설치 가이드|대신 수행|mcp|easy start|deep work|\bF[1-6]\b/i;
+
+const ORDERED_SECTION_IDS = [
+  'hero-title',
+  'examples-title',
+  'entry-title',
+  'features-title',
+  'how-title',
+  'beta-title',
+  'support-title',
+];
+
+describe('Dev AI home (C 구성, flags off)', () => {
+  it('renders the seven sections in the fixed order', () => {
     const { container } = renderLanding();
-    const blocks = Array.from(container.children).map((el) => ({
-      tag: el.tagName,
-      labelledBy: el.getAttribute('aria-labelledby') ?? el.getAttribute('aria-label'),
-    }));
-    expect(blocks).toEqual([
-      { tag: 'SECTION', labelledBy: 'hero-title' },
-      { tag: 'SECTION', labelledBy: 'now-title' },
-      { tag: 'SECTION', labelledBy: 'value-title' },
-      { tag: 'SECTION', labelledBy: 'ways-title' },
-      { tag: 'SECTION', labelledBy: 'beta-title' },
-      { tag: 'SECTION', labelledBy: '랜딩 하단 안내' },
+    const sections = Array.from(container.children);
+    expect(sections.map((el) => el.tagName)).toEqual(ORDERED_SECTION_IDS.map(() => 'SECTION'));
+    expect(sections.map((el) => el.getAttribute('aria-labelledby'))).toEqual(ORDERED_SECTION_IDS);
+  });
+
+  it('uses the approved hero title as the only h1', () => {
+    renderLanding();
+    const h1s = screen.getAllByRole('heading', { level: 1 });
+    expect(h1s).toHaveLength(1);
+    expect(h1s[0]).toHaveTextContent('AI와 일하는 방법을, 더 명확하게.');
+  });
+
+  it('shows the four features under one V0.1 출시 예정 badge in the section heading', () => {
+    const { container } = renderLanding();
+    const section = container.querySelector<HTMLElement>(
+      'section[aria-labelledby="features-title"]',
+    )!;
+    expect(section.querySelector('h2 .beta-badge')).toHaveTextContent('V0.1 출시 예정');
+    const items = section.querySelectorAll('.beta-feature-item');
+    expect(Array.from(items).map((li) => li.querySelector('h3')?.textContent)).toEqual([
+      '문서 찾기',
+      '작업 경로',
+      '절차',
+      '검수 확인',
     ]);
+    expect(container.textContent).not.toMatch(/사용 가능|지금 사용할 수|현재 제공/);
   });
 
-  it('keeps the brand headline as the only h1', () => {
-    renderLanding();
-    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      /AI를 더 쉽게\.\s*더 깊게\./,
-    );
-  });
-
-  it('marks Local Harness as available and links to the README install guide anchor', () => {
-    renderLanding();
-    const local = screen.getByRole('article', { name: 'Local Harness' });
-    expect(within(local).getByText('지금 사용 가능')).toBeVisible();
-    expect(within(local).getByRole('link', { name: /설치 가이드 보기/ })).toHaveAttribute(
-      'href',
-      'https://github.com/ranikun-labs/oh-my-ai#ai-설치-가이드',
-    );
-  });
-
-  it('shows Remote MCP as Private Beta preparing with no connected or success wording', () => {
-    renderLanding();
-    const remote = screen.getByRole('article', { name: 'Remote MCP' });
-    expect(within(remote).getByText('Private Beta(초대제) · 준비 중')).toBeVisible();
-    expect(remote.textContent).not.toMatch(/연결됨|연결 완료|연결 성공|연결돼요|사용할 수 있어요/);
-    expect(within(remote).queryByRole('button')).toBeNull();
-  });
-
-  it('labels EASY START and DEEP WORK as V0.1 이후 and never as available now', () => {
-    renderLanding();
-    for (const name of ['EASY START', 'DEEP WORK']) {
-      const card = screen.getByRole('article', { name });
-      expect(within(card).getByText('V0.1 이후')).toBeVisible();
-      expect(card.textContent).not.toMatch(/지금 사용 가능|현재 제공/);
-    }
-  });
-
-  it('does not render the internal F1~F6 status table', () => {
-    renderLanding();
-    expect(screen.queryByText(/\bF[1-6]\b/)).toBeNull();
-  });
-
-  it('shows the footer 문의 as the verified support address as text, with no mailto link', () => {
+  it('states the beta and AI connection scope next to the value statement', () => {
     const { container } = renderLanding();
-    const footer = container.querySelector<HTMLElement>('section[aria-label="랜딩 하단 안내"]');
-    expect(footer).not.toBeNull();
-    const inquiry = within(footer!).getByText('문의').parentElement!;
-    expect(within(inquiry).getByText('support@ranikunlabs.com')).toBeVisible();
-    expect(within(footer!).queryByRole('link', { name: /문의|support@/ })).toBeNull();
-    expect(footer!.innerHTML).not.toMatch(/mailto:/);
+    expect(container.textContent).toMatch(/초대받은 개발자 중심/);
+    expect(container.textContent).toMatch(/Claude를 먼저 검증하고, 다른 AI는\s*연결 검증 예정/);
+  });
+
+  it('keeps forbidden internal names and claims out of the home copy', () => {
+    const { container } = renderLanding();
+    expect(container.textContent).not.toMatch(FORBIDDEN_HOME_TEXT);
+    expect(container.innerHTML).not.toMatch(/github\.com|oh-my-ai|README/i);
+  });
+
+  it('links every CTA only to route constants or an existing same-page id', () => {
+    const { container } = renderLanding();
+    const hrefs = Array.from(container.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    expect(hrefs.length).toBeGreaterThan(0);
+    for (const href of hrefs) {
+      expect(ALLOWED_CTA_HREFS).toContain(href);
+    }
+    expect(container.innerHTML).not.toMatch(/mailto:/);
+  });
+
+  it('states once that the connected AI performs the actual work', () => {
+    const { container } = renderLanding();
+    const sentence = '실제 작업은 연결한 AI가 수행한다';
+    expect(container.textContent?.split(sentence)).toHaveLength(2);
+    expect(container.textContent).toContain('업무 방법을 확인하고 안내하며');
+  });
+
+  it('marks the example section as not a real AI response', () => {
+    const { container } = renderLanding();
+    const examples = container.querySelector<HTMLElement>(
+      'section[aria-labelledby="examples-title"]',
+    );
+    expect(examples).not.toBeNull();
+    expect(within(examples!).getByText('예시 화면 · 실제 AI 응답 아님')).toBeVisible();
+    expect(within(examples!).getAllByRole('heading', { level: 3 })).toHaveLength(3);
+  });
+
+  it('shows at most one 준비 중 marker per section', () => {
+    const { container } = renderLanding();
+    Array.from(container.children).forEach((section) => {
+      const count = (section.textContent?.match(/준비 중/g) ?? []).length;
+      expect(count).toBeLessThanOrEqual(1);
+    });
+  });
+
+  it('shows the application as not yet open with a link to the apply status page', () => {
+    renderLanding();
+    expect(screen.getAllByText('신청 접수 준비 중').length).toBeGreaterThan(0);
+    for (const link of screen.getAllByRole('link', { name: '베타 신청 안내' })) {
+      expect(link).toHaveAttribute('href', BETA_ROUTE_PATHS.beta);
+    }
+    expect(screen.queryByRole('link', { name: '무료 베타 신청' })).toBeNull();
+  });
+
+  it('shows the support address as text with no mailto link', () => {
+    const { container } = renderLanding();
+    const support = container.querySelector<HTMLElement>(
+      'section[aria-labelledby="support-title"]',
+    );
+    expect(support).not.toBeNull();
+    expect(within(support!).getByText('support@ranikunlabs.com')).toBeVisible();
+    expect(within(support!).queryByRole('link', { name: /support@/ })).toBeNull();
+    expect(support!.innerHTML).not.toMatch(/mailto:/);
+  });
+
+  it('keeps the page free of email addresses other than the support address', () => {
+    const { container } = renderLanding();
+    const addresses = container.innerHTML.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) ?? [];
+    expect(new Set(addresses)).toEqual(new Set(['support@ranikunlabs.com']));
   });
 
   it('does not state a fixed external developer count', () => {
     const { container } = renderLanding();
     expect(container.textContent).not.toMatch(/\d+\s*~\s*\d+명|3~5명/);
-    // 숫자 + "명" 형태(예: "5명", "30 명")의 인원수 표기가 어떤 형태로도 없어야 한다.
     expect(container.textContent).not.toMatch(/\d+\s*명/);
   });
 
-  it('does not expose the internal tool name knowledge_resolve', () => {
+  it('makes the guide the primary hero action while the beta is off', () => {
     const { container } = renderLanding();
-    expect(container.textContent).not.toContain('knowledge_resolve');
-    expect(container.innerHTML).not.toContain('knowledge_resolve');
+    const hero = container.querySelector<HTMLElement>('section[aria-labelledby="hero-title"]')!;
+    const primary = hero.querySelector('.beta-btn-primary');
+    const secondary = hero.querySelector('.beta-btn-second');
+    expect(primary).toHaveTextContent('사용 가이드 보기');
+    expect(primary).toHaveAttribute('href', BETA_ROUTE_PATHS.guide);
+    expect(secondary).toHaveTextContent('베타 신청 안내');
+    expect(secondary).toHaveAttribute('href', BETA_ROUTE_PATHS.beta);
+  });
+});
+
+describe('Dev AI home (application flag on)', () => {
+  afterEach(() => {
+    vi.doUnmock('@/constants/availability');
+    vi.resetModules();
   });
 
-  it('describes V0.1 blocks as future provision while current Local Harness features stay usable now', () => {
-    renderLanding();
-    expect(
-      screen.getByText(
-        '아래 두 방식은 V0.1 이후 제공 형태 계획이에요. Local Harness의 현재 기능은 위에서 바로 쓸 수 있어요.',
-      ),
-    ).toBeVisible();
-  });
-
-  it('states the Private Beta application as not yet open, not as a current intake', () => {
-    const { container } = renderLanding();
-    expect(screen.getByText(/신청 접수가 열리면, 검토해 승인된 분께 초대/)).toBeVisible();
-    expect(container.textContent).not.toMatch(/신청하면 검토 후/);
-  });
-
-  it('keeps the inquiry value free of links and the page free of email addresses other than the support address', () => {
-    const { container } = renderLanding();
-    const footer = container.querySelector<HTMLElement>('section[aria-label="랜딩 하단 안내"]');
-    const inquiryValue = within(footer!).getByText('문의').nextElementSibling!;
-    expect(inquiryValue.tagName).toBe('DD');
-    expect(inquiryValue.querySelectorAll('a')).toHaveLength(0);
-    // 페이지의 이메일 주소는 공개 문의 주소 하나뿐이어야 한다(개인 주소 금지).
-    const addresses = container.innerHTML.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) ?? [];
-    expect(new Set(addresses)).toEqual(new Set(['support@ranikunlabs.com']));
-  });
-
-  it('shows Remote MCP in the hero summary as 준비 중 with no connected wording', () => {
-    renderLanding();
-    const summary = screen.getByRole('list', { name: '현재 제공과 준비 중 요약' });
-    const remoteItem = within(summary)
-      .getByText(/Remote MCP:/)
-      .closest('li')!;
-    expect(remoteItem.textContent).toMatch(/준비 중/);
-    expect(remoteItem.textContent).not.toMatch(/연결됨|연결 성공|연결돼요|사용할 수 있어요/);
+  it('shows the active apply CTA and open status when the flag is on', async () => {
+    vi.resetModules();
+    vi.doMock('@/constants/availability', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('@/constants/availability')>();
+      return { ...actual, BETA_APPLICATION_AVAILABILITY: 'available' as const };
+    });
+    const { BetaLandingPage: OnLanding } = await import('@/pages/beta/BetaLandingPage');
+    render(
+      <MemoryRouter>
+        <OnLanding />
+      </MemoryRouter>,
+    );
+    for (const link of screen.getAllByRole('link', { name: '무료 베타 신청' })) {
+      expect(link).toHaveAttribute('href', BETA_ROUTE_PATHS.beta);
+    }
+    expect(screen.getAllByText('신청 접수 중').length).toBeGreaterThan(0);
+    expect(screen.queryByText('신청 접수 준비 중')).toBeNull();
   });
 });

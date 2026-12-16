@@ -12,6 +12,7 @@ import { BetaLandingPage } from '@/pages/beta/BetaLandingPage';
 import { BetaNotFoundPage } from '@/pages/beta/BetaNotFoundPage';
 import { BetaResultPage } from '@/pages/beta/BetaResultPage';
 import { ConnectPage } from '@/pages/beta/ConnectPage';
+import { GuidePage } from '@/pages/beta/GuidePage';
 import { InvitePage } from '@/pages/beta/InvitePage';
 import { LoginPage } from '@/pages/beta/LoginPage';
 import { OAuthConsentPage } from '@/pages/beta/OAuthPages';
@@ -25,6 +26,7 @@ export function AppRouter() {
       <Route element={<BetaLayout />}>
         <Route index element={<BetaLandingPage />} />
         <Route path={BETA_ROUTE_PATHS.connect} element={<ConnectPage />} />
+        <Route path={BETA_ROUTE_PATHS.guide} element={<GuidePage />} />
         <Route path={BETA_ROUTE_PATHS.beta} element={<BetaApplyPage />} />
         <Route path={BETA_ROUTE_PATHS.betaResult} element={<BetaResultPage />} />
         <Route path={BETA_ROUTE_PATHS.inviteHome} element={<InvitePage />} />

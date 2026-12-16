@@ -93,7 +93,13 @@ describe('beta api client with fetch mock (m-05)', () => {
 });
 
 describe('M-02 policy applies to every request path, flag ON (not the flag as justification)', () => {
-  const APPLY = { email: 'a@example.test', name: '홍', introduction: '', consent: true };
+  const APPLY = {
+    email: 'a@example.test',
+    name: '홍',
+    introduction: '',
+    consent: true,
+    ageConfirmed: true,
+  };
 
   it.each([
     'https://api.other.example',
@@ -119,6 +125,18 @@ describe('M-02 policy applies to every request path, flag ON (not the flag as ju
     expect(resolved.betaApiOrigin).toBeNull();
   });
 
+  it('sends ageConfirmed true in the apply body, and sends nothing when it is unchecked', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(200, { status: 'received' }));
+    const client = makeClient({ origin: APPROVED, enabled: true, fetchImpl });
+    expect(await client.submitApply(APPLY)).toEqual({ kind: 'received' });
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toMatchObject({ ageConfirmed: true });
+    expect(await client.submitApply({ ...APPLY, ageConfirmed: false })).toEqual({
+      kind: 'input_error',
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   it('posts apply to the fixed path with the approved origin only', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse(200, { status: 'received' }));
     const client = makeClient({ origin: APPROVED, enabled: true, fetchImpl });
@@ -137,6 +155,7 @@ describe('redirect policy: no request follows a redirect (sensitive data stays o
       name: '홍',
       introduction: '',
       consent: true,
+      ageConfirmed: true,
     });
     await client.confirmInvite(TOKEN);
     await client.acceptInvite(TOKEN);
@@ -160,6 +179,7 @@ describe('redirect policy: no request follows a redirect (sensitive data stays o
           name: '홍',
           introduction: '',
           consent: true,
+          ageConfirmed: true,
         });
       if (op === 'confirm') await client.confirmInvite(TOKEN);
       if (op === 'accept') await client.acceptInvite(TOKEN);

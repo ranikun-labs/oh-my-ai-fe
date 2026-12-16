@@ -25,21 +25,25 @@ describe('beta landing readiness states', () => {
     expect(screen.queryByRole('link', { name: '로그인' })).toBeNull();
   });
 
-  it('shows the beta form with three fields and the submit button disabled', () => {
+  it('shows the closed notice instead of the apply form while the feature is off', () => {
     renderAt('/beta');
     expect(screen.getByRole('heading', { name: '무료 베타 신청' })).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('신청 접수 준비 중');
-    expect(screen.getByLabelText('이메일')).toBeDisabled();
-    expect(screen.getByLabelText('이름')).toBeDisabled();
-    expect(screen.getByLabelText('사용 목적')).toBeDisabled();
-    expect(screen.getByRole('button', { name: '신청 준비 중' })).toBeDisabled();
+    expect(screen.getByRole('heading', { name: '접수 시작 시 안내해요' })).toBeVisible();
+    expect(screen.queryByLabelText('이메일')).toBeNull();
+    expect(screen.queryByLabelText('이름')).toBeNull();
+    expect(screen.queryByRole('button', { name: '신청 준비 중' })).toBeNull();
   });
 
   it('never shows the received message while the apply API is not live', () => {
     renderAt('/beta/result');
-    expect(screen.getByRole('heading', { name: '신청 결과' })).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: '신청 결과를 이 화면에서 확인할 수 없어요' }),
+    ).toBeVisible();
     expect(screen.queryByText('접수되었습니다')).toBeNull();
-    expect(screen.getByRole('status')).toHaveTextContent('접수 여부를 표시할 수 없어요');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '접수가 닫혔다는 뜻이 아니라, 이 화면에서 결과를 보여 줄 수 없다는 뜻이에요',
+    );
     expect(screen.queryByText(/잠시 후 다시 시도/)).toBeNull();
     expect(screen.getByText(/운영자가 직접 검토/)).toBeVisible();
     expect(screen.getByText(/72시간/)).toBeVisible();
@@ -100,25 +104,28 @@ describe('beta landing readiness states', () => {
 
   it('redirects the old /status address to the availability section of /connect', () => {
     renderAt('/status');
-    expect(screen.getByRole('heading', { name: 'Remote MCP 연결' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: '평소 쓰는 AI에 연결해요' })).toBeVisible();
     expect(document.getElementById('availability')).not.toBeNull();
-    expect(screen.getByRole('row', { name: /Local Harness 사용 가능/ })).toBeVisible();
+    expect(screen.getByRole('row', { name: /Remote MCP 서버/ })).toBeVisible();
     expect(screen.getByText(/실시간 상태가 아니에요/)).toBeVisible();
   });
 
   it('redirects the old /oauth/disconnect address to the disconnect section of /connect', () => {
     renderAt('/oauth/disconnect');
-    expect(screen.getByRole('heading', { name: 'Remote MCP 연결' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: '평소 쓰는 AI에 연결해요' })).toBeVisible();
     expect(document.getElementById('disconnect')).not.toBeNull();
     expect(screen.getByRole('button', { name: '연결 해제 · 준비 중' })).toBeDisabled();
     expect(screen.getByText(/다시 연결이 필요해요/)).toBeVisible();
   });
 
-  it('describes Remote MCP in future or preparing wording, not present tense', () => {
-    renderAt('/');
-    const remote = screen.getByRole('article', { name: 'Remote MCP' });
-    expect(remote.textContent).toMatch(/연결 준비 중|예정/);
-    expect(remote.textContent).not.toMatch(/연결돼요|사용할 수 있어요|제공해요\./);
+  it('describes the home features in future wording, not present tense', () => {
+    const { container } = renderAt('/');
+    const features = container.querySelector<HTMLElement>(
+      'section[aria-labelledby="features-title"]',
+    );
+    expect(features).not.toBeNull();
+    expect(features!.textContent).toMatch(/V0\.1 출시 예정/);
+    expect(features!.textContent).not.toMatch(/연결돼요|사용할 수 있어요|제공해요\./);
   });
 
   it('keeps the invite state unknown and the token in session storage after a hash link', () => {
@@ -178,11 +185,29 @@ describe('beta landing readiness states', () => {
       'href',
       '/oauth/consent',
     );
-    expect(screen.getByRole('link', { name: '연결 해제 방법 보기' })).toHaveAttribute(
-      'href',
-      '/connect#disconnect',
-    );
-    expect(screen.getByText(/문서 찾기 도구 1개를 연결해요/)).toBeVisible();
+    expect(screen.getByText(/Dev AI 도구를 Claude에서 연결해요/)).toBeVisible();
+  });
+
+  it('uses the same three connection steps as the guide and no old tool count', () => {
+    const { container } = renderAt('/connect');
+    const steps = Array.from(
+      container.querySelectorAll('section[aria-labelledby="onboard-title"] ol > li'),
+    ).map((li) => li.textContent ?? '');
+    expect(steps).toHaveLength(3);
+    expect(steps[0]).toMatch(/^서버 등록:/);
+    expect(steps[1]).toMatch(/^권한 허용: 허용 범위를 확인하고 허용해요\./);
+    expect(steps[2]).toMatch(/^첫 호출 확인:/);
+    expect(container.textContent).not.toMatch(/문서 찾기 1개|연결 해제: 더 이상/);
+  });
+
+  it('separates removing the connection in Claude from revoking Dev AI permission', () => {
+    const { container } = renderAt('/connect');
+    const section = container.querySelector<HTMLElement>('section#disconnect');
+    expect(section).not.toBeNull();
+    const terms = Array.from(section!.querySelectorAll('dt')).map((dt) => dt.textContent);
+    expect(terms).toEqual(['Claude에서 제거', 'Dev AI 권한 폐기']);
+    expect(section!.textContent).toMatch(/지금은 실행할 수 없어요\(준비 중\)/);
+    expect(section!.textContent).not.toMatch(/문서 찾기/);
   });
 
   it('labels connection states as guidance, not as a live connection', () => {
@@ -191,11 +216,10 @@ describe('beta landing readiness states', () => {
     expect(screen.queryByText(/연결됨/)).toBeNull();
   });
 
-  it('opens Local Harness docs in a new tab with noopener', () => {
+  it('opens the in-product guide and never an external repository link', () => {
     renderAt('/');
-    const docs = screen.getAllByRole('link', { name: /Local Harness 시작하기/ })[0];
-    expect(docs).toHaveAttribute('href', 'https://github.com/ranikun-labs/oh-my-ai#ai-설치-가이드');
-    expect(docs).toHaveAttribute('target', '_blank');
-    expect(docs).toHaveAttribute('rel', 'noopener noreferrer');
+    const guide = screen.getAllByRole('link', { name: /사용 가이드/ })[0];
+    expect(guide).toHaveAttribute('href', '/guide');
+    expect(document.body.innerHTML).not.toMatch(/github\.com|oh-my-ai|README/i);
   });
 });

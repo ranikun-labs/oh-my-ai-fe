@@ -79,18 +79,18 @@
 }
 
 .beta-wrap {
-  max-width: 1200px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 0 var(--beta-space-24);
+  padding: 0 var(--beta-space-32);
 }
 
 .beta-nav {
   display: flex;
   align-items: center;
   gap: var(--beta-space-8);
-  max-width: 1200px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: var(--beta-space-12) var(--beta-space-24);
+  padding: var(--beta-space-12) var(--beta-space-32);
 }
 
 .beta-nav-logo {
@@ -123,7 +123,7 @@
   border: 0;
   border-radius: var(--beta-radius-control);
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
@@ -278,34 +278,46 @@ textarea.beta-input {
 }
 
 .beta-hero h1 {
-  font-size: 60px;
+  font-size: 64px;
   line-height: 1.12;
-  letter-spacing: -0.035em;
-  font-weight: 700;
+  letter-spacing: -0.04em;
+  font-weight: 780;
   color: var(--beta-strong);
 }
 
 .beta-h2 {
-  font-size: 30px;
-  letter-spacing: -0.02em;
-  font-weight: 700;
+  font-size: 34px;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  font-weight: 720;
+  color: var(--beta-strong);
+}
+
+/* 하위 페이지 제목(가이드·신청·연결·로그인·결과). 홈 hero h1과 같은 제목 스케일이다. */
+.beta-page-title {
+  font-size: 64px;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  font-weight: 780;
   color: var(--beta-strong);
 }
 
 .beta-h3 {
   font-size: 20px;
-  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  font-weight: 680;
   color: var(--beta-strong);
 }
 
 .beta-lead {
-  font-size: 17px;
+  font-size: 19px;
   color: var(--beta-secondary);
   max-width: 32em;
 }
 
 .beta-note {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--beta-tertiary);
 }
 
@@ -323,7 +335,7 @@ textarea.beta-input {
 
 .beta-ways {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--beta-space-24);
   padding-bottom: var(--beta-space-48);
 }
@@ -336,14 +348,6 @@ textarea.beta-input {
   padding: var(--beta-space-32);
   border-radius: var(--beta-radius-sheet);
   background: var(--beta-card);
-}
-
-.beta-card-mint {
-  background: linear-gradient(140deg, var(--beta-mint-soft), var(--beta-card) 70%);
-}
-
-.beta-card-violet {
-  background: linear-gradient(140deg, var(--beta-violet-soft), var(--beta-coral-soft));
 }
 
 .beta-row {
@@ -380,9 +384,10 @@ textarea.beta-input {
 }
 
 .beta-panel {
-  background: var(--beta-card);
-  border-radius: var(--beta-radius-sheet);
-  padding: var(--beta-space-32);
+  /* 하위 화면 구역은 흰 카드 대신 위쪽 구분선과 본문으로 나눈다(시안 B+ 구성). */
+  background: none;
+  border-top: 1px solid var(--beta-line);
+  padding: var(--beta-space-32) 0;
   display: grid;
   gap: var(--beta-space-12);
 }
@@ -402,6 +407,23 @@ textarea.beta-input {
   clip: rect(0 0 0 0);
 }
 
+/* 건너뛰기 링크는 키보드 포커스를 받으면 화면에 보여야 한다(WCAG 2.4.7). */
+.beta-sr-only:focus-visible {
+  position: fixed;
+  top: var(--beta-space-8);
+  left: var(--beta-space-16);
+  z-index: 20;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip: auto;
+  padding: var(--beta-space-8) var(--beta-space-16);
+  border-radius: var(--beta-radius-control);
+  background: var(--beta-card);
+  color: var(--beta-strong);
+  font-weight: 600;
+}
+
 @media (max-width: 720px) {
   .beta-hero,
   .beta-ways {
@@ -409,48 +431,51 @@ textarea.beta-input {
     gap: var(--beta-space-16);
   }
 
-  .beta-hero h1 {
-    font-size: 38px;
+  .beta-hero h1,
+  .beta-page-title {
+    font-size: 40px;
+  }
+
+  .beta-h2 {
+    font-size: 27px;
+  }
+
+  .beta-h3 {
+    font-size: 19px;
+  }
+
+  .beta-lead {
+    font-size: 17px;
   }
 
   .beta-wrap {
     padding: 0 var(--beta-space-16);
   }
 
+  /* 모바일 헤더는 한 줄(로고·가이드·AI 연결·로그인)이다. 신청 CTA는 헤더에서 숨기고 본문 CTA로 대신한다. */
   .beta-nav {
+    flex-wrap: nowrap;
+    gap: var(--beta-space-4, 4px);
     padding: var(--beta-space-8) var(--beta-space-16);
   }
 
-  /* 375px에서 헤더 항목이 겹치거나 줄바꿈되지 않도록, 항목 단위로만 줄을 나눈다. */
-  .beta-nav {
-    flex-wrap: wrap;
-    row-gap: var(--beta-space-8);
-  }
-
-  .beta-nav-logo,
-  .beta-nav .beta-link,
-  .beta-nav .beta-btn {
-    white-space: nowrap;
-  }
-
-  /* 모바일에서는 신청 버튼을 로고·링크 줄 아래 전체 폭 한 줄로 둔다(의도된 배치, 줄 꺾임이 아님). */
-  .beta-nav .beta-btn-primary {
-    flex: 1 0 100%;
+  .beta-nav-apply {
+    display: none;
   }
 
   .beta-nav .beta-link {
     padding: 0 var(--beta-space-8);
+    font-size: 14px;
+    white-space: nowrap;
   }
 
-  .beta-panel,
+  .beta-nav-logo {
+    white-space: nowrap;
+  }
+
   .beta-card {
     padding: var(--beta-space-24);
   }
-}
-
-/* Intro 방향: 큰 제목, 넓은 여백, 밝은 면과 어두운 면의 대비. 라임은 어두운 면 위 포인트로만 쓴다. */
-.beta-accent-text {
-  color: var(--product-green);
 }
 
 .beta-dark-band {
@@ -621,11 +646,338 @@ textarea.beta-input {
   }
 }
 
-/* 히어로 오른쪽 정적 정보 블록. 장식 그래픽 없이 사용 방식 두 가지만 보여준다. */
-.beta-hero-aside {
+/* 홈 C안 구성 요소. 색과 radius는 토큰만 쓴다. */
+.beta-band {
+  background: var(--product-band);
+  border-radius: var(--beta-radius-sheet);
+  padding: var(--beta-space-32);
+}
+
+.beta-landing .beta-example-tag {
+  width: fit-content;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--beta-warning-fg);
+  background: var(--beta-warning-bg);
+  border-radius: var(--beta-radius-full);
+  padding: 4px 12px;
+}
+
+.beta-kicker {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--product-green);
+}
+
+/* .beta-landing p 리셋(padding 0)보다 높은 선택자로 지정해야 패딩이 유지된다. */
+.beta-landing .beta-quote {
+  color: var(--beta-body);
+  background: var(--product-paper);
+  border-radius: var(--beta-radius-control);
+  padding: var(--beta-space-12) var(--beta-space-16);
+  font-size: 15px;
+}
+
+.beta-grid-3,
+.beta-feature-grid,
+.beta-steps {
   display: grid;
   gap: var(--beta-space-16);
-  list-style: none;
-  margin: 0;
   padding: 0;
+  margin: 0;
+}
+
+.beta-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.beta-feature-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.beta-feature-grid .beta-card {
+  padding: var(--beta-space-24);
+}
+
+.beta-num,
+.beta-step-num {
+  font-weight: 800;
+  color: var(--product-green);
+}
+
+.beta-steps {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.beta-steps li {
+  display: grid;
+  gap: var(--beta-space-8);
+  border-top: 2px solid var(--product-green);
+  padding-top: var(--beta-space-16);
+}
+
+.beta-status-line {
+  display: flex;
+  align-items: center;
+  gap: var(--beta-space-8);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--beta-warning-fg);
+}
+
+.beta-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--beta-radius-full);
+  background: currentColor;
+}
+
+/* 히어로 오른쪽 작업 흐름 그림. 장식이 아니라 예시 흐름을 보여 준다. */
+.beta-flow {
+  margin: 0;
+  display: grid;
+  gap: var(--beta-space-12);
+  background: var(--product-dark);
+  color: #ffffff;
+  border-radius: var(--beta-radius-sheet);
+  padding: var(--beta-space-32);
+}
+
+.beta-flow-q {
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 600;
+  margin: var(--beta-space-16) 0 var(--beta-space-8);
+}
+
+.beta-flow-steps {
+  counter-reset: flow;
+}
+
+.beta-flow-steps li {
+  counter-increment: flow;
+  display: flex;
+  align-items: center;
+  gap: var(--beta-space-12);
+  padding: var(--beta-space-12) 0;
+  border-top: 1px solid var(--product-dark-line);
+  color: var(--beta-violet-soft);
+}
+
+.beta-flow-steps li::before {
+  content: counter(flow);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--beta-radius-full);
+  background: var(--product-lime);
+  color: var(--product-dark);
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.beta-flow-caption {
+  font-size: 13px;
+  color: var(--product-on-dark-muted);
+}
+
+@media (max-width: 900px) {
+  .beta-feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .beta-grid-3,
+  .beta-feature-grid,
+  .beta-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .beta-band {
+    padding: var(--beta-space-24);
+  }
+
+  .beta-flow {
+    padding: var(--beta-space-24);
+  }
+}
+
+/* ── B+ 가이드·공통 구성 ────────────────────────────────────────────
+   가로 넘침 방지 규칙: 그리드 열과 자식은 min-width 0으로 두고,
+   가로 스크롤은 목차(.beta-toc)와 표(.beta-table-wrap) 안에서만 허용한다. */
+.beta-landing .beta-section,
+.beta-landing .beta-panel,
+.beta-landing .beta-card,
+.beta-landing main > * {
+  min-width: 0;
+}
+
+.beta-landing .beta-doc-body,
+.beta-landing .beta-panel p,
+.beta-landing .beta-panel li {
+  overflow-wrap: anywhere;
+}
+
+.beta-page-head {
+  display: grid;
+  gap: var(--beta-space-12);
+  padding: var(--beta-space-32) 0 var(--beta-space-8);
+}
+
+.beta-landing .beta-eyebrow {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--product-green);
+}
+
+.beta-badge {
+  display: inline-block;
+  vertical-align: middle;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--beta-info-fg);
+  background: var(--beta-info-bg);
+  border-radius: var(--beta-radius-full);
+  padding: 2px 10px;
+}
+
+.beta-scope {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--beta-strong);
+}
+
+.beta-req {
+  color: var(--beta-body);
+  background: var(--product-paper);
+  border-left: 3px solid var(--product-green);
+  border-radius: var(--beta-radius-control);
+  padding: var(--beta-space-12) var(--beta-space-16);
+}
+
+.beta-callout {
+  color: var(--beta-strong);
+  border-left: 4px solid var(--product-green);
+  background: var(--beta-card);
+  border-radius: var(--beta-radius-control);
+  padding: var(--beta-space-12) var(--beta-space-16);
+}
+
+.beta-table-wrap {
+  overflow-x: auto;
+}
+
+.beta-doc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--beta-space-24);
+  padding-bottom: var(--beta-space-48);
+}
+
+.beta-doc-body {
+  display: grid;
+  gap: var(--beta-space-16);
+  min-width: 0;
+}
+
+/* 목차: 모바일에서는 목차 안에서만 가로로 넘긴다(문서 본문은 넘치지 않는다). */
+.beta-toc {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.beta-toc ul {
+  display: flex;
+  gap: var(--beta-space-8);
+  overflow-x: auto;
+  padding-bottom: var(--beta-space-4, 4px);
+}
+
+.beta-toc li {
+  flex: none;
+}
+
+.beta-toc a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--beta-touch-min);
+  padding: 0 var(--beta-space-12);
+  border-radius: var(--beta-radius-full);
+  background: var(--beta-card);
+  color: var(--beta-strong);
+  text-decoration: none;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.beta-faq dt {
+  font-weight: 700;
+  color: var(--beta-strong);
+  margin-top: var(--beta-space-12);
+}
+
+.beta-faq dd {
+  margin: 4px 0 0;
+  color: var(--beta-body);
+}
+
+.beta-feature-item {
+  display: grid;
+  gap: var(--beta-space-8);
+  border-top: 2px solid var(--product-green);
+  padding-top: var(--beta-space-16);
+}
+
+.beta-tabs {
+  display: flex;
+  gap: var(--beta-space-8);
+  border-bottom: 1px solid var(--beta-line);
+  margin-bottom: var(--beta-space-16);
+}
+
+.beta-tab {
+  min-height: var(--beta-touch-min);
+  padding: 0 var(--beta-space-16);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--beta-secondary);
+  cursor: pointer;
+}
+
+.beta-tab[aria-selected='true'] {
+  color: var(--beta-strong);
+  border-bottom-color: var(--product-green);
+}
+
+@media (min-width: 900px) {
+  .beta-doc {
+    grid-template-columns: 220px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .beta-toc {
+    position: sticky;
+    top: var(--beta-space-24);
+  }
+
+  .beta-toc ul {
+    flex-direction: column;
+    overflow: visible;
+  }
+}
+
+/* 신청 접수 OFF 안내 블록. 폼 대신 한 번만 보인다. */
+.beta-notice {
+  display: grid;
+  gap: var(--beta-space-12);
+  border-left: 4px solid var(--product-green);
+  background: var(--beta-card);
+  border-radius: var(--beta-radius-control);
+  padding: var(--beta-space-16) var(--beta-space-20);
 }

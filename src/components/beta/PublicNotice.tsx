@@ -1,5 +1,9 @@
+import { Link } from 'react-router';
+
+import { buildBetaNoticePath } from '@/constants/routes';
 import {
   ANALYTICS_NOTICE_TEXT,
+  AGE_CONFIRM_ITEM,
   APPLY_FIELDS,
   COLLECTED_USAGE_TEXT,
   MAIL_PURPOSE_TEXT,
@@ -13,9 +17,10 @@ export function PublicNotice() {
   const collectedItems = APPLY_FIELDS.map(
     (field) => `${field.label}(${field.required ? '필수' : '선택'})`,
   ).join(', ');
+  const collectedWithAge = `${collectedItems}, ${AGE_CONFIRM_ITEM}`;
   return (
     <footer className="beta-section" aria-labelledby="notice-title">
-      <h2 id="notice-title" className="beta-h3">
+      <h2 id="notice-title" className="beta-h3" tabIndex={-1}>
         신청 안내와 개인정보
       </h2>
       <dl className="beta-kv">
@@ -24,7 +29,7 @@ export function PublicNotice() {
         <dt>일반 문의</dt>
         <dd>{PRIVACY_NOTICE.generalContactChannel ?? PENDING_LABEL}</dd>
         <dt>수집 항목</dt>
-        <dd>{collectedItems}</dd>
+        <dd>{collectedWithAge}</dd>
         <dt>이용 목적</dt>
         <dd>{COLLECTED_USAGE_TEXT}</dd>
         <dt>마케팅</dt>
@@ -40,17 +45,43 @@ export function PublicNotice() {
           </ul>
           <p>{PRIVACY_NOTICE.retentionCapNote}</p>
         </dd>
+        <dt>연령 기준</dt>
+        <dd>{PRIVACY_NOTICE.ageRule}</dd>
         <dt>동의 방식</dt>
-        <dd>{PRIVACY_NOTICE.consentMethod}</dd>
+        <dd>
+          <p>{PRIVACY_NOTICE.consentMethod}</p>
+          <p>{PRIVACY_NOTICE.consentRightNote}</p>
+        </dd>
         <dt>삭제 요청</dt>
         <dd>
-          <p>
-            비공개 채널로 받아요. 접수 후 {PRIVACY_NOTICE.deletionProcessingDays}일 이내에 처리해요.
-          </p>
+          <p>{PRIVACY_NOTICE.deletionProcessingText}</p>
           <p>요청 채널: {PRIVACY_NOTICE.deletionRequestChannel ?? PENDING_LABEL}</p>
         </dd>
       </dl>
       <p className="beta-note">Dev AI의 무료 Private Beta는 준비 중이에요.</p>
+    </footer>
+  );
+}
+
+// 소개·가이드·연결·로그인·결과 화면의 요약 안내. 수집 항목 전문과 보관 기간은 신청 화면에서 먼저 확인하게 한다.
+// 문의 채널은 전문과 같은 원본(PRIVACY_NOTICE)에서 읽는다.
+export function PublicNoticeSummary() {
+  return (
+    <footer className="beta-section" aria-labelledby="notice-summary-title">
+      <h2 id="notice-summary-title" className="beta-h3">
+        개인정보와 고객 지원
+      </h2>
+      <p className="beta-note">{MARKETING_USE_TEXT}</p>
+      <p className="beta-note">{ANALYTICS_NOTICE_TEXT}</p>
+      <dl className="beta-kv">
+        <dt>일반 문의</dt>
+        <dd>{PRIVACY_NOTICE.generalContactChannel ?? PENDING_LABEL}</dd>
+      </dl>
+      <div className="beta-row">
+        <Link className="beta-link" to={buildBetaNoticePath()}>
+          개인정보 안내 보기
+        </Link>
+      </div>
     </footer>
   );
 }

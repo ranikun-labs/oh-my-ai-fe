@@ -51,11 +51,14 @@ describe('privacy policy page', () => {
     expect(text).toContain('AWS SES에 등록하고 검증해요');
     expect(text).toContain('모든 신청자에게 자동으로 초대가 가는 것은 아니에요.');
     expect(text).toContain('연령 미충족을 알게 되면 신청을 거절하고 정보를 삭제해요.');
+    expect(text).toContain('만 14세 이상 자기확인 여부(필수)');
     expect(text).toContain(
       '신청한 날부터 30일이 지나면 만료되어 더 이상 처리하지 않으며, 이후 삭제해요.',
     );
     expect(text).toContain('최대 90일 보관 후 삭제해요(삭제 처리에 시간이 걸릴 수 있어요).');
-    expect(text).toContain('삭제 요청은 지체 없이 처리하고 결과를 알려 드려요.');
+    expect(text).toContain(
+      '삭제를 요청하면 접수 후 30일 이내에 처리하고, 더 필요 없어진 정보는 지체 없이 파기해요.',
+    );
     expect(text).toContain('수집한 정보는 마케팅에 활용하지 않아요.');
     expect(text).toContain('신청 정보(이메일·이름·소개): 수집·이용 동의');
     expect(text).toContain('가입 후 서비스 제공: 계약 이행');
@@ -87,7 +90,6 @@ describe('privacy policy page', () => {
       'ap-northeast-2',
       '연령 인증',
       '10일',
-      '파기',
       '처리할 수 있',
     ]) {
       expect(text).not.toContain(phrase);
@@ -111,7 +113,7 @@ describe('privacy policy page', () => {
       '시행일',
       '법무 검토',
       '10일 이내 결과 통지',
-      '삭제 요청 지체 없이',
+      '삭제 요청 처리 문구',
       '신청 동의 문구의 거부 권리',
       '저장 위치',
     ]) {
@@ -120,6 +122,20 @@ describe('privacy policy page', () => {
     const mustHaveStatus = PRIVACY_PRE_PUBLISH_OPEN_ITEMS.find((row) => row.item.includes('위탁'));
     expect(mustHaveStatus?.note).toContain('Amazon Web Services');
     expect(mustHaveStatus?.note).toContain('계약 주체 확인 필요');
+  });
+
+  it('keeps the full /privacy document free of unconfirmed wording and guaranteed deletion days', () => {
+    renderAt('/privacy');
+    // 공통 하단 고지(PublicNotice)까지 포함한 전체 본문을 검사한다.
+    const body = document.body.textContent ?? '';
+    for (const phrase of ['확인 필요', '예정', '미실시', '검토 중', '게시일에 확정', '구현']) {
+      expect(body).not.toContain(phrase);
+    }
+    // 처리 기한 30일(삭제 요청)은 Owner 기준이라 허용하고, 삭제·파기 기한을 보장하는 표현만 막는다.
+    expect(body).not.toMatch(/\d+일 이내 (삭제|파기)/);
+    expect(body).not.toContain('90일 이내 삭제');
+    expect(body).not.toMatch(/연령 인증/);
+    expect(body).toContain('support@ranikunlabs.com');
   });
 
   it('shows a link to the privacy page from the landing shell', () => {
@@ -132,6 +148,7 @@ describe('privacy policy page', () => {
     renderAt('/beta');
     const link = screen.getByRole('link', { name: '개인정보 처리방침(초안) 보기' });
     expect(link).toHaveAttribute('href', BETA_ROUTE_PATHS.privacy);
-    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    // 접수 준비 중에는 신청 양식 대신 안내만 보이므로 체크박스가 없다. 링크가 체크박스를 늘리지 않는다.
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
   });
 });

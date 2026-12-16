@@ -1,19 +1,18 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
 
-import { JourneyStepper } from '@/components/beta/JourneyStepper';
+import { DisconnectStartAction } from '@/components/beta/DisconnectStartAction';
 import { ServiceErrorGuidance } from '@/components/beta/ServiceErrorGuidance';
 import {
   CLIENT_SUPPORT_LABEL,
   CLIENT_SUPPORT_ROWS,
   CONNECTION_STATE_GUIDE,
   DEV_AI_AVAILABILITY_ROWS,
-  LOCAL_HARNESS_DOCS_URL,
   MCP_COLD_START_MINUTES,
   type FeatureAvailability,
 } from '@/constants/availability';
 import { MCP_SERVER_URL } from '@/lib/beta-api';
-import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
+import { BETA_ROUTE_PATHS } from '@/constants/routes';
 
 const AVAILABILITY_LABEL: Record<FeatureAvailability | 'unconfirmed', string> = {
   available: '사용 가능',
@@ -32,17 +31,19 @@ export function ConnectPage() {
 
   return (
     <div className="beta-section">
-      <JourneyStepper current={4} />
       <section aria-labelledby="connect-title" className="beta-panel">
         <p className="beta-state">
           <strong>현재 상태: 연결 준비 중</strong>
           다음 행동: 서버 주소와 권한 허용이 열리면 설정을 복사해 Claude에 등록해요.
         </p>
-        <span className="beta-pill">Remote MCP · Beta</span>
-        <h1 id="connect-title" className="beta-h2">
-          Remote MCP 연결
+        <p className="beta-eyebrow">AI 연결</p>
+        <h1 id="connect-title" className="beta-page-title">
+          평소 쓰는 AI에 연결해요
         </h1>
-        <p className="beta-lead">승인된 계정에 문서 찾기 도구 1개를 연결해요.</p>
+        <p className="beta-lead">
+          승인된 계정에 Dev AI 도구를 Claude에서 연결해요. V0.1 출시 예정이에요.
+        </p>
+        <p className="beta-scope">연결은 Claude를 먼저 검증해요. 다른 AI는 연결 검증 예정이에요.</p>
         <p className="beta-note">
           이 화면은 연결 방법과 상태 설명만 보여줘요. 실제 연결 상태는 아직 확인할 수 없어요.
         </p>
@@ -54,11 +55,11 @@ export function ConnectPage() {
         </h2>
         <ul className="beta-list">
           <li>
-            Claude 웹: 원격 MCP 서버 추가 방식이 문서상 가능해요. 이 Beta에서는 아직 검증하지
+            Claude 웹: 서버 주소를 추가하는 방식이 문서상 가능해요. 이 Beta에서는 아직 검증하지
             않았어요.
           </li>
           <li>
-            Claude Code: 원격 MCP 서버 등록 방식이 문서상 가능해요. 이 Beta에서는 아직 검증하지
+            Claude Code: 서버 주소를 등록하는 방식이 문서상 가능해요. 이 Beta에서는 아직 검증하지
             않았어요.
           </li>
           <li>Codex: 연결이 되는지 아직 확인하지 않았어요.</li>
@@ -77,7 +78,7 @@ export function ConnectPage() {
         </h2>
         <ol className="beta-list">
           <li>
-            서버 주소 복사
+            서버 등록: Claude 설정에서 Dev AI 서버 주소를 등록해요.
             <p className="beta-field">
               <code className="beta-code">{MCP_SERVER_URL ?? '준비 중'}</code>
             </p>
@@ -86,17 +87,12 @@ export function ConnectPage() {
             </button>
           </li>
           <li>
-            권한 허용: 허용 범위(문서 찾기 1개)를 확인하고 허용해요.{' '}
+            권한 허용: 허용 범위를 확인하고 허용해요.{' '}
             <Link className="beta-link" to={BETA_ROUTE_PATHS.oauthConsent}>
               동의 안내 보기
             </Link>
           </li>
-          <li>
-            연결 해제: 더 이상 쓰지 않을 때 Claude에서 도구 연결을 끊어요.{' '}
-            <Link className="beta-link" to={buildConnectSectionPath('disconnect')}>
-              연결 해제 방법 보기
-            </Link>
-          </li>
+          <li>첫 호출 확인: Claude 대화에서 도구가 한 번 호출되면 연결이 끝난 것으로 봐요.</li>
         </ol>
         <p className="beta-note">서버 주소와 로그인 연결은 아직 준비 중이에요.</p>
       </section>
@@ -128,7 +124,7 @@ export function ConnectPage() {
             </tbody>
           </table>
         </div>
-        <p className="beta-note">Hook·파일 작업·Worker·세션 관제는 Local Harness 전용이에요.</p>
+        <p className="beta-note">파일 작업·Hook·Worker·세션 관제는 이 연결에 포함되지 않아요.</p>
       </section>
 
       <section aria-labelledby="state-title" className="beta-panel">
@@ -189,32 +185,33 @@ export function ConnectPage() {
         <h2 id="disconnect-title" className="beta-h3">
           연결 해제
         </h2>
-        <p>
-          연결을 해제하면 Claude에서 문서 찾기 도구를 더 이상 호출할 수 없어요. 해제 실행은 로그인
-          연결이 열린 뒤 이 화면에서 할 수 있어요. 지금은 실행할 수 없어요.
-        </p>
+        <dl className="beta-kv">
+          <dt>Claude에서 제거</dt>
+          <dd>
+            Claude 설정에서 Dev AI를 지우면 Claude가 더 이상 Dev AI 도구를 호출하지 않아요. 이
+            동작은 지금도 직접 할 수 있어요.
+          </dd>
+          <dt>Dev AI 권한 폐기</dt>
+          <dd>
+            Dev AI 서버에서 허용한 권한을 폐기하는 절차예요. 로그인 연결이 열린 뒤 이 화면에서 할 수
+            있어요. 지금은 실행할 수 없어요(준비 중).
+          </dd>
+        </dl>
         <p className="beta-note">
           재연결: 연결이 끊기면 설정을 다시 등록해요. 재연결도 로그인 연결이 열린 뒤 가능해요.
         </p>
-        <button type="button" className="beta-btn beta-btn-second" disabled>
-          연결 해제 · 준비 중
-        </button>
+        <DisconnectStartAction />
         <ServiceErrorGuidance kind="unauthorized" />
       </section>
 
-      <section aria-labelledby="local-title" className="beta-panel">
-        <h2 id="local-title" className="beta-h3">
-          Local Harness로 먼저 시작하기
+      <section aria-labelledby="guide-link-title" className="beta-panel">
+        <h2 id="guide-link-title" className="beta-h3">
+          연결 전에 가이드 읽기
         </h2>
         <div className="beta-row">
-          <a
-            className="beta-btn beta-btn-primary"
-            href={LOCAL_HARNESS_DOCS_URL}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            Local Harness 시작하기<span className="beta-sr-only"> (새 탭에서 열림)</span>
-          </a>
+          <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.guide}>
+            사용 가이드 보기
+          </Link>
           <Link className="beta-link" to={BETA_ROUTE_PATHS.beta}>
             무료 베타 신청 안내
           </Link>

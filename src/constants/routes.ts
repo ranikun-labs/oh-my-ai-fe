@@ -16,6 +16,7 @@ export const PUBLIC_ROUTE_PATHS = {
 export const BETA_ROUTE_PATHS = {
   landing: '/',
   connect: '/connect',
+  guide: '/guide',
   beta: '/beta',
   betaResult: '/beta/result',
   inviteHome: '/invite',
@@ -39,6 +40,23 @@ export const BETA_CONNECT_SECTIONS = {
 
 export const buildConnectSectionPath = (section: keyof typeof BETA_CONNECT_SECTIONS) =>
   `${BETA_ROUTE_PATHS.connect}#${BETA_CONNECT_SECTIONS[section]}`;
+
+// /guide 안의 섹션 id. 홈·연결·신청 화면의 CTA가 같은 값을 쓴다(목차 앵커와 1:1).
+export const BETA_GUIDE_SECTIONS = {
+  start: 'start',
+  general: 'general',
+  developer: 'developer',
+  features: 'features',
+  connectAi: 'connect-ai',
+  support: 'support',
+  privacy: 'privacy',
+} as const;
+
+// 전문 개인정보 안내(#notice-title)가 있는 신청 화면 위치. 요약 안내는 여기로 보낸다. /privacy 페이지가 아니다.
+export const buildBetaNoticePath = () => `${BETA_ROUTE_PATHS.beta}#notice-title`;
+
+export const buildGuideSectionPath = (section: keyof typeof BETA_GUIDE_SECTIONS) =>
+  `${BETA_ROUTE_PATHS.guide}#${BETA_GUIDE_SECTIONS[section]}`;
 
 // Starter 템플릿 앱 경로. 제품 라우트가 아니다(라우터에서 렌더하지 않는다).
 export const APP_BASE = '/app';

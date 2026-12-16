@@ -13,7 +13,7 @@ export function LoginPage() {
     <div className="beta-section">
       <section aria-labelledby="login-title" className="beta-panel">
         <span className="beta-pill">계정</span>
-        <h1 id="login-title" className="beta-h2">
+        <h1 id="login-title" className="beta-page-title">
           로그인
         </h1>
         <p className="beta-lead">
@@ -45,7 +45,7 @@ export function LoginPage() {
             무료 베타 신청 안내
           </Link>
           <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
-            MCP 연결 안내
+            AI 연결 안내
           </Link>
         </div>
       </section>

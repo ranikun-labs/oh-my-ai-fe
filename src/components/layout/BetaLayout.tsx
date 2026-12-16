@@ -1,13 +1,33 @@
-import { Link, Outlet } from 'react-router';
+import { useEffect } from 'react';
+import { Link, matchPath, Outlet, useLocation } from 'react-router';
 
 import '@/styles/beta-landing.css';
-import { LOGIN_AVAILABILITY, LOCAL_HARNESS_DOCS_URL } from '@/constants/availability';
+import { BETA_APPLICATION_AVAILABILITY, LOGIN_AVAILABILITY } from '@/constants/availability';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
-import { PublicNotice } from '@/components/beta/PublicNotice';
+import { PublicNotice, PublicNoticeSummary } from '@/components/beta/PublicNotice';
 
-// 무료 Beta 임시 홈페이지 공통 셸. 후보, 미승인.
+// Dev AI 공개 홈페이지 공통 셸. 외부 저장소·설치 안내로 가는 링크는 두지 않는다.
 export function BetaLayout() {
   const loginPreparing = LOGIN_AVAILABILITY === 'preparing';
+  // 전문 개인정보 고지(수집 항목·보관 기간·동의 맥락)는 신청 화면에만 둔다. 다른 화면은 요약과 신청 화면 링크만 둔다.
+  const { pathname, hash } = useLocation();
+  // matchPath는 끝 슬래시(/beta/)와 대소문자를 같은 경로로 본다. Workers가 /beta를 /beta/로 리다이렉트하므로 둘 다 전문 고지여야 한다.
+  const fullNotice = matchPath({ path: BETA_ROUTE_PATHS.beta, end: true }, pathname) !== null;
+
+  // 주소로 해시를 직접 열거나 해시 링크로 이동하면 대상 위치로 스크롤하고, 포커스를 받을 수 있는 대상(tabindex)에는 포커스를 옮긴다.
+  useEffect(() => {
+    if (!hash) return;
+    let id: string;
+    try {
+      id = decodeURIComponent(hash.slice(1));
+    } catch {
+      return;
+    }
+    const target = document.getElementById(id);
+    if (!target) return;
+    target.scrollIntoView?.({ block: 'start' });
+    if (target.hasAttribute('tabindex')) target.focus({ preventScroll: true });
+  }, [pathname, hash]);
   return (
     <div className="beta-landing">
       <a className="beta-sr-only" href="#beta-main">
@@ -16,18 +36,13 @@ export function BetaLayout() {
       <header>
         <nav aria-label="주요 메뉴" className="beta-nav">
           <Link className="beta-nav-logo" to={BETA_ROUTE_PATHS.landing}>
-            oh-my-ai
+            Dev AI
           </Link>
-          <a
-            className="beta-link"
-            href={LOCAL_HARNESS_DOCS_URL}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            문서<span className="beta-sr-only"> (새 탭에서 열림)</span>
-          </a>
+          <Link className="beta-link" to={BETA_ROUTE_PATHS.guide}>
+            사용 가이드
+          </Link>
           <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
-            MCP 연결
+            AI 연결
           </Link>
           {loginPreparing ? (
             <button
@@ -42,8 +57,8 @@ export function BetaLayout() {
               </span>
             </button>
           ) : null}
-          <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.beta}>
-            무료 베타 신청
+          <Link className="beta-btn beta-btn-primary beta-nav-apply" to={BETA_ROUTE_PATHS.beta}>
+            {BETA_APPLICATION_AVAILABILITY === 'available' ? '무료 베타 신청' : '신청 안내 보기'}
           </Link>
         </nav>
       </header>
@@ -56,7 +71,7 @@ export function BetaLayout() {
             개인정보 처리방침(초안)
           </Link>
         </p>
-        <PublicNotice />
+        {fullNotice ? <PublicNotice /> : <PublicNoticeSummary />}
       </div>
     </div>
   );

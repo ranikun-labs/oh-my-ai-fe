@@ -23,7 +23,7 @@ export const PRIVACY_PRE_PUBLISH_OPEN_ITEMS: readonly PrivacyOpenItem[] = [
       '- 서버 후보 구현: 존재 (PR #475, HEAD 8185027)',
       '- Source Merge: 미완료',
       '- 운영 적용·검증: 미확인',
-      '- 공개 문구: 보류 유지 (현재 초안 페이지에 조건부 문구가 있어, 병합 순서 결정 전까지 초안 표시 제거 금지)',
+      '- 공개 문구: 고지(PublicNotice)와 처리방침에 게시됨. 초안 표시 제거는 #475 병합과 DEV 검증 뒤.',
     ].join(' '),
   },
   {
@@ -47,7 +47,7 @@ export const PRIVACY_PRE_PUBLISH_OPEN_ITEMS: readonly PrivacyOpenItem[] = [
     note: '공개 문구: Ranikun Labs(개인 운영) 개인정보 보호 담당, 실명 없음. 개인정보 보호법 제30조 제1항·시행령 제31조 원문 미확인이라 확인 후 반영.',
   },
   {
-    item: '삭제 요청 지체 없이 처리',
+    item: '삭제 요청 처리 문구 (30일 처리 기한, 11624)',
     status: '게시 조건부',
     note: '공개 문구 있음. 운영자 삭제 경로(RPL-525 A) 검증 후 초안 표시 제거.',
   },
