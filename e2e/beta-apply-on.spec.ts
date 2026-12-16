@@ -1,0 +1,42 @@
+// 격리 ON 빌드 전용. 신청 기능 플래그를 켠 별도 빌드(BETA_ON_BASE_URL)에서만 돈다. 일반 실행에서는 건너뛴다.
+// 운영 플래그는 바꾸지 않는다. 신청 API는 page.route로 막아 실제 서버에 보내지 않는다.
+import { expect, test } from '@playwright/test';
+
+const ON_BASE = process.env.BETA_ON_BASE_URL;
+const API_APPLY = 'https://api.devai.ranikunlabs.com/beta/apply';
+
+test.skip(!ON_BASE, 'BETA_ON_BASE_URL이 없으면 ON 빌드 검사는 건너뛴다.');
+
+test('ON build: submit posts the form body and the URL keeps no query parameters', async ({
+  page,
+}) => {
+  let applyRequest: { method: string; url: string; body: string } | null = null;
+  await page.route(API_APPLY, async (route) => {
+    applyRequest = {
+      method: route.request().method(),
+      url: route.request().url(),
+      body: route.request().postData() ?? '',
+    };
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: '{"status":"received"}',
+    });
+  });
+
+  await page.goto(`${ON_BASE}/beta`);
+  await page.getByLabel('이메일').fill('tester@example.test');
+  await page.getByLabel('이름').fill('테스터');
+  await page.getByLabel('만 14세 이상입니다').check();
+  await page.getByRole('checkbox', { name: /동의해요\(필수\)/ }).check();
+  await page.getByRole('button', { name: '신청하기' }).click();
+
+  await expect(page.getByRole('status').filter({ hasText: '신청이 접수됐어요' })).toBeVisible();
+  expect(applyRequest).not.toBeNull();
+  expect(applyRequest!.method).toBe('POST');
+  expect(applyRequest!.url).not.toContain('?');
+  const body = JSON.parse(applyRequest!.body) as Record<string, unknown>;
+  expect(body.ageConfirmed).toBe(true);
+  expect(body.email).toBe('tester@example.test');
+  expect(new URL(page.url()).search).toBe('');
+});
