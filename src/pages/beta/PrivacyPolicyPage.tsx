@@ -1,6 +1,25 @@
-// 개인정보 처리방침 초안 골격. 정책 본문은 아직 확정되지 않았다.
-// 섹션 제목과 '검토 중' 표시만 둔다. 수집 항목·보관 기간·제3자 제공 등 구체 내용은 확정 후 정본 문서를 따라 채운다.
-// 이 화면은 정적 출력(prerender)에 넣지 않고 SPA 라우트로만 연다.
+import {
+  APPLY_FIELDS,
+  COLLECTED_USAGE_TEXT,
+  MARKETING_USE_TEXT,
+  PRIVACY_NOTICE,
+} from '@/constants/public-notice';
+
+// 개인정보 처리방침 페이지. 초안 표시는 확정 전까지 유지한다. 정적 출력(prerender)에 넣지 않고 SPA 라우트로만 연다.
+// 공개 화면에는 확정되고 구현과 일치하는 항목만 둔다. 미확정 항목은 constants/privacy-open-items.ts 내부 목록에서 관리한다.
+// 수집 항목·이용 목적·보관 기간·연락처는 공개 고지와 같은 상수에서 가져온다.
+
+const OPERATOR = 'Ranikun Labs(개인 운영)';
+
+const COLLECTED_ITEMS = APPLY_FIELDS.map(
+  (field) => `${field.label}(${field.required ? '필수' : '선택'})`,
+).join(', ');
+
+const LEGAL_BASES = [
+  '신청 정보(이메일·이름·소개): 수집·이용 동의',
+  '가입 후 서비스 제공: 계약 이행',
+];
+
 const DRAFT_SECTIONS = [
   '수집 항목',
   '이용 목적',
@@ -10,26 +29,83 @@ const DRAFT_SECTIONS = [
   '문의',
 ] as const;
 
-const REVIEW_TEXT = '검토 중';
-
 export function PrivacyPolicyPage() {
   return (
     <div className="beta-section">
       <section aria-labelledby="privacy-title" className="beta-panel">
         <p className="beta-state" role="status">
-          <strong>초안 — 확정 전 정책이 아니에요</strong>이 페이지는 개인정보 처리방침의 골격이에요.
-          아래 내용은 검토 중이며 아직 효력이 없어요.
+          <strong>초안 — 확정 전 정책이 아니에요</strong>이 페이지는 개인정보 처리방침 초안이에요.
+          내용은 확정 전이에요.
         </p>
         <span className="beta-pill">초안</span>
         <h1 id="privacy-title" className="beta-h2">
           개인정보 처리방침
         </h1>
+        <dl className="beta-kv">
+          <dt>운영 주체</dt>
+          <dd>{OPERATOR}</dd>
+        </dl>
         {DRAFT_SECTIONS.map((title, index) => (
           <section key={title} aria-labelledby={`privacy-section-${index}`}>
             <h2 id={`privacy-section-${index}`} className="beta-h3">
               {title}
             </h2>
-            <p className="beta-note">{REVIEW_TEXT}</p>
+            {title === '수집 항목' ? (
+              <dl className="beta-kv">
+                <dt>수집 항목</dt>
+                <dd>{COLLECTED_ITEMS}</dd>
+                <dt>만 14세 미만</dt>
+                <dd>만 14세 미만은 가입할 수 없어요.</dd>
+              </dl>
+            ) : null}
+            {title === '이용 목적' ? (
+              <dl className="beta-kv">
+                <dt>이용 목적</dt>
+                <dd>{COLLECTED_USAGE_TEXT}</dd>
+                <dt>마케팅</dt>
+                <dd>{MARKETING_USE_TEXT}</dd>
+                <dt>법적 근거</dt>
+                <dd>
+                  <ul>
+                    {LEGAL_BASES.map((basis) => (
+                      <li key={basis}>{basis}</li>
+                    ))}
+                  </ul>
+                </dd>
+              </dl>
+            ) : null}
+            {title === '보관·삭제' ? (
+              <dl className="beta-kv">
+                <dt>거절·미가입 신청과 가입 완료 신청 기록</dt>
+                {/* 파기 기한(N일 이내)은 약속하지 않는다. 삭제는 자동 처리라 정확한 시점을 보장할 수 없다. */}
+                <dd>
+                  필요한 범위로만 보관하고, 더 필요하지 않으면 삭제해요. 자동 삭제 방식이라 정확한
+                  삭제 시점은 보장하지 않아요.
+                </dd>
+                <dt>가입 후 계정 정보</dt>
+                <dd>기존 계정 정책을 따라요.</dd>
+              </dl>
+            ) : null}
+            {title === '제3자 제공' ? (
+              <dl className="beta-kv">
+                <dt>저장 위치</dt>
+                <dd>AWS 서울 리전(ap-northeast-2)</dd>
+              </dl>
+            ) : null}
+            {title === '이용자 권리' ? (
+              <dl className="beta-kv">
+                <dt>동의 거부</dt>
+                <dd>동의를 거부할 수 있어요. 다만 필수 동의를 하지 않으면 신청할 수 없어요.</dd>
+                <dt>요청 연락처</dt>
+                <dd>{PRIVACY_NOTICE.deletionRequestChannel ?? '문의 채널 준비 중'}</dd>
+              </dl>
+            ) : null}
+            {title === '문의' ? (
+              <dl className="beta-kv">
+                <dt>일반 문의</dt>
+                <dd>{PRIVACY_NOTICE.generalContactChannel ?? '문의 채널 준비 중'}</dd>
+              </dl>
+            ) : null}
           </section>
         ))}
       </section>
