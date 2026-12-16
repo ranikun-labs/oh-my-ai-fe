@@ -2,7 +2,7 @@ import { createBetaApiClient } from '@/lib/beta-api/client';
 
 const ORIGIN = 'https://api.devai.ranikunlabs.com'; // 승인 Origin(M-02)
 const TOKEN = 'tok-test-value';
-const INPUT = { email: 'a@b.c', name: 'n', introduction: '', consent: true };
+const INPUT = { email: 'a@b.c', name: 'n', introduction: '', consent: true, ageConfirmed: true };
 
 function jsonResponse(status: number, body: unknown = null): Response {
   return new Response(body === null ? null : JSON.stringify(body), {
@@ -61,7 +61,12 @@ describe('beta api client (mocked fetch)', () => {
     expect(url).toBe(`${ORIGIN}/beta/apply`);
     expect(init.credentials).toBe('include');
     expect(init.referrerPolicy).toBe('no-referrer');
-    expect(JSON.parse(init.body)).toEqual({ email: 'a@b.c', name: 'n', introduction: 'x' });
+    expect(JSON.parse(init.body)).toEqual({
+      email: 'a@b.c',
+      name: 'n',
+      introduction: 'x',
+      ageConfirmed: true,
+    });
   });
 
   it('treats a 200 without the received status as retryable, not success', async () => {

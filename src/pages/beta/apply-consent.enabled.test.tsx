@@ -43,16 +43,41 @@ describe('apply consent gate (availability ON, API switch OFF)', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('enables submit only after the consent box is checked, and still sends zero requests (API OFF)', async () => {
+  it('enables submit only after both boxes are checked, and still sends zero requests (API OFF)', async () => {
     const submit = vi.spyOn(betaApi, 'submitApply');
     renderBeta();
     fireEvent.click(screen.getByRole('checkbox', { name: /동의해요\(필수\)/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: '만 14세 이상입니다' }));
     const button = screen.getByRole('button', { name: '신청하기' });
     expect(button).toBeEnabled();
     fireEvent.click(button);
     expect(submit).toHaveBeenCalledTimes(1);
     expect(submit.mock.calls[0][0].consent).toBe(true);
+    expect(submit.mock.calls[0][0].ageConfirmed).toBe(true);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps submit disabled when only the consent box is checked', () => {
+    renderBeta();
+    fireEvent.click(screen.getByRole('checkbox', { name: /동의해요\(필수\)/ }));
+    expect(screen.getByRole('button', { name: '신청하기' })).toBeDisabled();
+  });
+
+  it('keeps the age box separate from consent, unchecked by default, and required', () => {
+    renderBeta();
+    const age = screen.getByRole('checkbox', { name: '만 14세 이상입니다' });
+    const consent = screen.getByRole('checkbox', { name: /동의해요\(필수\)/ });
+    expect(age).not.toBeChecked();
+    expect(age).toBeRequired();
+    expect(age).not.toBe(consent);
+    expect(consent.closest('label')).not.toContainElement(age);
+    expect(age.closest('label')).toHaveTextContent(/^만 14세 이상입니다$/);
+  });
+
+  it('does not describe the age box as a verification or confirmed age', () => {
+    renderBeta();
+    const age = screen.getByRole('checkbox', { name: '만 14세 이상입니다' });
+    expect(age.closest('label')?.textContent ?? '').not.toMatch(/인증|확인됨|확인되었/);
   });
 
   it('states the real ON status and names the submit button by what it does', () => {
