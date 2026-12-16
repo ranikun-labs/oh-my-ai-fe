@@ -350,14 +350,6 @@ textarea.beta-input {
   background: var(--beta-card);
 }
 
-.beta-card-mint {
-  background: linear-gradient(140deg, var(--beta-mint-soft), var(--beta-card) 70%);
-}
-
-.beta-card-violet {
-  background: linear-gradient(140deg, var(--beta-violet-soft), var(--beta-coral-soft));
-}
-
 .beta-row {
   display: flex;
   gap: var(--beta-space-12);
@@ -484,11 +476,6 @@ textarea.beta-input {
   .beta-card {
     padding: var(--beta-space-24);
   }
-}
-
-/* Intro 방향: 큰 제목, 넓은 여백, 밝은 면과 어두운 면의 대비. 라임은 어두운 면 위 포인트로만 쓴다. */
-.beta-accent-text {
-  color: var(--product-green);
 }
 
 .beta-dark-band {
@@ -657,15 +644,6 @@ textarea.beta-input {
     border: 0;
     padding: 0;
   }
-}
-
-/* 히어로 오른쪽 정적 정보 블록. 장식 그래픽 없이 사용 방식 두 가지만 보여준다. */
-.beta-hero-aside {
-  display: grid;
-  gap: var(--beta-space-16);
-  list-style: none;
-  margin: 0;
-  padding: 0;
 }
 
 /* 홈 C안 구성 요소. 색과 radius는 토큰만 쓴다. */
@@ -853,12 +831,6 @@ textarea.beta-input {
   font-size: 14px;
   font-weight: 700;
   color: var(--product-green);
-}
-
-.beta-h4 {
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--beta-strong);
 }
 
 .beta-badge {
