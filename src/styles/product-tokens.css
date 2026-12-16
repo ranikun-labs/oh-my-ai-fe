@@ -21,4 +21,9 @@
   --beta-line: var(--product-line);
   --beta-accent: var(--product-green);
   --beta-violet-soft: #e6efe6;
+
+  /* 공통 Button이 읽는 의미 토큰을 제품 브랜드로 잇는다. 이 범위(.beta-landing) 안에서만 적용되고 전역 토큰은 바꾸지 않는다. */
+  --primary: var(--product-green);
+  --primary-foreground: #ffffff;
+  --ring: var(--product-green);
 }
