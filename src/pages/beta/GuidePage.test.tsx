@@ -46,14 +46,11 @@ describe('Dev AI guide (B+ structure)', () => {
     expect(container.querySelector('section#developer')!.textContent).toMatch(/MCP/);
   });
 
-  it('shows all four V0.1 features as 출시 예정 and never as available', () => {
+  it('shows the four V0.1 features under one 출시 예정 section badge and never as available', () => {
     const { container } = renderGuide();
     const features = container.querySelector<HTMLElement>('section#features')!;
     expect(within(features).getAllByRole('heading', { level: 3 })).toHaveLength(4);
-    expect(features.querySelectorAll('.beta-status')).toHaveLength(4);
-    features
-      .querySelectorAll('.beta-status')
-      .forEach((el) => expect(el).toHaveTextContent('V0.1 출시 예정'));
+    expect(features.querySelector('h2 .beta-badge')).toHaveTextContent('V0.1 출시 예정');
     expect(container.textContent).not.toMatch(/사용 가능|연결 완료|대신 수행/);
   });
 
@@ -95,5 +92,39 @@ describe('Dev AI guide (B+ structure)', () => {
     expect(container.textContent).not.toMatch(
       /GitHub|oh-my-ai|README|Jira|Confluence|Identity|knowledge_resolve|harness_/i,
     );
+  });
+});
+
+// R-m04: 기능 배지는 섹션 제목의 공통 배지 하나만 두고, 탭 aria-controls는 실제 존재하는 패널을 가리킨다.
+describe('guide badges and tab panels', () => {
+  it('keeps one shared badge in the features heading and no per-feature badge', () => {
+    render(
+      <MemoryRouter initialEntries={['/guide']}>
+        <GuidePage />
+      </MemoryRouter>,
+    );
+    const section = document.getElementById('features') as HTMLElement;
+    expect(section.querySelectorAll('.beta-badge')).toHaveLength(1);
+    expect(section.querySelector('h2 .beta-badge')).toHaveTextContent('V0.1 출시 예정');
+    expect(section.querySelectorAll('.beta-status')).toHaveLength(0);
+  });
+
+  it('points every tab aria-controls at a panel that exists in the DOM', () => {
+    render(
+      <MemoryRouter initialEntries={['/guide']}>
+        <GuidePage />
+      </MemoryRouter>,
+    );
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.length).toBeGreaterThan(1);
+    for (const tab of tabs) {
+      const panelId = tab.getAttribute('aria-controls');
+      expect(panelId).not.toBeNull();
+      expect(document.getElementById(panelId as string)).not.toBeNull();
+    }
+    const selected = tabs.find((t) => t.getAttribute('aria-selected') === 'true') as HTMLElement;
+    const hiddenPanels = screen.getAllByRole('tabpanel', { hidden: true }).filter((p) => p.hidden);
+    expect(hiddenPanels).toHaveLength(tabs.length - 1);
+    expect(document.getElementById(selected.getAttribute('aria-controls') as string)).not.toHaveAttribute('hidden');
   });
 });

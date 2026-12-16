@@ -224,7 +224,6 @@ export function GuidePage() {
                     <p>{feature.body}</p>
                     <p className="beta-req">“{feature.example}”</p>
                   </div>
-                  <span className="beta-status beta-status-preparing">V0.1 출시 예정</span>
                 </li>
               ))}
             </ul>
@@ -255,23 +254,31 @@ export function GuidePage() {
                 );
               })}
             </div>
-            {tab === 'claude' ? (
-              <div role="tabpanel" id="guide-panel-claude" aria-labelledby="guide-tab-claude">
-                <ol className="beta-list">
-                  <li>Claude 설정에서 커넥터 추가를 열어요.</li>
-                  <li>Dev AI 서버 주소를 등록해요.</li>
-                  <li>로그인과 권한 확인 화면에서 허용해요.</li>
-                  <li>새 대화에서 요청 예시를 보내 Dev AI 도구가 호출되는지 직접 확인해요.</li>
-                </ol>
-                <p className="beta-note">
-                  Claude 연결은 검증 예정이에요. 서버 주소는 베타 참여 후 안내해요.
-                </p>
-              </div>
-            ) : (
-              <div role="tabpanel" id="guide-panel-other" aria-labelledby="guide-tab-other">
-                <p>다른 AI는 연결 검증 예정이에요. 검증이 끝나면 이곳에 단계를 추가해요.</p>
-              </div>
-            )}
+            {/* 두 패널은 항상 DOM에 두고 선택되지 않은 쪽만 hidden으로 숨긴다. aria-controls가 늘 존재하는 요소를 가리키게 하기 위해서다. */}
+            <div
+              role="tabpanel"
+              id="guide-panel-claude"
+              aria-labelledby="guide-tab-claude"
+              hidden={tab !== 'claude'}
+            >
+              <ol className="beta-list">
+                <li>Claude 설정에서 커넥터 추가를 열어요.</li>
+                <li>Dev AI 서버 주소를 등록해요.</li>
+                <li>로그인과 권한 확인 화면에서 허용해요.</li>
+                <li>새 대화에서 요청 예시를 보내 Dev AI 도구가 호출되는지 직접 확인해요.</li>
+              </ol>
+              <p className="beta-note">
+                Claude 연결은 검증 예정이에요. 서버 주소는 베타 참여 후 안내해요.
+              </p>
+            </div>
+            <div
+              role="tabpanel"
+              id="guide-panel-other"
+              aria-labelledby="guide-tab-other"
+              hidden={tab !== 'other'}
+            >
+              <p>다른 AI는 연결 검증 예정이에요. 검증이 끝나면 이곳에 단계를 추가해요.</p>
+            </div>
           </section>
 
           <section id="support" aria-labelledby="support-h" className="beta-panel">
