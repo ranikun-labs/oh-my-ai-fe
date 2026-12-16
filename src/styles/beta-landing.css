@@ -1085,9 +1085,11 @@ textarea.beta-input {
   }
 }
 
-/* AI 연결 흐름: 등록 → 권한 허용 → 첫 호출을 번호 있는 단계로 보인다. */
-.beta-steps {
+/* AI 연결 흐름(.connect-steps): 등록 → 권한 허용 → 첫 호출을 번호 있는 단계로 보인다.
+   홈 이용 방법의 .beta-steps(카드형 3열)와 분리한다. 카운터·여백 규칙은 이 클래스에만 건다. */
+.connect-steps {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--beta-space-12);
   margin: 0;
   padding: 0;
@@ -1095,7 +1097,7 @@ textarea.beta-input {
   counter-reset: beta-step;
 }
 
-.beta-steps > li {
+.connect-steps > li {
   counter-increment: beta-step;
   position: relative;
   min-width: 0;
@@ -1103,7 +1105,7 @@ textarea.beta-input {
   line-height: 1.6;
 }
 
-.beta-steps > li::before {
+.connect-steps > li::before {
   content: counter(beta-step);
   position: absolute;
   left: 0;
