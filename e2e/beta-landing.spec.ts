@@ -117,7 +117,15 @@ test('direct load and reload of /guide keeps the guide heading', async ({ page }
 // 390·1024·1440에서 가로 넘침이 없어야 한다. 넘치면 scrollWidth가 clientWidth보다 커진다.
 // 가로 스크롤은 목차와 표 안에서만 허용한다.
 for (const width of [375, 390, 768, 1024, 1440]) {
-  for (const path of ['/', '/guide', '/beta', '/connect', '/login']) {
+  for (const path of [
+    '/',
+    '/guide',
+    '/beta',
+    '/connect',
+    '/login',
+    '/beta/signup',
+    '/oauth/consent',
+  ]) {
     test(`no horizontal page overflow at ${width}px on ${path}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(path);

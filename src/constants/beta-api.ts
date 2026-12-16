@@ -96,3 +96,10 @@ export const BETA_API_ORIGIN: string | null = BETA_ORIGINS.betaApiOrigin;
 // 실제 값은 Foundation 계약 PR 확정 전까지 null이다. null이면 해제 호출을 하지 않는다.
 export const DISCONNECT_START_PATH: string | null = null;
 export const DISCONNECT_COMPLETE_PATH: string | null = null;
+
+// 가입 화면 제출 경로(미정). Identity 가입 연결이 확정되기 전까지 null이며, null이면 제출 요청을 만들지 않는다(§5.2).
+export const SIGNUP_SUBMIT_TARGET: string | null = null;
+
+// 로그인 화면 제출 대상은 SHARED_IDENTITY_AUTH_URL(lib/beta-api)을 그대로 쓴다. 별도 값을 두지 않는다.
+// 허용·거부 제출 경로(OAuth 동의, 미정). 동의 화면은 OAuth 서버 소유라 연결 PR에서 정한다(§6).
+export const CONSENT_SUBMIT_TARGET: string | null = null;

@@ -1,0 +1,452 @@
+import type { ReactElement } from 'react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+
+import { AppRouter } from '@/app/AppRouter';
+import { AuthStatusGuidance, type AuthStatusKind } from '@/components/beta/AuthStatusGuidance';
+import type { SubmitFn, SubmitOutcome } from '@/components/beta/useGatedSubmit';
+import { LoginPage } from '@/pages/beta/LoginPage';
+import { OAuthConsentPage, type VerifiedConsentRequest } from '@/pages/beta/OAuthPages';
+import { SignupPage } from '@/pages/beta/SignupPage';
+
+// 모든 값은 합성 데이터다. 실제 주소·계정·토큰을 쓰지 않는다.
+const SYNTHETIC_TARGET = 'https://synthetic.example.test/auth';
+const SYNTHETIC_EMAIL = 'synthetic-user@example.test';
+const SYNTHETIC_PASSWORD = 'synthetic-pw-123';
+const SYNTHETIC_TOKEN = 'synthetic-ticket-xyz';
+
+function deferredSubmit(): {
+  submit: ReturnType<typeof vi.fn<SubmitFn<unknown>>>;
+  resolve: (outcome: SubmitOutcome) => void;
+} {
+  let resolve!: (outcome: SubmitOutcome) => void;
+  const submit = vi.fn<SubmitFn<unknown>>(
+    () =>
+      new Promise<SubmitOutcome>((done) => {
+        resolve = done;
+      }),
+  );
+  return { submit, resolve: (outcome) => resolve(outcome) };
+}
+
+function renderWithRouter(ui: ReactElement, path = '/') {
+  return render(<MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>);
+}
+
+function storageSnapshot() {
+  return {
+    local: window.localStorage.length,
+    session: window.sessionStorage.length,
+  };
+}
+
+describe('auth screens: shared state', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('keeps the login form and its submit button disabled while the target is null', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    renderWithRouter(<LoginPage submitTarget={null} />, '/login');
+    const button = screen.getByRole('button', { name: '로그인 준비 중' });
+    expect(button).toBeDisabled();
+    expect(screen.getByText(/연결 주소가 아직 정해지지 않아서/)).toBeVisible();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('/login form', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function fillLogin() {
+    fireEvent.change(screen.getByLabelText('이메일'), { target: { value: SYNTHETIC_EMAIL } });
+    fireEvent.change(screen.getByLabelText('비밀번호'), {
+      target: { value: SYNTHETIC_PASSWORD },
+    });
+  }
+
+  it('sends zero requests when the target is null, even if a submit function is passed', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const submit = vi.fn<SubmitFn<unknown>>().mockResolvedValue('failed');
+    renderWithRouter(<LoginPage submitTarget={null} submit={submit} />, '/login');
+    fillLogin();
+    fireEvent.submit(screen.getByRole('button', { name: '로그인 준비 중' }).closest('form')!);
+    expect(submit).toHaveBeenCalledTimes(0);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('blocks a second submit while the first one is in flight', async () => {
+    const { submit, resolve } = deferredSubmit();
+    renderWithRouter(<LoginPage submitTarget={SYNTHETIC_TARGET} submit={submit} />, '/login');
+    fillLogin();
+    const form = screen.getByRole('button', { name: '로그인' }).closest('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: '확인 중' })).toBeDisabled();
+    resolve('failed');
+    await waitFor(() => expect(screen.getByRole('button', { name: '로그인' })).toBeEnabled());
+  });
+
+  it('shows a failure message and never a success message', async () => {
+    const submit = vi.fn<SubmitFn<unknown>>().mockResolvedValue('failed');
+    renderWithRouter(<LoginPage submitTarget={SYNTHETIC_TARGET} submit={submit} />, '/login');
+    fillLogin();
+    fireEvent.submit(screen.getByRole('button', { name: '로그인' }).closest('form')!);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '이메일 또는 비밀번호가 맞지 않아요',
+    );
+    expect(document.body.textContent).not.toMatch(/로그인되었|성공|환영/);
+  });
+
+  it('shows the expired state with its one next action', async () => {
+    const submit = vi.fn<SubmitFn<unknown>>().mockResolvedValue('expired');
+    renderWithRouter(<LoginPage submitTarget={SYNTHETIC_TARGET} submit={submit} />, '/login');
+    fillLogin();
+    fireEvent.submit(screen.getByRole('button', { name: '로그인' }).closest('form')!);
+    expect(await screen.findByText('로그인 시간이 지났어요')).toBeVisible();
+    expect(screen.getByText('다음 행동: 다시 로그인해 주세요.')).toBeVisible();
+  });
+
+  it('shows the network state when the submit function throws', async () => {
+    const submit = vi.fn<SubmitFn<unknown>>().mockRejectedValue(new Error('offline'));
+    renderWithRouter(<LoginPage submitTarget={SYNTHETIC_TARGET} submit={submit} />, '/login');
+    fillLogin();
+    fireEvent.submit(screen.getByRole('button', { name: '로그인' }).closest('form')!);
+    expect(await screen.findByText('요청을 처리하지 못했어요')).toBeVisible();
+  });
+
+  it('asks for the missing field and sends nothing when the email is empty', () => {
+    const submit = vi.fn<SubmitFn<unknown>>().mockResolvedValue('failed');
+    renderWithRouter(<LoginPage submitTarget={SYNTHETIC_TARGET} submit={submit} />, '/login');
+    fireEvent.change(screen.getByLabelText('비밀번호'), {
+      target: { value: SYNTHETIC_PASSWORD },
+    });
+    fireEvent.submit(screen.getByRole('button', { name: '로그인' }).closest('form')!);
+    expect(submit).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('이메일을 입력해 주세요.');
+    const email = screen.getByLabelText('이메일');
+    expect(email).toHaveAttribute('aria-invalid', 'true');
+    expect(email).toHaveAttribute('aria-describedby', 'login-missing');
+  });
+
+  it('keeps the credentials out of the URL and both storages', async () => {
+    const submit = vi.fn<SubmitFn<unknown>>().mockResolvedValue('failed');
+    renderWithRouter(<LoginPage submitTarget={SYNTHETIC_TARGET} submit={submit} />, '/login');
+    const before = storageSnapshot();
+    fillLogin();
+    fireEvent.submit(screen.getByRole('button', { name: '로그인' }).closest('form')!);
+    await screen.findByRole('alert');
+    expect(window.location.search).toBe('');
+    expect(window.location.hash).toBe('');
+    expect(window.location.href).not.toContain(SYNTHETIC_PASSWORD);
+    expect(storageSnapshot()).toEqual(before);
+  });
+});
+
+describe('/beta/signup form', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.history.replaceState(null, '', '/beta/signup');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('asks only for two password fields, with no email or name field', () => {
+    renderWithRouter(<SignupPage submitTarget={null} />, '/beta/signup');
+    expect(screen.getByLabelText('비밀번호')).toHaveAttribute('type', 'password');
+    expect(screen.getByLabelText('비밀번호 확인')).toHaveAttribute('type', 'password');
+    expect(screen.queryByLabelText('이메일')).toBeNull();
+    expect(screen.queryByLabelText('이름')).toBeNull();
+  });
+
+  it('sends zero requests while the target is null, and checks the match first', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const submit = vi.fn<SubmitFn<unknown>>().mockResolvedValue('failed');
+    renderWithRouter(<SignupPage submitTarget={null} submit={submit} />, '/beta/signup');
+    fireEvent.change(screen.getByLabelText('비밀번호'), {
+      target: { value: SYNTHETIC_PASSWORD },
+    });
+    fireEvent.change(screen.getByLabelText('비밀번호 확인'), { target: { value: 'different' } });
+    fireEvent.submit(screen.getByRole('button', { name: '가입 준비 중' }).closest('form')!);
+    expect(submit).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    const confirm = screen.getByLabelText('비밀번호 확인');
+    expect(confirm).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent('비밀번호가 서로 달라요');
+  });
+
+  it('submits once when the two passwords match and the target exists', () => {
+    const { submit } = deferredSubmit();
+    renderWithRouter(
+      <SignupPage submitTarget={SYNTHETIC_TARGET} submit={submit} />,
+      '/beta/signup',
+    );
+    fireEvent.change(screen.getByLabelText('비밀번호'), {
+      target: { value: SYNTHETIC_PASSWORD },
+    });
+    fireEvent.change(screen.getByLabelText('비밀번호 확인'), {
+      target: { value: SYNTHETIC_PASSWORD },
+    });
+    const form = screen.getByRole('button', { name: '가입하기' }).closest('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit).toHaveBeenCalledWith(SYNTHETIC_TARGET, { password: SYNTHETIC_PASSWORD });
+  });
+
+  it('shows the expired link guidance with the inquiry channel and no token text', async () => {
+    const submit = vi.fn<SubmitFn<unknown>>().mockResolvedValue('expired');
+    renderWithRouter(
+      <SignupPage submitTarget={SYNTHETIC_TARGET} submit={submit} />,
+      '/beta/signup',
+    );
+    fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: SYNTHETIC_PASSWORD } });
+    fireEvent.change(screen.getByLabelText('비밀번호 확인'), {
+      target: { value: SYNTHETIC_PASSWORD },
+    });
+    fireEvent.submit(screen.getByRole('button', { name: '가입하기' }).closest('form')!);
+    expect(await screen.findByText('초대 링크를 더 이상 쓸 수 없어요')).toBeVisible();
+    expect(screen.getByText(/support@ranikunlabs\.com로 새 초대를 요청/)).toBeVisible();
+    expect(document.body.textContent).not.toContain(SYNTHETIC_TOKEN);
+  });
+
+  it('never reads, stores, or puts the ticket into the URL or storage', () => {
+    document.cookie = `beta_signup_ticket=${SYNTHETIC_TOKEN}`;
+    const getItem = vi.spyOn(Storage.prototype, 'getItem');
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    renderWithRouter(<SignupPage submitTarget={null} />, '/beta/signup');
+    expect(getItem).not.toHaveBeenCalled();
+    expect(setItem).not.toHaveBeenCalled();
+    expect(window.location.href).not.toContain(SYNTHETIC_TOKEN);
+    document.cookie = 'beta_signup_ticket=; Max-Age=0';
+  });
+});
+
+describe('/oauth/consent', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.history.replaceState(null, '', '/oauth/consent');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const verified: VerifiedConsentRequest = {
+    appName: '합성 테스트 앱',
+    permissions: ['synthetic-read'],
+  };
+
+  it('shows the unverified message and keeps allow disabled with no request details', () => {
+    renderWithRouter(<OAuthConsentPage request={null} submitTarget={null} />, '/oauth/consent');
+    expect(screen.getByText('요청 정보를 확인할 수 없어요')).toBeVisible();
+    expect(screen.getByRole('button', { name: '허용하기 · 준비 중' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '거부하기 · 준비 중' })).toBeDisabled();
+    expect(document.querySelector('dl')).toBeNull();
+    expect(document.getElementById('consent-title')).toHaveTextContent('연결 허용 요청');
+  });
+
+  it('does not render the fixed Claude label as if the request were verified', () => {
+    renderWithRouter(<OAuthConsentPage request={null} submitTarget={null} />, '/oauth/consent');
+    const section = document.querySelector<HTMLElement>('section[aria-labelledby="consent-title"]');
+    expect(section).not.toBeNull();
+    expect(section!.textContent).not.toMatch(/Claude|문서 찾기/);
+  });
+
+  it('keeps allow disabled with a verified request while the target is null', () => {
+    const submit = vi.fn<SubmitFn<unknown>>().mockResolvedValue('failed');
+    renderWithRouter(
+      <OAuthConsentPage request={verified} submitTarget={null} submit={submit} />,
+      '/oauth/consent',
+    );
+    expect(screen.getByText('합성 테스트 앱')).toBeVisible();
+    expect(screen.getByRole('button', { name: '허용하기 · 준비 중' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: '허용하기 · 준비 중' }));
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('keeps allow disabled without a verified request even when a target exists', () => {
+    const submit = vi.fn<SubmitFn<unknown>>().mockResolvedValue('failed');
+    renderWithRouter(
+      <OAuthConsentPage request={null} submitTarget={SYNTHETIC_TARGET} submit={submit} />,
+      '/oauth/consent',
+    );
+    const allow = screen.getByRole('button', { name: '허용하기' });
+    expect(allow).toBeDisabled();
+    fireEvent.click(allow);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('submits one allow decision once when the request is verified and the target exists', () => {
+    const { submit } = deferredSubmit();
+    renderWithRouter(
+      <OAuthConsentPage request={verified} submitTarget={SYNTHETIC_TARGET} submit={submit} />,
+      '/oauth/consent',
+    );
+    const allow = screen.getByRole('button', { name: '허용하기' });
+    expect(allow).toBeEnabled();
+    fireEvent.click(allow);
+    fireEvent.click(allow);
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit).toHaveBeenCalledWith(SYNTHETIC_TARGET, { decision: 'allow' });
+  });
+
+  it('keeps the connect-flow stepper on the consent screen', () => {
+    renderWithRouter(<OAuthConsentPage request={null} submitTarget={null} />, '/oauth/consent');
+    const nav = screen.getByRole('navigation', { name: '첫 연결까지의 단계' });
+    expect(within(nav).getByText('5/6 · 권한 허용')).toBeVisible();
+  });
+});
+
+describe('status guidance', () => {
+  const kinds: AuthStatusKind[] = [
+    'error',
+    'session_expired',
+    'link_expired',
+    'DEV_AI_NOT_GRANTED',
+    'approval_pending',
+  ];
+
+  it.each(kinds)('renders one next action for %s and never the raw code', (kind) => {
+    const { container } = render(<AuthStatusGuidance kind={kind} />);
+    const nexts = container.textContent!.match(/다음 행동:/g) ?? [];
+    expect(nexts).toHaveLength(1);
+    expect(container.textContent).not.toContain('DEV_AI_NOT_GRANTED');
+  });
+
+  it('gives the not-granted state the inquiry channel', () => {
+    render(<AuthStatusGuidance kind="DEV_AI_NOT_GRANTED" />);
+    expect(screen.getByText(/support@ranikunlabs\.com로 이용 자격 확인을/)).toBeVisible();
+  });
+});
+
+describe('route wiring', () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('mounts the signup page at its beta route', () => {
+    window.history.replaceState(null, '', '/beta/signup');
+    render(
+      <MemoryRouter initialEntries={['/beta/signup']}>
+        <AppRouter />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('heading', { name: '계정 만들기' })).toBeVisible();
+  });
+
+  it('keeps the invite acceptance control disabled and the stepper visible', () => {
+    render(
+      <MemoryRouter initialEntries={['/invite']}>
+        <AppRouter />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('button', { name: '초대 수락 · 준비 중' })).toBeDisabled();
+    expect(screen.getByRole('navigation', { name: '첫 연결까지의 단계' })).toBeVisible();
+  });
+});
+
+describe('leak and request guards (review G-m02, G-m01)', () => {
+  const SECRET_PW = 'synthetic-secret-pw-7731';
+  const SECRET_TICKET = 'synthetic-ticket-9981';
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('writes no storage value that contains the password, email, or ticket (checked by value)', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const submit = vi.fn<SubmitFn<unknown>>().mockResolvedValue('failed');
+    renderWithRouter(<LoginPage submitTarget={SYNTHETIC_TARGET} submit={submit} />, '/login');
+    fireEvent.change(screen.getByLabelText('이메일'), { target: { value: SYNTHETIC_EMAIL } });
+    fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: SECRET_PW } });
+    fireEvent.submit(screen.getByRole('button', { name: '로그인' }).closest('form')!);
+    await screen.findByRole('alert');
+    const written = setItem.mock.calls.map(([key, value]) => `${key}=${value}`).join('\n');
+    expect(written).not.toContain(SECRET_PW);
+    expect(written).not.toContain(SYNTHETIC_EMAIL);
+    expect(written).not.toContain(SECRET_TICKET);
+  });
+
+  it('never reads the document.cookie getter on the login, signup, or consent screens', () => {
+    document.cookie = `beta_signup_ticket=${SECRET_TICKET}`;
+    const cookieGet = vi.spyOn(Document.prototype, 'cookie', 'get');
+    renderWithRouter(<LoginPage submitTarget={SYNTHETIC_TARGET} submit={vi.fn()} />, '/login');
+    renderWithRouter(
+      <SignupPage submitTarget={SYNTHETIC_TARGET} submit={vi.fn()} />,
+      '/beta/signup',
+    );
+    renderWithRouter(<OAuthConsentPage request={null} submitTarget={null} />, '/oauth/consent');
+    expect(cookieGet).not.toHaveBeenCalled();
+    document.cookie = 'beta_signup_ticket=; Max-Age=0';
+  });
+
+  it('keeps the password and ticket out of every console channel', async () => {
+    const channels = ['log', 'info', 'warn', 'error'] as const;
+    const spies = channels.map((name) => vi.spyOn(console, name).mockImplementation(() => {}));
+    const submit = vi.fn<SubmitFn<unknown>>().mockRejectedValue(new Error('offline'));
+    renderWithRouter(
+      <SignupPage submitTarget={SYNTHETIC_TARGET} submit={submit} />,
+      '/beta/signup',
+    );
+    fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: SECRET_PW } });
+    fireEvent.change(screen.getByLabelText('비밀번호 확인'), { target: { value: SECRET_PW } });
+    fireEvent.submit(screen.getByRole('button', { name: '가입하기' }).closest('form')!);
+    await screen.findByText('요청을 처리하지 못했어요');
+    for (const spy of spies) {
+      const logged = JSON.stringify(spy.mock.calls);
+      expect(logged).not.toContain(SECRET_PW);
+      expect(logged).not.toContain(SECRET_TICKET);
+    }
+  });
+
+  it('sends zero requests on signup when the two passwords match and the target is null', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const submit = vi.fn<SubmitFn<unknown>>().mockResolvedValue('failed');
+    renderWithRouter(<SignupPage submitTarget={null} submit={submit} />, '/beta/signup');
+    fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: SECRET_PW } });
+    fireEvent.change(screen.getByLabelText('비밀번호 확인'), { target: { value: SECRET_PW } });
+    fireEvent.submit(screen.getByRole('button', { name: '가입 준비 중' }).closest('form')!);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(submit).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('uses POST without an action on the login and signup forms', () => {
+    const login = renderWithRouter(<LoginPage submitTarget={null} />, '/login');
+    const loginForm = screen.getByLabelText('이메일').closest('form')!;
+    expect(loginForm).toHaveAttribute('method', 'post');
+    expect(loginForm).not.toHaveAttribute('action');
+    login.unmount();
+    renderWithRouter(<SignupPage submitTarget={null} />, '/beta/signup');
+    const signupForm = screen.getByLabelText('비밀번호').closest('form')!;
+    expect(signupForm).toHaveAttribute('method', 'post');
+    expect(signupForm).not.toHaveAttribute('action');
+  });
+});

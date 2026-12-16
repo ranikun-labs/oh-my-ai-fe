@@ -160,7 +160,7 @@ describe('beta landing readiness states', () => {
   it('keeps consent and disconnect actions disabled with server-preparing guidance', () => {
     const { unmount } = renderAt('/oauth/consent');
     expect(screen.getByRole('button', { name: '허용하기 · 준비 중' })).toBeDisabled();
-    expect(screen.getByText(/서버가 준비 중이에요/)).toBeVisible();
+    expect(screen.getByText(/아직 연결 준비 중이에요/)).toBeVisible();
     unmount();
     renderAt('/oauth/disconnect');
     expect(screen.getByRole('button', { name: '연결 해제 · 준비 중' })).toBeDisabled();

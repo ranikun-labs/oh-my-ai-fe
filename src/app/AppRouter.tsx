@@ -16,6 +16,7 @@ import { GuidePage } from '@/pages/beta/GuidePage';
 import { InvitePage } from '@/pages/beta/InvitePage';
 import { LoginPage } from '@/pages/beta/LoginPage';
 import { OAuthConsentPage } from '@/pages/beta/OAuthPages';
+import { SignupPage } from '@/pages/beta/SignupPage';
 import { PrivacyPolicyPage } from '@/pages/beta/PrivacyPolicyPage';
 
 // 제품 라우트는 이 목록뿐이다. Starter 템플릿 경로(/:locale, /app/*)는 라우터에 두지 않는다.
@@ -31,6 +32,7 @@ export function AppRouter() {
         <Route path={BETA_ROUTE_PATHS.betaResult} element={<BetaResultPage />} />
         <Route path={BETA_ROUTE_PATHS.inviteHome} element={<InvitePage />} />
         <Route path={BETA_ROUTE_PATHS.login} element={<LoginPage />} />
+        <Route path={BETA_ROUTE_PATHS.signup} element={<SignupPage />} />
         <Route path={BETA_ROUTE_PATHS.privacy} element={<PrivacyPolicyPage />} />
         <Route
           path={BETA_LEGACY_ROUTE_PATHS.status}
