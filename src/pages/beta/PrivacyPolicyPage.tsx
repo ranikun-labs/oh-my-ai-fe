@@ -16,8 +16,8 @@ const COLLECTED_ITEMS = APPLY_FIELDS.map(
   (field) => `${field.label}(${field.required ? '필수' : '선택'})`,
 ).join(', ');
 
-// 발신 전용 주소. 문의와 회신은 PRIVACY_NOTICE 상수(support)로 받는다.
-const MAIL_SENDER = 'no-reply@ranikunlabs.com';
+// 발신 전용 주소(Owner 결정 유지). 회신과 문의는 PRIVACY_NOTICE 상수(support)로 받는다.
+const MAIL_SENDER = 'invite@notify.ranikunlabs.com';
 
 const LEGAL_BASES = [
   '신청 정보(이메일·이름·소개): 수집·이용 동의',

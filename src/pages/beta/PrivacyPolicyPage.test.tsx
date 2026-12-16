@@ -46,7 +46,7 @@ describe('privacy policy page', () => {
     expect(text).toContain('신청 검토와 초대 안내에 사용');
     expect(text).toContain('만 14세 미만은 신청할 수 없어요.');
     expect(text).toContain('Ranikun Labs(개인 운영) 개인정보 보호 담당');
-    expect(text).toContain('no-reply@ranikunlabs.com');
+    expect(text).toContain('invite@notify.ranikunlabs.com');
     expect(text).toContain('백업은 최대 35일 보관 후 순차 삭제되며');
     expect(text).toContain('AWS SES에 등록하고 검증해요');
     expect(text).toContain('모든 신청자에게 자동으로 초대가 가는 것은 아니에요.');
@@ -102,17 +102,17 @@ describe('privacy policy page', () => {
   it('records every unconfirmed or unimplemented item in the internal open list', () => {
     const items = PRIVACY_PRE_PUBLISH_OPEN_ITEMS.map((row) => row.item).join('|');
     for (const keyword of [
-      '처리 위탁 수탁자',
-      '처리 전 신청 최대 30일',
+      '처리 위탁 수탁자와 SES',
+      '처리 전 신청 30일',
       '목적',
       '국외 이전',
       '백업',
-      '보호책임자',
+      '보호 담당',
       '시행일',
       '법무 검토',
       '10일 이내 결과 통지',
-      '삭제 요청 처리 가능',
-      '동의 거부',
+      '삭제 요청 지체 없이',
+      '신청 동의 문구의 거부 권리',
       '저장 위치',
     ]) {
       expect(items).toContain(keyword);
