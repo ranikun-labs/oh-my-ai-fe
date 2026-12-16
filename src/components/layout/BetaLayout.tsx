@@ -37,7 +37,7 @@ export function BetaLayout() {
               </span>
             </button>
           ) : null}
-          <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.beta}>
+          <Link className="beta-btn beta-btn-primary beta-nav-apply" to={BETA_ROUTE_PATHS.beta}>
             {BETA_APPLICATION_AVAILABILITY === 'available' ? '무료 베타 신청' : '신청 안내 보기'}
           </Link>
         </nav>

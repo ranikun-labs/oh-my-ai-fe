@@ -79,18 +79,18 @@
 }
 
 .beta-wrap {
-  max-width: 1200px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 0 var(--beta-space-24);
+  padding: 0 var(--beta-space-32);
 }
 
 .beta-nav {
   display: flex;
   align-items: center;
   gap: var(--beta-space-8);
-  max-width: 1200px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: var(--beta-space-12) var(--beta-space-24);
+  padding: var(--beta-space-12) var(--beta-space-32);
 }
 
 .beta-nav-logo {
@@ -123,7 +123,7 @@
   border: 0;
   border-radius: var(--beta-radius-control);
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
@@ -287,14 +287,26 @@ textarea.beta-input {
 
 .beta-h2 {
   font-size: 34px;
-  letter-spacing: -0.02em;
-  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  font-weight: 720;
+  color: var(--beta-strong);
+}
+
+/* 하위 페이지 제목(가이드·신청·연결·로그인·결과). 홈 hero h1과 같은 제목 스케일이다. */
+.beta-page-title {
+  font-size: 64px;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  font-weight: 780;
   color: var(--beta-strong);
 }
 
 .beta-h3 {
   font-size: 20px;
-  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  font-weight: 680;
   color: var(--beta-strong);
 }
 
@@ -305,7 +317,7 @@ textarea.beta-input {
 }
 
 .beta-note {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--beta-tertiary);
 }
 
@@ -380,9 +392,10 @@ textarea.beta-input {
 }
 
 .beta-panel {
-  background: var(--beta-card);
-  border-radius: var(--beta-radius-sheet);
-  padding: var(--beta-space-32);
+  /* 하위 화면 구역은 흰 카드 대신 위쪽 구분선과 본문으로 나눈다(시안 B+ 구성). */
+  background: none;
+  border-top: 1px solid var(--beta-line);
+  padding: var(--beta-space-32) 0;
   display: grid;
   gap: var(--beta-space-12);
 }
@@ -426,7 +439,8 @@ textarea.beta-input {
     gap: var(--beta-space-16);
   }
 
-  .beta-hero h1 {
+  .beta-hero h1,
+  .beta-page-title {
     font-size: 40px;
   }
 
@@ -446,32 +460,27 @@ textarea.beta-input {
     padding: 0 var(--beta-space-16);
   }
 
+  /* 모바일 헤더는 한 줄(로고·가이드·AI 연결·로그인)이다. 신청 CTA는 헤더에서 숨기고 본문 CTA로 대신한다. */
   .beta-nav {
+    flex-wrap: nowrap;
+    gap: var(--beta-space-4, 4px);
     padding: var(--beta-space-8) var(--beta-space-16);
   }
 
-  /* 375px에서 헤더 항목이 겹치거나 줄바꿈되지 않도록, 항목 단위로만 줄을 나눈다. */
-  .beta-nav {
-    flex-wrap: wrap;
-    row-gap: var(--beta-space-8);
-  }
-
-  .beta-nav-logo,
-  .beta-nav .beta-link,
-  .beta-nav .beta-btn {
-    white-space: nowrap;
-  }
-
-  /* 모바일에서는 신청 버튼을 로고·링크 줄 아래 전체 폭 한 줄로 둔다(의도된 배치, 줄 꺾임이 아님). */
-  .beta-nav .beta-btn-primary {
-    flex: 1 0 100%;
+  .beta-nav-apply {
+    display: none;
   }
 
   .beta-nav .beta-link {
     padding: 0 var(--beta-space-8);
+    font-size: 14px;
+    white-space: nowrap;
   }
 
-  .beta-panel,
+  .beta-nav-logo {
+    white-space: nowrap;
+  }
+
   .beta-card {
     padding: var(--beta-space-24);
   }
