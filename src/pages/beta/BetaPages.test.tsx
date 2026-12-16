@@ -37,9 +37,13 @@ describe('beta landing readiness states', () => {
 
   it('never shows the received message while the apply API is not live', () => {
     renderAt('/beta/result');
-    expect(screen.getByRole('heading', { name: '신청 결과를 확인할 수 없어요' })).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: '신청 결과를 이 화면에서 확인할 수 없어요' }),
+    ).toBeVisible();
     expect(screen.queryByText('접수되었습니다')).toBeNull();
-    expect(screen.getByRole('status')).toHaveTextContent('접수 여부를 표시할 수 없어요');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '접수가 닫혔다는 뜻이 아니라, 이 화면에서 결과를 보여 줄 수 없다는 뜻이에요',
+    );
     expect(screen.queryByText(/잠시 후 다시 시도/)).toBeNull();
     expect(screen.getByText(/운영자가 직접 검토/)).toBeVisible();
     expect(screen.getByText(/72시간/)).toBeVisible();

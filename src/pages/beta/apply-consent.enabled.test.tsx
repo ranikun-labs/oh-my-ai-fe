@@ -94,4 +94,47 @@ describe('apply consent gate (availability ON, API switch OFF)', () => {
     const main = document.querySelector('main') as HTMLElement;
     expect(main.textContent).not.toMatch(/접수됐|접수되었|승인되었|승인됐|신청이 완료/);
   });
+
+  // 예전 OFF 폼 테스트의 단언을 ON 쪽으로 옮긴다: 동의 문구 세부, 안내 연결, POST 방식.
+  it('states the consent scope, the retention rule, and the right to refuse in the consent label', () => {
+    renderBeta();
+    const consent = screen.getByRole('checkbox', { name: /동의해요\(필수\)/ });
+    const label = consent.closest('label') as HTMLElement;
+    expect(label).toHaveTextContent('이메일·이름(필수)과 사용 목적(선택)을 신청 검토와 초대 안내에만 쓰고');
+    expect(label).toHaveTextContent('최대 90일 보관 후 삭제하는 데 동의해요');
+    expect(label).toHaveTextContent('마케팅에는 쓰지 않아요');
+    expect(screen.getByText(/보관 기간:/)).toHaveTextContent('최대 90일');
+  });
+
+  it('links each unchecked box to its hint through aria-describedby, and the hints exist', () => {
+    renderBeta();
+    const consent = screen.getByRole('checkbox', { name: /동의해요\(필수\)/ });
+    const age = screen.getByRole('checkbox', { name: '만 14세 이상입니다' });
+    expect(consent).toHaveAttribute('aria-describedby', 'apply-consent-hint');
+    expect(age).toHaveAttribute('aria-describedby', 'apply-age-hint');
+    expect(document.getElementById('apply-consent-hint')).toHaveTextContent('동의해야 신청할 수 있어요.');
+    expect(document.getElementById('apply-age-hint')).toHaveTextContent(
+      '만 14세 이상이어야 신청할 수 있어요.',
+    );
+    const button = screen.getByRole('button', { name: '신청하기' });
+    for (const id of (button.getAttribute('aria-describedby') ?? '').split(' ')) {
+      expect(document.getElementById(id)).not.toBeNull();
+    }
+  });
+
+  it('drops the describedby link once a box is checked', () => {
+    renderBeta();
+    fireEvent.click(screen.getByRole('checkbox', { name: /동의해요\(필수\)/ }));
+    expect(screen.getByRole('checkbox', { name: /동의해요\(필수\)/ })).not.toHaveAttribute(
+      'aria-describedby',
+    );
+    expect(document.getElementById('apply-consent-hint')).toBeNull();
+  });
+
+  it('submits with POST so the input never goes into the URL', () => {
+    renderBeta();
+    const form = document.querySelector('form[aria-label="무료 베타 신청 양식"]') as HTMLFormElement;
+    expect(form).toHaveAttribute('method', 'post');
+    expect(form.getAttribute('action')).toBeNull();
+  });
 });
