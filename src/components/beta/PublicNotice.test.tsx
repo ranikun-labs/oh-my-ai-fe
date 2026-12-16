@@ -86,9 +86,7 @@ describe('public notice', () => {
     expect(within(notice).getByText('연령 기준').nextElementSibling).toHaveTextContent(
       '만 14세 미만은 신청할 수 없어요',
     );
-    expect(notice).toHaveTextContent(
-      '동의하지 않을 수 있지만, 동의하지 않으면 신청할 수 없어요',
-    );
+    expect(notice).toHaveTextContent('동의하지 않을 수 있지만, 동의하지 않으면 신청할 수 없어요');
     expect(notice.textContent).not.toMatch(/서울|국외|위탁/);
   });
 
