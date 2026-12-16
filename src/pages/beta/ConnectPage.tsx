@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
 
 import { DisconnectStartAction } from '@/components/beta/DisconnectStartAction';
-import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { ServiceErrorGuidance } from '@/components/beta/ServiceErrorGuidance';
 import {
   CLIENT_SUPPORT_LABEL,
@@ -32,14 +31,13 @@ export function ConnectPage() {
 
   return (
     <div className="beta-section">
-      <JourneyStepper current={4} />
       <section aria-labelledby="connect-title" className="beta-panel">
         <p className="beta-state">
           <strong>현재 상태: 연결 준비 중</strong>
           다음 행동: 서버 주소와 권한 허용이 열리면 설정을 복사해 Claude에 등록해요.
         </p>
         <p className="beta-eyebrow">AI 연결</p>
-        <h1 id="connect-title" className="beta-h2">
+        <h1 id="connect-title" className="beta-page-title">
           평소 쓰는 AI에 연결해요
         </h1>
         <p className="beta-lead">

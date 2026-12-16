@@ -66,7 +66,7 @@ export function GuidePage() {
     <article className="beta-section" aria-labelledby="guide-title">
       <div className="beta-page-head">
         <p className="beta-eyebrow">사용 가이드</p>
-        <h1 id="guide-title" className="beta-h2">
+        <h1 id="guide-title" className="beta-page-title">
           Dev AI와 일하는 방법
         </h1>
         <p className="beta-lead">
@@ -87,7 +87,7 @@ export function GuidePage() {
 
         <div className="beta-doc-body">
           <section id="start" aria-labelledby="start-h" className="beta-panel">
-            <h2 id="start-h" className="beta-h3">
+            <h2 id="start-h" className="beta-h2">
               시작하기
             </h2>
             <p>
@@ -131,14 +131,14 @@ export function GuidePage() {
           </section>
 
           <section id="general" aria-labelledby="general-h" className="beta-panel">
-            <h2 id="general-h" className="beta-h3">
+            <h2 id="general-h" className="beta-h2">
               일반 사용자
             </h2>
             <p>
               설치나 코드는 필요 없어요. 지금 안내하는 범위는 보고서 정리, 한국어 다듬기, 회의 메모
               보고 정리예요. AI 설정에서 Dev AI를 한 번 연결하면, 평소처럼 대화하면서 요청하면 돼요.
             </p>
-            <h3 className="beta-h4">이렇게 요청해 보세요</h3>
+            <h3 className="beta-h3">이렇게 요청해 보세요</h3>
             <ol className="beta-list">
               <li>
                 <strong>무엇을 원하는지 먼저 써요.</strong> “정리해 줘”보다 “결론부터 정리해 줘”가
@@ -155,7 +155,7 @@ export function GuidePage() {
                 <strong>결과를 직접 확인해요.</strong> 숫자·이름·날짜는 원본과 한 번 대조해요.
               </li>
             </ol>
-            <h3 className="beta-h4">요청 예시</h3>
+            <h3 className="beta-h3">요청 예시</h3>
             <p className="beta-req">
               “이 보고서를 결론과 핵심부터 정리해 줘. 근거와 남은 확인 사항은 아래에 나눠 줘.”
             </p>
@@ -172,7 +172,7 @@ export function GuidePage() {
           </section>
 
           <section id="developer" aria-labelledby="developer-h" className="beta-panel">
-            <h2 id="developer-h" className="beta-h3">
+            <h2 id="developer-h" className="beta-h2">
               개발자
             </h2>
             <p>
@@ -180,24 +180,24 @@ export function GuidePage() {
               클라이언트에 서버 주소를 등록하고 OAuth로 허용하면, AI가 대화 중에 Dev AI 도구를
               호출해 절차와 확인 기준을 받아 와요.
             </p>
-            <h3 className="beta-h4">1. Remote MCP 서버 등록</h3>
+            <h3 className="beta-h3">1. Remote MCP 서버 등록</h3>
             <p>
               클라이언트의 MCP 서버(커넥터) 추가 화면에 Dev AI 서버 주소를 넣어요. 주소는 베타 참여
               후 안내해요. 로컬 설치나 API 키는 필요 없어요.
             </p>
-            <h3 className="beta-h4">2. OAuth 허용</h3>
+            <h3 className="beta-h3">2. OAuth 허용</h3>
             <p>
               등록하면 브라우저에 Dev AI 로그인과 권한 확인 화면이 열려요. 내용을 확인하고 허용하면
               클라이언트가 접근 토큰을 받아요. AI 클라이언트 설정에서 연결을 지울 수 있어요. Dev AI
               쪽 권한까지 해제하는 방법은 베타 참여 후 안내해요.
             </p>
-            <h3 className="beta-h4">3. 도구 호출</h3>
+            <h3 className="beta-h3">3. 도구 호출</h3>
             <p>
               요청하면 AI가 필요할 때 Dev AI 도구를 직접 골라 호출해요. 호출 전에 클라이언트가 실행
               허락을 물으면 확인 후 허용해요. 도구는 안내만 돌려주고, 코드 수정·명령 실행은 연결한
               AI가 해요.
             </p>
-            <h3 className="beta-h4">요청 예시</h3>
+            <h3 className="beta-h3">요청 예시</h3>
             <p className="beta-req">“이 기능을 구현하기 전에 확인할 개발 절차를 알려 줘.”</p>
             <p className="beta-req">
               “이 변경을 설계, 구현, 테스트, 검수 순서로 나누고 단계마다 확인 항목을 붙여 줘.”
@@ -210,7 +210,7 @@ export function GuidePage() {
           </section>
 
           <section id="features" aria-labelledby="features-h" className="beta-panel">
-            <h2 id="features-h" className="beta-h3">
+            <h2 id="features-h" className="beta-h2">
               기능별 설명·요청 예시 <span className="beta-badge">V0.1 출시 예정</span>
             </h2>
             <p className="beta-note">
@@ -220,7 +220,7 @@ export function GuidePage() {
               {FEATURES.map((feature) => (
                 <li key={feature.title} className="beta-feature-row">
                   <div>
-                    <h3 className="beta-h4">{feature.title}</h3>
+                    <h3 className="beta-h3">{feature.title}</h3>
                     <p>{feature.body}</p>
                     <p className="beta-req">“{feature.example}”</p>
                   </div>
@@ -231,7 +231,7 @@ export function GuidePage() {
           </section>
 
           <section id="connect-ai" aria-labelledby="connect-ai-h" className="beta-panel">
-            <h2 id="connect-ai-h" className="beta-h3">
+            <h2 id="connect-ai-h" className="beta-h2">
               AI별 연결
             </h2>
             <div role="tablist" aria-label="AI 선택" className="beta-tabs">
@@ -275,7 +275,7 @@ export function GuidePage() {
           </section>
 
           <section id="support" aria-labelledby="support-h" className="beta-panel">
-            <h2 id="support-h" className="beta-h3">
+            <h2 id="support-h" className="beta-h2">
               지원 범위·오류 해결
             </h2>
             <dl className="beta-faq">
@@ -303,7 +303,7 @@ export function GuidePage() {
           </section>
 
           <section id="privacy" aria-labelledby="privacy-h" className="beta-panel">
-            <h2 id="privacy-h" className="beta-h3">
+            <h2 id="privacy-h" className="beta-h2">
               개인정보·고객 지원
             </h2>
             <p>
