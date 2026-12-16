@@ -93,7 +93,13 @@ describe('beta api client with fetch mock (m-05)', () => {
 });
 
 describe('M-02 policy applies to every request path, flag ON (not the flag as justification)', () => {
-  const APPLY = { email: 'a@example.test', name: '홍', introduction: '', consent: true, ageConfirmed: true };
+  const APPLY = {
+    email: 'a@example.test',
+    name: '홍',
+    introduction: '',
+    consent: true,
+    ageConfirmed: true,
+  };
 
   it.each([
     'https://api.other.example',
