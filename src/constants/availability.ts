@@ -59,7 +59,10 @@ export const DEV_AI_AVAILABILITY_ROWS: readonly DevAiAvailabilityRow[] = [
   {
     item: '무료 베타 신청',
     status: BETA_APPLICATION_AVAILABILITY,
-    note: '접수가 아직 열리지 않아서 신청 내용을 받지 않아요.',
+    note:
+      BETA_APPLICATION_AVAILABILITY === 'available'
+        ? '지금 신청을 받고 있어요.'
+        : '접수가 아직 열리지 않아서 신청 내용을 받지 않아요.',
   },
   {
     item: '가입·로그인',

@@ -3,8 +3,9 @@
 
 export const APPLY_RECEIVED_MESSAGE = '접수되었습니다';
 export const APPLY_RETRY_MESSAGE = '잠시 후 다시 시도해 주세요.';
+// 'unavailable'은 접수가 닫혔다는 뜻이 아니라, 이 화면에서 결과를 보여 줄 수 없다는 뜻이다.
 export const APPLY_UNAVAILABLE_MESSAGE =
-  '신청 접수가 아직 열리지 않아서 접수 여부를 표시할 수 없어요.';
+  '접수가 닫혔다는 뜻이 아니라, 이 화면에서 결과를 보여 줄 수 없다는 뜻이에요.';
 
 // 신청 요청의 결과 분류. 실패 종류는 내부 판단에만 쓰고 화면에는 구분해 보여주지 않는다.
 export type ApplySubmitOutcome =
@@ -56,7 +57,7 @@ export function applyResultTitle(view: ApplyResultView): string {
     case 'retry':
       return '지금은 접수하지 못했어요';
     case 'unavailable':
-      return '신청 결과를 확인할 수 없어요';
+      return '신청 결과를 이 화면에서 확인할 수 없어요';
   }
 }
 

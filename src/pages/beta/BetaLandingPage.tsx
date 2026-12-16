@@ -168,7 +168,11 @@ export function BetaLandingPage() {
           <li>
             <span className="beta-step-num">01</span>
             <h3 className="beta-h3">베타 신청</h3>
-            <p>접수가 시작되면 신청할 수 있어요. 초대받은 분부터 시작해요.</p>
+            <p>
+              {applyOpen
+                ? '지금 신청을 받고 있어요. 검토 후 초대받은 분부터 시작해요.'
+                : '접수가 시작되면 신청할 수 있어요. 초대받은 분부터 시작해요.'}
+            </p>
           </li>
           <li>
             <span className="beta-step-num">02</span>
@@ -198,8 +202,10 @@ export function BetaLandingPage() {
           <span className="beta-status beta-status-preparing">{applyStatusLabel}</span>
         </div>
         <p className="beta-lead">
-          무료로 소수의 외부 개발자와 함께 연결 기능을 검증하는 단계예요. 신청 접수가 열리면, 검토해
-          승인된 분께 초대 링크를 보내드려요.
+          무료로 소수의 외부 개발자와 함께 연결 기능을 검증하는 단계예요.{' '}
+          {applyOpen
+            ? '지금 신청을 받고 있어요. 검토해 승인된 분께 초대 링크를 보내드려요.'
+            : '신청 접수가 열리면, 검토해 승인된 분께 초대 링크를 보내드려요.'}
         </p>
         <p className="beta-note">
           {applyOpen
