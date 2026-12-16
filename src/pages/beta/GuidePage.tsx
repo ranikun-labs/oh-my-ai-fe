@@ -311,7 +311,7 @@ export function GuidePage() {
               있어요. 보관 기간은 최대 기간이에요.
             </p>
             <p>문의 주소: {PRIVACY_NOTICE.generalContactChannel ?? PENDING_LABEL}</p>
-            <p>삭제 요청은 접수 후 {PRIVACY_NOTICE.deletionProcessingDays}일 이내에 처리해요.</p>
+            <p>{PRIVACY_NOTICE.deletionProcessingText}</p>
             <div className="beta-row">
               <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.beta}>
                 베타 신청 안내
