@@ -94,4 +94,19 @@ export const PRIVACY_PRE_PUBLISH_OPEN_ITEMS: readonly PrivacyOpenItem[] = [
     status: '확인 필요',
     note: 'public-notice.ts의 deletionProcessingDays(30)·공개 고지 문구와 처리방침 10일 기준이 다르다. #32 파일과 겹쳐 보고만 한다.',
   },
+  {
+    item: '만 14세 미만 가입 불가',
+    status: '구현 전',
+    note: 'Owner 결정은 있으나 이 제한을 강제하는 코드가 없다. 구현 후 공개한다.',
+  },
+  {
+    item: '저장 위치 AWS 서울 리전(ap-northeast-2)',
+    status: '확인 필요',
+    note: '리전은 비밀 tfvars 값이라 저장소로 확인할 수 없다. 실제 배포 state로 확인한 뒤 공개한다.',
+  },
+  {
+    item: '신청 동의 문구 "최대 90일 안에 삭제"',
+    status: '확인 필요',
+    note: 'TTL 지연 때문에 기한이 보장되지 않는다. public-notice.ts는 #32와 겹쳐 수정하지 않고 대조표에만 적는다.',
+  },
 ];

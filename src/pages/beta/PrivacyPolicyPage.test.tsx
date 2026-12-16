@@ -43,12 +43,10 @@ describe('privacy policy page', () => {
     for (const field of APPLY_FIELDS) {
       expect(text).toContain(`${field.label}(${field.required ? '필수' : '선택'})`);
     }
-    expect(text).toContain('만 14세 미만은 가입할 수 없어요.');
     expect(text).toContain('신청 검토와 초대 안내에 사용');
     expect(text).toContain('수집한 정보는 마케팅에 활용하지 않아요.');
     expect(text).toContain('신청 정보(이메일·이름·소개): 수집·이용 동의');
     expect(text).toContain('가입 후 서비스 제공: 계약 이행');
-    expect(text).toContain('AWS 서울 리전(ap-northeast-2)');
     expect(text).toContain('기존 계정 정책을 따라요.');
     expect(text).toContain(
       '동의를 거부할 수 있어요. 다만 필수 동의를 하지 않으면 신청할 수 없어요.',
@@ -76,6 +74,9 @@ describe('privacy policy page', () => {
       'Amazon Web Services',
       '처리 위탁',
       '30일',
+      '14세',
+      'AWS 서울',
+      'ap-northeast-2',
       '35일',
       '10일',
       '90일',
@@ -105,6 +106,8 @@ describe('privacy policy page', () => {
       '10일 이내 결과 통지',
       '삭제 요청 처리 가능',
       '동의 거부',
+      '만 14세',
+      '저장 위치',
     ]) {
       expect(items).toContain(keyword);
     }

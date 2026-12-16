@@ -54,8 +54,6 @@ export function PrivacyPolicyPage() {
               <dl className="beta-kv">
                 <dt>수집 항목</dt>
                 <dd>{COLLECTED_ITEMS}</dd>
-                <dt>만 14세 미만</dt>
-                <dd>만 14세 미만은 가입할 수 없어요.</dd>
               </dl>
             ) : null}
             {title === '이용 목적' ? (
@@ -84,12 +82,6 @@ export function PrivacyPolicyPage() {
                 </dd>
                 <dt>가입 후 계정 정보</dt>
                 <dd>기존 계정 정책을 따라요.</dd>
-              </dl>
-            ) : null}
-            {title === '제3자 제공' ? (
-              <dl className="beta-kv">
-                <dt>저장 위치</dt>
-                <dd>AWS 서울 리전(ap-northeast-2)</dd>
               </dl>
             ) : null}
             {title === '이용자 권리' ? (
