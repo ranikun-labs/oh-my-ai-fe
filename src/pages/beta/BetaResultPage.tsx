@@ -16,7 +16,7 @@ export function BetaResultPage() {
     <div className="beta-section">
       <section aria-labelledby="result-title" className="beta-panel">
         <span className="beta-pill">신청 결과</span>
-        <h1 id="result-title" className="beta-h2">
+        <h1 id="result-title" className="beta-page-title">
           {applyResultTitle(view)}
         </h1>
         <p className="beta-lead" role="status">

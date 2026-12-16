@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 
 import { BETA_APPLICATION_AVAILABILITY } from '@/constants/availability';
-import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { betaApi } from '@/lib/beta-api';
 import type { ApplyResult } from '@/lib/beta-api/client';
@@ -36,14 +35,13 @@ export function BetaApplyPage() {
   }
   return (
     <div className="beta-section">
-      <JourneyStepper current={2} />
       <section aria-labelledby="apply-title" className="beta-panel">
         <p className="beta-state">
           <strong>현재 상태: 신청 접수 준비 중</strong>
           다음 행동: 접수가 열리면 이 화면에서 신청해요. 지금은 사용 가이드를 먼저 읽어 두세요.
         </p>
         <span className="beta-pill">무료 Private Beta</span>
-        <h1 id="apply-title" className="beta-h2">
+        <h1 id="apply-title" className="beta-page-title">
           무료 베타 신청
         </h1>
 

@@ -13,7 +13,7 @@ export function LoginPage() {
     <div className="beta-section">
       <section aria-labelledby="login-title" className="beta-panel">
         <span className="beta-pill">계정</span>
-        <h1 id="login-title" className="beta-h2">
+        <h1 id="login-title" className="beta-page-title">
           로그인
         </h1>
         <p className="beta-lead">
