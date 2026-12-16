@@ -51,7 +51,8 @@ describe('privacy policy page', () => {
     expect(text).toContain('AWS SES에 등록하고 검증해요');
     expect(text).toContain('모든 신청자에게 자동으로 초대가 가는 것은 아니에요.');
     expect(text).toContain('연령 미충족을 알게 되면 신청을 거절하고 정보를 삭제해요.');
-    expect(text).toContain('만 14세 이상 자기확인 여부(필수)');
+    expect(text).toContain('만 14세 이상 자기확인 여부와 확인 시각(필수)');
+    expect(text).toContain('만 14세 미만 신청 제한 확인에만 써요.');
     expect(text).toContain(
       '신청한 날부터 30일이 지나면 만료되어 더 이상 처리하지 않으며, 이후 삭제해요.',
     );

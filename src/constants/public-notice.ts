@@ -17,9 +17,13 @@ export const MAIL_PURPOSE_TEXT =
 // 마케팅 활용 없음. 고지와 동의 문구 양쪽에 같은 문장을 쓴다.
 export const MARKETING_USE_TEXT = '수집한 정보는 마케팅에 활용하지 않아요.';
 
+// 연령 자기확인 항목. 수집 항목 목록(고지·처리방침)과 동의 문구가 이 상수 하나를 쓴다.
+// 제출 시각(ageConfirmedAt)은 ageConfirmed가 true일 때 BE(#475 application-store.mjs:69)가 저장한다. 목적은 만 14세 미만 신청 제한 확인이며, 연령 인증이 아니다.
+export const AGE_CONFIRM_ITEM = '만 14세 이상 자기확인 여부와 확인 시각(필수)';
+export const AGE_CONFIRM_PURPOSE = '만 14세 미만 신청 제한 확인에만 써요.';
+
 // 필수 동의 체크박스 문구. 수집 항목·목적·보관 기간 상한·마케팅 미활용을 요약하고, 기본값은 해제다.
-export const CONSENT_TEXT =
-  '이메일·이름(필수), 사용 목적(선택), 만 14세 이상 자기확인 여부(필수)를 신청 검토와 초대 안내에만 쓰고, 거절·미가입 신청과 가입 완료 신청 기록을 최대 90일 보관 후 삭제하는 데 동의해요(삭제 처리에 시간이 걸릴 수 있어요). 마케팅에는 쓰지 않아요. 동의해요(필수)';
+export const CONSENT_TEXT = `이메일·이름(필수), 사용 목적(선택)을 신청 검토와 초대 안내에만 쓰고, ${AGE_CONFIRM_ITEM}은 만 14세 미만 신청 제한 확인에만 쓰고, 거절·미가입 신청과 가입 완료 신청 기록을 최대 90일 보관 후 삭제하는 데 동의해요(삭제 처리에 시간이 걸릴 수 있어요). 마케팅에는 쓰지 않아요. 동의해요(필수)`;
 
 export const PRIVACY_NOTICE = {
   // 보관 기간은 운영상 상한이다. 더 이상 필요 없거나 법적 의무가 생기면 더 일찍 처리한다.
@@ -45,9 +49,6 @@ export const PRIVACY_NOTICE = {
 
 // 만 14세 이상 자기확인 체크박스 문구. 기본값은 해제이며, 연령 인증이 아니라 신청자 본인의 선언이다.
 export const AGE_CONFIRM_TEXT = '만 14세 이상입니다';
-
-// 수집 항목 목록에 붙이는 자기확인 항목. 입력 필드(APPLY_FIELDS)와 별도이며 연령 인증이 아니다.
-export const AGE_CONFIRM_ITEM = '만 14세 이상 자기확인 여부(필수)';
 
 export const PENDING_LABEL = '준비 중';
 

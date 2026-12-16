@@ -4,6 +4,7 @@ import { buildBetaNoticePath } from '@/constants/routes';
 import {
   ANALYTICS_NOTICE_TEXT,
   AGE_CONFIRM_ITEM,
+  AGE_CONFIRM_PURPOSE,
   APPLY_FIELDS,
   COLLECTED_USAGE_TEXT,
   MAIL_PURPOSE_TEXT,
@@ -46,7 +47,12 @@ export function PublicNotice() {
           <p>{PRIVACY_NOTICE.retentionCapNote}</p>
         </dd>
         <dt>연령 기준</dt>
-        <dd>{PRIVACY_NOTICE.ageRule}</dd>
+        <dd>
+          <p>{PRIVACY_NOTICE.ageRule}</p>
+          <p>
+            {AGE_CONFIRM_ITEM}: {AGE_CONFIRM_PURPOSE}
+          </p>
+        </dd>
         <dt>동의 방식</dt>
         <dd>
           <p>{PRIVACY_NOTICE.consentMethod}</p>

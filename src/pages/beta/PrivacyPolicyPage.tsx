@@ -1,5 +1,6 @@
 import {
   AGE_CONFIRM_ITEM,
+  AGE_CONFIRM_PURPOSE,
   APPLY_FIELDS,
   COLLECTED_USAGE_TEXT,
   MAIL_PURPOSE_TEXT,
@@ -61,6 +62,8 @@ export function PrivacyPolicyPage() {
                 <dd>
                   {COLLECTED_ITEMS}, {AGE_CONFIRM_ITEM}
                 </dd>
+                <dt>자기확인 목적</dt>
+                <dd>{AGE_CONFIRM_PURPOSE}</dd>
                 <dt>연령</dt>
                 <dd>
                   만 14세 미만은 신청할 수 없어요. 신청할 때 만 14세 이상임을 스스로 확인하는 항목에

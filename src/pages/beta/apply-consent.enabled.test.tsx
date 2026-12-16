@@ -111,7 +111,7 @@ describe('apply consent gate (availability ON, API switch OFF)', () => {
     const consent = screen.getByRole('checkbox', { name: /동의해요\(필수\)/ });
     const label = consent.closest('label') as HTMLElement;
     expect(label).toHaveTextContent(
-      '이메일·이름(필수), 사용 목적(선택), 만 14세 이상 자기확인 여부(필수)를 신청 검토와 초대 안내에만 쓰고',
+      '이메일·이름(필수), 사용 목적(선택)을 신청 검토와 초대 안내에만 쓰고, 만 14세 이상 자기확인 여부와 확인 시각(필수)은 만 14세 미만 신청 제한 확인에만 쓰고',
     );
     expect(label).toHaveTextContent('최대 90일 보관 후 삭제하는 데 동의해요');
     expect(label).toHaveTextContent('마케팅에는 쓰지 않아요');
