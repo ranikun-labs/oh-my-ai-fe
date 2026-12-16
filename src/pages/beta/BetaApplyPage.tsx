@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { BETA_APPLICATION_AVAILABILITY } from '@/constants/availability';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { betaApi } from '@/lib/beta-api';
@@ -77,7 +79,7 @@ export function BetaApplyPage() {
                   <span className="beta-note">{field.required ? '필수' : '선택'}</span>
                 </div>
                 {field.inputType === 'textarea' ? (
-                  <textarea
+                  <Textarea
                     id={`apply-${field.id}`}
                     name={field.id}
                     className="beta-input"
@@ -85,7 +87,7 @@ export function BetaApplyPage() {
                     disabled={preparing}
                   />
                 ) : (
-                  <input
+                  <Input
                     id={`apply-${field.id}`}
                     name={field.id}
                     type={field.inputType}

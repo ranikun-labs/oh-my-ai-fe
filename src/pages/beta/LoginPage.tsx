@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
+import { Input } from '@/components/ui/input';
 import { LOGIN_AVAILABILITY } from '@/constants/availability';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { SHARED_IDENTITY_AUTH_URL } from '@/lib/beta-api';
@@ -66,7 +67,7 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
             <label htmlFor="login-email" className="beta-label">
               이메일
             </label>
-            <input
+            <Input
               id="login-email"
               name="email"
               type="email"
@@ -82,7 +83,7 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
             <label htmlFor="login-password" className="beta-label">
               비밀번호
             </label>
-            <input
+            <Input
               id="login-password"
               name="password"
               type="password"
