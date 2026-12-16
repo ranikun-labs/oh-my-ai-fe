@@ -314,8 +314,8 @@ export function GuidePage() {
               개인정보·고객 지원
             </h2>
             <p>
-              신청할 때 받는 정보와 보관 기간은 신청 화면의 “신청 안내와 개인정보”에서 먼저 확인할 수
-              있어요. 보관 기간은 최대 기간이에요.
+              신청할 때 받는 정보와 보관 기간은 신청 화면의 “신청 안내와 개인정보”에서 먼저 확인할
+              수 있어요. 보관 기간은 최대 기간이에요.
             </p>
             <p>문의 주소: {PRIVACY_NOTICE.generalContactChannel ?? PENDING_LABEL}</p>
             <p>{PRIVACY_NOTICE.deletionProcessingText}</p>

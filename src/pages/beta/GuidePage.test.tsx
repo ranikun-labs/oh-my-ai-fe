@@ -125,6 +125,8 @@ describe('guide badges and tab panels', () => {
     const selected = tabs.find((t) => t.getAttribute('aria-selected') === 'true') as HTMLElement;
     const hiddenPanels = screen.getAllByRole('tabpanel', { hidden: true }).filter((p) => p.hidden);
     expect(hiddenPanels).toHaveLength(tabs.length - 1);
-    expect(document.getElementById(selected.getAttribute('aria-controls') as string)).not.toHaveAttribute('hidden');
+    expect(
+      document.getElementById(selected.getAttribute('aria-controls') as string),
+    ).not.toHaveAttribute('hidden');
   });
 });
