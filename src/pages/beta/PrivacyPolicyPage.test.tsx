@@ -44,6 +44,13 @@ describe('privacy policy page', () => {
       expect(text).toContain(`${field.label}(${field.required ? '필수' : '선택'})`);
     }
     expect(text).toContain('신청 검토와 초대 안내에 사용');
+    expect(text).toContain('만 14세 미만은 신청할 수 없어요.');
+    expect(text).toContain('연령 미충족을 알게 되면 신청을 거절하고 정보를 삭제해요.');
+    expect(text).toContain(
+      '신청한 날부터 30일이 지나면 만료되어 더 이상 처리하지 않으며, 이후 삭제해요.',
+    );
+    expect(text).toContain('최대 90일 보관 후 삭제해요(삭제 처리에 시간이 걸릴 수 있어요).');
+    expect(text).toContain('삭제 요청은 지체 없이 처리하고 결과를 알려 드려요.');
     expect(text).toContain('수집한 정보는 마케팅에 활용하지 않아요.');
     expect(text).toContain('신청 정보(이메일·이름·소개): 수집·이용 동의');
     expect(text).toContain('가입 후 서비스 제공: 계약 이행');
@@ -73,13 +80,11 @@ describe('privacy policy page', () => {
       'AWS, SES',
       'Amazon Web Services',
       '처리 위탁',
-      '30일',
-      '14세',
       'AWS 서울',
       'ap-northeast-2',
+      '연령 인증',
       '35일',
       '10일',
-      '90일',
       '파기',
       '처리할 수 있',
     ]) {
@@ -106,7 +111,6 @@ describe('privacy policy page', () => {
       '10일 이내 결과 통지',
       '삭제 요청 처리 가능',
       '동의 거부',
-      '만 14세',
       '저장 위치',
     ]) {
       expect(items).toContain(keyword);
