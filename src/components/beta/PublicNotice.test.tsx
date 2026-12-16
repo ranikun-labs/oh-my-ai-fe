@@ -59,8 +59,10 @@ describe('public notice', () => {
     for (const rule of PRIVACY_NOTICE.retentionRules) {
       expect(retention).toHaveTextContent(rule);
     }
-    expect(notice).toHaveTextContent('요청하면 지체 없이 처리하고 결과를 알려 드려요');
-    expect(notice.textContent).not.toContain('접수 후 30일');
+    expect(notice).toHaveTextContent(
+      '접수 후 30일 이내에 처리하고, 더 필요 없어진 정보는 지체 없이 파기해요',
+    );
+    expect(notice.textContent).not.toContain('결과를 알려');
   });
 
   it('states the 90-day maximum retention, the operational-cap note, and no marketing use', () => {
@@ -71,7 +73,6 @@ describe('public notice', () => {
     expect(notice).toHaveTextContent('삭제 처리에 시간이 걸릴 수 있어요');
     expect(notice.textContent).not.toMatch(/90일 (이내 )?안에 삭제|90일 이내 삭제/);
     expect(notice).toHaveTextContent('보관 기간은 최대 기간이에요');
-    expect(notice).toHaveTextContent('더 이상 필요 없거나 법적 의무가 생기면 더 일찍 처리');
     expect(within(notice).getByText('마케팅').nextElementSibling).toHaveTextContent(
       '마케팅에 활용하지 않아요',
     );

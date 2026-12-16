@@ -57,6 +57,16 @@ describe('apply consent gate (availability ON, API switch OFF)', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it('keeps the privacy draft link in the ON state without adding a checkbox', () => {
+    renderBeta();
+    expect(screen.getByRole('link', { name: '개인정보 처리방침(초안) 보기' })).toHaveAttribute(
+      'href',
+      '/privacy',
+    );
+    // 동의 체크박스와 연령 자기확인 체크박스(#32) 두 개뿐이다. 링크 때문에 늘지 않는다.
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+  });
+
   it('keeps submit disabled when only the consent box is checked', () => {
     renderBeta();
     fireEvent.click(screen.getByRole('checkbox', { name: /동의해요\(필수\)/ }));
@@ -101,7 +111,7 @@ describe('apply consent gate (availability ON, API switch OFF)', () => {
     const consent = screen.getByRole('checkbox', { name: /동의해요\(필수\)/ });
     const label = consent.closest('label') as HTMLElement;
     expect(label).toHaveTextContent(
-      '이메일·이름(필수)과 사용 목적(선택)을 신청 검토와 초대 안내에만 쓰고',
+      '이메일·이름(필수), 사용 목적(선택)을 신청 검토와 초대 안내에만 쓰고, 만 14세 이상 자기확인 여부와 확인 시각(필수)은 만 14세 미만 신청 제한 확인에만 쓰고',
     );
     expect(label).toHaveTextContent('최대 90일 보관 후 삭제하는 데 동의해요');
     expect(label).toHaveTextContent('마케팅에는 쓰지 않아요');
