@@ -24,14 +24,11 @@ describe('screen wiring with the feature flag OFF', () => {
     fetchSpy.mockRestore();
   });
 
-  it('makes zero network calls while the apply form is shown and the consent box is ticked', () => {
+  it('shows no apply form while closed, so there is nothing to submit and zero network calls', () => {
     renderAt('/beta');
-    fireEvent.change(screen.getByLabelText('이메일'), { target: { value: 'a@b.c' } });
-    fireEvent.change(screen.getByLabelText('이름'), { target: { value: '홍길동' } });
-    fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.submit(screen.getByRole('form', { name: '무료 베타 신청 양식' }));
+    expect(screen.queryByRole('form', { name: '무료 베타 신청 양식' })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: '신청 준비 중' })).toBeDisabled();
   });
 
   it('makes zero network calls when the invite accept button is pressed', () => {

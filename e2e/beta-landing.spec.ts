@@ -131,12 +131,16 @@ for (const width of [390, 1024, 1440]) {
 }
 
 // 신청 입력값은 URL에 실리지 않는다. 현재 신청은 접수 준비 중이라 입력이 비활성이고, 쿼리가 생기지 않아야 한다.
-test('apply page keeps the URL free of query parameters', async ({ page }) => {
+test('apply page keeps the URL free of query parameters and shows no form while closed', async ({
+  page,
+}) => {
   await page.goto('/beta');
   await expect(page.getByRole('heading', { level: 1, name: '무료 베타 신청' })).toBeVisible();
   expect(new URL(page.url()).search).toBe('');
-  await expect(
-    page.locator('form[aria-label="무료 베타 신청 양식"] input[name="email"]'),
-  ).toBeDisabled();
+  await expect(page.locator('form[aria-label="무료 베타 신청 양식"]')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '개인정보 안내 보기' })).toHaveAttribute(
+    'href',
+    '#notice-title',
+  );
   expect(new URL(page.url()).search).toBe('');
 });

@@ -38,9 +38,9 @@ export function ConnectPage() {
           <strong>현재 상태: 연결 준비 중</strong>
           다음 행동: 서버 주소와 권한 허용이 열리면 설정을 복사해 Claude에 등록해요.
         </p>
-        <span className="beta-pill">Remote MCP · Beta</span>
+        <p className="beta-eyebrow">AI 연결</p>
         <h1 id="connect-title" className="beta-h2">
-          Remote MCP 연결
+          평소 쓰는 AI에 연결해요
         </h1>
         <p className="beta-lead">
           승인된 계정에 Dev AI 도구를 Claude에서 연결해요. V0.1 출시 예정이에요.
@@ -57,11 +57,11 @@ export function ConnectPage() {
         </h2>
         <ul className="beta-list">
           <li>
-            Claude 웹: 원격 MCP 서버 추가 방식이 문서상 가능해요. 이 Beta에서는 아직 검증하지
+            Claude 웹: 서버 주소를 추가하는 방식이 문서상 가능해요. 이 Beta에서는 아직 검증하지
             않았어요.
           </li>
           <li>
-            Claude Code: 원격 MCP 서버 등록 방식이 문서상 가능해요. 이 Beta에서는 아직 검증하지
+            Claude Code: 서버 주소를 등록하는 방식이 문서상 가능해요. 이 Beta에서는 아직 검증하지
             않았어요.
           </li>
           <li>Codex: 연결이 되는지 아직 확인하지 않았어요.</li>
@@ -80,7 +80,7 @@ export function ConnectPage() {
         </h2>
         <ol className="beta-list">
           <li>
-            서버 등록: Claude의 원격 MCP 서버 설정에 Dev AI 서버 주소를 등록해요.
+            서버 등록: Claude 설정에서 Dev AI 서버 주소를 등록해요.
             <p className="beta-field">
               <code className="beta-code">{MCP_SERVER_URL ?? '준비 중'}</code>
             </p>

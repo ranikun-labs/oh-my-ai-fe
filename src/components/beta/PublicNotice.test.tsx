@@ -105,32 +105,6 @@ describe('public notice', () => {
     expect(APPLY_FIELDS.map((f) => f.id)).toEqual(['email', 'name', 'introduction']);
   });
 
-  it('marks each form field as required or optional in line with the notice', () => {
-    renderAt('/beta');
-    for (const field of APPLY_FIELDS) {
-      const input = document.getElementById(`apply-${field.id}`);
-      expect(input).not.toBeNull();
-      const row = input?.closest('.beta-field') as HTMLElement;
-      expect(within(row).getByText(field.required ? '필수' : '선택')).toBeVisible();
-      expect(input?.hasAttribute('required')).toBe(field.required);
-    }
-  });
-
-  it('starts with the consent checkbox unchecked and keeps submit disabled without consent', () => {
-    renderAt('/beta');
-    const consent = screen.getByRole('checkbox', { name: /동의해요\(필수\)/ });
-    expect(consent).not.toBeChecked();
-    expect(consent).toBeRequired();
-    expect(screen.getByRole('button', { name: '신청 준비 중' })).toBeDisabled();
-  });
-
-  it('does not add a marketing consent checkbox', () => {
-    renderAt('/beta');
-    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
-    // premise changed: the consent summary now says 마케팅에는 쓰지 않아요. Only a marketing consent label is forbidden.
-    expect(screen.queryByLabelText(/마케팅 동의/)).toBeNull();
-  });
-
   it('keeps the document language as ko in index.html', () => {
     expect(indexHtml).toMatch(/<html lang="ko"/);
   });
@@ -140,7 +114,8 @@ describe('public notice', () => {
     const main = document.querySelector('main') as HTMLElement;
     expect(within(main).getByText(/마케팅 메일은 보내지 않아요/)).toBeVisible();
     expect(within(main).queryByText(/동의하는 것으로/)).toBeNull();
-    expect(screen.getByRole('button', { name: '신청 준비 중' })).toBeDisabled();
+    // 접수 OFF에서는 폼과 제출 버튼을 렌더하지 않는다(폼 계약 검사는 ON 파일에서 한다).
+    expect(screen.queryByRole('button', { name: '신청 준비 중' })).toBeNull();
   });
 
   it('keeps the heading order without skipped levels on the landing page', () => {
