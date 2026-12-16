@@ -59,19 +59,37 @@ describe('public notice', () => {
     for (const rule of PRIVACY_NOTICE.retentionRules) {
       expect(retention).toHaveTextContent(rule);
     }
-    expect(notice).toHaveTextContent('접수 후 30일 이내에 처리');
+    expect(notice).toHaveTextContent('요청하면 지체 없이 처리하고 결과를 알려 드려요');
+    expect(notice.textContent).not.toContain('접수 후 30일');
   });
 
   it('states the 90-day maximum retention, the operational-cap note, and no marketing use', () => {
     renderAt('/beta');
     const notice = screen.getByRole('contentinfo');
-    expect(notice).toHaveTextContent('결정 후 최대 90일 이내 삭제');
-    expect(notice).toHaveTextContent('가입 완료 후 최대 90일 이내');
+    expect(notice).toHaveTextContent('결정 후 최대 90일 보관 후 삭제');
+    expect(notice).toHaveTextContent('가입 완료 후 최대 90일 보관 후');
+    expect(notice).toHaveTextContent('삭제 처리에 시간이 걸릴 수 있어요');
+    expect(notice.textContent).not.toMatch(/90일 (이내 )?안에 삭제|90일 이내 삭제/);
     expect(notice).toHaveTextContent('보관 기간은 최대 기간이에요');
     expect(notice).toHaveTextContent('더 이상 필요 없거나 법적 의무가 생기면 더 일찍 처리');
     expect(within(notice).getByText('마케팅').nextElementSibling).toHaveTextContent(
       '마케팅에 활용하지 않아요',
     );
+  });
+
+  it('states the 30-day expiry for unprocessed applications, the age rule, and the consent right', () => {
+    renderAt('/beta');
+    const notice = screen.getByRole('contentinfo');
+    expect(notice).toHaveTextContent(
+      '신청한 날부터 30일이 지나면 만료되어 더 이상 처리하지 않으며, 이후 삭제해요',
+    );
+    expect(within(notice).getByText('연령 기준').nextElementSibling).toHaveTextContent(
+      '만 14세 미만은 신청할 수 없어요',
+    );
+    expect(notice).toHaveTextContent(
+      '동의하지 않을 수 있지만, 동의하지 않으면 신청할 수 없어요',
+    );
+    expect(notice.textContent).not.toMatch(/서울|국외|위탁/);
   });
 
   it('contains none of the forbidden phrases and no mailto or personal address', () => {

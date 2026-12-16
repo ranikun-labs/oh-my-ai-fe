@@ -43,13 +43,16 @@ export function PublicNotice() {
           </ul>
           <p>{PRIVACY_NOTICE.retentionCapNote}</p>
         </dd>
+        <dt>연령 기준</dt>
+        <dd>{PRIVACY_NOTICE.ageRule}</dd>
         <dt>동의 방식</dt>
-        <dd>{PRIVACY_NOTICE.consentMethod}</dd>
+        <dd>
+          <p>{PRIVACY_NOTICE.consentMethod}</p>
+          <p>{PRIVACY_NOTICE.consentRightNote}</p>
+        </dd>
         <dt>삭제 요청</dt>
         <dd>
-          <p>
-            비공개 채널로 받아요. 접수 후 {PRIVACY_NOTICE.deletionProcessingDays}일 이내에 처리해요.
-          </p>
+          <p>비공개 채널로 받아요. {PRIVACY_NOTICE.deletionProcessingText}</p>
           <p>요청 채널: {PRIVACY_NOTICE.deletionRequestChannel ?? PENDING_LABEL}</p>
         </dd>
       </dl>
