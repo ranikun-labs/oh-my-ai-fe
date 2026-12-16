@@ -6,11 +6,7 @@ import {
   V01_FEATURE_AVAILABILITY_LABEL,
 } from '@/constants/availability';
 import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
-import {
-  BETA_ROUTE_PATHS,
-  buildBetaNoticePath,
-  buildGuideSectionPath,
-} from '@/constants/routes';
+import { BETA_ROUTE_PATHS, buildBetaNoticePath, buildGuideSectionPath } from '@/constants/routes';
 
 // Dev AI 공개 홈(`/`). 섹션 순서는 고정이다:
 // 1 핵심 가치 → 2 업무 활용 예시 → 3 일반 사용자·개발자 진입 → 4 기능 4개 → 5 이용 방법 → 6 무료 Private Beta → 7 고객 지원.
