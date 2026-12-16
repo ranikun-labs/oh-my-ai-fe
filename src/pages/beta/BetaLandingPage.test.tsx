@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
 import { BetaLandingPage } from '@/pages/beta/BetaLandingPage';
-import { BETA_ROUTE_PATHS, buildGuideSectionPath } from '@/constants/routes';
+import { BETA_ROUTE_PATHS, buildBetaNoticePath, buildGuideSectionPath } from '@/constants/routes';
 
 function renderLanding() {
   return render(
@@ -19,7 +19,7 @@ const ALLOWED_CTA_HREFS = new Set<string>([
   BETA_ROUTE_PATHS.connect,
   buildGuideSectionPath('general'),
   buildGuideSectionPath('developer'),
-  '#notice-title',
+  buildBetaNoticePath(),
 ]);
 
 const FORBIDDEN_HOME_TEXT =
