@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Link, Outlet, useLocation } from 'react-router';
+import { Link, matchPath, Outlet, useLocation } from 'react-router';
 
 import '@/styles/beta-landing.css';
 import { BETA_APPLICATION_AVAILABILITY, LOGIN_AVAILABILITY } from '@/constants/availability';
@@ -11,7 +11,8 @@ export function BetaLayout() {
   const loginPreparing = LOGIN_AVAILABILITY === 'preparing';
   // 전문 개인정보 고지(수집 항목·보관 기간·동의 맥락)는 신청 화면에만 둔다. 다른 화면은 요약과 신청 화면 링크만 둔다.
   const { pathname, hash } = useLocation();
-  const fullNotice = pathname === BETA_ROUTE_PATHS.beta;
+  // matchPath는 끝 슬래시(/beta/)와 대소문자를 같은 경로로 본다. Workers가 /beta를 /beta/로 리다이렉트하므로 둘 다 전문 고지여야 한다.
+  const fullNotice = matchPath({ path: BETA_ROUTE_PATHS.beta, end: true }, pathname) !== null;
 
   // 주소로 해시를 직접 열거나 해시 링크로 이동하면 대상 위치로 스크롤하고, 포커스를 받을 수 있는 대상(tabindex)에는 포커스를 옮긴다.
   useEffect(() => {

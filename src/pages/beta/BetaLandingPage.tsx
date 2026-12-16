@@ -6,11 +6,15 @@ import {
   V01_FEATURE_AVAILABILITY_LABEL,
 } from '@/constants/availability';
 import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
-import { BETA_ROUTE_PATHS, buildGuideSectionPath } from '@/constants/routes';
+import {
+  BETA_ROUTE_PATHS,
+  buildBetaNoticePath,
+  buildGuideSectionPath,
+} from '@/constants/routes';
 
 // Dev AI 공개 홈(`/`). 섹션 순서는 고정이다:
 // 1 핵심 가치 → 2 업무 활용 예시 → 3 일반 사용자·개발자 진입 → 4 기능 4개 → 5 이용 방법 → 6 무료 Private Beta → 7 고객 지원.
-// CTA는 라우트 상수나 buildGuideSectionPath로만 연결한다. 개인정보 안내는 하단 안내 영역(#notice-title)을 가리킨다.
+// CTA는 라우트 상수나 buildGuideSectionPath로만 연결한다. 개인정보 안내는 신청 화면의 고지 영역(#notice-title)을 가리킨다.
 // 기능 4개는 출시 전이라 섹션 제목 옆에 한 번만 'V0.1 출시 예정'을 붙인다.
 
 const V01_FEATURES = [
@@ -224,10 +228,10 @@ export function BetaLandingPage() {
           </article>
           <article className="beta-card">
             <h3 className="beta-h3">개인정보 안내</h3>
-            <p>정보를 받기 전에 처리 기준을 페이지 하단 안내에 공개해요.</p>
-            <a className="beta-link" href="#notice-title">
+            <p>정보를 받기 전에 처리 기준을 신청 화면의 “신청 안내와 개인정보”에 공개해요.</p>
+            <Link className="beta-link" to={buildBetaNoticePath()}>
               개인정보 안내 보기
-            </a>
+            </Link>
           </article>
         </div>
       </section>
