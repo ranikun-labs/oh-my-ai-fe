@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
+import { PasswordInput } from '@/components/beta/PasswordInput';
 import { Input } from '@/components/ui/input';
 import { LOGIN_AVAILABILITY } from '@/constants/availability';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
@@ -83,7 +84,7 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
             <label htmlFor="login-password" className="beta-label">
               비밀번호
             </label>
-            <Input
+            <PasswordInput
               id="login-password"
               name="password"
               type="password"
