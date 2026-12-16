@@ -6,42 +6,30 @@ import {
   V01_FEATURE_AVAILABILITY_LABEL,
 } from '@/constants/availability';
 import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
-import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { BETA_ROUTE_PATHS, buildGuideSectionPath } from '@/constants/routes';
 
 // Dev AI 공개 홈(`/`). 섹션 순서는 고정이다:
 // 1 핵심 가치 → 2 업무 활용 예시 → 3 일반 사용자·개발자 진입 → 4 기능 4개 → 5 이용 방법 → 6 무료 Private Beta → 7 고객 지원.
-// CTA는 라우트 상수로만 연결한다. 개인정보 안내는 같은 페이지 하단 안내(#notice-title)로 연결한다.
-// 기능 4개는 아직 출시 전이라 모두 같은 무게의 'V0.1 출시 예정'으로 표시한다. '사용 가능'이라고 쓰지 않는다.
+// CTA는 라우트 상수나 buildGuideSectionPath로만 연결한다. 개인정보 안내는 하단 안내 영역(#notice-title)을 가리킨다.
+// 기능 4개는 출시 전이라 섹션 제목 옆에 한 번만 'V0.1 출시 예정'을 붙인다.
 
 const V01_FEATURES = [
-  {
-    title: '문서 찾기',
-    body: '업무에 필요한 문서와 가이드를 확인하고 안내해요.',
-  },
-  {
-    title: '작업 경로',
-    body: '어떤 방식으로 시작할지 확인하고 안내해요.',
-  },
-  {
-    title: '절차',
-    body: '진행 순서와 확인 항목을 안내해요.',
-  },
-  {
-    title: '검수 확인',
-    body: '결과가 정해진 형식을 갖췄는지 참고용으로 확인해요.',
-  },
+  { title: '문서 찾기', body: 'Dev AI에 정리된 업무 가이드와 기준 문서를 찾아 안내해요.' },
+  { title: '작업 경로', body: '어떤 방식으로 시작할지 확인하고 안내해요.' },
+  { title: '절차', body: '진행 순서와 확인 항목을 안내해요.' },
+  { title: '검수 확인', body: '결과가 정해진 형식을 갖췄는지 참고용으로 확인해요.' },
 ] as const;
 
 const EXAMPLES = [
   {
-    kicker: '회의 정리',
-    title: '결정과 할 일만 남기기',
-    request: '이 회의 내용을 결정 사항과 다음 할 일 중심으로 정리해 줘.',
+    kicker: '보고서 정리',
+    title: '결론과 핵심부터 정리하기',
+    request: '이 보고서를 결론과 핵심부터 정리해 줘.',
   },
   {
     kicker: '문서 작성',
-    title: '읽기 쉬운 한국어로',
-    request: '이 보고서를 이해하기 쉬운 한국어로 정리해 줘.',
+    title: '읽기 쉬운 한국어로 다듬기',
+    request: '이 글을 처음 읽는 사람도 이해할 수 있는 한국어로 다듬어 줘.',
   },
   {
     kicker: '개발 착수',
@@ -53,33 +41,42 @@ const EXAMPLES = [
 export function BetaLandingPage() {
   // 신청 API가 켜지기 전에는 신청 버튼을 가짜 성공으로 보여주지 않는다. 대신 상태와 안내 화면으로 보낸다.
   const applyOpen = BETA_APPLICATION_AVAILABILITY === 'available';
-  const applyLabel = applyOpen ? '무료 베타 신청' : '신청 안내 보기';
+  const applyLabel = applyOpen ? '무료 베타 신청' : '베타 신청 안내';
   const applyStatusLabel = applyOpen ? '신청 접수 중' : '신청 접수 준비 중';
+  // 베타 OFF일 때 홈의 1차 행동은 가이드, 신청 안내는 2차다. ON이면 신청이 1차다.
+  const heroPrimary = applyOpen
+    ? { label: applyLabel, to: BETA_ROUTE_PATHS.beta }
+    : { label: '사용 가이드 보기', to: BETA_ROUTE_PATHS.guide };
+  const heroSecondary = applyOpen
+    ? { label: '사용 가이드 보기', to: BETA_ROUTE_PATHS.guide }
+    : { label: applyLabel, to: BETA_ROUTE_PATHS.beta };
 
   return (
     <>
       <section className="beta-hero" aria-labelledby="hero-title">
         <div className="beta-hero-text">
-          <span className="beta-pill">무료 Private Beta · 개발자 대상</span>
+          <span className="beta-pill">무료 Private Beta</span>
           <h1 id="hero-title">AI와 일하는 방법을, 더 명확하게.</h1>
           <p className="beta-lead">
-            Dev AI는 평소 쓰는 AI에 업무 지식, 진행 절차, 확인 기준을 연결하는 서비스예요.
+            Dev AI는 평소 쓰는 AI에 업무 지식, 진행 절차, 확인 기준을 연결해요.
+          </p>
+          <p className="beta-scope">
+            초기 Private Beta는 초대받은 개발자 중심이에요. 연결은 Claude를 먼저 검증하고, 다른 AI는
+            연결 검증 예정이에요.
           </p>
           <p className="beta-note">
             Dev AI는 업무 방법을 확인하고 안내하며, 실제 작업은 연결한 AI가 수행한다.
           </p>
           <div className="beta-ctas">
-            <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.guide}>
-              사용 가이드 보기
+            <Link className="beta-btn beta-btn-primary" to={heroPrimary.to}>
+              {heroPrimary.label}
             </Link>
-            <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.beta}>
-              {applyLabel}
+            <Link className="beta-btn beta-btn-second" to={heroSecondary.to}>
+              {heroSecondary.label}
             </Link>
           </div>
           <p className="beta-status-line">
             <span className="beta-dot" aria-hidden="true" />
-            <span>무료 Private Beta</span>
-            <span>·</span>
             <span>{applyStatusLabel}</span>
           </p>
         </div>
@@ -121,17 +118,17 @@ export function BetaLandingPage() {
           <article className="beta-card">
             <p className="beta-kicker">일반 사용자</p>
             <h3 className="beta-h3">AI를 더 쉽게 시작하고 싶다면</h3>
-            <p>보고서 정리, 업무 계획, 문서 작성에 쓸 요청 방법부터 안내해요.</p>
-            <Link className="beta-link" to={BETA_ROUTE_PATHS.guide}>
-              사용 가이드 보기
+            <p>보고서 정리, 한국어 다듬기, 회의 메모 정리에 쓸 요청 방법부터 안내해요.</p>
+            <Link className="beta-link" to={buildGuideSectionPath('general')}>
+              일반 사용자 가이드 보기
             </Link>
           </article>
           <article className="beta-card">
             <p className="beta-kicker">개발자</p>
             <h3 className="beta-h3">개발 업무를 체계적으로 하고 싶다면</h3>
-            <p>설계, 구현, 테스트, 검수 순서에 맞춘 확인 항목을 안내해요.</p>
-            <Link className="beta-link" to={BETA_ROUTE_PATHS.guide}>
-              사용 가이드 보기
+            <p>설계, 구현, 테스트, 검수 순서에 맞춘 확인 항목과 서버 등록 방법을 안내해요.</p>
+            <Link className="beta-link" to={buildGuideSectionPath('developer')}>
+              개발자 가이드 보기
             </Link>
           </article>
         </div>
@@ -139,18 +136,20 @@ export function BetaLandingPage() {
 
       <section className="beta-section" aria-labelledby="features-title">
         <h2 id="features-title" className="beta-h2">
-          핵심 기능 4가지
+          핵심 기능 4가지{' '}
+          <span className="beta-badge">
+            {V01_FEATURE_AVAILABILITY_LABEL[V01_FEATURE_AVAILABILITY]}
+          </span>
         </h2>
-        <p className="beta-note">네 기능 모두 아직 사용할 수 없어요.</p>
+        <p className="beta-note">
+          아래 네 기능은 아직 쓸 수 없어요. 출시되면 방법을 안내하고, 작업은 연결한 AI가 해요.
+        </p>
         <ul className="beta-feature-grid">
           {V01_FEATURES.map((feature, index) => (
-            <li key={feature.title} className="beta-card">
+            <li key={feature.title} className="beta-feature-item">
               <p className="beta-num">{String(index + 1).padStart(2, '0')}</p>
               <h3 className="beta-h3">{feature.title}</h3>
               <p>{feature.body}</p>
-              <span className="beta-status beta-status-preparing">
-                {V01_FEATURE_AVAILABILITY_LABEL[V01_FEATURE_AVAILABILITY]}
-              </span>
             </li>
           ))}
         </ul>
@@ -164,23 +163,25 @@ export function BetaLandingPage() {
         <ol className="beta-steps">
           <li>
             <span className="beta-step-num">01</span>
-            <h3 className="beta-h3">Dev AI 계정 만들기</h3>
-            <p>Private Beta 초대를 받은 분부터 시작해요.</p>
+            <h3 className="beta-h3">베타 신청</h3>
+            <p>접수가 시작되면 신청할 수 있어요. 초대받은 분부터 시작해요.</p>
           </li>
           <li>
             <span className="beta-step-num">02</span>
-            <h3 className="beta-h3">사용하는 AI에 연결하기</h3>
-            <p>연결 방법은 검증이 끝난 환경부터 안내해요.</p>
+            <h3 className="beta-h3">AI 연결</h3>
+            <p>
+              평소 쓰는 AI에 Dev AI를 등록하고 허용해요. 연결 방법은 검증이 끝난 환경부터 안내해요.
+            </p>
           </li>
           <li>
             <span className="beta-step-num">03</span>
-            <h3 className="beta-h3">평소 말투로 요청하기</h3>
-            <p>업무를 설명하면 필요한 방법과 절차를 안내해요.</p>
+            <h3 className="beta-h3">첫 요청</h3>
+            <p>가이드의 요청 예시로 시작해요.</p>
           </li>
         </ol>
-        <div>
+        <div className="beta-row">
           <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
-            연결 방법 자세히 보기
+            AI 연결 자세히 보기
           </Link>
         </div>
       </section>

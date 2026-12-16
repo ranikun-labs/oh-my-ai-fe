@@ -45,7 +45,7 @@ export function LoginPage() {
             무료 베타 신청 안내
           </Link>
           <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
-            MCP 연결 안내
+            AI 연결 안내
           </Link>
         </div>
       </section>

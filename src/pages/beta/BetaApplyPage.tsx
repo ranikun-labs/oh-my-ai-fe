@@ -53,9 +53,11 @@ export function BetaApplyPage() {
           </p>
         ) : null}
 
+        {/* 입력값은 POST 본문으로만 보낸다. GET이나 URL 쿼리로 실리지 않게 method를 명시한다. */}
         <form
           className="beta-form"
           aria-label="무료 베타 신청 양식"
+          method="post"
           noValidate
           onSubmit={handleSubmit}
         >

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
 import { GuidePage } from '@/pages/beta/GuidePage';
@@ -11,64 +11,89 @@ function renderGuide() {
   );
 }
 
-describe('Dev AI usage guide (/guide)', () => {
-  it('covers every required topic as a section', () => {
-    renderGuide();
-    for (const title of [
-      'Dev AI는 무엇인가요',
-      '무료 Beta 신청과 승인 절차',
-      '가입과 로그인',
-      'MCP 연결과 서버 주소 복사',
-      'Claude에서 자연어로 쓰는 법',
-      'V0.1 기능과 예시 (출시 예정)',
-      '연결 해제와 오류 해결',
-      '개인정보와 고객 지원',
-    ]) {
-      expect(screen.getByRole('heading', { name: title })).toBeVisible();
+const TOC_IDS = ['start', 'general', 'developer', 'features', 'connect-ai', 'support', 'privacy'];
+
+describe('Dev AI guide (B+ structure)', () => {
+  it('lists the table of contents in order and every anchor has a target section', () => {
+    const { container } = renderGuide();
+    const toc = container.querySelector<HTMLElement>('nav[aria-label="가이드 목차"]');
+    expect(toc).not.toBeNull();
+    const hrefs = Array.from(toc!.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual(TOC_IDS.map((id) => `#${id}`));
+    for (const id of TOC_IDS) {
+      expect(container.querySelector(`section#${id}`)).not.toBeNull();
     }
   });
 
-  it('marks V0.1 features as 출시 예정 and never as available', () => {
+  it('has one h1 and never skips a heading level', () => {
     const { container } = renderGuide();
-    expect(container.textContent).not.toMatch(/사용 가능|지금 사용할 수 있어요|현재 제공/);
-    expect(screen.getByRole('heading', { name: 'V0.1 기능과 예시 (출시 예정)' })).toBeVisible();
-  });
-
-  it('shows the support address from the notice constant and no personal address', () => {
-    const { container } = renderGuide();
-    const section = container.querySelector<HTMLElement>(
-      'section[aria-labelledby="guide-support"]',
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    const levels = Array.from(container.querySelectorAll('h1, h2, h3, h4')).map((el) =>
+      Number(el.tagName.slice(1)),
     );
-    expect(within(section!).getByText(/support@ranikunlabs\.com/)).toBeVisible();
-    const addresses = container.innerHTML.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) ?? [];
-    expect(new Set(addresses)).toEqual(new Set(['support@ranikunlabs.com']));
+    for (let i = 1; i < levels.length; i += 1) {
+      expect(levels[i] - levels[i - 1]).toBeLessThanOrEqual(1);
+    }
   });
 
-  it('has no external link, repository reference, or internal tool name', () => {
+  it('keeps MCP wording inside the developer section only', () => {
     const { container } = renderGuide();
-    const hrefs = Array.from(container.querySelectorAll('a')).map((a) => a.getAttribute('href'));
-    expect(hrefs.every((href) => href?.startsWith('/'))).toBe(true);
-    expect(container.innerHTML).not.toMatch(/github\.com|oh-my-ai|README/i);
-    expect(container.innerHTML).not.toMatch(
-      /knowledge_resolve|harness_route|harness_procedure|harness_check/,
+    const outside = Array.from(container.querySelectorAll('section'))
+      .filter((section) => section.id !== 'developer')
+      .map((section) => section.textContent ?? '')
+      .join(' ');
+    expect(outside).not.toMatch(/MCP/);
+    expect(container.querySelector('section#developer')!.textContent).toMatch(/MCP/);
+  });
+
+  it('shows all four V0.1 features as 출시 예정 and never as available', () => {
+    const { container } = renderGuide();
+    const features = container.querySelector<HTMLElement>('section#features')!;
+    expect(within(features).getAllByRole('heading', { level: 3 })).toHaveLength(4);
+    expect(features.querySelectorAll('.beta-status')).toHaveLength(4);
+    features
+      .querySelectorAll('.beta-status')
+      .forEach((el) => expect(el).toHaveTextContent('V0.1 출시 예정'));
+    expect(container.textContent).not.toMatch(/사용 가능|연결 완료|대신 수행/);
+  });
+
+  it('switches AI tabs with click and arrow keys, and shows the unverified notice for other AI', () => {
+    renderGuide();
+    const claude = screen.getByRole('tab', { name: 'Claude' });
+    const other = screen.getByRole('tab', { name: '기타 AI' });
+    expect(claude).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText(/새 대화에서 요청 예시를 보내/)).toBeVisible();
+
+    fireEvent.click(other);
+    expect(other).toHaveAttribute('aria-selected', 'true');
+    expect(
+      screen.getByText('다른 AI는 연결 검증 예정이에요. 검증이 끝나면 이곳에 단계를 추가해요.'),
+    ).toBeVisible();
+
+    fireEvent.keyDown(other, { key: 'ArrowLeft' });
+    expect(claude).toHaveAttribute('aria-selected', 'true');
+    expect(claude).toHaveAttribute('tabindex', '0');
+    expect(other).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('does not put the input form or any URL query in the guide', () => {
+    const { container } = renderGuide();
+    expect(container.querySelector('form')).toBeNull();
+    expect(container.innerHTML).not.toMatch(/\?[a-z]+=/);
+  });
+
+  it('keeps the public-notice reference and the single support address without mailto', () => {
+    const { container } = renderGuide();
+    const privacy = container.querySelector<HTMLElement>('section#privacy')!;
+    expect(privacy).toHaveTextContent('신청 안내와 개인정보');
+    expect(privacy).toHaveTextContent('support@ranikunlabs.com');
+    expect(container.innerHTML).not.toMatch(/mailto:/);
+  });
+
+  it('does not name internal tools, repositories, or the Jira/Confluence sources', () => {
+    const { container } = renderGuide();
+    expect(container.textContent).not.toMatch(
+      /GitHub|oh-my-ai|README|Jira|Confluence|Identity|knowledge_resolve|harness_/i,
     );
-  });
-
-  it('uses the same three connection step names as the connect page', () => {
-    const { container } = renderGuide();
-    const steps = Array.from(
-      container.querySelectorAll('section[aria-labelledby="guide-mcp"] ol > li'),
-    ).map((li) => li.textContent ?? '');
-    expect(steps.map((text) => text.split(':')[0])).toEqual([
-      '서버 등록',
-      '권한 허용',
-      '첫 호출 확인',
-    ]);
-  });
-
-  it('keeps the server address copy disabled while the flag is off', () => {
-    const { container } = renderGuide();
-    expect(container.textContent).toMatch(/지금은 서버 주소를 복사할 수 없어요/);
-    expect(screen.queryByRole('button', { name: /복사/ })).toBeNull();
   });
 });

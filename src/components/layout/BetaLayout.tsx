@@ -22,7 +22,7 @@ export function BetaLayout() {
             사용 가이드
           </Link>
           <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
-            MCP 연결
+            AI 연결
           </Link>
           {loginPreparing ? (
             <button

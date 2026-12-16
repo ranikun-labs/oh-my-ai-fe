@@ -45,6 +45,7 @@ export function ConnectPage() {
         <p className="beta-lead">
           승인된 계정에 Dev AI 도구를 Claude에서 연결해요. V0.1 출시 예정이에요.
         </p>
+        <p className="beta-scope">연결은 Claude를 먼저 검증해요. 다른 AI는 연결 검증 예정이에요.</p>
         <p className="beta-note">
           이 화면은 연결 방법과 상태 설명만 보여줘요. 실제 연결 상태는 아직 확인할 수 없어요.
         </p>

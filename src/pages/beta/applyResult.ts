@@ -48,6 +48,18 @@ export function resolveApplyResultView(
   }
 }
 
+// 결과 제목도 서버가 돌려준 상태(화면 view)에서만 정한다. 접수되지 않았는데 접수 제목을 쓰지 않는다.
+export function applyResultTitle(view: ApplyResultView): string {
+  switch (view) {
+    case 'received':
+      return '신청이 접수됐어요';
+    case 'retry':
+      return '지금은 접수하지 못했어요';
+    case 'unavailable':
+      return '신청 결과를 확인할 수 없어요';
+  }
+}
+
 export function applyResultMessage(view: ApplyResultView): string {
   switch (view) {
     case 'received':

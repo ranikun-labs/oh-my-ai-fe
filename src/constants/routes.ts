@@ -39,6 +39,20 @@ export const BETA_CONNECT_SECTIONS = {
 export const buildConnectSectionPath = (section: keyof typeof BETA_CONNECT_SECTIONS) =>
   `${BETA_ROUTE_PATHS.connect}#${BETA_CONNECT_SECTIONS[section]}`;
 
+// /guide 안의 섹션 id. 홈·연결·신청 화면의 CTA가 같은 값을 쓴다(목차 앵커와 1:1).
+export const BETA_GUIDE_SECTIONS = {
+  start: 'start',
+  general: 'general',
+  developer: 'developer',
+  features: 'features',
+  connectAi: 'connect-ai',
+  support: 'support',
+  privacy: 'privacy',
+} as const;
+
+export const buildGuideSectionPath = (section: keyof typeof BETA_GUIDE_SECTIONS) =>
+  `${BETA_ROUTE_PATHS.guide}#${BETA_GUIDE_SECTIONS[section]}`;
+
 // Starter 템플릿 앱 경로. 제품 라우트가 아니다(라우터에서 렌더하지 않는다).
 export const APP_BASE = '/app';
 export const APP_ROUTE_PATHS = {
