@@ -54,4 +54,13 @@ describe('apply consent gate (availability ON, API switch OFF)', () => {
     expect(submit.mock.calls[0][0].consent).toBe(true);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it('keeps the privacy draft link in the ON state without adding a checkbox', () => {
+    renderBeta();
+    expect(screen.getByRole('link', { name: '개인정보 처리방침(초안) 보기' })).toHaveAttribute(
+      'href',
+      '/privacy',
+    );
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+  });
 });

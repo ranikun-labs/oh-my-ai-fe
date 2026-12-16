@@ -51,6 +51,11 @@ export function BetaLayout() {
         <Outlet />
       </main>
       <div className="beta-wrap">
+        <p className="beta-note">
+          <Link className="beta-link" to={BETA_ROUTE_PATHS.privacy}>
+            개인정보 처리방침(초안)
+          </Link>
+        </p>
         <PublicNotice />
       </div>
     </div>
