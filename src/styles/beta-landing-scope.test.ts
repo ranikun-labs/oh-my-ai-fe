@@ -1,14 +1,10 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
 import { describe, expect, it } from 'vitest';
+
+import betaCss from '@/styles/beta-landing.css?raw';
 
 // 정적 가드: beta-landing.css를 규칙 단위로 읽어 선택자·선언을 확인한다.
 // jsdom은 외부 CSS 계산을 하지 않으므로 규칙 텍스트로 범위를 검사한다.
-const css = readFileSync(resolve(__dirname, 'beta-landing.css'), 'utf8').replace(
-  /\/\*[\s\S]*?\*\//g,
-  '',
-);
+const css = betaCss.replace(/\/\*[\s\S]*?\*\//g, '');
 
 interface CssRule {
   selectors: string[];
