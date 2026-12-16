@@ -47,7 +47,6 @@ export function OAuthConsentPage({
             ? '요청 내용을 확인하고 허용할지 정해요.'
             : '연결 안내로 돌아가 AI 연결을 다시 시작해 주세요.'}
         </p>
-        <span className="beta-pill">연결 허용</span>
         <h1 id="consent-title" className="beta-h2">
           연결 허용 요청
         </h1>
@@ -56,8 +55,6 @@ export function OAuthConsentPage({
           <dl className="beta-kv">
             <dt>요청 앱</dt>
             <dd>{request.appName}</dd>
-            <dt>요청 권한</dt>
-            <dd>{request.permissions.length > 0 ? request.permissions.join(', ') : '없음'}</dd>
           </dl>
         ) : (
           <div className="beta-alert beta-alert-warn" role="status">
@@ -67,6 +64,40 @@ export function OAuthConsentPage({
             <p>요청 앱과 권한이 확인되기 전에는 허용할 수 없어요.</p>
           </div>
         )}
+
+        {/* 허용 범위와 허용하지 않는 범위를 나눠 보인다. 검증 전에는 권한 목록을 만들지 않는다. */}
+        <div className="beta-scope-grid">
+          <section className="beta-scope-block" aria-labelledby="consent-allow-title">
+            <h2 id="consent-allow-title" className="beta-h3">
+              허용하면 주는 범위
+            </h2>
+            {verified ? (
+              request.permissions.length > 0 ? (
+                <ul className="beta-list">
+                  {request.permissions.map((permission) => (
+                    <li key={permission}>{permission}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="beta-note">요청된 권한이 없어요.</p>
+              )
+            ) : (
+              <p className="beta-note">요청 권한을 확인할 수 없어 표시하지 않아요.</p>
+            )}
+          </section>
+          <section className="beta-scope-block" aria-labelledby="consent-deny-title">
+            <h2 id="consent-deny-title" className="beta-h3">
+              허용해도 주지 않는 범위
+            </h2>
+            <ul className="beta-list">
+              <li>요청에 없는 권한은 포함되지 않아요.</li>
+              <li>
+                Dev AI 도구는 안내만 돌려줘요. 코드 수정·명령 실행은 연결한 AI가 하고, 이 허용으로
+                생기지 않아요.
+              </li>
+            </ul>
+          </section>
+        </div>
 
         <div className="beta-row">
           <button

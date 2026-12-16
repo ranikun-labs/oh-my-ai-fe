@@ -1030,3 +1030,91 @@ textarea.beta-input {
   border-radius: var(--beta-radius-control);
   padding: var(--beta-space-16) var(--beta-space-20);
 }
+
+/* 비밀번호 입력의 표시/숨김 토글. 버튼은 입력 안쪽 오른쪽에 두고 최소 터치 크기를 지킨다. */
+.beta-password {
+  position: relative;
+  min-width: 0;
+}
+
+.beta-password .beta-input {
+  padding-right: 80px;
+}
+
+.beta-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: var(--beta-space-8);
+  transform: translateY(-50%);
+  min-height: 36px;
+  min-width: 56px;
+  padding: 0 var(--beta-space-12);
+  border: 0;
+  border-radius: var(--beta-radius-control);
+  background: transparent;
+  color: var(--beta-secondary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.beta-password-toggle:focus-visible {
+  outline: 2px solid var(--product-green);
+  outline-offset: 2px;
+}
+
+/* OAuth 동의: 허용 범위와 허용하지 않는 범위를 두 블록으로 나눈다. 좁은 화면은 한 열로 쌓는다. */
+.beta-scope-grid {
+  display: grid;
+  gap: var(--beta-space-16);
+  min-width: 0;
+}
+
+.beta-scope-block {
+  min-width: 0;
+  border: 1px solid var(--beta-line);
+  border-radius: var(--beta-radius-control);
+  background: var(--beta-card);
+  padding: var(--beta-space-16) var(--beta-space-20);
+}
+
+@media (min-width: 720px) {
+  .beta-scope-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* AI 연결 흐름: 등록 → 권한 허용 → 첫 호출을 번호 있는 단계로 보인다. */
+.beta-steps {
+  display: grid;
+  gap: var(--beta-space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: beta-step;
+}
+
+.beta-steps > li {
+  counter-increment: beta-step;
+  position: relative;
+  min-width: 0;
+  padding: 0 0 0 var(--beta-space-40);
+  line-height: 1.6;
+}
+
+.beta-steps > li::before {
+  content: counter(beta-step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--beta-radius-full);
+  background: var(--beta-violet-soft);
+  color: var(--product-green);
+  font-size: 14px;
+  font-weight: 700;
+}

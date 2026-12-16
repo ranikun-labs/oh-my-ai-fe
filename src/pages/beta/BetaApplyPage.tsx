@@ -48,13 +48,14 @@ export function BetaApplyPage() {
   return (
     <div className="beta-section">
       <section aria-labelledby="apply-title" className="beta-panel">
-        <p className="beta-state">
-          <strong>{preparing ? '현재 상태: 신청 접수 준비 중' : '현재 상태: 신청 받는 중'}</strong>
-          {preparing
-            ? '다음 행동: 접수가 열리면 이 화면에서 신청해요. 지금은 사용 가이드를 먼저 읽어 두세요.'
-            : '다음 행동: 필수 항목을 입력하고 동의한 뒤 신청해요.'}
-        </p>
-        <span className="beta-pill">무료 Private Beta</span>
+        {/* OFF에서는 상태 안내를 ApplyClosedNotice 한 곳에만 둔다. ON에서만 상단 상태 줄을 보인다. */}
+        {preparing ? null : (
+          <p className="beta-state">
+            <strong>현재 상태: 신청 받는 중</strong>
+            다음 행동: 필수 항목을 입력하고 동의한 뒤 신청해요.
+          </p>
+        )}
+        {preparing ? null : <span className="beta-pill">무료 Private Beta</span>}
         <h1 id="apply-title" className="beta-page-title">
           무료 베타 신청
         </h1>
@@ -215,10 +216,10 @@ function ApplyClosedNotice() {
       </h2>
       <p>지금은 신청을 받지 않아요. 접수가 시작되면 이 화면에서 신청할 수 있어요.</p>
       <div className="beta-row">
-        <Link className="beta-link" to={BETA_ROUTE_PATHS.guide}>
+        <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.guide}>
           그동안 사용 가이드 보기
         </Link>
-        <a className="beta-link" href="#notice-title">
+        <a className="beta-btn beta-btn-second" href="#notice-title">
           개인정보 안내 보기
         </a>
       </div>

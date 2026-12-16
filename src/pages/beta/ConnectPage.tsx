@@ -74,9 +74,9 @@ export function ConnectPage() {
 
       <section aria-labelledby="onboard-title" className="beta-panel">
         <h2 id="onboard-title" className="beta-h3">
-          연결 순서
+          연결 순서: 등록 → 권한 허용 → 첫 호출
         </h2>
-        <ol className="beta-list">
+        <ol className="beta-steps">
           <li>
             서버 등록: Claude 설정에서 Dev AI 서버 주소를 등록해요.
             <p className="beta-field">
@@ -94,7 +94,6 @@ export function ConnectPage() {
           </li>
           <li>첫 호출 확인: Claude 대화에서 도구가 한 번 호출되면 연결이 끝난 것으로 봐요.</li>
         </ol>
-        <p className="beta-note">서버 주소와 로그인 연결은 아직 준비 중이에요.</p>
       </section>
 
       <section aria-labelledby="support-title" className="beta-panel">
