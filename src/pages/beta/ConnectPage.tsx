@@ -76,7 +76,7 @@ export function ConnectPage() {
         <h2 id="onboard-title" className="beta-h3">
           연결 순서: 등록 → 권한 허용 → 첫 호출
         </h2>
-        <ol className="beta-steps">
+        <ol className="connect-steps">
           <li>
             서버 등록: Claude 설정에서 Dev AI 서버 주소를 등록해요.
             <p className="beta-field">
