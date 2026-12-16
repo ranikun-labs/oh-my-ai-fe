@@ -851,11 +851,12 @@ textarea.beta-input {
 }
 
 .beta-req {
-  color: var(--beta-body);
-  background: var(--product-paper);
-  border-left: 3px solid var(--product-green);
+  color: var(--beta-strong);
+  background: var(--beta-card);
+  border: 1px solid var(--beta-line);
   border-radius: var(--beta-radius-control);
-  padding: var(--beta-space-12) var(--beta-space-16);
+  padding: var(--beta-space-16) var(--beta-space-20);
+  line-height: 1.6;
 }
 
 .beta-callout {
@@ -883,34 +884,82 @@ textarea.beta-input {
   min-width: 0;
 }
 
-/* 목차: 모바일에서는 목차 안에서만 가로로 넘긴다(문서 본문은 넘치지 않는다). */
+/* 목차: 문서형 nav. 모든 항목은 같은 너비·같은 행 높이·왼쪽 정렬이다.
+   좁은 화면은 details로 접는다. 넓은 화면은 summary를 숨기고 항상 펼친다. */
 .beta-toc {
   min-width: 0;
   max-width: 100%;
 }
 
-.beta-toc ul {
+.beta-toc-summary {
   display: flex;
-  gap: var(--beta-space-8);
-  overflow-x: auto;
-  padding-bottom: var(--beta-space-4, 4px);
-}
-
-.beta-toc li {
-  flex: none;
-}
-
-.beta-toc a {
-  display: inline-flex;
   align-items: center;
   min-height: var(--beta-touch-min);
   padding: 0 var(--beta-space-12);
-  border-radius: var(--beta-radius-full);
-  background: var(--beta-card);
+  border: 1px solid var(--beta-line);
+  border-radius: var(--beta-radius-control);
+  font-weight: 700;
   color: var(--beta-strong);
+  cursor: pointer;
+}
+
+.beta-toc ul {
+  display: grid;
+  gap: 0;
+  margin: var(--beta-space-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.beta-toc li {
+  min-width: 0;
+}
+
+.beta-toc a {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: var(--beta-touch-min);
+  padding: 0 var(--beta-space-12);
+  border-left: 3px solid transparent;
+  color: var(--beta-body);
   text-decoration: none;
-  white-space: nowrap;
-  font-size: 14px;
+  font-size: 15px;
+  text-align: left;
+}
+
+.beta-toc a:hover {
+  text-decoration: underline;
+}
+
+.beta-toc a[aria-current='location'] {
+  border-left-color: var(--product-green);
+  color: var(--beta-strong);
+  font-weight: 700;
+  background: var(--beta-violet-soft);
+}
+
+.beta-toc a:focus-visible,
+.beta-toc-summary:focus-visible {
+  outline: 2px solid var(--product-green);
+  outline-offset: 2px;
+}
+
+@media (min-width: 900px) {
+  .beta-doc {
+    grid-template-columns: 220px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .beta-toc {
+    position: sticky;
+    top: var(--beta-space-24);
+  }
+
+  .beta-toc-summary {
+    display: none;
+  }
 }
 
 .beta-faq dt {
