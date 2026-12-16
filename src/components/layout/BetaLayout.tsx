@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 
 import '@/styles/beta-landing.css';
@@ -9,8 +10,23 @@ import { PublicNotice, PublicNoticeSummary } from '@/components/beta/PublicNotic
 export function BetaLayout() {
   const loginPreparing = LOGIN_AVAILABILITY === 'preparing';
   // 전문 개인정보 고지(수집 항목·보관 기간·동의 맥락)는 신청 화면에만 둔다. 다른 화면은 요약과 신청 화면 링크만 둔다.
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   const fullNotice = pathname === BETA_ROUTE_PATHS.beta;
+
+  // 주소로 해시를 직접 열거나 해시 링크로 이동하면 대상 위치로 스크롤하고, 포커스를 받을 수 있는 대상(tabindex)에는 포커스를 옮긴다.
+  useEffect(() => {
+    if (!hash) return;
+    let id: string;
+    try {
+      id = decodeURIComponent(hash.slice(1));
+    } catch {
+      return;
+    }
+    const target = document.getElementById(id);
+    if (!target) return;
+    target.scrollIntoView?.({ block: 'start' });
+    if (target.hasAttribute('tabindex')) target.focus({ preventScroll: true });
+  }, [pathname, hash]);
   return (
     <div className="beta-landing">
       <a className="beta-sr-only" href="#beta-main">

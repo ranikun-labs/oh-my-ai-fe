@@ -18,7 +18,7 @@ export function PublicNotice() {
   ).join(', ');
   return (
     <footer className="beta-section" aria-labelledby="notice-title">
-      <h2 id="notice-title" className="beta-h3">
+      <h2 id="notice-title" className="beta-h3" tabIndex={-1}>
         신청 안내와 개인정보
       </h2>
       <dl className="beta-kv">

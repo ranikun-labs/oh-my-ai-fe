@@ -153,3 +153,17 @@ test('mobile header stays on one line at 390px', async ({ page }) => {
   expect(header).not.toBeNull();
   expect(header!.height).toBeLessThanOrEqual(64);
 });
+
+// 주소로 해시를 직접 열면 고지 제목이 화면 안에 들어오고 제목에 포커스가 간다.
+test('direct load of /beta#notice-title brings the notice heading into view and focuses it', async ({
+  page,
+}) => {
+  await page.goto('/beta#notice-title');
+  const heading = page.locator('#notice-title');
+  await expect(heading).toBeFocused();
+  const box = await heading.boundingBox();
+  const viewport = page.viewportSize();
+  expect(box).not.toBeNull();
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.y).toBeLessThan(viewport!.height);
+});
