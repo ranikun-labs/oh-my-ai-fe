@@ -1,13 +1,16 @@
-import { Link, Outlet } from 'react-router';
+import { Link, Outlet, useLocation } from 'react-router';
 
 import '@/styles/beta-landing.css';
 import { BETA_APPLICATION_AVAILABILITY, LOGIN_AVAILABILITY } from '@/constants/availability';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
-import { PublicNotice } from '@/components/beta/PublicNotice';
+import { PublicNotice, PublicNoticeSummary } from '@/components/beta/PublicNotice';
 
 // Dev AI 공개 홈페이지 공통 셸. 외부 저장소·설치 안내로 가는 링크는 두지 않는다.
 export function BetaLayout() {
   const loginPreparing = LOGIN_AVAILABILITY === 'preparing';
+  // 전문 개인정보 고지(수집 항목·보관 기간·동의 맥락)는 신청 화면에만 둔다. 다른 화면은 요약과 신청 화면 링크만 둔다.
+  const { pathname } = useLocation();
+  const fullNotice = pathname === BETA_ROUTE_PATHS.beta;
   return (
     <div className="beta-landing">
       <a className="beta-sr-only" href="#beta-main">
@@ -45,9 +48,7 @@ export function BetaLayout() {
       <main id="beta-main" className="beta-wrap">
         <Outlet />
       </main>
-      <div className="beta-wrap">
-        <PublicNotice />
-      </div>
+      <div className="beta-wrap">{fullNotice ? <PublicNotice /> : <PublicNoticeSummary />}</div>
     </div>
   );
 }
