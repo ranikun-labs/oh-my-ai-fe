@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 
 import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
@@ -49,6 +49,41 @@ type AiTab = (typeof AI_TABS)[number]['id'];
 
 export function GuidePage() {
   const [tab, setTab] = useState<AiTab>('claude');
+  const [activeId, setActiveId] = useState<string>(TOC[0].id);
+  const [tocOpen, setTocOpen] = useState(false);
+  const [wide, setWide] = useState(false);
+
+  // 900px 이상은 목차를 항상 펼친다(CSS 분기와 같은 기준).
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia('(min-width: 900px)');
+    const sync = () => setWide(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
+
+  // 현재 읽는 섹션: 화면 상단 30% 구간에 걸린 섹션을 목차 순서로 고른다.
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const visible = new Set<string>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) visible.add(entry.target.id);
+          else visible.delete(entry.target.id);
+        }
+        const first = TOC.find((item) => visible.has(item.id));
+        if (first) setActiveId(first.id);
+      },
+      { rootMargin: '0px 0px -70% 0px' },
+    );
+    for (const item of TOC) {
+      const el = document.getElementById(item.id);
+      if (el) observer.observe(el);
+    }
+    return () => observer.disconnect();
+  }, []);
 
   // 탭은 화살표 키로도 옮길 수 있어야 한다(WAI-ARIA tabs 패턴).
   function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
@@ -76,13 +111,34 @@ export function GuidePage() {
 
       <div className="beta-doc">
         <nav className="beta-toc" aria-label="가이드 목차">
-          <ul>
-            {TOC.map((item) => (
-              <li key={item.id}>
-                <a href={`#${item.id}`}>{item.label}</a>
-              </li>
-            ))}
-          </ul>
+          {/* 좁은 화면은 접을 수 있는 목차, 넓은 화면은 항상 펼친 문서형 목차(같은 너비·같은 행 높이). */}
+          <details
+            className="beta-toc-details"
+            open={wide || tocOpen}
+            onToggle={(event) => {
+              if (!wide) setTocOpen(event.currentTarget.open);
+            }}
+          >
+            <summary className="beta-toc-summary">목차</summary>
+            <ul>
+              {TOC.map((item) => {
+                const current = activeId === item.id;
+                return (
+                  <li key={item.id}>
+                    <a
+                      href={`#${item.id}`}
+                      aria-current={current ? 'location' : undefined}
+                      onClick={() => {
+                        if (!wide) setTocOpen(false);
+                      }}
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
         </nav>
 
         <div className="beta-doc-body">
@@ -156,16 +212,10 @@ export function GuidePage() {
               </li>
             </ol>
             <h3 className="beta-h3">요청 예시</h3>
-            <p className="beta-req">
-              “이 보고서를 결론과 핵심부터 정리해 줘. 근거와 남은 확인 사항은 아래에 나눠 줘.”
-            </p>
-            <p className="beta-req">
-              “이 글을 처음 읽는 사람도 이해할 수 있는 한국어로 다듬어 줘. 전문 용어와 숫자는 그대로
-              둬.”
-            </p>
-            <p className="beta-req">
-              “이 회의 메모를 보고 형식에 맞춰 정리해 줘. 결론, 결정 사항, 다음 할 일 순서로 써 줘.”
-            </p>
+            <p className="beta-req">이 보고서를 결론과 핵심부터 정리해 줘. 근거와 남은 확인 사항은 아래에 나눠 줘.</p>
+            <p className="beta-req">이 글을 처음 읽는 사람도 이해할 수 있는 한국어로 다듬어 줘. 전문 용어와 숫자는 그대로
+              둬.</p>
+            <p className="beta-req">이 회의 메모를 보고 형식에 맞춰 정리해 줘. 결론, 결정 사항, 다음 할 일 순서로 써 줘.</p>
             <p className="beta-callout">
               Dev AI는 방법을 안내해요. 문서를 고치거나 보내는 일은 연결한 AI와 내가 해요.
             </p>
@@ -198,11 +248,9 @@ export function GuidePage() {
               AI가 해요.
             </p>
             <h3 className="beta-h3">요청 예시</h3>
-            <p className="beta-req">“이 기능을 구현하기 전에 확인할 개발 절차를 알려 줘.”</p>
-            <p className="beta-req">
-              “이 변경을 설계, 구현, 테스트, 검수 순서로 나누고 단계마다 확인 항목을 붙여 줘.”
-            </p>
-            <p className="beta-req">“이 PR 설명이 정해진 형식을 갖췄는지 확인할 항목을 알려 줘.”</p>
+            <p className="beta-req">이 기능을 구현하기 전에 확인할 개발 절차를 알려 줘.</p>
+            <p className="beta-req">이 변경을 설계, 구현, 테스트, 검수 순서로 나누고 단계마다 확인 항목을 붙여 줘.</p>
+            <p className="beta-req">이 PR 설명이 정해진 형식을 갖췄는지 확인할 항목을 알려 줘.</p>
             <p className="beta-callout">
               네 기능은 V0.1 출시 예정이에요. 지금은 연결할 수 없어요. 연결 방법만 미리 볼 수
               있어요.
@@ -222,7 +270,7 @@ export function GuidePage() {
                   <div>
                     <h3 className="beta-h3">{feature.title}</h3>
                     <p>{feature.body}</p>
-                    <p className="beta-req">“{feature.example}”</p>
+                    <p className="beta-req">{feature.example}</p>
                   </div>
                 </li>
               ))}
