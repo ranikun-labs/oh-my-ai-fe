@@ -164,7 +164,8 @@ test('direct load of /beta#notice-title brings the notice heading into view and 
   const box = await heading.boundingBox();
   const viewport = page.viewportSize();
   expect(box).not.toBeNull();
-  expect(box!.y).toBeGreaterThanOrEqual(0);
+  // 맨 위 정렬 뒤 서브픽셀 반올림으로 -1px 안쪽까지 내려갈 수 있어 1px 여유를 둔다.
+  expect(box!.y).toBeGreaterThanOrEqual(-1);
   expect(box!.y).toBeLessThan(viewport!.height);
 });
 
