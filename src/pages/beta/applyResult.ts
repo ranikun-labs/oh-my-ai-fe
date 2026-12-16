@@ -1,6 +1,10 @@
 // 신청 결과 상태 결정 로직. 화면 컴포넌트와 분리해 함수 단위로 테스트한다.
 // 실패 문구는 어떤 실패든 같은 한 가지만 쓴다. 가입 여부·중복 신청 여부를 드러내지 않기 위해서다.
 
+// 접수 후 초대 확인 메일 안내. 신청 결과 화면(/beta/result)과 신청 화면의 received 분기가 같은 문구를 쓴다.
+// 모든 신청자에게 자동으로 초대가 간다는 뜻으로 읽히지 않게, 초대는 결정된 경우에만 간다고 쓴다.
+export const INVITE_CONFIRM_MAIL_NOTICE =
+  '초대가 결정되면 먼저 AWS(Amazon SES)에서 영문 확인 메일이 와요. 24시간 안에 메일 속 링크를 눌러 주세요.';
 export const APPLY_RECEIVED_MESSAGE = '접수되었습니다';
 export const APPLY_RETRY_MESSAGE = '잠시 후 다시 시도해 주세요.';
 // 'unavailable'은 접수가 닫혔다는 뜻이 아니라, 이 화면에서 결과를 보여 줄 수 없다는 뜻이다.
