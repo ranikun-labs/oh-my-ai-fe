@@ -21,6 +21,8 @@ export const BETA_ROUTE_PATHS = {
   betaResult: '/beta/result',
   inviteHome: '/invite',
   login: '/login',
+  // 초대받은 사용자의 가입 화면. 초대 수락 뒤 이어지는 화면이라 Beta 경로(/beta/*) 아래에 둔다.
+  signup: '/beta/signup',
   oauthConsent: '/oauth/consent',
 } as const;
 

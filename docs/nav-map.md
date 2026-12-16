@@ -10,9 +10,10 @@
 | `/connect` | `BETA_ROUTE_PATHS.connect` | Remote MCP 연결 안내 | 예 | 연결 기능은 준비 중 |
 | `/beta` | `BETA_ROUTE_PATHS.beta` | 무료 베타 신청 | 예 | 접수 플래그가 꺼져 있으면 제출 비활성 |
 | `/login` | `BETA_ROUTE_PATHS.login` | 가입·로그인 입구 | 예 | 주소 미정이면 준비 중 |
+| `/beta/signup` | `BETA_ROUTE_PATHS.signup` | 초대받은 사용자 가입 | 아니오 | 제출 경로 미정(null)이면 제출 안 함. 가입 티켓은 읽지 않음(SPA 전용) |
 | `/beta/result` | `BETA_ROUTE_PATHS.betaResult` | 신청 결과 | 아니오 | 처리 결과 화면(SPA 전용) |
 | `/invite` | `BETA_ROUTE_PATHS.inviteHome` | 초대 링크 확인 | 아니오 | 초대 토큰 화면(SPA 전용) |
-| `/oauth/consent` | `BETA_ROUTE_PATHS.oauthConsent` | OAuth 동의 | 아니오 | OAuth 상태 화면(SPA 전용) |
+| `/oauth/consent` | `BETA_ROUTE_PATHS.oauthConsent` | OAuth 동의 | 아니오 | 검증된 요청 정보가 없으면 허용 비활성(SPA 전용) |
 | `/status` | `BETA_LEGACY_ROUTE_PATHS.status` | 예전 주소 | 아니오 | `/connect#availability`로 redirect |
 | `/oauth/disconnect` | `BETA_LEGACY_ROUTE_PATHS.oauthDisconnect` | 연결 해제 복귀 화면 | 아니오 | redirect가 아니라 `DisconnectReturnPage`를 SPA로 렌더링 |
 
