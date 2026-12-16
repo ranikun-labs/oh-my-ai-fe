@@ -36,7 +36,7 @@ describe('apply consent gate (availability ON, API switch OFF)', () => {
   it('keeps submit disabled while unchecked, so nothing is sent', async () => {
     const submit = vi.spyOn(betaApi, 'submitApply');
     renderBeta();
-    const button = screen.getByRole('button', { name: '신청 준비 중' });
+    const button = screen.getByRole('button', { name: '신청하기' });
     expect(button).toBeDisabled();
     fireEvent.submit(document.querySelector('form[aria-label="무료 베타 신청 양식"]')!);
     expect(submit).not.toHaveBeenCalled();
@@ -47,11 +47,26 @@ describe('apply consent gate (availability ON, API switch OFF)', () => {
     const submit = vi.spyOn(betaApi, 'submitApply');
     renderBeta();
     fireEvent.click(screen.getByRole('checkbox', { name: /동의해요\(필수\)/ }));
-    const button = screen.getByRole('button', { name: '신청 준비 중' });
+    const button = screen.getByRole('button', { name: '신청하기' });
     expect(button).toBeEnabled();
     fireEvent.click(button);
     expect(submit).toHaveBeenCalledTimes(1);
     expect(submit.mock.calls[0][0].consent).toBe(true);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('states the real ON status and names the submit button by what it does', () => {
+    renderBeta();
+    const main = document.querySelector('main') as HTMLElement;
+    expect(main.querySelector('.beta-state strong')).toHaveTextContent('현재 상태: 신청 받는 중');
+    expect(main.textContent).not.toMatch(/현재 상태: 신청 접수 준비 중/);
+    expect(screen.getByRole('button', { name: '신청하기' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: '신청 준비 중' })).toBeNull();
+  });
+
+  it('does not promise acceptance or approval in the ON copy', () => {
+    renderBeta();
+    const main = document.querySelector('main') as HTMLElement;
+    expect(main.textContent).not.toMatch(/접수됐|접수되었|승인되었|승인됐|신청이 완료/);
   });
 });

@@ -37,8 +37,10 @@ export function BetaApplyPage() {
     <div className="beta-section">
       <section aria-labelledby="apply-title" className="beta-panel">
         <p className="beta-state">
-          <strong>현재 상태: 신청 접수 준비 중</strong>
-          다음 행동: 접수가 열리면 이 화면에서 신청해요. 지금은 사용 가이드를 먼저 읽어 두세요.
+          <strong>{preparing ? '현재 상태: 신청 접수 준비 중' : '현재 상태: 신청 받는 중'}</strong>
+          {preparing
+            ? '다음 행동: 접수가 열리면 이 화면에서 신청해요. 지금은 사용 가이드를 먼저 읽어 두세요.'
+            : '다음 행동: 필수 항목을 입력하고 동의한 뒤 신청해요.'}
         </p>
         <span className="beta-pill">무료 Private Beta</span>
         <h1 id="apply-title" className="beta-page-title">
@@ -112,7 +114,7 @@ export function BetaApplyPage() {
               disabled={preparing || !consent}
               aria-describedby={consent ? undefined : 'apply-consent-hint'}
             >
-              신청 준비 중
+              {preparing ? '신청 준비 중' : '신청하기'}
             </button>
             {result ? <ApplyResultNote result={result} /> : null}
           </form>
