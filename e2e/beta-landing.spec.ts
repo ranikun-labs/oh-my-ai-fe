@@ -116,7 +116,7 @@ test('direct load and reload of /guide keeps the guide heading', async ({ page }
 
 // 390·1024·1440에서 가로 넘침이 없어야 한다. 넘치면 scrollWidth가 clientWidth보다 커진다.
 // 가로 스크롤은 목차와 표 안에서만 허용한다.
-for (const width of [390, 1024, 1440]) {
+for (const width of [375, 390, 768, 1024, 1440]) {
   for (const path of ['/', '/guide', '/beta', '/connect', '/login']) {
     test(`no horizontal page overflow at ${width}px on ${path}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
@@ -143,4 +143,13 @@ test('apply page keeps the URL free of query parameters and shows no form while 
     '#notice-title',
   );
   expect(new URL(page.url()).search).toBe('');
+});
+
+// 모바일 헤더는 한 줄이다. 2줄로 늘어나면 본문이 아래로 밀리고 헤더 항목이 겹칠 수 있다.
+test('mobile header stays on one line at 390px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const header = await page.locator('.beta-nav').boundingBox();
+  expect(header).not.toBeNull();
+  expect(header!.height).toBeLessThanOrEqual(64);
 });
