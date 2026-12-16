@@ -140,6 +140,7 @@ describe('public notice', () => {
       'href',
       '/beta#notice-title',
     );
+    expect(footer).toHaveTextContent(ANALYTICS_NOTICE_TEXT);
     expect(footer.innerHTML).not.toMatch(/mailto:/);
   });
 });
