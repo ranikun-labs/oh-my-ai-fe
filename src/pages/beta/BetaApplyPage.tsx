@@ -5,6 +5,7 @@ import { BETA_APPLICATION_AVAILABILITY } from '@/constants/availability';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { betaApi } from '@/lib/beta-api';
 import type { ApplyResult } from '@/lib/beta-api/client';
+import { INVITE_CONFIRM_MAIL_NOTICE } from '@/pages/beta/applyResult';
 import {
   AGE_CONFIRM_TEXT,
   APPLY_FIELDS,
@@ -181,15 +182,21 @@ export function BetaApplyPage() {
 // 신청 결과 안내. 접수는 서버가 received를 돌려줄 때만 보여 준다.
 function ApplyResultNote({ result }: { result: ApplyResult }) {
   const copy: Record<ApplyResult['kind'], string> = {
-    received: '신청이 접수됐어요. 검토 후 초대 링크를 보내드려요.',
+    received: '신청이 접수됐어요. 검토 후 승인된 경우에만 초대 링크(메일)를 보내요.',
     input_error: '입력 내용을 확인해 주세요.',
     retryable: '지금은 접수할 수 없어요. 잠시 후 다시 시도해 주세요.',
     unavailable: '신청 접수 준비 중이에요.',
   };
   return (
-    <p className="beta-note" role="status">
-      {copy[result.kind]}
-    </p>
+    <>
+      <p className="beta-note" role="status">
+        {copy[result.kind]}
+      </p>
+      {/* 초대 확인 메일 안내는 접수(received)일 때만 붙인다. 실패·미연결 화면에는 넣지 않는다. */}
+      {result.kind === 'received' ? (
+        <p className="beta-note">{INVITE_CONFIRM_MAIL_NOTICE}</p>
+      ) : null}
+    </>
   );
 }
 
