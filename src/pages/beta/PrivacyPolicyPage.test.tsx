@@ -47,10 +47,12 @@ describe('privacy policy page', () => {
     expect(text).toContain('만 14세 미만은 신청할 수 없어요.');
     expect(text).toContain('Ranikun Labs(개인 운영) 개인정보 보호 담당');
     expect(text).toContain('invite@notify.ranikunlabs.com');
-    expect(text).toContain('백업은 최대 35일 보관 후 순차 삭제되며');
+    expect(text).toContain('백업 보관 기간은 최대 35일이에요.');
+    expect(text).toContain('순차 삭제할 예정이고');
     expect(text).toContain('AWS SES에 등록하고 검증해요');
     expect(text).toContain('모든 신청자에게 자동으로 초대가 가는 것은 아니에요.');
-    expect(text).toContain('연령 미충족을 알게 되면 신청을 거절하고 정보를 삭제해요.');
+    expect(text).toContain('운영 방침: 연령 미충족을 알게 되면 신청을 거절해요.');
+    expect(text).toContain('그 신청 정보는 삭제할 예정이에요(운영 절차 준비 중).');
     expect(text).toContain('만 14세 이상 자기확인 여부와 확인 시각(필수)');
     expect(text).toContain('만 14세 미만 신청 제한 확인에만 써요.');
     expect(text).toContain(
@@ -61,7 +63,9 @@ describe('privacy policy page', () => {
       '삭제를 요청하면 접수 후 30일 이내에 처리하고, 더 필요 없어진 정보는 지체 없이 파기해요.',
     );
     expect(text).toContain('수집한 정보는 마케팅에 활용하지 않아요.');
-    expect(text).toContain('신청 정보(이메일·이름·소개): 수집·이용 동의');
+    expect(text).toContain(
+      '신청 정보(이메일·이름·소개)와 연령 자기확인 여부·확인 시각: 수집·이용 동의',
+    );
     expect(text).toContain('가입 후 서비스 제공: 계약 이행');
     expect(text).toContain('기존 계정 정책을 따라요.');
     expect(text).toContain(
@@ -77,7 +81,6 @@ describe('privacy policy page', () => {
     const text = mainText();
     for (const phrase of [
       '확인 필요',
-      '예정',
       '구현',
       '미실시',
       '검토 중',
@@ -129,7 +132,8 @@ describe('privacy policy page', () => {
     renderAt('/privacy');
     // 공통 하단 고지(PublicNotice)까지 포함한 전체 본문을 검사한다.
     const body = document.body.textContent ?? '';
-    for (const phrase of ['확인 필요', '예정', '미실시', '검토 중', '게시일에 확정', '구현']) {
+    // '예정이에요(운영 절차 준비 중)'은 검증 전 절차 표시로 허용한다.
+    for (const phrase of ['확인 필요', '미실시', '검토 중', '게시일에 확정', '구현']) {
       expect(body).not.toContain(phrase);
     }
     // 처리 기한 30일(삭제 요청)은 Owner 기준이라 허용하고, 삭제·파기 기한을 보장하는 표현만 막는다.

@@ -54,7 +54,7 @@ export const PRIVACY_PRE_PUBLISH_OPEN_ITEMS: readonly PrivacyOpenItem[] = [
   {
     item: '만 14세 미만 신청 불가·자기확인',
     status: '게시 조건부',
-    note: '공개 문구 있음. #32(자기확인 체크)와 #475 병합 후 초안 표시 제거. 연령 인증 표현은 쓰지 않는다.',
+    note: '공개 문구 있음. #32는 main에 병합 완료. 남은 조건은 #475 병합. 연령 인증 표현은 쓰지 않는다.',
   },
   {
     item: '10일 이내 결과 통지 절차',
@@ -84,16 +84,16 @@ export const PRIVACY_PRE_PUBLISH_OPEN_ITEMS: readonly PrivacyOpenItem[] = [
   {
     item: '신청 동의 문구의 거부 권리·거부 시 영향',
     status: '확인 필요',
-    note: 'public-notice.ts CONSENT_TEXT에 없다. #32와 겹쳐 이 PR에서 수정하지 않고 보고만 한다.',
+    note: '해결됨(부분). 거부 가능 문구와 신청 불가 문구는 PRIVACY_NOTICE.consentRightNote로 공개 고지에 있다. CONSENT_TEXT 반영 여부는 #32 병합 후 확인 필요.',
   },
   {
     item: '신청 동의 문구 "최대 90일 안에 삭제"',
     status: '확인 필요',
-    note: 'TTL 지연 때문에 기한이 보장되지 않는다. public-notice.ts는 #32와 겹쳐 수정하지 않는다.',
+    note: '해결됨. 90일 문구는 "최대 90일 보관 후 삭제(삭제 처리에 시간이 걸릴 수 있어요)"로 바뀌었다. #32 병합 후 public-notice.ts에서 이 PR이 수정했다.',
   },
   {
     item: '삭제 처리 기한 30일 표시',
     status: '확인 필요',
-    note: 'public-notice.ts의 deletionProcessingDays(30)·"접수 후 30일 이내" 표시가 처리방침과 다르다. #32와 겹쳐 보고만 한다.',
+    note: '해결됨. 삭제 요청 처리 기한은 Owner 기준 접수 후 30일 이내(RPL-464 11624)로 정합. deletionProcessingDays 상수는 제거됨.',
   },
 ];
