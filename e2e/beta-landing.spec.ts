@@ -167,3 +167,13 @@ test('direct load of /beta#notice-title brings the notice heading into view and 
   expect(box!.y).toBeGreaterThanOrEqual(0);
   expect(box!.y).toBeLessThan(viewport!.height);
 });
+
+// Workers는 /beta를 /beta/로 바꿔 보내므로 끝 슬래시 경로도 전문 고지와 해시 포커스가 맞아야 한다.
+test('/beta/ with a trailing slash shows the full notice, and its hash target takes focus', async ({
+  page,
+}) => {
+  await page.goto('/beta/');
+  await expect(page.getByRole('contentinfo').getByText('수집 항목')).toBeVisible();
+  await page.goto('/beta/#notice-title');
+  await expect(page.locator('#notice-title')).toBeFocused();
+});
