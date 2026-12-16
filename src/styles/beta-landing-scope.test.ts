@@ -48,3 +48,13 @@ describe('beta-landing.css step list scope (M-01)', () => {
     expect(connectRules.length).toBeGreaterThan(0);
   });
 });
+
+describe('beta-landing.css base reset scope (m-01)', () => {
+  it('does not reset padding on paragraphs, so .beta-req and .beta-callout keep their padding', () => {
+    const resetRules = rules.filter((rule) => rule.selectors.includes('.beta-landing p'));
+    expect(resetRules.length).toBeGreaterThan(0);
+    for (const rule of resetRules) {
+      expect(rule.body).not.toMatch(/padding\s*:/);
+    }
+  });
+});

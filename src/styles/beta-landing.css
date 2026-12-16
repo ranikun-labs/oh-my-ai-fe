@@ -70,12 +70,16 @@
 .beta-landing h1,
 .beta-landing h2,
 .beta-landing h3,
-.beta-landing p,
 .beta-landing ul,
 .beta-landing ol {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* 문단은 margin만 리셋한다. padding을 0으로 덮으면(0,1,1) 카드·상태 박스의 (0,1,0) padding 규칙이 무력화된다. */
+.beta-landing p {
+  margin: 0;
 }
 
 .beta-wrap {
