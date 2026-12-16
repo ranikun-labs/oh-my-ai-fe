@@ -212,10 +212,16 @@ export function GuidePage() {
               </li>
             </ol>
             <h3 className="beta-h3">요청 예시</h3>
-            <p className="beta-req">이 보고서를 결론과 핵심부터 정리해 줘. 근거와 남은 확인 사항은 아래에 나눠 줘.</p>
-            <p className="beta-req">이 글을 처음 읽는 사람도 이해할 수 있는 한국어로 다듬어 줘. 전문 용어와 숫자는 그대로
-              둬.</p>
-            <p className="beta-req">이 회의 메모를 보고 형식에 맞춰 정리해 줘. 결론, 결정 사항, 다음 할 일 순서로 써 줘.</p>
+            <p className="beta-req">
+              이 보고서를 결론과 핵심부터 정리해 줘. 근거와 남은 확인 사항은 아래에 나눠 줘.
+            </p>
+            <p className="beta-req">
+              이 글을 처음 읽는 사람도 이해할 수 있는 한국어로 다듬어 줘. 전문 용어와 숫자는 그대로
+              둬.
+            </p>
+            <p className="beta-req">
+              이 회의 메모를 보고 형식에 맞춰 정리해 줘. 결론, 결정 사항, 다음 할 일 순서로 써 줘.
+            </p>
             <p className="beta-callout">
               Dev AI는 방법을 안내해요. 문서를 고치거나 보내는 일은 연결한 AI와 내가 해요.
             </p>
@@ -249,7 +255,9 @@ export function GuidePage() {
             </p>
             <h3 className="beta-h3">요청 예시</h3>
             <p className="beta-req">이 기능을 구현하기 전에 확인할 개발 절차를 알려 줘.</p>
-            <p className="beta-req">이 변경을 설계, 구현, 테스트, 검수 순서로 나누고 단계마다 확인 항목을 붙여 줘.</p>
+            <p className="beta-req">
+              이 변경을 설계, 구현, 테스트, 검수 순서로 나누고 단계마다 확인 항목을 붙여 줘.
+            </p>
             <p className="beta-req">이 PR 설명이 정해진 형식을 갖췄는지 확인할 항목을 알려 줘.</p>
             <p className="beta-callout">
               네 기능은 V0.1 출시 예정이에요. 지금은 연결할 수 없어요. 연결 방법만 미리 볼 수
