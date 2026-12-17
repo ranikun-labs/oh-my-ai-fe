@@ -19,6 +19,9 @@ export interface ConsentRequestRef {
 export interface ConsentConfirmInput extends ConsentRequestRef {
   bindingHash: string;
   consentToken: string;
+  // 토큰을 발급받을 때 쓴 Bearer. confirm 직전 getBearer() 값과 같을 때만 보낸다(R1 M-02).
+  // 메모리에서 비교에만 쓰고 저장·로그·화면에 내지 않는다.
+  issuedWith: string;
 }
 
 // Bearer 획득 경로는 FE에 아직 없다. 호출자가 주입하며, 값이 없으면 요청을 만들지 않는다.
@@ -38,7 +41,7 @@ export type ConfirmResult =
   { kind: 'submitted' } | { kind: 'unavailable' } | { kind: 'error'; reason: ConsentFailure };
 
 export type TokenResult =
-  | { kind: 'issued'; consentToken: string; expiresIn: number }
+  | { kind: 'issued'; consentToken: string; expiresIn: number; issuedWith: string }
   | { kind: 'unavailable' }
   | { kind: 'error'; reason: ConsentFailure };
 
@@ -158,11 +161,19 @@ export function createConsentApi(config: ConsentApiConfig) {
       if (res === 'lost') return { kind: 'error', reason: 'lost' };
       if (res.status === 200) {
         const b = res.body as { consentToken?: unknown; expiresIn?: unknown } | null;
-        if (typeof b?.consentToken === 'string' && b.consentToken !== '') {
+        // 토큰이 비었거나 expiresIn이 유한한 양수가 아니면 정상 발급으로 보지 않는다(R1 m-02).
+        if (
+          typeof b?.consentToken === 'string' &&
+          b.consentToken !== '' &&
+          typeof b.expiresIn === 'number' &&
+          Number.isFinite(b.expiresIn) &&
+          b.expiresIn > 0
+        ) {
           return {
             kind: 'issued',
             consentToken: b.consentToken,
-            expiresIn: typeof b.expiresIn === 'number' ? b.expiresIn : 0,
+            expiresIn: b.expiresIn,
+            issuedWith: bearer,
           };
         }
         return { kind: 'error', reason: 'failed' };
@@ -170,11 +181,26 @@ export function createConsentApi(config: ConsentApiConfig) {
       return { kind: 'error', reason: classify(res.status, res.body) };
     },
 
+    // 화면이 쓰는 단일 경로. 발급 -> 확인을 한 번만 진행하고, 토큰은 이 함수 밖으로 나가지 않는다.
+    async allow(ref: ConsentRequestRef, bindingHash: string): Promise<ConfirmResult> {
+      const issued = await this.issueToken(ref);
+      if (issued.kind !== 'issued') return issued;
+      return this.confirm({
+        ...ref,
+        bindingHash,
+        consentToken: issued.consentToken,
+        issuedWith: issued.issuedWith,
+      });
+    },
+
     // 동의 확인(#114). 한 토큰으로 한 번만 보낸다. 어떤 실패도 자동으로 다시 보내지 않는다.
     async confirm(input: ConsentConfirmInput): Promise<ConfirmResult> {
       if (!confirmUrl) return { kind: 'unavailable' };
       const bearer = await bearerOrNull();
-      if (!bearer) return { kind: 'error', reason: 'unauthenticated' };
+      // 발급 때와 인증 컨텍스트가 달라졌으면 기존 토큰으로 보내지 않고 재진입하게 한다(R1 M-02).
+      if (!bearer || bearer !== input.issuedWith) {
+        return { kind: 'error', reason: 'unauthenticated' };
+      }
       const res = await post(confirmUrl, bearer, {
         clientId: input.clientId,
         interactionUid: input.interactionUid,

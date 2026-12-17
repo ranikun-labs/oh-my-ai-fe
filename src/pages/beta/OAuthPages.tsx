@@ -64,16 +64,8 @@ export function OAuthConsentPage({
     setFlow('working');
     try {
       const ref = { clientId: conn.clientId, interactionUid: conn.interactionUid };
-      const issued = await conn.api.issueToken(ref);
-      if (issued.kind !== 'issued') {
-        setFlow({ failure: issued.kind === 'error' ? issued.reason : 'failed' });
-        return;
-      }
-      const result = await conn.api.confirm({
-        ...ref,
-        bindingHash: conn.bindingHash,
-        consentToken: issued.consentToken,
-      });
+      // 토큰 발급과 확인은 api.allow 안에서만 이어지고, 토큰은 이 화면으로 나오지 않는다.
+      const result = await conn.api.allow(ref, conn.bindingHash);
       setFlow(
         result.kind === 'submitted'
           ? 'sent'
