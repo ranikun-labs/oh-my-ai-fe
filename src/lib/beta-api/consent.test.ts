@@ -300,3 +300,19 @@ describe('consent R2 follow-up: wire shape, nonce, partial null', () => {
     expect(f).not.toHaveBeenCalled();
   });
 });
+
+describe('nonce must match the whole string (R1 M-01)', () => {
+  it.each(['\n', '\r', '\r\n', '\u2028', '\u2029'])(
+    'rejects a nonce with trailing %j',
+    async (t) => {
+      const f = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(res(200, { nonce: 'N'.repeat(42) + t, expiresAt: 1800000000 }));
+      expect(await make(f).confirm(INPUT)).toEqual({ kind: 'error', reason: 'failed' });
+      const g = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(res(200, { nonce: 'N'.repeat(43) + t, expiresAt: 1800000000 }));
+      expect(await make(g).confirm(INPUT)).toEqual({ kind: 'error', reason: 'failed' });
+    },
+  );
+});
