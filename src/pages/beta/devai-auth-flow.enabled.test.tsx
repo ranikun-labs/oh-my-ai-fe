@@ -27,7 +27,13 @@ function json(status: number, body?: unknown): Response {
 }
 
 // 서버 대역: 로그인은 tok-1, refresh는 tok-2를 준다. 동의 API는 현재 유효한 토큰(validBearer)만 받는다.
-function makeServer(opts: { refreshOk: boolean; validBearer: () => string }) {
+function makeServer(opts: {
+  refreshOk: boolean;
+  validBearer: () => string;
+  loginTokens?: string[];
+  confirmStatus?: () => number;
+}) {
+  let logins = 0;
   const calls: { path: string; auth: string | undefined; credentials?: string; body?: unknown }[] =
     [];
   const fetchImpl = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
@@ -39,7 +45,12 @@ function makeServer(opts: { refreshOk: boolean; validBearer: () => string }) {
       credentials: init?.credentials,
       body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
     });
-    if (path === DEVAI_AUTH_PATHS.login) return json(200, { accessToken: 'tok-1' });
+    if (path === DEVAI_AUTH_PATHS.login) {
+      const tokens = opts.loginTokens ?? ['tok-1'];
+      const token = tokens[Math.min(logins, tokens.length - 1)];
+      logins += 1;
+      return json(200, { accessToken: token });
+    }
     if (path === DEVAI_AUTH_PATHS.refresh) {
       return opts.refreshOk
         ? json(200, { accessToken: 'tok-2' })
@@ -54,6 +65,8 @@ function makeServer(opts: { refreshOk: boolean; validBearer: () => string }) {
         client: { name: CLIENT_NAME, scopes: SCOPE },
       });
     }
+    const status = opts.confirmStatus?.() ?? 200;
+    if (status !== 200) return json(status);
     return json(200, { nonce: NONCE, expiresAt: 1_800_000_000 });
   });
   return { fetchImpl, calls };
@@ -219,6 +232,67 @@ describe('플래그 켜짐: 동의 화면 진입 -> G4 -> 버튼 활성 -> G2', 
     await waitFor(() => expect(tokenCalls(server)).toHaveLength(2));
     expect(confirmCalls(server)).toHaveLength(1);
     expect(tokenCalls(server)[1].auth).toBe('Bearer tok-2');
+    await waitFor(() => expect(screen.getByRole('button', { name: '허용하기' })).toBeEnabled());
+  });
+
+  it('G2가 503이면 막히지 않고 다시 준비하기로 새 G4 토큰을 받아 버튼이 다시 활성화된다', async () => {
+    let status = 503;
+    const server = makeServer({
+      refreshOk: true,
+      validBearer: () => 'tok-1',
+      confirmStatus: () => status,
+    });
+    await setup(server);
+    await login();
+    const allow = await screen.findByRole('button', { name: '허용하기' });
+    await waitFor(() => expect(allow).toBeEnabled());
+    fireEvent.click(allow);
+    const retry = await screen.findByRole('button', { name: '다시 준비하기' });
+    expect(confirmCalls(server)).toHaveLength(1);
+    expect(screen.getByRole('button', { name: '허용하기' })).toBeDisabled();
+    status = 200;
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.getByRole('button', { name: '허용하기' })).toBeEnabled());
+    expect(tokenCalls(server)).toHaveLength(2);
+    // 실패한 토큰은 다시 보내지 않았다(확정은 아직 1회).
+    expect(confirmCalls(server)).toHaveLength(1);
+  });
+
+  it('토큰 만료가 가까우면 확정을 보내지 않고 G4를 1회 다시 받는다', async () => {
+    const server = makeServer({ refreshOk: true, validBearer: () => 'tok-1' });
+    await setup(server);
+    await login();
+    const allow = await screen.findByRole('button', { name: '허용하기' });
+    await waitFor(() => expect(allow).toBeEnabled());
+    const realNow = Date.now();
+    const spy = vi.spyOn(Date, 'now').mockReturnValue(realNow + 290_000); // 300초 토큰, 여유 30초
+    fireEvent.click(allow);
+    await waitFor(() => expect(tokenCalls(server)).toHaveLength(2));
+    expect(confirmCalls(server)).toHaveLength(0);
+    spy.mockRestore();
+    await waitFor(() => expect(screen.getByRole('button', { name: '허용하기' })).toBeEnabled());
+  });
+
+  it('FE 안에서 Bearer가 바뀐 경우 refresh 없이 G4만 다시 받는다(서버 401과 구분)', async () => {
+    let valid = 'tok-1';
+    const server = makeServer({
+      refreshOk: true,
+      validBearer: () => valid,
+      loginTokens: ['tok-1', 'tok-9'],
+    });
+    await setup(server);
+    await login();
+    const allow = await screen.findByRole('button', { name: '허용하기' });
+    await waitFor(() => expect(allow).toBeEnabled());
+    // 같은 탭의 다른 로그인으로 Access가 바뀐 상황을 만든다.
+    const { devAiAuth } = await import('@/lib/devai-auth');
+    valid = 'tok-9';
+    await devAiAuth.login({ loginId: 'synthetic-user', password: 'synthetic-pw' });
+    fireEvent.click(allow);
+    await waitFor(() => expect(tokenCalls(server)).toHaveLength(2));
+    expect(tokenCalls(server)[1].auth).toBe('Bearer tok-9');
+    expect(confirmCalls(server)).toHaveLength(0);
+    expect(pathCalls(server, DEVAI_AUTH_PATHS.refresh)).toHaveLength(0);
     await waitFor(() => expect(screen.getByRole('button', { name: '허용하기' })).toBeEnabled());
   });
 
