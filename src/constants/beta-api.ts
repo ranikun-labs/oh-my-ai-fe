@@ -103,3 +103,8 @@ export const SIGNUP_SUBMIT_TARGET: string | null = null;
 // 로그인 화면 제출 대상은 SHARED_IDENTITY_AUTH_URL(lib/beta-api)을 그대로 쓴다. 별도 값을 두지 않는다.
 // 허용·거부 제출 경로(OAuth 동의, 미정). 동의 화면은 OAuth 서버 소유라 연결 PR에서 정한다(§6).
 export const CONSENT_SUBMIT_TARGET: string | null = null;
+
+// 동의 확인·토큰 발급 API의 전체 주소(미정). 호스트·경로가 확정되기 전까지 null이며, null이면 호출하지 않는다.
+// 토큰 발급 경로는 발効 계약 문서에 없고 #101 Draft(미병합)에만 있어 경로 문자열을 여기에 굳히지 않는다.
+export const CONSENT_CONFIRM_URL: string | null = null;
+export const CONSENT_TOKEN_URL: string | null = null;
