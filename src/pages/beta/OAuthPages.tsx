@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
 import { CONSENT_SUBMIT_TARGET } from '@/constants/beta-api';
 import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
+import { OAUTH_HOST } from '@/lib/beta-api/disconnect-handoff';
+import { isConsentEntry, type ConsentEntry } from '@/lib/beta-api/consent-entry';
+import { parseApiOrigin } from '@/lib/beta-api/origin';
 import { needsReentry, type ConsentApi, type ConsentFailure } from '@/lib/beta-api/consent';
 
 // 서버가 검증한 연결 요청 정보. 값이 없으면(null) 요청 앱·권한을 보여 주지 않고 허용을 막는다.
@@ -21,16 +24,19 @@ export type ConsentDecision = 'allow' | 'deny';
 // Bearer 획득·갱신 경로는 FE에 아직 없어 api 생성 시 주입한다(미확정). 동의 토큰은 이 화면 안에서만 잠깐 쓰고 저장하지 않는다.
 export interface ConsentConnection {
   api: ConsentApi;
-  clientId: string;
-  interactionUid: string;
-  bindingHash: string;
+  // 생략하면 /login 진입 쿼리를 검사해 라우터 state로 넘어온 값을 쓴다. 둘 다 없으면 허용은 비활성이다.
+  entry?: ConsentEntry;
 }
 
-type ConsentFlow = 'idle' | 'working' | 'sent' | { failure: ConsentFailure };
+type ConsentFlow = 'idle' | 'working' | 'sent' | 'denied' | { failure: ConsentFailure };
 
 interface OAuthConsentPageProps {
   request?: VerifiedConsentRequest | null;
   consent?: ConsentConnection | null;
+  // OAuth 호스트(미정이면 null). null이면 이동하지 않고 연결 완료도 표시하지 않는다.
+  oauthHost?: string | null;
+  // 최상위 이동 함수. 테스트에서 바꿔 끼운다.
+  navigateTo?: (url: string) => void;
   submitTarget?: string | null;
   submit?: SubmitFn<{ decision: ConsentDecision }>;
 }
@@ -39,6 +45,8 @@ interface OAuthConsentPageProps {
 export function OAuthConsentPage({
   request = null,
   consent = null,
+  oauthHost = OAUTH_HOST,
+  navigateTo = (url: string) => window.location.assign(url),
   submitTarget = CONSENT_SUBMIT_TARGET,
   submit,
 }: OAuthConsentPageProps = {}) {
@@ -47,28 +55,47 @@ export function OAuthConsentPage({
     submit,
   );
   const verified = request !== null;
+  const routerState = useLocation().state as { consentEntry?: unknown } | null;
+  const stateEntry = isConsentEntry(routerState?.consentEntry) ? routerState.consentEntry : null;
+  const entry = consent?.entry ?? stateEntry;
   const [flow, setFlow] = useState<ConsentFlow>('idle');
   const flowInFlight = useRef(false);
   // 연결 정보가 있으면 허용은 서버 동의 API 경로로만 보낸다. 대상이 null이면 준비 중으로 남는다.
   const consentReady =
-    consent !== null && consent.api.isConfirmAvailable() && consent.api.isTokenAvailable();
-  const flowDone = flow === 'sent' || (typeof flow === 'object' && needsReentry(flow.failure));
+    consent !== null &&
+    entry !== null &&
+    consent.api.isConfirmAvailable() &&
+    consent.api.isTokenAvailable();
+  const flowDone =
+    flow === 'sent' ||
+    flow === 'denied' ||
+    (typeof flow === 'object' && needsReentry(flow.failure));
   const allowReady = consent !== null ? consentReady : ready;
   const allowEnabled =
     verified && allowReady && !busy && flow !== 'working' && !(consent !== null && flowDone);
 
+  // nonce는 최상위 이동 URL에만 쓰고 저장·로그·화면에 남기지 않는다. 호스트가 없거나 형식이 틀리면 이동하지 않고 완료도 표시하지 않는다.
+  function finishWithNonce(nonce: string): ConsentFlow {
+    const host = parseApiOrigin(oauthHost);
+    if (host === null) return { failure: 'failed' };
+    const url = new URL('/oauth/login/callback', host);
+    url.searchParams.set('nonce', nonce);
+    navigateTo(url.toString());
+    return 'sent';
+  }
+
   // 토큰 발급 -> 확인 1회. 토큰은 지역 변수로만 두고 어떤 실패에서도 다시 보내지 않는다.
-  async function allowViaConsentApi(conn: ConsentConnection) {
+  async function allowViaConsentApi(conn: ConsentConnection, ids: ConsentEntry) {
     if (flowInFlight.current) return;
     flowInFlight.current = true;
     setFlow('working');
     try {
-      const ref = { clientId: conn.clientId, interactionUid: conn.interactionUid };
+      const ref = { clientId: ids.clientId, interactionUid: ids.interactionUid };
       // 토큰 발급과 확인은 api.allow 안에서만 이어지고, 토큰은 이 화면으로 나오지 않는다.
-      const result = await conn.api.allow(ref, conn.bindingHash);
+      const result = await conn.api.allow(ref, ids.bindingHash);
       setFlow(
-        result.kind === 'submitted'
-          ? 'sent'
+        result.kind === 'confirmed'
+          ? finishWithNonce(result.nonce)
           : { failure: result.kind === 'error' ? result.reason : 'failed' },
       );
     } catch {
@@ -150,7 +177,9 @@ export function OAuthConsentPage({
             disabled={!allowEnabled}
             aria-describedby="consent-note"
             onClick={() =>
-              consent !== null ? void allowViaConsentApi(consent) : void run({ decision: 'allow' })
+              consent !== null && entry !== null
+                ? void allowViaConsentApi(consent, entry)
+                : void run({ decision: 'allow' })
             }
           >
             {allowReady ? '허용하기' : '허용하기 · 준비 중'}
@@ -158,10 +187,14 @@ export function OAuthConsentPage({
           <button
             type="button"
             className="beta-btn beta-btn-second"
-            disabled={!verified || !ready || busy}
-            onClick={() => void run({ decision: 'deny' })}
+            disabled={
+              consent !== null
+                ? !verified || busy || flow === 'working' || flow === 'denied' || flow === 'sent'
+                : !verified || !ready || busy
+            }
+            onClick={() => (consent !== null ? setFlow('denied') : void run({ decision: 'deny' }))}
           >
-            {ready ? '거부하기' : '거부하기 · 준비 중'}
+            {consent !== null || ready ? '거부하기' : '거부하기 · 준비 중'}
           </button>
           <Link className="beta-link" to={buildConnectSectionPath('disconnect')}>
             나중에 해제하는 방법 보기
@@ -195,7 +228,13 @@ export function OAuthConsentPage({
         ) : null}
         {flow === 'sent' ? (
           <p className="beta-note" role="status">
-            허용 요청을 보냈어요. 연결 결과는 AI 앱에서 확인해 주세요.
+            허용 확인을 마쳤어요. 연결을 이어가는 화면으로 이동하고 있어요.
+          </p>
+        ) : null}
+        {flow === 'denied' ? (
+          <p className="beta-alert beta-alert-warn" role="status">
+            허용하지 않았어요. 서버에는 아무것도 보내지 않았고 연결은 만들어지지 않았어요. AI 앱으로
+            돌아가 필요하면 연결을 다시 시작해 주세요.
           </p>
         ) : null}
         {typeof flow === 'object' ? <ConsentFailureNotice failure={flow.failure} /> : null}

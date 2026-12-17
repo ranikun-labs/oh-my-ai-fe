@@ -1,6 +1,6 @@
 // OAuth 동의 API 클라이언트. 발효 계약(#114)의 확인 API와, 미병합(#101 Draft)인 토큰 발급 API를 감싼다.
 // 대상 URL이 null이거나 https 절대 주소가 아니면 fetch를 부르지 않는다(기능 OFF 유지).
-// FE는 승인·권한·성공을 스스로 판단하지 않는다. 서버가 2xx로 응답했다는 사실만 'submitted'로 전한다.
+// FE는 승인·권한·성공을 스스로 판단하지 않는다. 서버가 200과 형식이 맞는 nonce를 줬다는 사실만 'confirmed'로 전한다.
 // 동의 토큰은 호출자의 메모리에서만 다룬다. URL·storage·로그에 남기지 않고, 같은 요청을 다시 보내지 않는다.
 import { parseHttpsHref } from '@/lib/beta-api/origin';
 
@@ -38,7 +38,10 @@ export type ConsentFailure =
   | 'lost'; // 응답 유실(네트워크 오류)
 
 export type ConfirmResult =
-  { kind: 'submitted' } | { kind: 'unavailable' } | { kind: 'error'; reason: ConsentFailure };
+  // nonce는 1회용 비밀이다. 호출자는 최상위 이동에만 쓰고 저장·로그·화면에 내지 않는다.
+  | { kind: 'confirmed'; nonce: string; expiresAt: number }
+  | { kind: 'unavailable' }
+  | { kind: 'error'; reason: ConsentFailure };
 
 export type TokenResult =
   | { kind: 'issued'; consentToken: string; expiresIn: number; issuedWith: string }
@@ -55,6 +58,8 @@ export function needsReentry(reason: ConsentFailure): boolean {
   );
 }
 
+const NONCE = /^[A-Za-z0-9_-]{43}$/;
+
 const CODE_MAP: Record<string, ConsentFailure> = {
   INVALID_REQUEST: 'invalid_request',
   UNAUTHENTICATED: 'unauthenticated',
@@ -66,17 +71,11 @@ const CODE_MAP: Record<string, ConsentFailure> = {
   GENERAL_FAILURE: 'failed',
 };
 
-// 오류 본문의 코드 위치는 계약에 명시돼 있지 않아 code / error.code / error(문자열)를 모두 본다.
+// 오류 본문은 {"error":"<코드>"} 형태만 읽는다(#114 계약, #101 구현 확인).
 function readErrorCode(body: unknown): string | null {
   if (typeof body !== 'object' || body === null) return null;
-  const b = body as { code?: unknown; error?: unknown };
-  if (typeof b.code === 'string') return b.code;
-  if (typeof b.error === 'string') return b.error;
-  if (typeof b.error === 'object' && b.error !== null) {
-    const c = (b.error as { code?: unknown }).code;
-    if (typeof c === 'string') return c;
-  }
-  return null;
+  const e = (body as { error?: unknown }).error;
+  return typeof e === 'string' ? e : null;
 }
 
 // HTTP 상태가 본문 코드보다 우선한다. 401·410·500·503은 본문이 무엇을 말해도 상태 기준으로 처리한다(R1 M-01).
@@ -183,6 +182,8 @@ export function createConsentApi(config: ConsentApiConfig) {
 
     // 화면이 쓰는 단일 경로. 발급 -> 확인을 한 번만 진행하고, 토큰은 이 함수 밖으로 나가지 않는다.
     async allow(ref: ConsentRequestRef, bindingHash: string): Promise<ConfirmResult> {
+      // 주소가 하나라도 없으면 발급도 보내지 않는다(요청 0회).
+      if (!confirmUrl || !tokenUrl) return { kind: 'unavailable' };
       const issued = await this.issueToken(ref);
       if (issued.kind !== 'issued') return issued;
       return this.confirm({
@@ -208,7 +209,21 @@ export function createConsentApi(config: ConsentApiConfig) {
         consentToken: input.consentToken,
       });
       if (res === 'lost') return { kind: 'error', reason: 'lost' };
-      if (res.status >= 200 && res.status < 300) return { kind: 'submitted' };
+      if (res.status === 200) {
+        // nonce(base64url 32바이트)와 expiresAt(양의 정수)이 형식에 맞지 않으면 성공으로 보지 않는다.
+        const b = res.body as { nonce?: unknown; expiresAt?: unknown } | null;
+        if (
+          typeof b?.nonce === 'string' &&
+          NONCE.test(b.nonce) &&
+          typeof b.expiresAt === 'number' &&
+          Number.isSafeInteger(b.expiresAt) &&
+          b.expiresAt > 0
+        ) {
+          return { kind: 'confirmed', nonce: b.nonce, expiresAt: b.expiresAt };
+        }
+        return { kind: 'error', reason: 'failed' };
+      }
+      if (res.status >= 200 && res.status < 300) return { kind: 'error', reason: 'failed' };
       return { kind: 'error', reason: classify(res.status, res.body) };
     },
   };
