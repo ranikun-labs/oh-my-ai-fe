@@ -52,7 +52,7 @@ test('dark Open Beta band lead copy follows the no-approval sign-up order', asyn
   await page.goto('/');
   const lead = page.locator('section[aria-labelledby="beta-title"] .beta-lead');
   await expect(lead).toContainText(
-    '신청 접수가 열리면, 운영자 승인 없이 이메일 인증 후 자격을 얻어요.',
+    '신청 접수가 열리면 안내드릴게요. 가입·로그인 기능도 열리는 대로 안내드릴게요.',
   );
   await expect(lead).not.toContainText('초대받은 개발자만 신청할 수 있어요');
 });

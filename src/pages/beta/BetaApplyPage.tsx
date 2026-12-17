@@ -185,7 +185,7 @@ export function BetaApplyPage() {
 // 신청 결과 안내. 접수는 서버가 received를 돌려줄 때만 보여 준다.
 function ApplyResultNote({ result }: { result: ApplyResult }) {
   const copy: Record<ApplyResult['kind'], string> = {
-    received: '신청이 접수됐어요. 운영자 승인 없이 이메일 인증 후 자격을 얻어요.',
+    received: '신청이 접수됐어요. 가입·로그인 기능은 준비 중이에요. 열리면 안내드릴게요.',
     input_error: '입력 내용을 확인해 주세요.',
     retryable: '지금은 접수할 수 없어요. 잠시 후 다시 시도해 주세요.',
     unavailable: '신청 접수 준비 중이에요.',

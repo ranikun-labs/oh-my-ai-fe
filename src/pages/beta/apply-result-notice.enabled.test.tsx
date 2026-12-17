@@ -47,11 +47,11 @@ describe('apply result notice (feature ON, API switch OFF)', () => {
     expect(screen.getByText(INVITE_CONFIRM_MAIL_NOTICE)).toBeVisible();
   });
 
-  it('states that an invite link is sent only when approved, and not for everyone', async () => {
+  it('says applying does not open sign-up yet and promises no access', async () => {
     renderApplyAndSubmit({ kind: 'received' });
     const status = await screen.findByRole('status');
-    expect(status).toHaveTextContent('운영자 승인 없이 이메일 인증 후 자격을 얻어요.');
-    expect(status.textContent ?? '').not.toMatch(/자동|모든 신청자|전원/);
+    expect(status).toHaveTextContent('가입·로그인 기능은 준비 중이에요.');
+    expect(status.textContent ?? '').not.toMatch(/자동|모든 신청자|전원|자격|승인|초대 링크/);
   });
 
   it.each([
