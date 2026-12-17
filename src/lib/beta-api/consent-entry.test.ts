@@ -19,6 +19,8 @@ describe('parseConsentEntry (G3)', () => {
 
   const bad: Array<[string, string]> = [
     ['unknown name', q(good) + '&extra=1'],
+    ['scope (not yet in the contract)', q(good) + '&scope=read'],
+    ['inherited property name', q(good) + '&constructor=1'],
     ['duplicate name', q(good) + '&clientId=other'],
     ['missing name', q({ clientId: 'c', interactionUid: 'u' })],
     ['clientId with dot', q({ ...good, clientId: 'a.b' })],
