@@ -154,8 +154,10 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
   }
 
   // 실제 refresh 요청. 여러 탭이 같은 refresh 쿠키를 쓰므로 Web Locks가 있으면 탭 사이 요청을 직렬화한다.
-  // 한계: 락을 잡은 뒤 다른 탭이 이미 회전했는지 확인할 방법이 없다. 뒤늦게 락을 잡은 탭은 이미 회전된(무효) 쿠키로 refresh를 보내
-  // 재사용으로 판정되어 family가 폐기될 수 있다(서버 D7: grace 없음). grace 정책은 Owner 확인 항목이다.
+  // 요청은 락을 잡은 뒤(run 호출 시점)에 만들어지고, 브라우저는 쿠키를 그 순간 공유 쿠키 저장소에서 읽어 싣는다.
+  // 락은 응답 헤더(Set-Cookie 처리 포함)가 도착해야 풀리므로, 앞선 탭이 회전을 끝냈다면 뒤늦게 락을 잡은 탭은 새 쿠키로 요청한다.
+  // 따라서 재사용 판정은 생기지 않고 불필요한 회전이 한 번 더 일어날 뿐이다(서버 D7: grace 없음과도 충돌하지 않는다).
+  // 한계: 탭 사이 중복 회전을 막지는 못한다. 락이 없는 환경, 서로 다른 브라우저·프로필(쿠키 저장소가 다름)은 직렬화되지 않는다.
   async function requestRefresh(): Promise<Response | null> {
     const run = () => send(config.paths.refresh, { credentials: 'include' });
     const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
@@ -188,6 +190,9 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
 
   return {
     isAvailable: (): boolean => base !== null,
+    // 401 복구 지점. refresh를 1회(동시 호출은 묶음) 하고, 실패하면 로그아웃 상태로 돌린다. 성공 여부만 돌려준다.
+    refreshSession: (): Promise<boolean> =>
+      base === null ? Promise.resolve(false) : refreshOnce(),
     getStatus: status,
     // 보호된 요청의 Bearer 공급 지점. consent 흐름이 이 값을 읽는다. 로그아웃 상태면 null이다.
     getAccessToken: (): string | null => accessToken,
