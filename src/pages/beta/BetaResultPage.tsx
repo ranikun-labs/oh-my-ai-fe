@@ -38,7 +38,7 @@ export function BetaResultPage({
           신청 이후 흐름
         </h2>
         <ol className="beta-list">
-          <li>자격: 운영자 승인 없이 이메일 인증을 마치면 자격을 얻어요.</li>
+          <li>방식: 운영자 승인 없이 이메일 인증 후 이용하는 Open Beta예요.</li>
           <li>가입: 가입·로그인 기능은 준비 중이에요. 열리면 가이드에서 안내해요.</li>
         </ol>
       </section>
