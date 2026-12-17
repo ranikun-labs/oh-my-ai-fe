@@ -205,3 +205,52 @@ describe('bad host config sends zero requests', () => {
     }
   });
 });
+
+// R1 검수 m-01·m-02: 비정규 경로·인코딩·호스트 표기 우회는 모두 null이고 요청이 나가지 않는다.
+describe('non-canonical url bypass attempts', () => {
+  const H = 'api.devai.ranikunlabs.com';
+  const CASES: [string, string][] = [
+    ['duplicate slash', `https://${H}/api//v1/auth/login`],
+    ['explicit default port', `https://${H}:443/api/v1/auth/login`],
+    ['trailing dot host', `https://${H}./api/v1/auth/login`],
+    ['uppercase host', `https://API.devai.ranikunlabs.com/api/v1/auth/login`],
+    ['%2e%2e segment', `https://${H}/api/%2e%2e/api/v1/auth/login`],
+    ['%2E segment', `https://${H}/api/%2E/v1/auth/login`],
+    ['%2f', `https://${H}/api%2fv1/auth/login`],
+    ['%5c', `https://${H}/api%5cv1/auth/login`],
+    ['backslash', `https://${H}/api\\v1/auth/login`],
+    ['tab', `https://${H}/api/v1/auth/\tlogin`],
+    ['NUL', `https://${H}/api/v1/auth/login\u0000`],
+    ['space', `https://${H}/api/v1/auth/ login`],
+  ];
+
+  it.each(CASES)('login/consent url (%s) -> null, fetch 0 calls', async (_n, bad) => {
+    const f = vi.fn<typeof fetch>();
+    const cfg = resolveLoginConsentConfig({
+      [K.login]: bad,
+      [K.token]: bad,
+      [K.confirm]: bad,
+      [K.enabled]: 'true',
+    });
+    expect(cfg).toEqual(OFF);
+    const api = createConsentApi({
+      targets: { confirmUrl: cfg.consentConfirmUrl, tokenUrl: cfg.consentTokenUrl },
+      getBearer: () => 'bearer-x',
+      fetchImpl: f,
+    });
+    await api.issueToken({ clientId: 'c', interactionUid: 'u' });
+    await createLoginApi({ url: cfg.loginUrl, fetchImpl: f }).login({
+      userId: 'synthetic-id',
+      password: 'synthetic-pw',
+    });
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [':443', 'https://oauth.devai.ranikunlabs.com:443'],
+    ['trailing dot', 'https://oauth.devai.ranikunlabs.com.'],
+    ['uppercase', 'https://OAUTH.devai.ranikunlabs.com'],
+  ])('oauth origin (%s) -> null', (_n, v) => {
+    expect(resolveLoginConsentConfig({ [K.oauth]: v }).oauthOrigin).toBeNull();
+  });
+});
