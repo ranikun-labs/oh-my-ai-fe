@@ -1,0 +1,241 @@
+// Dev AI Open Beta 인증 API 클라이언트(Draft, 기본 꺼짐). 계약 부록 J는 미발효이므로 Owner 확인 전 활성화 금지.
+//
+// 규칙
+// - Access 토큰은 이 클로저 변수(메모리)에만 둔다. localStorage·sessionStorage·쿠키·URL에 쓰지 않는다. 새로고침하면 사라진다.
+// - refresh 토큰은 서버의 HttpOnly 쿠키가 들고 있고 FE는 읽지 못한다.
+// - credentials: 'include'는 세션 쿠키가 오가는 login·refresh·logout 요청에만 쓴다. 가입·이메일 인증 요청은 'omit'이다.
+//   (login은 응답으로 refresh 쿠키를 심어야 하므로 포함한다. 세션 경로 3개가 서버 CORS credentials 허용 대상이다.)
+// - 보호된 요청이 401이면 refresh를 1회 하고 원 요청을 1회만 재시도한다. 동시에 여러 요청이 401이어도 refresh는 한 번만 보낸다.
+// - refresh가 실패하면 Access를 버리고 로그아웃 상태로 돌린다. 성공하지 않은 가입·로그인을 성공으로 돌려주지 않는다.
+// - 서버 message·본문 원문은 읽지 않는다. 비밀번호·토큰은 로그에 남기지 않는다.
+// - 응답 본문 필드명(accessToken 위치, 가입·인증 요청 필드)은 계약에 확정되지 않았다(UNKNOWN). 아래 값은 작성자 가정이며 서버 확정 뒤 맞춘다.
+import { parseApprovedApiOrigin } from '@/lib/beta-api/origin';
+
+export interface DevAiAuthPaths {
+  signup: string;
+  emailVerificationRequest: string;
+  emailVerificationConfirm: string;
+  login: string;
+  refresh: string;
+  logout: string;
+}
+
+export interface DevAiAuthConfig {
+  origin: string | null;
+  enabled: boolean;
+  paths: DevAiAuthPaths;
+  // 테스트나 다른 실행 환경용 주입점. 없으면 호출 시점의 전역 fetch를 쓴다.
+  fetchImpl?: typeof fetch;
+}
+
+export type DevAiAuthFailure =
+  | 'invalid_input' // 400
+  | 'unauthenticated' // 401 (로그인 실패 등)
+  | 'forbidden' // 403 (Origin 불일치·CSRF 등)
+  | 'not_granted' // 403 + DEV_AI_NOT_GRANTED
+  | 'conflict' // 409 (가입 유일성 충돌)
+  | 'temporarily_unavailable' // 503
+  | 'network' // 응답 유실
+  | 'malformed' // 성공인데 본문이 계약과 다름
+  | 'failed'; // 그 밖 모든 상태
+
+export type DevAiAuthResult =
+  { kind: 'ok' } | { kind: 'unavailable' } | { kind: 'error'; reason: DevAiAuthFailure };
+
+export type DevAiAuthStatus = 'signed_out' | 'signed_in';
+
+export interface SignupInput {
+  loginId: string;
+  email: string;
+  password: string;
+}
+
+export interface LoginInput {
+  loginId: string;
+  password: string;
+}
+
+export interface EmailVerificationConfirmInput {
+  email: string;
+  // 인증 코드 또는 링크 토큰. 방식은 미확정(UNKNOWN)이라 불투명 문자열로만 다룬다.
+  code: string;
+}
+
+// Authorization 헤더에 그대로 쓰이므로 공백·제어 문자가 없는 비어 있지 않은 문자열만 받는다.
+function readAccessToken(body: unknown): string | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const record = body as { accessToken?: unknown; data?: unknown };
+  let token: unknown = record.accessToken;
+  if (token === undefined && typeof record.data === 'object' && record.data !== null) {
+    token = (record.data as { accessToken?: unknown }).accessToken;
+  }
+  if (typeof token !== 'string' || token === '' || /\s/.test(token)) return null;
+  for (let i = 0; i < token.length; i += 1) {
+    const code = token.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return null;
+  }
+  return token;
+}
+
+async function readJson(res: Response): Promise<unknown> {
+  try {
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+async function classify(res: Response): Promise<DevAiAuthFailure> {
+  if (res.status === 400) return 'invalid_input';
+  if (res.status === 401) return 'unauthenticated';
+  if (res.status === 403) {
+    const body = (await readJson(res)) as { error?: unknown; code?: unknown } | null;
+    const code = body?.code ?? body?.error;
+    return code === 'DEV_AI_NOT_GRANTED' ? 'not_granted' : 'forbidden';
+  }
+  if (res.status === 409) return 'conflict';
+  if (res.status === 503) return 'temporarily_unavailable';
+  return 'failed';
+}
+
+export function createDevAiAuthClient(config: DevAiAuthConfig) {
+  // 승인 Origin과 정확히 같고 스위치가 ON일 때만 요청 주소가 생긴다.
+  const base = config.enabled ? parseApprovedApiOrigin(config.origin) : null;
+
+  // Access 토큰의 유일한 보관 위치.
+  let accessToken: string | null = null;
+  let refreshing: Promise<boolean> | null = null;
+  const listeners = new Set<(status: DevAiAuthStatus) => void>();
+
+  function status(): DevAiAuthStatus {
+    return accessToken === null ? 'signed_out' : 'signed_in';
+  }
+
+  function setAccess(value: string | null): void {
+    const before = status();
+    accessToken = value;
+    if (before !== status()) listeners.forEach((listener) => listener(status()));
+  }
+
+  // 네트워크 오류는 null이다.
+  async function send(
+    path: string,
+    init: { body?: unknown; credentials: 'include' | 'omit'; bearer?: string | null },
+  ): Promise<Response | null> {
+    if (!base) return null;
+    const doFetch = config.fetchImpl ?? globalThis.fetch;
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (init.body !== undefined) headers['Content-Type'] = 'application/json';
+    if (init.bearer) headers.Authorization = `Bearer ${init.bearer}`;
+    try {
+      return await doFetch(`${base}${path}`, {
+        method: 'POST',
+        headers,
+        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+        credentials: init.credentials,
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
+        redirect: 'error',
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  async function postPlain(path: string, body: unknown): Promise<DevAiAuthResult> {
+    if (!base) return { kind: 'unavailable' };
+    const res = await send(path, { body, credentials: 'omit' });
+    if (!res) return { kind: 'error', reason: 'network' };
+    // 2xx만 성공이다. 서버가 거절했는데 성공으로 보이게 하지 않는다.
+    if (res.status >= 200 && res.status < 300) return { kind: 'ok' };
+    return { kind: 'error', reason: await classify(res) };
+  }
+
+  // refresh는 동시에 한 번만 보낸다. 진행 중이면 같은 결과를 기다린다. 실패하면 로그아웃 상태로 돌린다.
+  function refreshOnce(): Promise<boolean> {
+    if (refreshing) return refreshing;
+    refreshing = (async () => {
+      const res = await send(config.paths.refresh, { credentials: 'include' });
+      if (res && res.status >= 200 && res.status < 300) {
+        const token = readAccessToken(await readJson(res));
+        if (token !== null) {
+          setAccess(token);
+          return true;
+        }
+      }
+      setAccess(null);
+      return false;
+    })().finally(() => {
+      refreshing = null;
+    });
+    return refreshing;
+  }
+
+  return {
+    isAvailable: (): boolean => base !== null,
+    getStatus: status,
+    // 상태 변화(로그인·로그아웃·refresh 실패)를 알린다. 해제 함수를 돌려준다.
+    subscribe(listener: (status: DevAiAuthStatus) => void): () => void {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+
+    signup: (input: SignupInput) =>
+      postPlain(config.paths.signup, {
+        loginId: input.loginId,
+        email: input.email,
+        password: input.password,
+      }),
+
+    requestEmailVerification: (email: string) =>
+      postPlain(config.paths.emailVerificationRequest, { email }),
+
+    confirmEmailVerification: (input: EmailVerificationConfirmInput) =>
+      postPlain(config.paths.emailVerificationConfirm, { email: input.email, code: input.code }),
+
+    async login(input: LoginInput): Promise<DevAiAuthResult> {
+      if (!base) return { kind: 'unavailable' };
+      const res = await send(config.paths.login, {
+        body: { loginId: input.loginId, password: input.password },
+        credentials: 'include',
+      });
+      if (!res) return { kind: 'error', reason: 'network' };
+      if (res.status < 200 || res.status >= 300) {
+        return { kind: 'error', reason: await classify(res) };
+      }
+      const token = readAccessToken(await readJson(res));
+      if (token === null) return { kind: 'error', reason: 'malformed' };
+      setAccess(token);
+      return { kind: 'ok' };
+    },
+
+    // 로그아웃 상태로 돌아간다. 서버 호출이 실패해도 로컬 Access는 항상 버린다.
+    // 이미 발급된 Access는 서버에서 최대 30분 유효할 수 있다(DEC-164).
+    async logout(): Promise<DevAiAuthResult> {
+      if (!base) {
+        setAccess(null);
+        return { kind: 'unavailable' };
+      }
+      const res = await send(config.paths.logout, { credentials: 'include' });
+      setAccess(null);
+      if (!res) return { kind: 'error', reason: 'network' };
+      if (res.status >= 200 && res.status < 300) return { kind: 'ok' };
+      return { kind: 'error', reason: await classify(res) };
+    },
+
+    // 보호된 API 호출. path는 승인 Origin 기준 상대 경로만 받아 토큰이 다른 호스트로 새지 않게 한다.
+    // 401이면 refresh 1회 뒤 1회만 재시도한다. 로그아웃 상태이면 요청을 보내지 않고 null을 돌려준다.
+    async authorizedPost(path: string, body?: unknown): Promise<Response | null> {
+      if (!base || !path.startsWith('/') || path.startsWith('//')) return null;
+      if (accessToken === null) return null;
+      const first = await send(path, { body, credentials: 'omit', bearer: accessToken });
+      if (!first || first.status !== 401) return first;
+      if (!(await refreshOnce()) || accessToken === null) return null;
+      return send(path, { body, credentials: 'omit', bearer: accessToken });
+    },
+  };
+}
+
+export type DevAiAuthClient = ReturnType<typeof createDevAiAuthClient>;
