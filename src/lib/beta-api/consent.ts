@@ -1,0 +1,188 @@
+// OAuth 동의 API 클라이언트. 발효 계약(#114)의 확인 API와, 미병합(#101 Draft)인 토큰 발급 API를 감싼다.
+// 대상 URL이 null이거나 https 절대 주소가 아니면 fetch를 부르지 않는다(기능 OFF 유지).
+// FE는 승인·권한·성공을 스스로 판단하지 않는다. 서버가 2xx로 응답했다는 사실만 'submitted'로 전한다.
+// 동의 토큰은 호출자의 메모리에서만 다룬다. URL·storage·로그에 남기지 않고, 같은 요청을 다시 보내지 않는다.
+import { parseHttpsHref } from '@/lib/beta-api/origin';
+
+export interface ConsentTargets {
+  // 동의 확인 API의 전체 주소. 미정이면 null.
+  confirmUrl: string | null;
+  // 토큰 발급 API의 전체 주소(#101 Draft, 미병합, 발효 계약에 경로 없음). 미정이면 null.
+  tokenUrl: string | null;
+}
+
+export interface ConsentRequestRef {
+  clientId: string;
+  interactionUid: string;
+}
+
+export interface ConsentConfirmInput extends ConsentRequestRef {
+  bindingHash: string;
+  consentToken: string;
+}
+
+// Bearer 획득 경로는 FE에 아직 없다. 호출자가 주입하며, 값이 없으면 요청을 만들지 않는다.
+export type BearerProvider = () => string | null | Promise<string | null>;
+
+export type ConsentFailure =
+  | 'invalid_request' // 400 INVALID_REQUEST
+  | 'unauthenticated' // 401 UNAUTHENTICATED (Bearer 없음·만료)
+  | 'not_granted' // DEV_AI_NOT_GRANTED
+  | 'csrf_invalid' // CSRF_INVALID·410 EXPIRED (만료·재사용·불일치 포함, 구분하지 않음)
+  | 'approval_pending' // APPROVAL_PENDING
+  | 'server_busy' // 503
+  | 'failed' // 500 GENERAL_FAILURE 및 알 수 없는 응답
+  | 'lost'; // 응답 유실(네트워크 오류)
+
+export type ConfirmResult =
+  { kind: 'submitted' } | { kind: 'unavailable' } | { kind: 'error'; reason: ConsentFailure };
+
+export type TokenResult =
+  | { kind: 'issued'; consentToken: string; expiresIn: number }
+  | { kind: 'unavailable' }
+  | { kind: 'error'; reason: ConsentFailure };
+
+// 같은 요청을 다시 보내면 안 되고, 동의 화면에 다시 들어가 새 토큰을 받아야 하는 실패.
+export function needsReentry(reason: ConsentFailure): boolean {
+  return (
+    reason === 'csrf_invalid' ||
+    reason === 'failed' ||
+    reason === 'lost' ||
+    reason === 'unauthenticated'
+  );
+}
+
+const CODE_MAP: Record<string, ConsentFailure> = {
+  INVALID_REQUEST: 'invalid_request',
+  UNAUTHENTICATED: 'unauthenticated',
+  DEV_AI_NOT_GRANTED: 'not_granted',
+  CSRF_INVALID: 'csrf_invalid',
+  // 발효 계약(#114)의 만료는 410 EXPIRED, #101 구현은 403 CSRF_INVALID다. 둘 다 같은 재진입 경로로 처리하고 구분하지 않는다.
+  EXPIRED: 'csrf_invalid',
+  APPROVAL_PENDING: 'approval_pending',
+  GENERAL_FAILURE: 'failed',
+};
+
+// 오류 본문의 코드 위치는 계약에 명시돼 있지 않아 code / error.code / error(문자열)를 모두 본다.
+function readErrorCode(body: unknown): string | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const b = body as { code?: unknown; error?: unknown };
+  if (typeof b.code === 'string') return b.code;
+  if (typeof b.error === 'string') return b.error;
+  if (typeof b.error === 'object' && b.error !== null) {
+    const c = (b.error as { code?: unknown }).code;
+    if (typeof c === 'string') return c;
+  }
+  return null;
+}
+
+function classify(status: number, body: unknown): ConsentFailure {
+  const code = readErrorCode(body);
+  if (code !== null && code in CODE_MAP) return CODE_MAP[code]!;
+  if (status === 410) return 'csrf_invalid';
+  if (status === 400) return 'invalid_request';
+  if (status === 401) return 'unauthenticated';
+  if (status === 503) return 'server_busy';
+  return 'failed';
+}
+
+export interface ConsentApiConfig {
+  targets: ConsentTargets;
+  getBearer: BearerProvider;
+  // 테스트나 다른 실행 환경용 주입점. 없으면 호출 시점의 전역 fetch를 쓴다.
+  fetchImpl?: typeof fetch;
+}
+
+export function createConsentApi(config: ConsentApiConfig) {
+  const confirmUrl = parseHttpsHref(config.targets.confirmUrl);
+  const tokenUrl = parseHttpsHref(config.targets.tokenUrl);
+
+  // 응답 유실·네트워크 오류는 'lost'. 재시도는 하지 않는다.
+  async function post(
+    url: string,
+    bearer: string,
+    body: unknown,
+  ): Promise<{ status: number; body: unknown } | 'lost'> {
+    const doFetch = config.fetchImpl ?? globalThis.fetch;
+    try {
+      const res = await doFetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bearer}` },
+        body: JSON.stringify(body),
+        credentials: 'omit',
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
+        redirect: 'error',
+      });
+      let parsed: unknown = null;
+      try {
+        parsed = await res.json();
+      } catch {
+        parsed = null;
+      }
+      return { status: res.status, body: parsed };
+    } catch {
+      return 'lost';
+    }
+  }
+
+  async function bearerOrNull(): Promise<string | null> {
+    try {
+      const value = await config.getBearer();
+      return value ? value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  return {
+    isConfirmAvailable(): boolean {
+      return confirmUrl !== null;
+    },
+    isTokenAvailable(): boolean {
+      return tokenUrl !== null;
+    },
+
+    // 1회용 동의 토큰 발급(#101 Draft). 응답 형식이 맞지 않으면 토큰을 만들어 내지 않고 실패로 본다.
+    async issueToken(ref: ConsentRequestRef): Promise<TokenResult> {
+      if (!tokenUrl) return { kind: 'unavailable' };
+      const bearer = await bearerOrNull();
+      if (!bearer) return { kind: 'error', reason: 'unauthenticated' };
+      const res = await post(tokenUrl, bearer, {
+        clientId: ref.clientId,
+        interactionUid: ref.interactionUid,
+      });
+      if (res === 'lost') return { kind: 'error', reason: 'lost' };
+      if (res.status === 200) {
+        const b = res.body as { consentToken?: unknown; expiresIn?: unknown } | null;
+        if (typeof b?.consentToken === 'string' && b.consentToken !== '') {
+          return {
+            kind: 'issued',
+            consentToken: b.consentToken,
+            expiresIn: typeof b.expiresIn === 'number' ? b.expiresIn : 0,
+          };
+        }
+        return { kind: 'error', reason: 'failed' };
+      }
+      return { kind: 'error', reason: classify(res.status, res.body) };
+    },
+
+    // 동의 확인(#114). 한 토큰으로 한 번만 보낸다. 어떤 실패도 자동으로 다시 보내지 않는다.
+    async confirm(input: ConsentConfirmInput): Promise<ConfirmResult> {
+      if (!confirmUrl) return { kind: 'unavailable' };
+      const bearer = await bearerOrNull();
+      if (!bearer) return { kind: 'error', reason: 'unauthenticated' };
+      const res = await post(confirmUrl, bearer, {
+        clientId: input.clientId,
+        interactionUid: input.interactionUid,
+        bindingHash: input.bindingHash,
+        consentToken: input.consentToken,
+      });
+      if (res === 'lost') return { kind: 'error', reason: 'lost' };
+      if (res.status >= 200 && res.status < 300) return { kind: 'submitted' };
+      return { kind: 'error', reason: classify(res.status, res.body) };
+    },
+  };
+}
+
+export type ConsentApi = ReturnType<typeof createConsentApi>;
