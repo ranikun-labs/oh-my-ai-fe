@@ -1,0 +1,35 @@
+// Dev AI Open Beta 인증 API(가입·이메일 인증·로그인·refresh·로그아웃) 연결 설정의 단일 원본. RPL-446.
+//
+// 주의: 아래 계약(harness-foundation-docs 계약 부록 J)은 아직 발효되지 않았다(#119 병합과 별도 Owner 발효 승인 필요).
+// 경로·iss·aud는 "작성자 확정안"이라 Owner 확인 전 활성화 금지다. 값이 바뀌면 이 파일만 고친다.
+// 기능은 기본 꺼짐이다. 켜는 변경은 Owner 확인 뒤 별도 PR로만 한다.
+
+// Dev AI 인증 클라이언트 스위치. false면 클라이언트가 fetch를 한 번도 부르지 않고, 화면은 기존 신청·초대 흐름 그대로다.
+// Owner 확인 전 활성화 금지(경로·SameSite·iss/aud·승인된 FE Origin 미확정).
+export const DEVAI_AUTH_ENABLED = false;
+
+// 경로는 모두 POST이며 승인된 API Origin(APPROVED_BETA_API_ORIGIN) 아래에만 붙는다. 제품 `/api/v1/auth/login`과 분리된 경로다.
+// 작성자 확정안: Owner 확인 전 활성화 금지.
+export const DEVAI_AUTH_PATHS = {
+  signup: '/api/v1/auth/dev-ai/signup',
+  emailVerificationRequest: '/api/v1/auth/dev-ai/email-verification/request',
+  emailVerificationConfirm: '/api/v1/auth/dev-ai/email-verification/confirm',
+  login: '/api/v1/auth/dev-ai/session/login',
+  refresh: '/api/v1/auth/dev-ai/session/refresh',
+  logout: '/api/v1/auth/dev-ai/session/logout',
+} as const;
+
+// refresh 쿠키 이름은 서버가 설정하는 HttpOnly 쿠키라 FE는 읽지 않는다. 문서화용 값이다(DEC-165, 확정).
+export const DEVAI_REFRESH_COOKIE_NAME = '__Secure-devai_refresh';
+
+// Access JWT 기대값(작성자 확정안). FE는 토큰을 해석·검증하지 않고 서버 판단만 따른다. 서버·문서와 대조할 때 쓰는 기록이다.
+// Owner 확인 전 활성화 금지. Access 수명은 30분(확정, DEC-164)이다.
+export const DEVAI_ACCESS_TOKEN_EXPECTATION = {
+  iss: 'urn:ranikunlabs:identity:devai',
+  aud: 'devai-identity-api',
+  lifetimeSeconds: 1800,
+} as const;
+
+// 이 스위치가 켜졌을 때만 기존 신청·초대 진입(내비게이션·CTA)을 기본 경로에서 뺀다. 라우트·코드·데이터는 그대로 둔다.
+// 꺼짐(기본)에서는 항상 true라 기존 화면과 동작이 같다.
+export const APPLY_INVITE_ENTRY_VISIBLE: boolean = !DEVAI_AUTH_ENABLED;
