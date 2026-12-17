@@ -132,11 +132,14 @@ describe('devai auth client: 가입·이메일 인증은 거절을 성공으로 
 
 describe('devai auth client: credentials 사용 범위', () => {
   it('세션 경로(login·refresh·logout)만 include, 가입·이메일 인증은 omit이다', async () => {
-    const fetchImpl = vi.fn().mockImplementation(async (url: string) =>
-      String(url).endsWith(DEVAI_AUTH_PATHS.login) || String(url).endsWith(DEVAI_AUTH_PATHS.refresh)
-        ? json(200, { accessToken: TOKEN_A })
-        : json(200),
-    );
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async (url: string) =>
+        String(url).endsWith(DEVAI_AUTH_PATHS.login) ||
+        String(url).endsWith(DEVAI_AUTH_PATHS.refresh)
+          ? json(200, { accessToken: TOKEN_A })
+          : json(200),
+      );
     const client = make(fetchImpl as unknown as typeof fetch);
     await client.signup({ loginId: 'a', email: 'a@example.test', password: 'p' });
     await client.requestEmailVerification('a@example.test');
@@ -295,11 +298,13 @@ describe('devai auth client: 401 refresh', () => {
 
 describe('devai auth client: 로그아웃', () => {
   it('서버 호출이 실패해도 로컬 Access는 버린다', async () => {
-    const fetchImpl = vi.fn().mockImplementation(async (url: string) =>
-      String(url).endsWith(DEVAI_AUTH_PATHS.logout)
-        ? json(503)
-        : json(200, { accessToken: TOKEN_A }),
-    );
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async (url: string) =>
+        String(url).endsWith(DEVAI_AUTH_PATHS.logout)
+          ? json(503)
+          : json(200, { accessToken: TOKEN_A }),
+      );
     const client = make(fetchImpl as unknown as typeof fetch);
     await client.login({ loginId: 'a', password: 'p' });
     expect(await client.logout()).toEqual({ kind: 'error', reason: 'temporarily_unavailable' });
