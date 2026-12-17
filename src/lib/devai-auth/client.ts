@@ -105,6 +105,8 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
   // Access 토큰의 유일한 보관 위치.
   let accessToken: string | null = null;
   let refreshing: Promise<boolean> | null = null;
+  // 세대 카운터. login 성공·logout 때마다 올린다. 늦게 도착한 refresh 결과가 그 뒤의 상태를 덮어쓰지 못하게 한다.
+  let epoch = 0;
   const listeners = new Set<(status: DevAiAuthStatus) => void>();
 
   function status(): DevAiAuthStatus {
@@ -151,29 +153,44 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
     return { kind: 'error', reason: await classify(res) };
   }
 
-  // refresh는 동시에 한 번만 보낸다. 진행 중이면 같은 결과를 기다린다. 실패하면 로그아웃 상태로 돌린다.
+  // 실제 refresh 요청. 여러 탭이 같은 refresh 쿠키를 쓰므로 Web Locks가 있으면 탭 사이 요청을 직렬화한다.
+  // 한계: 락을 잡은 뒤 다른 탭이 이미 회전했는지 확인할 방법이 없다. 뒤늦게 락을 잡은 탭은 이미 회전된(무효) 쿠키로 refresh를 보내
+  // 재사용으로 판정되어 family가 폐기될 수 있다(서버 D7: grace 없음). grace 정책은 Owner 확인 항목이다.
+  async function requestRefresh(): Promise<Response | null> {
+    const run = () => send(config.paths.refresh, { credentials: 'include' });
+    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+    return locks ? locks.request('devai-auth-refresh', run) : run();
+  }
+
+  // refresh는 동시에 한 번만 보낸다. 진행 중이면 같은 결과를 기다린다.
+  // 시작 시점의 epoch가 끝났을 때와 다르면(그 사이 login·logout) 결과를 버리고 현재 상태를 건드리지 않는다.
   function refreshOnce(): Promise<boolean> {
     if (refreshing) return refreshing;
-    refreshing = (async () => {
-      const res = await send(config.paths.refresh, { credentials: 'include' });
-      if (res && res.status >= 200 && res.status < 300) {
-        const token = readAccessToken(await readJson(res));
-        if (token !== null) {
-          setAccess(token);
-          return true;
-        }
+    const startedEpoch = epoch;
+    const promise: Promise<boolean> = (async () => {
+      const res = await requestRefresh();
+      let token: string | null = null;
+      if (res && res.status >= 200 && res.status < 300)
+        token = readAccessToken(await readJson(res));
+      if (epoch !== startedEpoch) return false;
+      if (token !== null) {
+        setAccess(token);
+        return true;
       }
       setAccess(null);
       return false;
     })().finally(() => {
-      refreshing = null;
+      if (refreshing === promise) refreshing = null;
     });
-    return refreshing;
+    refreshing = promise;
+    return promise;
   }
 
   return {
     isAvailable: (): boolean => base !== null,
     getStatus: status,
+    // 보호된 요청의 Bearer 공급 지점. consent 흐름이 이 값을 읽는다. 로그아웃 상태면 null이다.
+    getAccessToken: (): string | null => accessToken,
     // 상태 변화(로그인·로그아웃·refresh 실패)를 알린다. 해제 함수를 돌려준다.
     subscribe(listener: (status: DevAiAuthStatus) => void): () => void {
       listeners.add(listener);
@@ -207,6 +224,7 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
       }
       const token = readAccessToken(await readJson(res));
       if (token === null) return { kind: 'error', reason: 'malformed' };
+      epoch += 1;
       setAccess(token);
       return { kind: 'ok' };
     },
@@ -214,6 +232,8 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
     // 로그아웃 상태로 돌아간다. 서버 호출이 실패해도 로컬 Access는 항상 버린다.
     // 이미 발급된 Access는 서버에서 최대 30분 유효할 수 있다(DEC-164).
     async logout(): Promise<DevAiAuthResult> {
+      // 진행 중인 refresh 결과가 로그아웃 뒤에 Access를 되살리지 못하게 먼저 세대를 올린다.
+      epoch += 1;
       if (!base) {
         setAccess(null);
         return { kind: 'unavailable' };
@@ -230,8 +250,13 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
     async authorizedPost(path: string, body?: unknown): Promise<Response | null> {
       if (!base || !path.startsWith('/') || path.startsWith('//')) return null;
       if (accessToken === null) return null;
-      const first = await send(path, { body, credentials: 'omit', bearer: accessToken });
+      const used = accessToken;
+      const first = await send(path, { body, credentials: 'omit', bearer: used });
       if (!first || first.status !== 401) return first;
+      // 같은 탭에서 다른 요청이 이미 토큰을 바꿨다면 refresh하지 않고 새 토큰으로 1회만 재시도한다.
+      if (accessToken !== null && accessToken !== used) {
+        return send(path, { body, credentials: 'omit', bearer: accessToken });
+      }
       if (!(await refreshOnce()) || accessToken === null) return null;
       return send(path, { body, credentials: 'omit', bearer: accessToken });
     },
