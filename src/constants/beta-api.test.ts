@@ -7,7 +7,7 @@ import {
 const FILLED: BetaOriginEnv = {
   VITE_APP_ORIGIN: 'https://app.example.test',
   VITE_BETA_API_ORIGIN: 'https://api.devai.ranikunlabs.com',
-  VITE_OAUTH_ISSUER_ORIGIN: 'https://oauth.example.test',
+  VITE_OAUTH_ISSUER_ORIGIN: 'https://oauth.devai.ranikunlabs.com',
   VITE_MCP_SERVER_URL: 'https://mcp.devai.ranikunlabs.com/mcp',
 };
 
@@ -29,8 +29,22 @@ describe('beta origin configuration', () => {
     const resolved = resolveBetaOrigins(FILLED, false);
     expect(resolved.betaApiOrigin).toBeNull();
     expect(resolved.appOrigin).toBe('https://app.example.test');
-    expect(resolved.oauthIssuerOrigin).toBe('https://oauth.example.test');
+    expect(resolved.oauthIssuerOrigin).toBe('https://oauth.devai.ranikunlabs.com');
     expect(resolved.mcpServerUrl).toBe('https://mcp.devai.ranikunlabs.com/mcp');
+  });
+
+  it('accepts the OAuth issuer origin only when it exactly equals the approved constant', () => {
+    for (const bad of [
+      'https://oauth.example.test',
+      'https://oauth.devai.ranikunlabs.com/',
+      'https://oauth.devai.ranikunlabs.com:8443',
+      'http://oauth.devai.ranikunlabs.com',
+      'https://evil.oauth.devai.ranikunlabs.com',
+    ]) {
+      expect(
+        resolveBetaOrigins({ ...FILLED, VITE_OAUTH_ISSUER_ORIGIN: bad }).oauthIssuerOrigin,
+      ).toBeNull();
+    }
   });
 
   it('passes the beta API origin through only when the flag is ON', () => {
