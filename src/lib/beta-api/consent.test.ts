@@ -123,3 +123,39 @@ describe('consent token issue', () => {
     expect(await make(f).issueToken(INPUT)).toEqual({ kind: 'error', reason: 'failed' });
   });
 });
+
+describe('consent error classification (R1 M-01)', () => {
+  // HTTP 상태가 본문 코드보다 우선한다. 본문이 다른 코드를 말해도 401·410·500·503은 상태 기준으로 처리한다.
+  const conflicts: Array<[number, unknown, ConsentFailure]> = [
+    [401, { error: 'APPROVAL_PENDING' }, 'unauthenticated'],
+    [401, { error: 'DEV_AI_NOT_GRANTED' }, 'unauthenticated'],
+    [410, { error: 'INVALID_REQUEST' }, 'csrf_invalid'],
+    [410, { error: 'DEV_AI_NOT_GRANTED' }, 'csrf_invalid'],
+    [500, { error: 'APPROVAL_PENDING' }, 'failed'],
+    [500, { error: 'DEV_AI_NOT_GRANTED' }, 'failed'],
+    [503, { error: 'INVALID_REQUEST' }, 'server_busy'],
+  ];
+  it.each(conflicts)('HTTP %s wins over body %j', async (status, body, reason) => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(res(status, body));
+    expect(await make(f).confirm(INPUT)).toEqual({ kind: 'error', reason });
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  // 상속 속성 이름이 코드로 오면 CODE_MAP 조회에 걸리면 안 된다.
+  it.each(['__proto__', 'constructor', 'toString', 'hasOwnProperty', 'valueOf'])(
+    'treats inherited property name %s as an unknown code',
+    async (code) => {
+      for (const body of [{ error: code }, { code }, { error: { code } }]) {
+        const f = vi.fn<typeof fetch>().mockResolvedValue(res(403, body));
+        expect(await make(f).confirm(INPUT)).toEqual({ kind: 'error', reason: 'failed' });
+      }
+    },
+  );
+
+  it('does not let a __proto__ key in the body change the result', async () => {
+    const f = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response('{"__proto__":{"error":"CSRF_INVALID"}}', { status: 403 }));
+    expect(await make(f).confirm(INPUT)).toEqual({ kind: 'error', reason: 'failed' });
+  });
+});
