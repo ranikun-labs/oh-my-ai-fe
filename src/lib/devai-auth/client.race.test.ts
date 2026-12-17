@@ -188,6 +188,41 @@ describe('로그아웃 직후 상태와 대기 상한 (D1)', () => {
   });
 });
 
+describe('로그아웃 뒤 늦게 도착한 401은 refresh를 시작하지 않는다 (R-1)', () => {
+  it('보호 요청 진행 중 logout한 뒤 401이 오면 refresh 0회, null, signed_out이다', async () => {
+    const gate = deferred();
+    const fetchImpl = vi.fn().mockImplementation(async (url: string) => {
+      const path = pathOf(url);
+      if (path === DEVAI_AUTH_PATHS.login) return json(200, { accessToken: 'tok-a' });
+      if (path === DEVAI_AUTH_PATHS.logout) return json(200);
+      if (path === DEVAI_AUTH_PATHS.refresh) return json(200, { accessToken: 'tok-revived' });
+      await gate.promise;
+      return json(401);
+    });
+    const client = make(fetchImpl as unknown as typeof fetch);
+    await client.login({ loginId: 'a', password: 'p' });
+    const pending = client.authorizedPost('/api/v1/dev-ai/x');
+    await vi.waitFor(() =>
+      expect(fetchImpl.mock.calls.some((c) => pathOf(c[0]) === '/api/v1/dev-ai/x')).toBe(true),
+    );
+    await client.logout();
+    gate.resolve();
+    expect(await pending).toBeNull();
+    expect(
+      fetchImpl.mock.calls.filter((c) => pathOf(c[0]) === DEVAI_AUTH_PATHS.refresh),
+    ).toHaveLength(0);
+    expect(client.getStatus()).toBe('signed_out');
+  });
+
+  it('로그아웃 상태의 refreshSession은 refresh 요청을 보내지 않는다', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(json(200, { accessToken: 'tok-revived' }));
+    const client = make(fetchImpl as unknown as typeof fetch);
+    expect(await client.refreshSession()).toBe(false);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(client.getStatus()).toBe('signed_out');
+  });
+});
+
 describe('같은 탭에서 토큰이 이미 바뀌었으면 refresh하지 않는다 (m2)', () => {
   it('요청에 쓴 토큰과 현재 토큰이 다르면 새 토큰으로 1회만 재시도한다', async () => {
     const gate = deferred();
