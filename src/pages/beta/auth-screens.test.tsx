@@ -292,17 +292,27 @@ describe('/oauth/consent', () => {
       <OAuthConsentPage request={null} submitTarget={SYNTHETIC_TARGET} submit={submit} />,
       '/oauth/consent',
     );
-    const allow = screen.getByRole('button', { name: '허용하기' });
+    const allow = screen.getByRole('button', { name: /^허용하기/ });
     expect(allow).toBeDisabled();
     fireEvent.click(allow);
     expect(submit).not.toHaveBeenCalled();
   });
 
-  it('submits one allow decision once when the request is verified and the target exists', () => {
+  it('submits one allow decision once when the request is verified, the entry is valid and the target exists', () => {
     const { submit } = deferredSubmit();
-    renderWithRouter(
-      <OAuthConsentPage request={verified} submitTarget={SYNTHETIC_TARGET} submit={submit} />,
-      '/oauth/consent',
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: '/oauth/consent',
+            state: {
+              consentEntry: { clientId: 'c1', interactionUid: 'u1', bindingHash: 'f'.repeat(64) },
+            },
+          },
+        ]}
+      >
+        <OAuthConsentPage request={verified} submitTarget={SYNTHETIC_TARGET} submit={submit} />
+      </MemoryRouter>,
     );
     const allow = screen.getByRole('button', { name: '허용하기' });
     expect(allow).toBeEnabled();
@@ -690,7 +700,7 @@ describe('OAuthConsentPage with consent API connection', () => {
     const f = vi.fn<typeof fetch>();
     renderWithRouter(<OAuthConsentPage request={verified} consent={conn(f)} />, '/oauth/consent');
     fireEvent.click(screen.getByRole('button', { name: '거부하기' }));
-    expect(screen.getByText(/허용하지 않았어요/)).toBeVisible();
+    expect(screen.getByText(/허용하지 않기로 했어요/)).toBeVisible();
     expect(screen.getByRole('button', { name: '허용하기' })).toBeDisabled();
     expect(f).not.toHaveBeenCalled();
   });
@@ -699,6 +709,40 @@ describe('OAuthConsentPage with consent API connection', () => {
     const f = vi.fn<typeof fetch>();
     renderWithRouter(<OAuthConsentPage request={null} consent={conn(f)} />, '/oauth/consent');
     expect(screen.getByRole('button', { name: '허용하기' })).toBeDisabled();
+  });
+
+  it('does not allow through the legacy submit path without a valid entry', () => {
+    const { submit } = deferredSubmit();
+    renderWithRouter(
+      <OAuthConsentPage request={verified} submitTarget={SYNTHETIC_TARGET} submit={submit} />,
+      '/oauth/consent',
+    );
+    const allow = screen.getByRole('button', { name: '허용하기 · 준비 중' });
+    expect(allow).toBeDisabled();
+    fireEvent.click(allow);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('applies the same runtime validation to consent.entry', () => {
+    const f = vi.fn<typeof fetch>();
+    const bad = { clientId: 'c1', interactionUid: 'u1\n', bindingHash: 'f'.repeat(64) };
+    renderWithRouter(
+      <OAuthConsentPage request={verified} consent={{ api: conn(f).api, entry: bad }} />,
+      '/oauth/consent',
+    );
+    const allow = screen.getByRole('button', { name: '허용하기 · 준비 중' });
+    expect(allow).toBeDisabled();
+    fireEvent.click(allow);
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it('does not state an unverified server result on the deny screen', () => {
+    const f = vi.fn<typeof fetch>();
+    renderWithRouter(<OAuthConsentPage request={verified} consent={conn(f)} />, '/oauth/consent');
+    fireEvent.click(screen.getByRole('button', { name: '거부하기' }));
+    const note = screen.getByText(/허용하지 않기로 했어요/);
+    expect(note.textContent).not.toMatch(/연결은 만들어지지 않았|아무것도 보내지 않았/);
+    expect(f).not.toHaveBeenCalled();
   });
 
   it('takes the entry from router state and ignores malformed state', () => {
@@ -750,7 +794,8 @@ describe('LoginPage consent entry query (G3)', () => {
 
   it('accepts a valid query, never echoes its values, and keeps submit gated', () => {
     const { container } = renderWithRouter(<LoginPage submitTarget={null} />, `/login${okQuery}`);
-    expect(screen.getByRole('link', { name: '허용 화면으로 이동' })).toBeVisible();
+    expect(screen.getByText(/AI 연결 요청을 받았어요/)).toBeVisible();
+    expect(screen.queryByRole('link', { name: '허용 화면으로 이동' })).toBeNull();
     expect(container.innerHTML).not.toContain(H);
     expect(container.innerHTML).not.toContain('u1');
     expect(screen.getByRole('button', { name: '로그인 준비 중' })).toBeDisabled();
