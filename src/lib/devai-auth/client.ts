@@ -10,6 +10,7 @@
 // - 서버 message·본문 원문은 읽지 않는다. 비밀번호·토큰은 로그에 남기지 않는다.
 // - 응답 본문 필드명(accessToken 위치, 가입·인증 요청 필드)은 계약에 확정되지 않았다(UNKNOWN). 아래 값은 작성자 가정이며 서버 확정 뒤 맞춘다.
 import {
+  DEVAI_EMAIL_VERIFICATION_LOCK_MS,
   DEVAI_AUTH_LOGOUT_REFRESH_WAIT_MS,
   DEVAI_AUTH_REQUEST_TIMEOUT_MS,
 } from '@/constants/devai-auth';
@@ -34,6 +35,8 @@ export interface DevAiAuthConfig {
   requestTimeoutMs?: number;
   // logout이 진행 중인 refresh를 기다리는 상한(밀리초). 넘으면 기다리지 않고 logout을 보낸다.
   logoutRefreshWaitMs?: number;
+  // 이메일 인증 시도 초과 뒤 임시 제한 시간(밀리초). 기본 15분(Owner 결정).
+  emailVerificationLockMs?: number;
 }
 
 export type DevAiAuthFailure =
@@ -42,6 +45,7 @@ export type DevAiAuthFailure =
   | 'forbidden' // 403 (Origin 불일치·CSRF 등)
   | 'not_granted' // 403 + DEV_AI_NOT_GRANTED
   | 'conflict' // 409 (가입 유일성 충돌)
+  | 'rate_limited' // 429 (이메일 인증 시도 초과 등, 15분 임시 제한)
   | 'temporarily_unavailable' // 503
   | 'network' // 응답 유실
   | 'malformed' // 성공인데 본문이 계약과 다름
@@ -102,6 +106,8 @@ async function classify(res: Response): Promise<DevAiAuthFailure> {
     return code === 'DEV_AI_NOT_GRANTED' ? 'not_granted' : 'forbidden';
   }
   if (res.status === 409) return 'conflict';
+  // 시도 초과 응답 형식은 인증 API Writer가 정한다(UNKNOWN). 지금은 429를 제한으로 본다.
+  if (res.status === 429) return 'rate_limited';
   if (res.status === 503) return 'temporarily_unavailable';
   return 'failed';
 }
@@ -160,6 +166,20 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
     // 2xx만 성공이다. 서버가 거절했는데 성공으로 보이게 하지 않는다.
     if (res.status >= 200 && res.status < 300) return { kind: 'ok' };
     return { kind: 'error', reason: await classify(res) };
+  }
+
+  // 이메일 인증 임시 제한(메모리, 새로고침하면 사라진다. 서버 제한이 정본이고 이 값은 우회 UI를 막는 보조다).
+  const lockedUntil = new Map<string, number>();
+  const emailKey = (email: string): string => email.trim().toLowerCase();
+  const isLocked = (email: string): boolean => (lockedUntil.get(emailKey(email)) ?? 0) > Date.now();
+  function noteLimit(email: string, result: DevAiAuthResult): DevAiAuthResult {
+    if (result.kind === 'error' && result.reason === 'rate_limited') {
+      lockedUntil.set(
+        emailKey(email),
+        Date.now() + (config.emailVerificationLockMs ?? DEVAI_EMAIL_VERIFICATION_LOCK_MS),
+      );
+    }
+    return result;
   }
 
   // 실제 refresh 요청. 여러 탭이 같은 refresh 쿠키를 쓰므로 Web Locks가 있으면 탭 사이 요청을 직렬화한다.
@@ -221,11 +241,28 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
         password: input.password,
       }),
 
-    requestEmailVerification: (email: string) =>
-      postPlain(config.paths.emailVerificationRequest, { email }),
+    // 인증 코드 재발급. 확인 시도 초과로 임시 제한 중이면 요청을 보내지 않아 재발급으로 제한을 우회하지 못한다.
+    requestEmailVerification: async (email: string) => {
+      if (isLocked(email)) return { kind: 'error', reason: 'rate_limited' } as const;
+      return noteLimit(email, await postPlain(config.paths.emailVerificationRequest, { email }));
+    },
 
-    confirmEmailVerification: (input: EmailVerificationConfirmInput) =>
-      postPlain(config.paths.emailVerificationConfirm, { email: input.email, code: input.code }),
+    confirmEmailVerification: async (input: EmailVerificationConfirmInput) => {
+      if (isLocked(input.email)) return { kind: 'error', reason: 'rate_limited' } as const;
+      return noteLimit(
+        input.email,
+        await postPlain(config.paths.emailVerificationConfirm, {
+          email: input.email,
+          code: input.code,
+        }),
+      );
+    },
+
+    // 임시 제한이 풀리는 시각(밀리초). 제한 중이 아니면 null. 화면의 "15분 뒤 다시 시도" 안내에 쓴다.
+    verificationLockedUntil: (email: string): number | null => {
+      const until = lockedUntil.get(emailKey(email));
+      return until !== undefined && until > Date.now() ? until : null;
+    },
 
     async login(input: LoginInput): Promise<DevAiAuthResult> {
       if (!base) return { kind: 'unavailable' };

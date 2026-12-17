@@ -27,7 +27,7 @@ V0.1은 실제 사용자가 DEV 환경에서 이 흐름을 끝까지 통과해�
 - 환경: V0.1은 DEV 하나로 E2E를 한다. stage/prod 분리는 후속 로드맵이다.
 - 기능 스위치(확정): OAUTH_MCP_AUTH, BETA_PUBLIC_API(FE BETA_PUBLIC_API_ENABLED)는 모든 활성화 Gate를 통과하고 Owner가 활성화를 승인할 때까지 OFF다. 켜는 주체는 Owner 승인 뒤 MCP Main이다.
 - 미정: BETA_PUBLIC_API의 서버 env 이름, Beta 테이블·SES·허용 Origin env 이름. 연결 PR에서 정한다.
-- Origin 확정(MCP 확정, RPL-519): FE https://devai.ranikunlabs.com · Beta API https://api.devai.ranikunlabs.com · MCP https://mcp.devai.ranikunlabs.com/mcp · OAuth issuer는 null(미정).
+- Origin 확정(MCP 확정, RPL-519): FE https://devai.ranikunlabs.com · Beta API https://api.devai.ranikunlabs.com · MCP https://mcp.devai.ranikunlabs.com/mcp · OAuth issuer는 https://oauth.devai.ranikunlabs.com(RPL-447 Owner 결정 2026-12-15, `src/lib/beta-api/origin.ts`의 승인 상수 `APPROVED_OAUTH_ISSUER_ORIGIN`). `VITE_OAUTH_ISSUER_ORIGIN` 값이 이 상수와 정확히 같을 때만 쓰고 다르거나 비면 null이라 허용 확정의 nonce 이동이 막힌다. 계약 미발효이므로 Owner 확인 전 활성화 금지.
   - CORS: Beta API는 FE Origin 한 개와 정확히 일치할 때만 허용하고 credentials를 포함한다. FE fetch는 credentials: 'include'로 보낸다. CSRF 검증은 유지한다.
   - 코드 상수와 env 기본값은 이 값으로 바꾸지 않는다. 빌드 주입 값으로만 넣고, 기능 스위치 OFF 동안 호출은 0건이다.
 - 클라이언트 변수명(확정): VITE_APP_ORIGIN, VITE_BETA_API_ORIGIN, VITE_OAUTH_ISSUER_ORIGIN, VITE_MCP_SERVER_URL. 값은 빌드 시 주입하고 저장소에 값을 쓰지 않는다. 값이 비어 있으면 null로 처리한다.

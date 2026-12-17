@@ -12,6 +12,10 @@ export const CONNECTION_STATE_FIRST_LINE = DEVAI_AUTH_ENABLED
   ? CONNECTION_STATE_FIRST_LINE_AUTH
   : CONNECTION_STATE_FIRST_LINE_APPLY;
 
+// 이메일 인증 시도 초과 안내(화면은 아직 없다. 가입·인증 화면 연결 때 쓴다). 재발급으로 제한을 우회할 수 없다는 점도 알린다.
+export const EMAIL_VERIFICATION_LIMIT_NOTICE =
+  '인증 시도 횟수를 넘었어요. 15분 뒤에 다시 시도해 주세요. 코드를 다시 받아도 제한은 풀리지 않아요.';
+
 // 미연결 대체안(남은 항목). 지적 번호는 이전 검수 기준이다.
 export const DEVAI_AUTH_COPY_PENDING = {
   // F1: BetaResultPage·applyResult.ts의 '초대가 결정되면 ...' 문구는 초대 결정 모델이다. 이메일 인증 메일 안내로 바꾼다.
