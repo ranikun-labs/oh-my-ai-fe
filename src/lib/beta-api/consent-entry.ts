@@ -1,4 +1,4 @@
-// 동의 흐름 진입 쿼리(G3) 파서. /login이 받는 쿼리는 clientId·interactionUid·bindingHash 세 개와, 선택 scope(계약 §10.2 #116 G3·G5, 미발효 Draft)뿐이다.
+// 동의 흐름 진입 쿼리(G3) 파서. /login이 받는 쿼리는 clientId·interactionUid·bindingHash 세 개뿐이다. 인증 연결이 켜진 경로에서만 네 번째 scope가 필수로 추가된다(계약 §10.2 #116 G3·G5, 미발효 Draft). 꺼짐에서는 scope를 거부한다.
 // scope는 통과·전달용이다. 화면 표시에 쓰지 않는다(화면은 서버 G4 응답의 client.scopes 기준). 값은 화면 표시와 핸드오프 기록용일 뿐 인증 근거가 아니다. 최종 판정은 서버가 한다.
 // 형식이 하나라도 어긋나면 동의 흐름에 들어가지 않는다. 통과한 값은 메모리(라우터 state)로만 넘기고
 // URL·storage·로그에 다시 쓰지 않는다.
@@ -49,9 +49,9 @@ function matchesRules(value: Record<string, unknown>): boolean {
     const v = value[name];
     return typeof v === 'string' && ENTRY_RULES[name].test(v);
   });
-  // 인증 연결이 켜진 경로에서는 scope가 필수다(계약 G3·G5). 꺼짐에서는 선택이다.
-  if (value.scope === undefined) return base && !DEVAI_AUTH_ENABLED;
-  return base && isCanonicalScope(value.scope);
+  // 인증 연결이 켜진 경로에서는 scope가 필수다(계약 G3·G5). 꺼짐에서는 scope를 받지 않는다(예전처럼 미지 이름으로 거부).
+  if (!DEVAI_AUTH_ENABLED) return base && value.scope === undefined;
+  return base && value.scope !== undefined && isCanonicalScope(value.scope);
 }
 
 export function isConsentEntry(value: unknown): value is ConsentEntry {
@@ -65,7 +65,8 @@ export function parseConsentEntry(search: string): ConsentEntryParse {
   const raw = search.startsWith('?') ? search.slice(1) : search;
   if (raw === '') return { kind: 'none' };
   const pairs = raw.split('&');
-  const scopePairs = pairs.filter((pair) => pair.startsWith('scope='));
+  // 꺼짐에서는 scope 전용 길이 예외를 두지 않는다(일반 쿼리 한도와 미지 이름 거부가 그대로 적용된다).
+  const scopePairs = DEVAI_AUTH_ENABLED ? pairs.filter((pair) => pair.startsWith('scope=')) : [];
   const otherBytes = new TextEncoder().encode(
     pairs.filter((pair) => !scopePairs.includes(pair)).join('&'),
   ).length;
@@ -75,7 +76,9 @@ export function parseConsentEntry(search: string): ConsentEntryParse {
   const params = new URLSearchParams(raw);
   const seen = new Set<string>();
   for (const key of params.keys()) {
-    if (!ALLOWED_QUERY_NAMES.includes(key)) return { kind: 'invalid' };
+    if (!(DEVAI_AUTH_ENABLED ? ALLOWED_QUERY_NAMES : NAMES).includes(key)) {
+      return { kind: 'invalid' };
+    }
     if (seen.has(key)) return { kind: 'invalid' };
     seen.add(key);
   }
