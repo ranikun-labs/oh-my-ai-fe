@@ -239,6 +239,9 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
     async logout(): Promise<DevAiAuthResult> {
       // 진행 중인 refresh 결과가 로그아웃 뒤에 Access를 되살리지 못하게 먼저 세대를 올린다.
       epoch += 1;
+      // 진행 중인 refresh가 있으면 끝난 뒤에 보낸다. 쿠키 저장소가 회전된 최신 refresh 쿠키를 갖도록 해서 로그아웃이 최신 쿠키로 간다.
+      // 결과는 epoch로 이미 무효라 상태에는 영향이 없다. 실패는 무시한다.
+      if (refreshing) await refreshing.catch(() => false);
       if (!base) {
         setAccess(null);
         return { kind: 'unavailable' };
