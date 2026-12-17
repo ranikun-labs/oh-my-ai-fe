@@ -480,7 +480,8 @@ export function OAuthConsentPage({
         {flow === 'denied' ? (
           <p className="beta-alert beta-alert-warn" role="status">
             허용하지 않기로 했어요. 이 화면에서는 서버에 요청을 보내지 않아요. 이미 진행 중인 연결이
-            있는지는 여기서 확인할 수 없어요. AI 앱으로 돌아가 필요하면 연결을 다시 시작해 주세요.
+            있는지는 여기서 확인할 수 없어요. 연결은 완료되지 않았어요. 필요하면 Claude로 돌아가
+            다시 연결해 주세요.
           </p>
         ) : null}
         {loginNeeded && entry !== null ? (
@@ -521,6 +522,9 @@ export function OAuthConsentPage({
   );
 }
 
+// 첫 연결이 끝나지 못했을 때의 다음 행동(Owner 결정). 성공하지 않은 연결을 성공처럼 말하지 않는다.
+const RECONNECT_GUIDE = 'Claude로 돌아가 다시 연결해 주세요.';
+
 // 실패 안내. 승인·권한 여부는 서버 응답에 따른 안내만 하고 FE가 판단하지 않는다.
 // 재진입이 필요한 실패는 같은 요청을 다시 보내지 않고, 연결 안내에서 새로 시작하도록 안내한다.
 function ConsentFailureNotice({ failure }: { failure: ConsentFailure }) {
@@ -532,14 +536,14 @@ function ConsentFailureNotice({ failure }: { failure: ConsentFailure }) {
         <p>
           <strong>허용 요청을 끝내지 못했어요</strong>
         </p>
-        <p>같은 요청은 다시 보내지 않아요. 연결 안내로 돌아가 AI 연결을 새로 시작해 주세요.</p>
+        <p>같은 요청은 다시 보내지 않아요. 연결이 완료되지 않았어요. {RECONNECT_GUIDE}</p>
       </div>
     );
   }
   if (failure === 'server_busy') return <AuthStatusGuidance kind="error" />;
   return (
     <p className="beta-alert beta-alert-danger" role="alert">
-      요청을 처리하지 못했어요. 연결 안내에서 다시 시작해 주세요.
+      요청을 처리하지 못했어요. 연결이 완료되지 않았어요. {RECONNECT_GUIDE}
     </p>
   );
 }
