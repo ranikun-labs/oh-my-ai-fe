@@ -41,7 +41,6 @@ export const DEVAI_ACCESS_TOKEN_EXPECTATION = {
 export const DEVAI_AUTH_REQUEST_TIMEOUT_MS = 10_000;
 export const DEVAI_AUTH_LOGOUT_REFRESH_WAIT_MS = 3_000;
 
-
 // 이 스위치가 켜졌을 때만 기존 신청·초대 진입(내비게이션·CTA)을 기본 경로에서 뺀다. 라우트·코드·데이터는 그대로 둔다.
 // 꺼짐(기본)에서는 항상 true라 기존 화면과 동작이 같다.
 export const isApplyInviteEntryVisible = (authEnabled: boolean): boolean => !authEnabled;
