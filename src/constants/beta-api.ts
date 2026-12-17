@@ -108,3 +108,7 @@ export const CONSENT_SUBMIT_TARGET: string | null = null;
 // 토큰 발급 경로는 발効 계약 문서에 없고 #101 Draft(미병합)에만 있어 경로 문자열을 여기에 굳히지 않는다.
 export const CONSENT_CONFIRM_URL: string | null = null;
 export const CONSENT_TOKEN_URL: string | null = null;
+
+// Identity 로그인 API의 전체 주소(미정). 계약상 경로는 승인 Origin 아래 `/api/v1/auth/login`(platform-services dev 717cd68)이지만
+// 운영 활성화 전까지 값을 굳히지 않는다. null이면 호출하지 않고 로그인은 '준비 중'이다. 값은 승인 Origin과 정확히 같은 https 주소만 통과한다.
+export const LOGIN_URL: string | null = null;
