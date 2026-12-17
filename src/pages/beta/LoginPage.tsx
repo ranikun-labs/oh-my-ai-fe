@@ -10,7 +10,7 @@ import { LOGIN_URL } from '@/constants/beta-api';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { isConsentEntry, parseConsentEntry } from '@/lib/beta-api/consent-entry';
 import { createLoginApi, type LoginFailure } from '@/lib/beta-api/login';
-import { setAccessToken } from '@/lib/beta-api/session';
+import { clearAccessToken, setAccessToken } from '@/lib/beta-api/session';
 
 export interface LoginInput {
   userId: string;
@@ -43,6 +43,8 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
   const [failure, setFailure] = useState<LoginFailure | null>(null);
   const gatedSubmit: SubmitFn<LoginInput> = async (target, input) => {
     setFailure(null);
+    // 새 로그인을 시작하면 이전 토큰을 먼저 버린다. 실패·유실 뒤에 옛 Bearer가 남아 쓰이지 않게 한다.
+    clearAccessToken();
     if (submit !== undefined) {
       const outcome = await submit(target, input);
       if (outcome === 'done') setPassword('');

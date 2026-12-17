@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 
 import { LoginPage } from '@/pages/beta/LoginPage';
 import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
-import { clearAccessToken, getAccessToken } from '@/lib/beta-api/session';
+import { clearAccessToken, getAccessToken, setAccessToken } from '@/lib/beta-api/session';
 
 // 합성 값만 쓴다. 대상 URL은 LoginPage prop으로 주입하며 운영 상수(LOGIN_URL)는 null 그대로다.
 const TARGET = `${APPROVED_BETA_API_ORIGIN}/api/v1/auth/login`;
@@ -141,6 +141,19 @@ describe('login flow: submit and consent handoff', () => {
     expect(getAccessToken()).toBeNull();
     // 실패 시 입력은 유지된다(현행 UX).
     expect(screen.getByLabelText('아이디')).toHaveValue('synthetic-id');
+  });
+
+  it('drops a previous token when a new login attempt fails', async () => {
+    setAccessToken('synthetic-previous-token');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: null }), { status: 401 })),
+    );
+    renderLogin('/login', { submitTarget: TARGET });
+    fill();
+    submit();
+    await screen.findByRole('alert');
+    expect(getAccessToken()).toBeNull();
   });
 
   it('shows the network state when fetch rejects', async () => {
