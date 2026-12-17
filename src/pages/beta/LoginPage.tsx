@@ -1,44 +1,84 @@
-import { useState, type FormEvent } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
 import { PasswordInput } from '@/components/beta/PasswordInput';
 import { Input } from '@/components/ui/input';
 import { LOGIN_AVAILABILITY } from '@/constants/availability';
+import { LOGIN_URL } from '@/constants/beta-api';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
-import { parseConsentEntry } from '@/lib/beta-api/consent-entry';
-import { SHARED_IDENTITY_AUTH_URL } from '@/lib/beta-api';
+import { isConsentEntry, parseConsentEntry } from '@/lib/beta-api/consent-entry';
+import { createLoginApi, type LoginFailure } from '@/lib/beta-api/login';
+import { setAccessToken } from '@/lib/beta-api/session';
 
 export interface LoginInput {
-  email: string;
+  userId: string;
   password: string;
 }
 
 interface LoginPageProps {
-  // 제출 대상. 기본값은 Identity 주소 설정값이다. 지금은 null이라 요청을 만들지 않는다.
+  // 제출 대상. 기본값은 LOGIN_URL이다. 지금은 null이라 요청을 만들지 않는다.
   submitTarget?: string | null;
-  // 실제 제출 함수가 들어갈 자리(인증 연결 PR에서 채운다). 없으면 요청을 보내지 않는다.
+  // 제출 함수 교체 자리(테스트용). 없으면 Identity 로그인 API 클라이언트를 쓴다.
   submit?: SubmitFn<LoginInput>;
 }
 
-const defaultSubmitTarget = LOGIN_AVAILABILITY === 'available' ? SHARED_IDENTITY_AUTH_URL : null;
+const defaultSubmitTarget = LOGIN_AVAILABILITY === 'available' ? LOGIN_URL : null;
+
+const FAILURE_MESSAGE: Partial<Record<LoginFailure, string>> = {
+  invalid_input: '아이디와 비밀번호 입력을 확인해 주세요.',
+  bad_credentials: '아이디 또는 비밀번호가 맞지 않아요. 다시 입력해 주세요.',
+  server: '로그인을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+  malformed: '로그인을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+  failed: '로그인을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+};
 
 // `/login` 가입·로그인 입구. 제출 경로가 정해지기 전에는 입력은 받되 제출은 '준비 중'으로 막는다.
-// 로그인 성공 처리와 세션 발급은 없다(인증 연동 전).
+// 로그인 성공 시 access token은 메모리(session.ts)에만 두고, 유효한 G3 진입값이 있으면 동의 화면으로 넘긴다.
 export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginPageProps = {}) {
-  const { phase, run, ready, busy } = useGatedSubmit<LoginInput>(submitTarget, submit);
+  const [userId, setUserId] = useState('');
+  const [password, setPassword] = useState('');
+  const [missing, setMissing] = useState<'userId' | 'password' | null>(null);
+  const [failure, setFailure] = useState<LoginFailure | null>(null);
+  const gatedSubmit: SubmitFn<LoginInput> = async (target, input) => {
+    setFailure(null);
+    if (submit !== undefined) {
+      const outcome = await submit(target, input);
+      if (outcome === 'done') setPassword('');
+      return outcome;
+    }
+    const result = await createLoginApi({ url: target }).login(input);
+    if (result.kind === 'ok') {
+      setAccessToken(result.accessToken);
+      setPassword('');
+      return 'done';
+    }
+    if (result.kind === 'unavailable') return 'failed';
+    if (result.reason === 'network') return 'network';
+    setFailure(result.reason);
+    return 'failed';
+  };
+  const { phase, run, ready, busy } = useGatedSubmit<LoginInput>(submitTarget, gatedSubmit);
+  const navigate = useNavigate();
   // G3 진입 쿼리 검사. 값은 화면에 보이지 않고, 통과한 값만 라우터 state로 동의 화면에 넘긴다.
   const entry = parseConsentEntry(useLocation().search);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [missing, setMissing] = useState<'email' | 'password' | null>(null);
+
+  // 성공 뒤 이동. entry는 다시 검증하며 인증 근거로 쓰지 않는다. 값은 라우터 state(메모리)로만 넘긴다.
+  useEffect(() => {
+    if (phase !== 'done') return;
+    if (entry.kind === 'ok' && isConsentEntry(entry.entry)) {
+      void navigate(BETA_ROUTE_PATHS.oauthConsent, { state: { consentEntry: entry.entry } });
+    }
+    // entry는 phase가 done이 된 시점의 값만 쓴다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    if (email.trim() === '') {
-      setMissing('email');
+    if (userId.trim() === '') {
+      setMissing('userId');
       return;
     }
     if (password === '') {
@@ -46,7 +86,7 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
       return;
     }
     setMissing(null);
-    void run({ email: email.trim(), password });
+    void run({ userId: userId.trim(), password });
   }
 
   return (
@@ -82,19 +122,19 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
           onSubmit={handleSubmit}
         >
           <div className="beta-field">
-            <label htmlFor="login-email" className="beta-label">
-              이메일
+            <label htmlFor="login-user-id" className="beta-label">
+              아이디
             </label>
             <Input
-              id="login-email"
-              name="email"
-              type="email"
+              id="login-user-id"
+              name="userId"
+              type="text"
               className="beta-input"
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              aria-invalid={missing === 'email' ? true : undefined}
-              aria-describedby={missing === 'email' ? 'login-missing' : undefined}
+              autoComplete="username"
+              value={userId}
+              onChange={(event) => setUserId(event.target.value)}
+              aria-invalid={missing === 'userId' ? true : undefined}
+              aria-describedby={missing === 'userId' ? 'login-missing' : undefined}
             />
           </div>
           <div className="beta-field">
@@ -115,7 +155,7 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
           </div>
           {missing !== null ? (
             <p id="login-missing" className="beta-note" role="alert">
-              {missing === 'email' ? '이메일을 입력해 주세요.' : '비밀번호를 입력해 주세요.'}
+              {missing === 'userId' ? '아이디를 입력해 주세요.' : '비밀번호를 입력해 주세요.'}
             </p>
           ) : null}
 
@@ -136,7 +176,13 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
         ) : null}
         {phase === 'failed' ? (
           <p className="beta-alert beta-alert-danger" role="alert">
-            이메일 또는 비밀번호가 맞지 않아요. 다시 입력해 주세요.
+            {(failure !== null ? FAILURE_MESSAGE[failure] : undefined) ??
+              '아이디 또는 비밀번호가 맞지 않아요. 다시 입력해 주세요.'}
+          </p>
+        ) : null}
+        {phase === 'done' && entry.kind !== 'ok' ? (
+          <p className="beta-note" role="status">
+            로그인했어요. 연결을 이어가려면 AI 앱에서 연결을 처음부터 다시 시작해 주세요.
           </p>
         ) : null}
         {phase === 'expired' ? <AuthStatusGuidance kind="session_expired" /> : null}
