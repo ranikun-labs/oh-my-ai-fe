@@ -200,8 +200,9 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
   return {
     isAvailable: (): boolean => base !== null,
     // 401 복구 지점. refresh를 1회(동시 호출은 묶음) 하고, 실패하면 로그아웃 상태로 돌린다. 성공 여부만 돌려준다.
+    // 이미 로그아웃 상태(Access 없음)면 refresh를 시작하지 않는다. 로그아웃 뒤 늦게 온 401이 로그인 상태를 되살리지 못하게 한다.
     refreshSession: (): Promise<boolean> =>
-      base === null ? Promise.resolve(false) : refreshOnce(),
+      base === null || accessToken === null ? Promise.resolve(false) : refreshOnce(),
     getStatus: status,
     // 보호된 요청의 Bearer 공급 지점. consent 흐름이 이 값을 읽는다. 로그아웃 상태면 null이다.
     getAccessToken: (): string | null => accessToken,
@@ -285,6 +286,8 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
       const used = accessToken;
       const first = await send(path, { body, credentials: 'omit', bearer: used });
       if (!first || first.status !== 401) return first;
+      // 요청 도중 로그아웃(또는 refresh 실패)으로 Access가 없어졌다면 refresh를 시작하지 않는다(signed_out 유지).
+      if (accessToken === null) return null;
       // 같은 탭에서 다른 요청이 이미 토큰을 바꿨다면 refresh하지 않고 새 토큰으로 1회만 재시도한다.
       if (accessToken !== null && accessToken !== used) {
         return send(path, { body, credentials: 'omit', bearer: accessToken });
