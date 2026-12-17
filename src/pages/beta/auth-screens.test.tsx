@@ -620,3 +620,32 @@ describe('OAuthConsentPage with consent API connection', () => {
     spies.forEach((s) => s.mockRestore());
   });
 });
+
+describe('LoginPage consent entry query (G3)', () => {
+  const H = 'b'.repeat(64);
+  const okQuery = `?clientId=c1&interactionUid=u1&bindingHash=${H}`;
+
+  it('shows no notice for a plain login entry', () => {
+    renderWithRouter(<LoginPage submitTarget={null} />, '/login');
+    expect(screen.queryByText('연결 요청 정보가 올바르지 않아요')).toBeNull();
+    expect(screen.queryByText(/AI 연결 요청을 받았어요/)).toBeNull();
+  });
+
+  it.each([
+    ['unknown name', `${okQuery}&x=1`],
+    ['duplicate name', `${okQuery}&clientId=c2`],
+    ['bad hash', '?clientId=c1&interactionUid=u1&bindingHash=zz'],
+  ])('rejects %s without a way into the consent flow', (_n, query) => {
+    renderWithRouter(<LoginPage submitTarget={null} />, `/login${query}`);
+    expect(screen.getByText('연결 요청 정보가 올바르지 않아요')).toBeVisible();
+    expect(screen.queryByRole('link', { name: '허용 화면으로 이동' })).toBeNull();
+  });
+
+  it('accepts a valid query, never echoes its values, and keeps submit gated', () => {
+    const { container } = renderWithRouter(<LoginPage submitTarget={null} />, `/login${okQuery}`);
+    expect(screen.getByRole('link', { name: '허용 화면으로 이동' })).toBeVisible();
+    expect(container.innerHTML).not.toContain(H);
+    expect(container.innerHTML).not.toContain('u1');
+    expect(screen.getByRole('button', { name: '로그인 준비 중' })).toBeDisabled();
+  });
+});

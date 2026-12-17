@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
@@ -7,6 +7,7 @@ import { PasswordInput } from '@/components/beta/PasswordInput';
 import { Input } from '@/components/ui/input';
 import { LOGIN_AVAILABILITY } from '@/constants/availability';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { parseConsentEntry } from '@/lib/beta-api/consent-entry';
 import { SHARED_IDENTITY_AUTH_URL } from '@/lib/beta-api';
 
 export interface LoginInput {
@@ -27,6 +28,8 @@ const defaultSubmitTarget = LOGIN_AVAILABILITY === 'available' ? SHARED_IDENTITY
 // 로그인 성공 처리와 세션 발급은 없다(인증 연동 전).
 export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginPageProps = {}) {
   const { phase, run, ready, busy } = useGatedSubmit<LoginInput>(submitTarget, submit);
+  // G3 진입 쿼리 검사. 값은 화면에 보이지 않고, 통과한 값만 라우터 state로 동의 화면에 넘긴다.
+  const entry = parseConsentEntry(useLocation().search);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [missing, setMissing] = useState<'email' | 'password' | null>(null);
@@ -56,6 +59,28 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
         <p className="beta-lead">
           계정 가입과 로그인은 공용 계정 서비스에서 처리해요. 이 화면은 그곳으로 가는 입구예요.
         </p>
+
+        {entry.kind === 'invalid' ? (
+          <div className="beta-alert beta-alert-warn" role="alert">
+            <p>
+              <strong>연결 요청 정보가 올바르지 않아요</strong>
+            </p>
+            <p>AI 앱에서 연결을 처음부터 다시 시작해 주세요.</p>
+          </div>
+        ) : null}
+        {entry.kind === 'ok' ? (
+          <p className="beta-note" role="status">
+            AI 연결 요청을 받았어요. 연결 허용은 로그인 뒤 허용 화면에서 정해요.{' '}
+            <Link
+              className="beta-link"
+              to={BETA_ROUTE_PATHS.oauthConsent}
+              state={{ consentEntry: entry.entry }}
+              replace
+            >
+              허용 화면으로 이동
+            </Link>
+          </p>
+        ) : null}
 
         <form
           method="post"
