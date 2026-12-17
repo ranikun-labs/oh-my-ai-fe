@@ -60,7 +60,12 @@ describe('consent confirm', () => {
     expect(init?.method).toBe('POST');
     expect(init?.credentials).toBe('omit');
     expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer synthetic-bearer');
-    const { issuedWith: _unused, ...wire } = INPUT;
+    const wire = {
+      clientId: INPUT.clientId,
+      interactionUid: INPUT.interactionUid,
+      bindingHash: INPUT.bindingHash,
+      consentToken: INPUT.consentToken,
+    };
     expect(JSON.parse(init?.body as string)).toEqual(wire);
   });
 
