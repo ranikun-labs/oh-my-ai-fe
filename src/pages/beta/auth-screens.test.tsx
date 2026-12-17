@@ -672,6 +672,18 @@ describe('OAuthConsentPage with consent API connection', () => {
     expect(container.innerHTML).not.toContain(NONCE);
   });
 
+  it('does not navigate by default when no pinned OAuth origin is configured', async () => {
+    const nav = vi.fn<(url: string) => void>();
+    const f = route(() => Promise.resolve(json(200, OK)));
+    renderWithRouter(
+      <OAuthConsentPage request={verified} consent={conn(f)} navigateTo={nav} />,
+      '/oauth/consent',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '허용하기' }));
+    await screen.findByText('허용 요청을 끝내지 못했어요');
+    expect(nav).not.toHaveBeenCalled();
+  });
+
   it('keeps the nonce out of storage, console and the DOM after navigating', async () => {
     const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
       vi.spyOn(console, m).mockImplementation(() => {}),
