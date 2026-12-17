@@ -64,7 +64,7 @@ export function PublicNotice() {
           <p>요청 채널: {PRIVACY_NOTICE.deletionRequestChannel ?? PENDING_LABEL}</p>
         </dd>
       </dl>
-      <p className="beta-note">Dev AI의 무료 Private Beta는 준비 중이에요.</p>
+      <p className="beta-note">Dev AI의 무료 Open Beta는 준비 중이에요.</p>
     </footer>
   );
 }

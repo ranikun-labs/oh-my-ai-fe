@@ -49,7 +49,7 @@ describe('public notice', () => {
     const notice = screen.getByRole('contentinfo');
     expect(notice).toHaveTextContent('신청자에게만 초대·가입 안내 메일을 보내요');
     expect(notice).toHaveTextContent('마케팅 메일은 보내지 않아요');
-    expect(notice).toHaveTextContent('Private Beta는 준비 중이에요');
+    expect(notice).toHaveTextContent('Open Beta는 준비 중이에요');
   });
 
   it('shows the fixed retention rules and the 30-day deletion term', () => {

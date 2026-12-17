@@ -36,9 +36,9 @@ const COPY: Record<
     tone: 'warn',
   },
   approval_pending: {
-    title: '신청을 검토하고 있어요',
-    state: '운영자 승인 대기',
-    next: '승인된 경우에만 초대 메일을 보내요.',
+    title: '자격을 확인하고 있어요',
+    state: '자격 확인 대기',
+    next: '잠시 뒤 다시 시도해 주세요.',
     tone: 'warn',
   },
 };

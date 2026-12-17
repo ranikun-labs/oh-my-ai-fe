@@ -9,7 +9,7 @@ import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS, buildBetaNoticePath, buildGuideSectionPath } from '@/constants/routes';
 
 // Dev AI 공개 홈(`/`). 섹션 순서는 고정이다:
-// 1 핵심 가치 → 2 업무 활용 예시 → 3 일반 사용자·개발자 진입 → 4 기능 4개 → 5 이용 방법 → 6 무료 Private Beta → 7 고객 지원.
+// 1 핵심 가치 → 2 업무 활용 예시 → 3 일반 사용자·개발자 진입 → 4 기능 4개 → 5 이용 방법 → 6 무료 Open Beta → 7 고객 지원.
 // CTA는 라우트 상수나 buildGuideSectionPath로만 연결한다. 개인정보 안내는 신청 화면의 고지 영역(#notice-title)을 가리킨다.
 // 기능 4개는 출시 전이라 섹션 제목 옆에 한 번만 'V0.1 출시 예정'을 붙인다.
 
@@ -55,14 +55,14 @@ export function BetaLandingPage() {
     <>
       <section className="beta-hero" aria-labelledby="hero-title">
         <div className="beta-hero-text">
-          <span className="beta-pill">무료 Private Beta</span>
+          <span className="beta-pill">무료 Open Beta</span>
           <h1 id="hero-title">AI와 일하는 방법을, 더 명확하게.</h1>
           <p className="beta-lead">
             Dev AI는 평소 쓰는 AI에 업무 지식, 진행 절차, 확인 기준을 연결해요.
           </p>
           <p className="beta-scope">
-            초기 Private Beta는 초대받은 개발자 중심이에요. 연결은 Claude를 먼저 검증하고, 다른 AI는
-            연결 검증 예정이에요.
+            Open Beta는 운영자 승인 없이 이메일 인증 후 자격을 얻어요. 연결은 Claude를 먼저
+            검증하고, 다른 AI는 연결 검증 예정이에요.
           </p>
           <p className="beta-note">
             Dev AI는 업무 방법을 확인하고 안내하며, 실제 작업은 연결한 AI가 수행한다.
@@ -166,8 +166,8 @@ export function BetaLandingPage() {
             <h3 className="beta-h3">베타 신청</h3>
             <p>
               {applyOpen
-                ? '지금 신청을 받고 있어요. 검토 후 초대받은 분부터 시작해요.'
-                : '접수가 시작되면 신청할 수 있어요. 초대받은 분부터 시작해요.'}
+                ? '지금 신청을 받고 있어요. 운영자 승인 없이 이메일 인증 후 시작해요.'
+                : '접수가 시작되면 신청할 수 있어요. 운영자 승인 없이 이메일 인증 후 시작해요.'}
             </p>
           </li>
           <li>
@@ -192,16 +192,16 @@ export function BetaLandingPage() {
 
       <section className="beta-section beta-dark-band" aria-labelledby="beta-title">
         <h2 id="beta-title" className="beta-h2">
-          Private Beta는 개발자 중심이에요
+          Open Beta는 개발자 중심이에요
         </h2>
         <div className="beta-row">
           <span className="beta-status beta-status-preparing">{applyStatusLabel}</span>
         </div>
         <p className="beta-lead">
-          무료로 소수의 외부 개발자와 함께 연결 기능을 검증하는 단계예요.{' '}
+          무료로 외부 개발자와 함께 연결 기능을 검증하는 단계예요.{' '}
           {applyOpen
-            ? '지금 신청을 받고 있어요. 검토해 승인된 분께 초대 링크를 보내드려요.'
-            : '신청 접수가 열리면, 검토해 승인된 분께 초대 링크를 보내드려요.'}
+            ? '지금 신청을 받고 있어요. 운영자 승인 없이 이메일 인증 후 자격을 얻어요.'
+            : '신청 접수가 열리면, 운영자 승인 없이 이메일 인증 후 자격을 얻어요.'}
         </p>
         <p className="beta-note">
           {applyOpen

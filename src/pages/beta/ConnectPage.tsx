@@ -41,7 +41,7 @@ export function ConnectPage() {
           평소 쓰는 AI에 연결해요
         </h1>
         <p className="beta-lead">
-          승인된 계정에 Dev AI 도구를 Claude에서 연결해요. V0.1 출시 예정이에요.
+          가입한 계정에 Dev AI 도구를 Claude에서 연결해요. V0.1 출시 예정이에요.
         </p>
         <p className="beta-scope">연결은 Claude를 먼저 검증해요. 다른 AI는 연결 검증 예정이에요.</p>
         <p className="beta-note">
@@ -64,7 +64,7 @@ export function ConnectPage() {
           </li>
           <li>Codex: 연결이 되는지 아직 확인하지 않았어요.</li>
           <li>ChatGPT 웹: 이 Beta에서는 차단돼 있어서 연결할 수 없어요.</li>
-          <li>서버 주소와 연결 승인은 베타 승인 후 안내해요.</li>
+          <li>서버 주소와 연결 승인은 가입·로그인 기능이 열린 뒤 안내해요.</li>
         </ul>
         <p className="beta-note">
           서버가 쉬고 있다가 깨어나는 데 약 {MCP_COLD_START_MINUTES}분 걸릴 수 있어요. 그동안 서버

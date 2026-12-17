@@ -48,18 +48,16 @@ test('home states that the connected AI performs the actual work', async ({ page
 });
 
 // WCAG 상대 휘도 기반 대비비. 계산은 브라우저 안에서 computed color로 한다.
-test('dark Private Beta band lead copy follows the apply-review-invite order', async ({ page }) => {
+test('dark Open Beta band lead copy follows the no-approval sign-up order', async ({ page }) => {
   await page.goto('/');
   const lead = page.locator('section[aria-labelledby="beta-title"] .beta-lead');
   await expect(lead).toContainText(
-    '신청 접수가 열리면, 검토해 승인된 분께 초대 링크를 보내드려요.',
+    '신청 접수가 열리면, 운영자 승인 없이 이메일 인증 후 자격을 얻어요.',
   );
   await expect(lead).not.toContainText('초대받은 개발자만 신청할 수 있어요');
 });
 
-test('dark Private Beta band lead text meets 4.5:1 against the band background', async ({
-  page,
-}) => {
+test('dark Open Beta band lead text meets 4.5:1 against the band background', async ({ page }) => {
   await page.goto('/');
   const ratio = await page.evaluate(
     ({ textSel, bgSel }) => {
