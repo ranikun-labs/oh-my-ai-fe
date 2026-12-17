@@ -12,22 +12,26 @@ export interface ConsentEntry {
 export type ConsentEntryParse =
   { kind: 'none' } | { kind: 'ok'; entry: ConsentEntry } | { kind: 'invalid' };
 
-const CLIENT_ID = /^[A-Za-z0-9_-]{1,64}$/;
-const INTERACTION_UID = /^[\x21-\x7e]{1,128}$/;
-const BINDING_HASH = /^[0-9a-f]{64}$/;
-const NAMES = ['clientId', 'interactionUid', 'bindingHash'] as const;
+// 허용 파라미터 규칙 표. 파라미터를 추가하려면 이 표에 한 줄만 더하고 ConsentEntry 타입에 필드를 더한다.
+// 표에 없는 이름은 미지 이름으로 거부한다(예: 계약 발효 전의 scope).
+const ENTRY_RULES = {
+  clientId: /^[A-Za-z0-9_-]{1,64}$/,
+  interactionUid: /^[\x21-\x7e]{1,128}$/,
+  bindingHash: /^[0-9a-f]{64}$/,
+} as const satisfies Record<keyof ConsentEntry, RegExp>;
+const NAMES = Object.keys(ENTRY_RULES) as Array<keyof ConsentEntry>;
 const MAX_QUERY_BYTES = 512;
 
+function matchesRules(value: Record<string, unknown>): boolean {
+  return NAMES.every((name) => {
+    const v = value[name];
+    return typeof v === 'string' && ENTRY_RULES[name].test(v);
+  });
+}
+
 export function isConsentEntry(value: unknown): value is ConsentEntry {
-  if (typeof value !== 'object' || value === null) return false;
-  const v = value as Record<string, unknown>;
   return (
-    typeof v.clientId === 'string' &&
-    CLIENT_ID.test(v.clientId) &&
-    typeof v.interactionUid === 'string' &&
-    INTERACTION_UID.test(v.interactionUid) &&
-    typeof v.bindingHash === 'string' &&
-    BINDING_HASH.test(v.bindingHash)
+    typeof value === 'object' && value !== null && matchesRules(value as Record<string, unknown>)
   );
 }
 
@@ -40,14 +44,11 @@ export function parseConsentEntry(search: string): ConsentEntryParse {
   const params = new URLSearchParams(raw);
   const seen = new Set<string>();
   for (const key of params.keys()) {
-    if (!(NAMES as readonly string[]).includes(key)) return { kind: 'invalid' };
+    if (!Object.hasOwn(ENTRY_RULES, key)) return { kind: 'invalid' };
     if (seen.has(key)) return { kind: 'invalid' };
     seen.add(key);
   }
-  const entry = {
-    clientId: params.get('clientId'),
-    interactionUid: params.get('interactionUid'),
-    bindingHash: params.get('bindingHash'),
-  };
-  return isConsentEntry(entry) ? { kind: 'ok', entry } : { kind: 'invalid' };
+  const candidate: Record<string, string | null> = {};
+  for (const name of NAMES) candidate[name] = params.get(name);
+  return isConsentEntry(candidate) ? { kind: 'ok', entry: candidate } : { kind: 'invalid' };
 }
