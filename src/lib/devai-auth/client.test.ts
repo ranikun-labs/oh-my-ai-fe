@@ -112,7 +112,7 @@ describe('devai auth client: 로그인과 메모리 보관', () => {
 });
 
 describe('devai auth client: 가입·이메일 인증은 거절을 성공으로 보이지 않는다', () => {
-  it('2xx만 ok이고 409는 conflict다', async () => {
+  it('2xx만 ok이고 409는 더 이상 특별 취급하지 않는다(failed)', async () => {
     const ok = make(vi.fn().mockResolvedValue(json(201)) as unknown as typeof fetch);
     expect(await ok.signup({ loginId: 'a', email: 'a@example.test', password: 'p' })).toEqual({
       kind: 'ok',
@@ -120,7 +120,7 @@ describe('devai auth client: 가입·이메일 인증은 거절을 성공으로 
     const dup = make(vi.fn().mockResolvedValue(json(409)) as unknown as typeof fetch);
     expect(await dup.signup({ loginId: 'a', email: 'a@example.test', password: 'p' })).toEqual({
       kind: 'error',
-      reason: 'conflict',
+      reason: 'failed',
     });
     const bad = make(vi.fn().mockResolvedValue(json(400)) as unknown as typeof fetch);
     expect(await bad.confirmEmailVerification({ email: 'a@example.test', code: 'x' })).toEqual({

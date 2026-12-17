@@ -15,7 +15,6 @@ const REASON: Record<DevAiAuthFailure, LoginFailure> = {
   unauthenticated: 'bad_credentials',
   forbidden: 'failed',
   not_granted: 'failed',
-  conflict: 'failed',
   rate_limited: 'failed',
   temporarily_unavailable: 'failed',
   network: 'network',
