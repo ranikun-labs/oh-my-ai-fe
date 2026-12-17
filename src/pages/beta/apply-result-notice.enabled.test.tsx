@@ -50,7 +50,7 @@ describe('apply result notice (feature ON, API switch OFF)', () => {
   it('states that an invite link is sent only when approved, and not for everyone', async () => {
     renderApplyAndSubmit({ kind: 'received' });
     const status = await screen.findByRole('status');
-    expect(status).toHaveTextContent('검토 후 승인된 경우에만 초대 링크(메일)를 보내요.');
+    expect(status).toHaveTextContent('운영자 승인 없이 이메일 인증 후 자격을 얻어요.');
     expect(status.textContent ?? '').not.toMatch(/자동|모든 신청자|전원/);
   });
 

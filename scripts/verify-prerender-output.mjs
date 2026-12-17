@@ -14,7 +14,7 @@ export const APPROVED_PAGES = [
   { path: '/guide', outFile: 'guide/index.html' },
   { path: '/login', outFile: 'login/index.html' },
 ];
-export const PRODUCT_TITLE = 'Dev AI | 무료 Private Beta';
+export const PRODUCT_TITLE = 'Dev AI | 무료 Open Beta';
 // Starter 템플릿 문구. dist 어디에도 있으면 안 된다.
 export const STARTER_TERMS = [
   'React Product Foundation',

@@ -68,7 +68,7 @@ describe('Dev AI home (C 구성, flags off)', () => {
 
   it('states the beta and AI connection scope next to the value statement', () => {
     const { container } = renderLanding();
-    expect(container.textContent).toMatch(/초대받은 개발자 중심/);
+    expect(container.textContent).toMatch(/운영자 승인 없이 이메일 인증 후 자격을 얻어요/);
     expect(container.textContent).toMatch(/Claude를 먼저 검증하고, 다른 AI는\s*연결 검증 예정/);
   });
 

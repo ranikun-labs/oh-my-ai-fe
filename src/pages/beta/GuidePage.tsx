@@ -151,8 +151,8 @@ export function GuidePage() {
               AI에게 업무 방법을 물어보고 답을 참고해 일해요.
             </p>
             <p className="beta-scope">
-              초기 Private Beta는 초대받은 개발자 중심이에요. 연결은 Claude를 먼저 검증하고, 다른
-              AI는 연결 검증 예정이에요.
+              Open Beta는 운영자 승인 없이 이메일 인증 후 자격을 얻어요. 연결은 Claude를 먼저
+              검증하고, 다른 AI는 연결 검증 예정이에요.
             </p>
             <div className="beta-table-wrap">
               <table className="beta-table">

@@ -38,9 +38,8 @@ export function BetaResultPage({
           신청 이후 흐름
         </h2>
         <ol className="beta-list">
-          <li>검토: 운영자가 직접 검토해요. 자동으로 승인되지 않아요.</li>
-          <li>초대: 승인되면 초대 링크를 받아요. 링크는 발급 후 72시간 동안 유효해요.</li>
-          <li>1회 사용: 초대 링크는 한 번 수락하면 다시 쓸 수 없어요.</li>
+          <li>자격: 운영자 승인 없이 이메일 인증을 마치면 자격을 얻어요.</li>
+          <li>가입: 가입·로그인 기능은 준비 중이에요. 열리면 가이드에서 안내해요.</li>
         </ol>
       </section>
 
@@ -48,9 +47,7 @@ export function BetaResultPage({
         <h2 id="next-title" className="beta-h3">
           다음에 할 일
         </h2>
-        <p className="beta-note">
-          승인 전에도 사용 가이드에서 가입과 연결 절차를 미리 볼 수 있어요.
-        </p>
+        <p className="beta-note">사용 가이드에서 가입과 연결 절차를 미리 볼 수 있어요.</p>
         <div className="beta-ctas">
           <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.guide}>
             사용 가이드 보기
