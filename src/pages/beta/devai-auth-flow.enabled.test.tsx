@@ -140,4 +140,21 @@ describe('플래그 켜짐: 로그인 -> 동의 Bearer', () => {
     const { defaultBearerProvider } = await import('@/lib/beta-api/bearer');
     expect(defaultBearerProvider()).toBeNull();
   });
+
+  it('refresh 성공 뒤 재시도도 401이면 동의 호출 2회, 서버 로그아웃 1회, Bearer와 기존 보관소 모두 null이다', async () => {
+    const server = makeServer({ refreshOk: true, validBearer: () => 'never' });
+    const { navigateTo, session } = await setup(server);
+    session.setAccessToken('legacy-leftover');
+    const allow = await loginAndAllow();
+    fireEvent.click(allow);
+    expect(await screen.findByRole('link', { name: '로그인하러 가기' })).toBeInTheDocument();
+    expect(navigateTo).not.toHaveBeenCalled();
+    expect(server.calls.filter((c) => c.path === '/consent/token')).toHaveLength(2);
+    expect(server.calls.filter((c) => c.path === '/consent/confirm')).toHaveLength(0);
+    expect(server.calls.filter((c) => c.path === DEVAI_AUTH_PATHS.refresh)).toHaveLength(1);
+    expect(server.calls.filter((c) => c.path === DEVAI_AUTH_PATHS.logout)).toHaveLength(1);
+    const { defaultBearerProvider } = await import('@/lib/beta-api/bearer');
+    expect(defaultBearerProvider()).toBeNull();
+    expect(session.getAccessToken()).toBeNull();
+  });
 });

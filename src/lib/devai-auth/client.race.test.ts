@@ -48,8 +48,10 @@ describe('refresh 결과가 늦게 도착해도 이후 상태를 덮어쓰지 �
         true,
       ),
     );
-    await client.logout();
+    // logout은 진행 중인 refresh가 끝난 뒤 나가므로, refresh를 풀어 준 뒤에 기다린다.
+    const out = client.logout();
     gate.resolve();
+    await out;
     expect(await pending).toBeNull();
     expect(client.getStatus()).toBe('signed_out');
     expect(client.getAccessToken()).toBeNull();
@@ -83,6 +85,38 @@ describe('refresh 결과가 늦게 도착해도 이후 상태를 덮어쓰지 �
     await pending;
     expect(client.getStatus()).toBe('signed_in');
     expect(client.getAccessToken()).toBe('tok-new');
+  });
+});
+
+describe('로그아웃은 진행 중인 refresh가 끝난 뒤에 보낸다', () => {
+  it('refresh 응답 전에는 logout 요청이 나가지 않고, 끝난 뒤 나간다', async () => {
+    const gate = deferred();
+    const order: string[] = [];
+    const fetchImpl = vi.fn().mockImplementation(async (url: string) => {
+      const path = pathOf(url);
+      order.push(path);
+      if (path === DEVAI_AUTH_PATHS.login) return json(200, { accessToken: 'tok-a' });
+      if (path === DEVAI_AUTH_PATHS.refresh) {
+        await gate.promise;
+        return json(200, { accessToken: 'tok-b' });
+      }
+      if (path === DEVAI_AUTH_PATHS.logout) return json(200);
+      return json(401);
+    });
+    const client = make(fetchImpl as unknown as typeof fetch);
+    await client.login({ loginId: 'a', password: 'p' });
+    const pending = client.authorizedPost('/api/v1/dev-ai/x');
+    await vi.waitFor(() => expect(order).toContain(DEVAI_AUTH_PATHS.refresh));
+    const out = client.logout();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(order).not.toContain(DEVAI_AUTH_PATHS.logout);
+    gate.resolve();
+    expect(await out).toEqual({ kind: 'ok' });
+    await pending;
+    expect(order.indexOf(DEVAI_AUTH_PATHS.logout)).toBeGreaterThan(
+      order.indexOf(DEVAI_AUTH_PATHS.refresh),
+    );
+    expect(client.getStatus()).toBe('signed_out');
   });
 });
 
