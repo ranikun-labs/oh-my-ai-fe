@@ -4,9 +4,10 @@
 // 경로·iss·aud는 "작성자 확정안"이라 Owner 확인 전 활성화 금지다. 값이 바뀌면 이 파일만 고친다.
 // 기능은 기본 꺼짐이다. 켜는 변경은 Owner 확인 뒤 별도 PR로만 한다.
 
-// Dev AI 인증 클라이언트 스위치. false면 클라이언트가 fetch를 한 번도 부르지 않고, 화면은 기존 신청·초대 흐름 그대로다.
-// Owner 확인 전 활성화 금지(경로·SameSite·iss/aud·승인된 FE Origin 미확정).
-export const DEVAI_AUTH_ENABLED = false;
+// 스위치 원본은 devai-auth-flag.ts다(파생값을 목 없이 시험하려고 분리). Owner 확인 전 활성화 금지.
+import { DEVAI_AUTH_ENABLED } from '@/constants/devai-auth-flag';
+
+export { DEVAI_AUTH_ENABLED };
 
 // 경로는 모두 POST이며 승인된 API Origin(APPROVED_BETA_API_ORIGIN) 아래에만 붙는다. 제품 `/api/v1/auth/login`과 분리된 경로다.
 // 작성자 확정안: Owner 확인 전 활성화 금지.
@@ -32,4 +33,5 @@ export const DEVAI_ACCESS_TOKEN_EXPECTATION = {
 
 // 이 스위치가 켜졌을 때만 기존 신청·초대 진입(내비게이션·CTA)을 기본 경로에서 뺀다. 라우트·코드·데이터는 그대로 둔다.
 // 꺼짐(기본)에서는 항상 true라 기존 화면과 동작이 같다.
-export const APPLY_INVITE_ENTRY_VISIBLE: boolean = !DEVAI_AUTH_ENABLED;
+export const isApplyInviteEntryVisible = (authEnabled: boolean): boolean => !authEnabled;
+export const APPLY_INVITE_ENTRY_VISIBLE: boolean = isApplyInviteEntryVisible(DEVAI_AUTH_ENABLED);

@@ -51,9 +51,11 @@ export function BetaLandingPage() {
       ? '신청 접수 중'
       : '신청 접수 준비 중';
   // 베타 OFF일 때 홈의 1차 행동은 가이드, 신청 안내는 2차다. ON이면 신청이 1차다.
-  const heroPrimary = applyOpen
-    ? { label: applyLabel, to: BETA_ROUTE_PATHS.beta }
-    : { label: '사용 가이드 보기', to: BETA_ROUTE_PATHS.guide };
+  // 신청 진입이 숨겨진 경로에서는 접수가 열려 있어도(applyOpen) 1차 버튼을 신청으로 쓰지 않는다.
+  const heroPrimary =
+    applyOpen && entryVisible
+      ? { label: applyLabel, to: BETA_ROUTE_PATHS.beta }
+      : { label: '사용 가이드 보기', to: BETA_ROUTE_PATHS.guide };
   const heroSecondary = applyOpen
     ? { label: '사용 가이드 보기', to: BETA_ROUTE_PATHS.guide }
     : { label: applyLabel, to: BETA_ROUTE_PATHS.beta };
@@ -78,7 +80,7 @@ export function BetaLandingPage() {
             <Link className="beta-btn beta-btn-primary" to={heroPrimary.to}>
               {heroPrimary.label}
             </Link>
-            {entryVisible || heroSecondary.to !== BETA_ROUTE_PATHS.beta ? (
+            {entryVisible ? (
               <Link className="beta-btn beta-btn-second" to={heroSecondary.to}>
                 {heroSecondary.label}
               </Link>
