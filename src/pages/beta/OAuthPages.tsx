@@ -21,6 +21,7 @@ import {
   type ConsentFailure,
   type ConsentTargets,
 } from '@/lib/beta-api/consent';
+import { DEVAI_AUTH_ENABLED } from '@/constants/devai-auth-flag';
 import { recoverFromUnauthenticated, signOut } from '@/lib/beta-api/auth-session';
 import { defaultBearerProvider } from '@/lib/beta-api/bearer';
 
@@ -156,7 +157,12 @@ export function OAuthConsentPage({
     flowInFlight.current = true;
     setFlow('working');
     try {
-      const ref = { clientId: ids.clientId, interactionUid: ids.interactionUid };
+      // 켜짐 경로에서만 쿼리로 받은 scope를 발급·확정 본문에 싣는다(꺼짐은 기존 본문 그대로). 화면 표시는 서버 응답 기준이다.
+      const ref = {
+        clientId: ids.clientId,
+        interactionUid: ids.interactionUid,
+        ...(DEVAI_AUTH_ENABLED && ids.scope !== undefined ? { scope: ids.scope } : {}),
+      };
       // 토큰 발급과 확인은 api.allow 안에서만 이어지고, 토큰은 이 화면으로 나오지 않는다.
       const bearerBefore = await readBearer();
       let result = await conn.api.allow(ref, ids.bindingHash);

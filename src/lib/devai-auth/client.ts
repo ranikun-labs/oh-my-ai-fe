@@ -9,6 +9,10 @@
 // - refresh가 실패하면 Access를 버리고 로그아웃 상태로 돌린다. 성공하지 않은 가입·로그인을 성공으로 돌려주지 않는다.
 // - 서버 message·본문 원문은 읽지 않는다. 비밀번호·토큰은 로그에 남기지 않는다.
 // - 응답 본문 필드명(accessToken 위치, 가입·인증 요청 필드)은 계약에 확정되지 않았다(UNKNOWN). 아래 값은 작성자 가정이며 서버 확정 뒤 맞춘다.
+import {
+  DEVAI_AUTH_LOGOUT_REFRESH_WAIT_MS,
+  DEVAI_AUTH_REQUEST_TIMEOUT_MS,
+} from '@/constants/devai-auth';
 import { parseApprovedApiOrigin } from '@/lib/beta-api/origin';
 
 export interface DevAiAuthPaths {
@@ -26,6 +30,10 @@ export interface DevAiAuthConfig {
   paths: DevAiAuthPaths;
   // 테스트나 다른 실행 환경용 주입점. 없으면 호출 시점의 전역 fetch를 쓴다.
   fetchImpl?: typeof fetch;
+  // 요청 1건의 상한(밀리초). 넘으면 요청을 끊고 네트워크 오류로 본다. 기본값은 constants/devai-auth.ts의 상수다.
+  requestTimeoutMs?: number;
+  // logout이 진행 중인 refresh를 기다리는 상한(밀리초). 넘으면 기다리지 않고 logout을 보낸다.
+  logoutRefreshWaitMs?: number;
 }
 
 export type DevAiAuthFailure =
@@ -135,6 +143,7 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
         headers,
         body: init.body === undefined ? undefined : JSON.stringify(init.body),
         credentials: init.credentials,
+        signal: AbortSignal.timeout(config.requestTimeoutMs ?? DEVAI_AUTH_REQUEST_TIMEOUT_MS),
         cache: 'no-store',
         referrerPolicy: 'no-referrer',
         redirect: 'error',
@@ -239,13 +248,28 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
     async logout(): Promise<DevAiAuthResult> {
       // 진행 중인 refresh 결과가 로그아웃 뒤에 Access를 되살리지 못하게 먼저 세대를 올린다.
       epoch += 1;
-      // 진행 중인 refresh가 있으면 끝난 뒤에 보낸다. 쿠키 저장소가 회전된 최신 refresh 쿠키를 갖도록 해서 로그아웃이 최신 쿠키로 간다.
-      // 결과는 epoch로 이미 무효라 상태에는 영향이 없다. 실패는 무시한다.
-      if (refreshing) await refreshing.catch(() => false);
-      if (!base) {
-        setAccess(null);
-        return { kind: 'unavailable' };
+      // 로컬 Access는 대기 없이 즉시 버린다. 대기하는 동안 보호 요청에 Bearer가 붙지 않게 한다.
+      setAccess(null);
+      // 진행 중인 refresh가 있으면 상한 안에서 끝난 뒤에 보낸다. 쿠키 저장소가 회전된 최신 refresh 쿠키를 갖도록 해서 로그아웃이 최신 쿠키로 간다.
+      // 결과는 epoch로 이미 무효라 상태에는 영향이 없다. 실패·시간 초과는 무시하고 logout을 보낸다.
+      if (refreshing) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const limit = new Promise<void>((resolve) => {
+          timer = setTimeout(
+            resolve,
+            config.logoutRefreshWaitMs ?? DEVAI_AUTH_LOGOUT_REFRESH_WAIT_MS,
+          );
+        });
+        await Promise.race([
+          refreshing.then(
+            () => undefined,
+            () => undefined,
+          ),
+          limit,
+        ]);
+        clearTimeout(timer);
       }
+      if (!base) return { kind: 'unavailable' };
       const res = await send(config.paths.logout, { credentials: 'include' });
       setAccess(null);
       if (!res) return { kind: 'error', reason: 'network' };

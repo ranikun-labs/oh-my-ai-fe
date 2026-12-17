@@ -3,6 +3,8 @@
 // 형식이 하나라도 어긋나면 동의 흐름에 들어가지 않는다. 통과한 값은 메모리(라우터 state)로만 넘기고
 // URL·storage·로그에 다시 쓰지 않는다.
 
+import { DEVAI_AUTH_ENABLED } from '@/constants/devai-auth-flag';
+
 export interface ConsentEntry {
   clientId: string;
   interactionUid: string;
@@ -47,7 +49,9 @@ function matchesRules(value: Record<string, unknown>): boolean {
     const v = value[name];
     return typeof v === 'string' && ENTRY_RULES[name].test(v);
   });
-  return base && (value.scope === undefined || isCanonicalScope(value.scope));
+  // 인증 연결이 켜진 경로에서는 scope가 필수다(계약 G3·G5). 꺼짐에서는 선택이다.
+  if (value.scope === undefined) return base && !DEVAI_AUTH_ENABLED;
+  return base && isCanonicalScope(value.scope);
 }
 
 export function isConsentEntry(value: unknown): value is ConsentEntry {

@@ -7,7 +7,13 @@ import { DEVAI_AUTH_PATHS } from '@/constants/devai-auth';
 import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
 import { createDevAiAuthClient } from '@/lib/devai-auth/client';
 
-const ENTRY = { clientId: 'c1', interactionUid: 'u1', bindingHash: 'f'.repeat(64) };
+const SCOPE = 'docs:read search.run';
+const ENTRY = {
+  clientId: 'c1',
+  interactionUid: 'u1',
+  bindingHash: 'f'.repeat(64),
+  scope: SCOPE,
+};
 const NONCE = 'N'.repeat(43);
 const TARGETS = {
   confirmUrl: `${APPROVED_BETA_API_ORIGIN}/consent/confirm`,
@@ -21,11 +27,17 @@ function json(status: number, body?: unknown): Response {
 
 // 서버 대역: 로그인은 tok-1, refresh는 tok-2를 준다. 동의 API는 현재 유효한 토큰(validBearer)만 받는다.
 function makeServer(opts: { refreshOk: boolean; validBearer: () => string }) {
-  const calls: { path: string; auth: string | undefined; credentials?: string }[] = [];
+  const calls: { path: string; auth: string | undefined; credentials?: string; body?: unknown }[] =
+    [];
   const fetchImpl = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     const path = String(url).replace(APPROVED_BETA_API_ORIGIN, '');
     const auth = (init?.headers as Record<string, string> | undefined)?.Authorization;
-    calls.push({ path, auth, credentials: init?.credentials });
+    calls.push({
+      path,
+      auth,
+      credentials: init?.credentials,
+      body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+    });
     if (path === DEVAI_AUTH_PATHS.login) return json(200, { accessToken: 'tok-1' });
     if (path === DEVAI_AUTH_PATHS.refresh) {
       return opts.refreshOk
@@ -113,6 +125,37 @@ describe('플래그 켜짐: 로그인 -> 동의 Bearer', () => {
     for (const c of consentCalls) expect(c.auth).toBe('Bearer tok-1');
     const login = server.calls.find((c) => c.path === DEVAI_AUTH_PATHS.login);
     expect(login?.credentials).toBe('include');
+  });
+
+  it('쿼리로 받은 scope를 G4 발급 본문과 G2 확정 본문에 그대로 싣는다(계약 §10.2 #116)', async () => {
+    const server = makeServer({ refreshOk: true, validBearer: () => 'tok-1' });
+    const { navigateTo } = await setup(server);
+    fireEvent.click(await loginAndAllow());
+    await waitFor(() => expect(navigateTo).toHaveBeenCalledTimes(1));
+    const token = server.calls.find((c) => c.path === '/consent/token');
+    const confirm = server.calls.find((c) => c.path === '/consent/confirm');
+    expect(token?.body).toEqual({ clientId: 'c1', interactionUid: 'u1', scope: SCOPE });
+    expect(confirm?.body).toEqual({
+      clientId: 'c1',
+      interactionUid: 'u1',
+      bindingHash: 'f'.repeat(64),
+      consentToken: 'ct',
+      scope: SCOPE,
+    });
+  });
+
+  it('켜짐 경로에서 scope 없는 세 값 쿼리는 연결 요청 오류로 거부한다', async () => {
+    vi.resetModules();
+    vi.doMock('@/constants/devai-auth-flag', () => ({ DEVAI_AUTH_ENABLED: true }));
+    const { parseConsentEntry, isConsentEntry } = await import('@/lib/beta-api/consent-entry');
+    const three = {
+      clientId: ENTRY.clientId,
+      interactionUid: ENTRY.interactionUid,
+      bindingHash: ENTRY.bindingHash,
+    };
+    expect(parseConsentEntry(`?${new URLSearchParams(three)}`)).toEqual({ kind: 'invalid' });
+    expect(isConsentEntry(three)).toBe(false);
+    expect(parseConsentEntry(`?${new URLSearchParams(ENTRY)}`).kind).toBe('ok');
   });
 
   it('동의 호출이 401이면 refresh 1회 뒤 새 토큰으로 1회만 다시 시도해 성공한다', async () => {

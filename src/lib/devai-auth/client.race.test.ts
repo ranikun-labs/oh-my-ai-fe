@@ -120,6 +120,74 @@ describe('로그아웃은 진행 중인 refresh가 끝난 뒤에 보낸다', () 
   });
 });
 
+describe('로그아웃 직후 상태와 대기 상한 (D1)', () => {
+  it('logout 호출 직후(await 전) 이미 signed_out이고 Bearer가 null이다', async () => {
+    const gate = deferred();
+    const fetchImpl = vi.fn().mockImplementation(async (url: string) => {
+      const path = pathOf(url);
+      if (path === DEVAI_AUTH_PATHS.login) return json(200, { accessToken: 'tok-a' });
+      if (path === DEVAI_AUTH_PATHS.refresh) {
+        await gate.promise;
+        return json(200, { accessToken: 'tok-b' });
+      }
+      if (path === DEVAI_AUTH_PATHS.logout) return json(200);
+      return json(401);
+    });
+    const client = make(fetchImpl as unknown as typeof fetch);
+    await client.login({ loginId: 'a', password: 'p' });
+    const pending = client.authorizedPost('/api/v1/dev-ai/x');
+    await vi.waitFor(() =>
+      expect(fetchImpl.mock.calls.some((c) => pathOf(c[0]) === DEVAI_AUTH_PATHS.refresh)).toBe(
+        true,
+      ),
+    );
+    const out = client.logout();
+    expect(client.getStatus()).toBe('signed_out');
+    expect(client.getAccessToken()).toBeNull();
+    const before = fetchImpl.mock.calls.length;
+    expect(await client.authorizedPost('/api/v1/dev-ai/y')).toBeNull();
+    expect(fetchImpl.mock.calls.length).toBe(before);
+    gate.resolve();
+    await out;
+    await pending;
+  });
+
+  it('refresh가 끝나지 않아도 logout은 대기 상한 안에 끝나고 서버 logout을 보낸다', async () => {
+    const fetchImpl = vi.fn().mockImplementation(async (url: string) => {
+      const path = pathOf(url);
+      if (path === DEVAI_AUTH_PATHS.login) return json(200, { accessToken: 'tok-a' });
+      if (path === DEVAI_AUTH_PATHS.refresh) return new Promise<Response>(() => {});
+      if (path === DEVAI_AUTH_PATHS.logout) return json(200);
+      return json(401);
+    });
+    const client = createDevAiAuthClient({
+      origin: ORIGIN,
+      enabled: true,
+      paths: DEVAI_AUTH_PATHS,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      logoutRefreshWaitMs: 50,
+    });
+    await client.login({ loginId: 'a', password: 'p' });
+    void client.authorizedPost('/api/v1/dev-ai/x');
+    await vi.waitFor(() =>
+      expect(fetchImpl.mock.calls.some((c) => pathOf(c[0]) === DEVAI_AUTH_PATHS.refresh)).toBe(
+        true,
+      ),
+    );
+    expect(await client.logout()).toEqual({ kind: 'ok' });
+    expect(fetchImpl.mock.calls.some((c) => pathOf(c[0]) === DEVAI_AUTH_PATHS.logout)).toBe(true);
+    expect(client.getStatus()).toBe('signed_out');
+  });
+
+  it('모든 요청에 시간 상한 signal이 붙는다', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(json(200, { accessToken: 'tok-a' }));
+    const client = make(fetchImpl as unknown as typeof fetch);
+    await client.login({ loginId: 'a', password: 'p' });
+    const init = fetchImpl.mock.calls[0][1] as RequestInit;
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+});
+
 describe('같은 탭에서 토큰이 이미 바뀌었으면 refresh하지 않는다 (m2)', () => {
   it('요청에 쓴 토큰과 현재 토큰이 다르면 새 토큰으로 1회만 재시도한다', async () => {
     const gate = deferred();
