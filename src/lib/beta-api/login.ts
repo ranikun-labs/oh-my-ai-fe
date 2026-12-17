@@ -42,9 +42,15 @@ export function parseLoginUrl(value: string | null): string | null {
 function readAccessToken(body: unknown): string | null {
   if (typeof body !== 'object' || body === null) return null;
   const data = (body as { data?: unknown }).data;
-  if (typeof data !== 'object' || data === null) return null;
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) return null;
   const token = (data as { accessToken?: unknown }).accessToken;
-  return typeof token === 'string' && token.trim() !== '' ? token : null;
+  // 비어 있지 않고 공백·제어 문자가 없는 문자열만 받는다(Authorization 헤더에 그대로 쓰이므로).
+  if (typeof token !== 'string' || token === '' || /\s/.test(token)) return null;
+  for (let i = 0; i < token.length; i += 1) {
+    const code = token.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return null;
+  }
+  return token;
 }
 
 function classify(status: number): LoginFailure {

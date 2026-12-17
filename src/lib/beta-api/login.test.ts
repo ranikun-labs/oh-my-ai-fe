@@ -104,6 +104,9 @@ describe('login api: contract', () => {
     ['numeric accessToken', { data: { accessToken: 123 } }],
     ['missing data', { status: 200 }],
     ['null data', { data: null }],
+    ['array data', { data: [] }],
+    ['accessToken with inner whitespace', { data: { accessToken: 'a b' } }],
+    ['accessToken with newline', { data: { accessToken: 'a\nb' } }],
     ['array body', []],
     ['string body', 'x'],
   ])('treats a 200 with %s as malformed', async (_name, body) => {
