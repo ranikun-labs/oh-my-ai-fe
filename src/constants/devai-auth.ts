@@ -20,6 +20,12 @@ export const DEVAI_AUTH_PATHS = {
   logout: '/api/v1/auth/dev-ai/session/logout',
 } as const;
 
+// 동의 API 경로(기존 계약, 변경 없음): G4 발급·G2 확정. 승인된 API Origin 아래에만 붙는다. 값 표 §5.
+export const DEVAI_CONSENT_PATHS = {
+  token: '/api/v1/auth/dev-ai/consent/token',
+  confirm: '/api/v1/auth/dev-ai/consent/confirm',
+} as const;
+
 // refresh 쿠키 이름은 서버가 설정하는 HttpOnly 쿠키라 FE는 읽지 않는다. 문서화용 값이다(DEC-165, 확정).
 export const DEVAI_REFRESH_COOKIE_NAME = '__Secure-devai_refresh';
 
