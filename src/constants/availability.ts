@@ -1,4 +1,5 @@
 import { BETA_PUBLIC_API_ENABLED } from '@/constants/beta-api';
+import { CONNECTION_STATE_FIRST_LINE } from '@/constants/devai-auth-copy';
 
 // 무료 Beta 임시 홈페이지의 준비 상태 원본. 실제 API(신청·로그인·연결 상태)가 생기면 이 파일의 값만 교체한다.
 // 지금은 API가 없으므로 모든 값은 "준비 중"·"안내"다. 가짜 성공 상태를 만들지 않는다.
@@ -78,7 +79,7 @@ export const DEV_AI_AVAILABILITY_ROWS: readonly DevAiAvailabilityRow[] = [
 
 // 연결 상태 설명. 실제 연결 상태를 보여주는 것이 아니라 "이런 단계가 있다"는 안내다.
 export const CONNECTION_STATE_GUIDE: readonly string[] = [
-  '승인됨: 베타 신청이 승인된 상태',
+  CONNECTION_STATE_FIRST_LINE,
   '서버 준비 중: 연결 준비에 약 2분이 걸린다',
   '등록됨: 클라이언트에 주소가 등록됐지만 아직 호출이 확인되지 않은 상태',
   '첫 호출 확인됨: 실제로 도구가 호출되어 연결이 끝난 상태',
