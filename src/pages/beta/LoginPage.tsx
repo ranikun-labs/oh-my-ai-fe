@@ -9,6 +9,7 @@ import { LOGIN_AVAILABILITY } from '@/constants/availability';
 import { LOGIN_URL } from '@/constants/beta-api';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { isConsentEntry, parseConsentEntry } from '@/lib/beta-api/consent-entry';
+import { DEVAI_LOGIN_TARGET, loginViaDevAi } from '@/lib/beta-api/auth-session';
 import { createLoginApi, type LoginFailure } from '@/lib/beta-api/login';
 import { clearAccessToken, setAccessToken } from '@/lib/beta-api/session';
 
@@ -24,7 +25,9 @@ interface LoginPageProps {
   submit?: SubmitFn<LoginInput>;
 }
 
-const defaultSubmitTarget = LOGIN_AVAILABILITY === 'available' ? LOGIN_URL : null;
+// Dev AI 인증 연결이 켜져 있고 호출 가능하면 새 클라이언트 경로를 쓴다. 꺼짐(기본)에서는 DEVAI_LOGIN_TARGET이 null이라 기존 동작 그대로다.
+const defaultSubmitTarget =
+  DEVAI_LOGIN_TARGET ?? (LOGIN_AVAILABILITY === 'available' ? LOGIN_URL : null);
 
 const FAILURE_MESSAGE: Partial<Record<LoginFailure, string>> = {
   invalid_input: '아이디와 비밀번호 입력을 확인해 주세요.',
@@ -50,9 +53,13 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
       if (outcome === 'done') setPassword('');
       return outcome;
     }
-    const result = await createLoginApi({ url: target }).login(input);
+    const viaDevAi = DEVAI_LOGIN_TARGET !== null && target === DEVAI_LOGIN_TARGET;
+    const result = viaDevAi
+      ? await loginViaDevAi(input)
+      : await createLoginApi({ url: target }).login(input);
     if (result.kind === 'ok') {
-      setAccessToken(result.accessToken);
+      // 새 클라이언트 경로는 Access를 클라이언트 메모리에 이미 두었다. 기존 보관소에는 쓰지 않는다.
+      if (!viaDevAi) setAccessToken(result.accessToken);
       setPassword('');
       return 'done';
     }

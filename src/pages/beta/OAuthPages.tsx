@@ -21,8 +21,8 @@ import {
   type ConsentFailure,
   type ConsentTargets,
 } from '@/lib/beta-api/consent';
+import { recoverFromUnauthenticated, signOut } from '@/lib/beta-api/auth-session';
 import { defaultBearerProvider } from '@/lib/beta-api/bearer';
-import { clearAccessToken } from '@/lib/beta-api/session';
 
 // 서버가 검증한 연결 요청 정보. 값이 없으면(null) 요청 앱·권한을 보여 주지 않고 허용을 막는다.
 // 이 화면은 요청을 스스로 만들거나 추정하지 않는다. 검증된 값은 OAuth 연결 PR에서 여기로 넘긴다.
@@ -159,22 +159,37 @@ export function OAuthConsentPage({
       const ref = { clientId: ids.clientId, interactionUid: ids.interactionUid };
       // 토큰 발급과 확인은 api.allow 안에서만 이어지고, 토큰은 이 화면으로 나오지 않는다.
       const bearerBefore = await readBearer();
-      const result = await conn.api.allow(ref, ids.bindingHash);
-      if (result.kind === 'confirmed') {
+      let result = await conn.api.allow(ref, ids.bindingHash);
+      // 기본 연결의 401은 복구를 먼저 시도한다. 꺼짐: 복구 없이 토큰을 버리고 로그인 안내. 켜짐: refresh 1회 성공 시 1회만 다시 시도한다.
+      let signedOut = false;
+      if (
+        conn === effectiveDefault &&
+        result.kind === 'error' &&
+        result.reason === 'unauthenticated'
+      ) {
+        const bearerMid = await readBearer();
+        if (bearerBefore !== null && bearerMid !== null && bearerMid !== bearerBefore) {
+          setFlow('idle');
+          return;
+        }
+        if ((await recoverFromUnauthenticated()) === 'refreshed') {
+          result = await conn.api.allow(ref, ids.bindingHash);
+        } else {
+          signedOut = true;
+        }
+      }
+      if (signedOut) {
+        setFlow('login');
+      } else if (result.kind === 'confirmed') {
         setFlow(finishWithNonce(result.nonce));
       } else if (
         conn === effectiveDefault &&
         result.kind === 'error' &&
         result.reason === 'unauthenticated'
       ) {
-        // 호출 중 로그인으로 Bearer가 바뀐 경우는 토큰을 지우지 않는다. 다시 누르면 동의 토큰부터 새로 받는다.
-        const bearerNow = await readBearer();
-        if (bearerBefore !== null && bearerNow !== null && bearerNow !== bearerBefore) {
-          setFlow('idle');
-        } else {
-          clearAccessToken();
-          setFlow('login');
-        }
+        // 복구(refresh) 뒤 재시도도 401이면 더 반복하지 않고 로그아웃 상태로 두고 로그인 안내로 보낸다.
+        await signOut();
+        setFlow('login');
       } else {
         setFlow({ failure: result.kind === 'error' ? result.reason : 'failed' });
       }
