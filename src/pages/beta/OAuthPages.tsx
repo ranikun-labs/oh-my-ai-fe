@@ -1,10 +1,12 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
+import { devAiConsentTargets } from '@/lib/devai-auth';
 import {
+  BETA_ORIGINS,
   CONSENT_CONFIRM_URL,
   CONSENT_SUBMIT_TARGET,
   CONSENT_TOKEN_URL,
@@ -73,15 +75,23 @@ function buildLoginPath(entry: ConsentEntry): string {
     : BETA_ROUTE_PATHS.login;
 }
 
+// 기본 연결의 대상. 켜짐: 승인 Origin 아래 기존 계약 경로(G4·G2)와 설정된 OAuth issuer Origin. 꺼짐: 기존 상수(현재 null이라 준비 중).
+const DEFAULT_CONSENT_TARGETS: ConsentTargets = DEVAI_AUTH_ENABLED
+  ? devAiConsentTargets
+  : { confirmUrl: CONSENT_CONFIRM_URL, tokenUrl: CONSENT_TOKEN_URL };
+const DEFAULT_OAUTH_HOST: string | null = DEVAI_AUTH_ENABLED
+  ? BETA_ORIGINS.oauthIssuerOrigin
+  : OAUTH_HOST;
+
 // `/oauth/consent` 연결 허용 화면. 검증된 요청이 없고 제출 경로가 null이면 아무 요청도 보내지 않는다.
 export function OAuthConsentPage({
   request = null,
   consent = null,
-  oauthHost = OAUTH_HOST,
+  oauthHost = DEFAULT_OAUTH_HOST,
   navigateTo = (url: string) => window.location.assign(url),
   submitTarget = CONSENT_SUBMIT_TARGET,
   submit,
-  consentTargets = { confirmUrl: CONSENT_CONFIRM_URL, tokenUrl: CONSENT_TOKEN_URL },
+  consentTargets = DEFAULT_CONSENT_TARGETS,
   getBearer = defaultBearerProvider,
   fetchImpl,
 }: OAuthConsentPageProps = {}) {
@@ -89,7 +99,14 @@ export function OAuthConsentPage({
     submitTarget,
     submit,
   );
-  const verified = request !== null;
+  // 인증 연결이 켜진 기본 연결(주입 consent·제출 경로 없음)에서는 화면 진입 때 G4로 동의 토큰을 받고, 그 응답의 client로 앱·권한을 표시한다.
+  const devaiDefault = DEVAI_AUTH_ENABLED && consent === null && submitTarget === null;
+  const [prepared, setPrepared] = useState<VerifiedConsentRequest | null>(null);
+  const tokenRef = useRef<{ consentToken: string; issuedWith: string } | null>(null);
+  const prepareStarted = useRef<string | null>(null);
+  const [tokenReady, setTokenReady] = useState(false);
+  const view = devaiDefault ? prepared : request;
+  const verified = view !== null;
   const { confirmUrl, tokenUrl } = consentTargets;
   // consent prop이 없고 기존 제출 경로(submitTarget)도 없으면 로그인 Bearer로 만든 기본 동의 API를 쓴다.
   const defaultApi = useMemo(
@@ -128,6 +145,7 @@ export function OAuthConsentPage({
   const allowEnabled =
     verified &&
     allowReady &&
+    (!devaiDefault || tokenReady) &&
     !loginNeeded &&
     !busy &&
     flow !== 'working' &&
@@ -148,6 +166,94 @@ export function OAuthConsentPage({
       return (await getBearer()) || null;
     } catch {
       return null;
+    }
+  }
+
+  // 켜짐 기본 연결: 화면 진입 때 G4 동의 토큰을 받고 응답의 client(name·scopes)로 앱·권한을 표시한다.
+  // 토큰은 ref(메모리)에만 두고 저장·로그·화면에 내지 않는다. 401이면 refresh 1회 뒤 1회만 다시 받고, 안 되면 로그인 안내로 보낸다.
+  async function prepareConsent(conn: ConsentConnection, ids: ConsentEntry) {
+    const ref = {
+      clientId: ids.clientId,
+      interactionUid: ids.interactionUid,
+      ...(ids.scope !== undefined ? { scope: ids.scope } : {}),
+    };
+    try {
+      let issued = await conn.api.issueToken(ref);
+      if (issued.kind === 'error' && issued.reason === 'unauthenticated') {
+        if ((await recoverFromUnauthenticated()) === 'refreshed') {
+          issued = await conn.api.issueToken(ref);
+        }
+        if (issued.kind === 'error' && issued.reason === 'unauthenticated') {
+          await signOut();
+          setFlow('login');
+          return;
+        }
+      }
+      if (issued.kind !== 'issued' || issued.client === undefined) {
+        setFlow({ failure: issued.kind === 'error' ? issued.reason : 'failed' });
+        return;
+      }
+      tokenRef.current = { consentToken: issued.consentToken, issuedWith: issued.issuedWith };
+      setTokenReady(true);
+      setPrepared({
+        appName: issued.client.name,
+        permissions: issued.client.scopes.split(' '),
+      });
+      setFlow('idle');
+    } catch {
+      setFlow({ failure: 'lost' });
+    }
+  }
+
+  // 화면에 들어오면(유효한 entry와 로그인 Bearer가 있을 때) 한 번만 G4를 호출한다.
+  useEffect(() => {
+    if (!devaiDefault || !consentReady || entry === null || effectiveConsent === null) return;
+    if (getBearer() === null) return;
+    if (prepareStarted.current === entry.interactionUid) return;
+    prepareStarted.current = entry.interactionUid;
+    void prepareConsent(effectiveConsent, entry);
+    // 진입 값이 바뀔 때만 다시 받는다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [devaiDefault, consentReady, entry?.interactionUid]);
+
+  // 켜짐 기본 연결의 허용: 진입 때 받은 토큰으로 G2 확정 1회. 토큰은 한 번 쓰면 버리고 다시 보내지 않는다.
+  async function confirmPrepared(conn: ConsentConnection, ids: ConsentEntry) {
+    const token = tokenRef.current;
+    if (flowInFlight.current || token === null) return;
+    flowInFlight.current = true;
+    tokenRef.current = null;
+    setTokenReady(false);
+    setFlow('working');
+    try {
+      const result = await conn.api.confirm({
+        clientId: ids.clientId,
+        interactionUid: ids.interactionUid,
+        bindingHash: ids.bindingHash,
+        consentToken: token.consentToken,
+        issuedWith: token.issuedWith,
+        ...(ids.scope !== undefined ? { scope: ids.scope } : {}),
+      });
+      if (result.kind === 'confirmed') {
+        setFlow(finishWithNonce(result.nonce));
+      } else if (result.kind === 'error' && result.reason === 'unauthenticated') {
+        // 토큰은 발급 때의 access(jti)에 묶여 있다. refresh하면 jti가 바뀌므로 새 토큰을 다시 받고 사용자가 다시 확인한다.
+        if ((await recoverFromUnauthenticated()) === 'refreshed') {
+          setPrepared(null);
+          prepareStarted.current = null;
+          setFlow('idle');
+          prepareStarted.current = ids.interactionUid;
+          await prepareConsent(conn, ids);
+        } else {
+          await signOut();
+          setFlow('login');
+        }
+      } else {
+        setFlow({ failure: result.kind === 'error' ? result.reason : 'failed' });
+      }
+    } catch {
+      setFlow({ failure: 'lost' });
+    } finally {
+      flowInFlight.current = false;
     }
   }
 
@@ -226,7 +332,7 @@ export function OAuthConsentPage({
         {verified ? (
           <dl className="beta-kv">
             <dt>요청 앱</dt>
-            <dd>{request.appName}</dd>
+            <dd>{view.appName}</dd>
           </dl>
         ) : (
           <div className="beta-alert beta-alert-warn" role="status">
@@ -244,9 +350,9 @@ export function OAuthConsentPage({
               허용하면 주는 범위
             </h2>
             {verified ? (
-              request.permissions.length > 0 ? (
+              view.permissions.length > 0 ? (
                 <ul className="beta-list">
-                  {request.permissions.map((permission) => (
+                  {view.permissions.map((permission) => (
                     <li key={permission}>{permission}</li>
                   ))}
                 </ul>
@@ -279,7 +385,10 @@ export function OAuthConsentPage({
             aria-describedby="consent-note"
             onClick={() => {
               if (!verified || entry === null) return;
-              if (effectiveConsent !== null) void allowViaConsentApi(effectiveConsent, entry);
+              if (effectiveConsent !== null && devaiDefault) {
+                void confirmPrepared(effectiveConsent, entry);
+              } else if (effectiveConsent !== null)
+                void allowViaConsentApi(effectiveConsent, entry);
               else void run({ decision: 'allow' });
             }}
           >
@@ -351,9 +460,11 @@ export function OAuthConsentPage({
         ) : null}
         {typeof flow === 'object' ? <ConsentFailureNotice failure={flow.failure} /> : null}
       </section>
-      <p className="beta-note" role="status">
-        아직 연결 준비 중이에요. 연결이 열리면 이 화면에서 허용할 수 있어요.
-      </p>
+      {devaiDefault ? null : (
+        <p className="beta-note" role="status">
+          아직 연결 준비 중이에요. 연결이 열리면 이 화면에서 허용할 수 있어요.
+        </p>
+      )}
     </div>
   );
 }
