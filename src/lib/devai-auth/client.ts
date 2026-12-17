@@ -141,13 +141,14 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
     if (!base) return null;
     const doFetch = config.fetchImpl ?? globalThis.fetch;
     const headers: Record<string, string> = { Accept: 'application/json' };
-    if (init.body !== undefined) headers['Content-Type'] = 'application/json';
+    // 서버 consumes=application/json(415 방지). 본문이 없는 POST(refresh·logout)도 {}와 JSON 헤더를 보낸다.
+    headers['Content-Type'] = 'application/json';
     if (init.bearer) headers.Authorization = `Bearer ${init.bearer}`;
     try {
       return await doFetch(`${base}${path}`, {
         method: 'POST',
         headers,
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+        body: JSON.stringify(init.body === undefined ? {} : init.body),
         credentials: init.credentials,
         signal: AbortSignal.timeout(config.requestTimeoutMs ?? DEVAI_AUTH_REQUEST_TIMEOUT_MS),
         cache: 'no-store',
