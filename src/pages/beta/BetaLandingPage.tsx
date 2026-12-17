@@ -5,6 +5,7 @@ import {
   V01_FEATURE_AVAILABILITY,
   V01_FEATURE_AVAILABILITY_LABEL,
 } from '@/constants/availability';
+import { APPLY_INVITE_ENTRY_VISIBLE } from '@/constants/devai-auth';
 import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS, buildBetaNoticePath, buildGuideSectionPath } from '@/constants/routes';
 
@@ -42,7 +43,13 @@ export function BetaLandingPage() {
   // 신청 API가 켜지기 전에는 신청 버튼을 가짜 성공으로 보여주지 않는다. 대신 상태와 안내 화면으로 보낸다.
   const applyOpen = BETA_APPLICATION_AVAILABILITY === 'available';
   const applyLabel = applyOpen ? '무료 베타 신청' : '베타 신청 안내';
-  const applyStatusLabel = applyOpen ? '신청 접수 중' : '신청 접수 준비 중';
+  // Dev AI 인증 연결이 켜진 경로에서는 신청·초대 진입을 기본 경로에서 뺀다(라우트는 유지). 꺼짐(기본)에서는 항상 보인다.
+  const entryVisible = APPLY_INVITE_ENTRY_VISIBLE;
+  const applyStatusLabel = !entryVisible
+    ? '가입 기능 준비 중'
+    : applyOpen
+      ? '신청 접수 중'
+      : '신청 접수 준비 중';
   // 베타 OFF일 때 홈의 1차 행동은 가이드, 신청 안내는 2차다. ON이면 신청이 1차다.
   const heroPrimary = applyOpen
     ? { label: applyLabel, to: BETA_ROUTE_PATHS.beta }
@@ -71,9 +78,11 @@ export function BetaLandingPage() {
             <Link className="beta-btn beta-btn-primary" to={heroPrimary.to}>
               {heroPrimary.label}
             </Link>
-            <Link className="beta-btn beta-btn-second" to={heroSecondary.to}>
-              {heroSecondary.label}
-            </Link>
+            {entryVisible || heroSecondary.to !== BETA_ROUTE_PATHS.beta ? (
+              <Link className="beta-btn beta-btn-second" to={heroSecondary.to}>
+                {heroSecondary.label}
+              </Link>
+            ) : null}
           </div>
           <p className="beta-status-line">
             <span className="beta-dot" aria-hidden="true" />
@@ -199,20 +208,26 @@ export function BetaLandingPage() {
         </div>
         <p className="beta-lead">
           무료로 외부 개발자와 함께 연결 기능을 검증하는 단계예요.{' '}
-          {applyOpen
-            ? '지금 신청을 받고 있어요. 가입·로그인 기능은 열리는 대로 안내드릴게요.'
-            : '신청 접수가 열리면 안내드릴게요. 가입·로그인 기능도 열리는 대로 안내드릴게요.'}
+          {!entryVisible
+            ? '가입·로그인 기능은 열리는 대로 안내드릴게요.'
+            : applyOpen
+              ? '지금 신청을 받고 있어요. 가입·로그인 기능은 열리는 대로 안내드릴게요.'
+              : '신청 접수가 열리면 안내드릴게요. 가입·로그인 기능도 열리는 대로 안내드릴게요.'}
         </p>
-        <p className="beta-note">
-          {applyOpen
-            ? '신청 화면에서 신청 내용을 확인하고 동의한 뒤 제출해요.'
-            : '신청 접수는 아직 열리지 않았어요. 신청 화면에서 상태를 안내해요.'}
-        </p>
-        <div className="beta-ctas">
-          <Link className="beta-btn beta-btn-lime" to={BETA_ROUTE_PATHS.beta}>
-            {applyLabel}
-          </Link>
-        </div>
+        {entryVisible ? (
+          <p className="beta-note">
+            {applyOpen
+              ? '신청 화면에서 신청 내용을 확인하고 동의한 뒤 제출해요.'
+              : '신청 접수는 아직 열리지 않았어요. 신청 화면에서 상태를 안내해요.'}
+          </p>
+        ) : null}
+        {entryVisible ? (
+          <div className="beta-ctas">
+            <Link className="beta-btn beta-btn-lime" to={BETA_ROUTE_PATHS.beta}>
+              {applyLabel}
+            </Link>
+          </div>
+        ) : null}
       </section>
 
       <section className="beta-section" aria-labelledby="support-title">
