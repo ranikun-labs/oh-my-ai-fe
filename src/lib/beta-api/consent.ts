@@ -14,6 +14,8 @@ export interface ConsentTargets {
 export interface ConsentRequestRef {
   clientId: string;
   interactionUid: string;
+  // 정규 scope(계약 §10.2 #116 G4·G2·G5, 미발효). 값이 있을 때만 발급·확정 본문에 넣는다. 인증 연결이 켜진 경로에서만 채워진다.
+  scope?: string;
 }
 
 export interface ConsentConfirmInput extends ConsentRequestRef {
@@ -156,6 +158,7 @@ export function createConsentApi(config: ConsentApiConfig) {
       const res = await post(tokenUrl, bearer, {
         clientId: ref.clientId,
         interactionUid: ref.interactionUid,
+        ...(ref.scope !== undefined ? { scope: ref.scope } : {}),
       });
       if (res === 'lost') return { kind: 'error', reason: 'lost' };
       if (res.status === 200) {
@@ -207,6 +210,7 @@ export function createConsentApi(config: ConsentApiConfig) {
         interactionUid: input.interactionUid,
         bindingHash: input.bindingHash,
         consentToken: input.consentToken,
+        ...(input.scope !== undefined ? { scope: input.scope } : {}),
       });
       if (res === 'lost') return { kind: 'error', reason: 'lost' };
       if (res.status === 200) {
