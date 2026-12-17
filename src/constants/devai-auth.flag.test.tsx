@@ -27,14 +27,38 @@ describe('Dev AI 인증 플래그 꺼짐(기본)', () => {
 describe('Dev AI 인증 플래그 켜짐 경로', () => {
   beforeEach(() => {
     vi.resetModules();
-    vi.doMock('@/constants/devai-auth', async (importOriginal) => {
-      const actual = await importOriginal<typeof import('@/constants/devai-auth')>();
-      return { ...actual, DEVAI_AUTH_ENABLED: true, APPLY_INVITE_ENTRY_VISIBLE: false };
-    });
+    // 스위치 원본만 켠다. APPLY_INVITE_ENTRY_VISIBLE는 목 없이 실제로 계산된다.
+    vi.doMock('@/constants/devai-auth-flag', () => ({ DEVAI_AUTH_ENABLED: true }));
   });
   afterEach(() => {
-    vi.doUnmock('@/constants/devai-auth');
+    vi.doUnmock('@/constants/devai-auth-flag');
+    vi.doUnmock('@/constants/availability');
     vi.resetModules();
+  });
+
+  it('진입 표시 여부는 스위치에서 실제로 계산된다', async () => {
+    const mod = await import('@/constants/devai-auth');
+    expect(mod.DEVAI_AUTH_ENABLED).toBe(true);
+    expect(mod.APPLY_INVITE_ENTRY_VISIBLE).toBe(false);
+  });
+
+  it('접수가 열려 있어도(applyOpen) 홈 1차 버튼은 신청이 아니라 가이드다', async () => {
+    vi.doMock('@/constants/availability', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('@/constants/availability')>();
+      return { ...actual, BETA_APPLICATION_AVAILABILITY: 'available' as const };
+    });
+    const { BetaLandingPage } = await import('@/pages/beta/BetaLandingPage');
+    render(
+      <MemoryRouter>
+        <BetaLandingPage />
+      </MemoryRouter>,
+    );
+    const hero = screen.getByRole('heading', { level: 1 }).closest('.beta-hero') as HTMLElement;
+    const heroLinks = Array.from(hero.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    expect(heroLinks).not.toContain(BETA_ROUTE_PATHS.beta);
+    expect(heroLinks).toContain(BETA_ROUTE_PATHS.guide);
+    expect(screen.queryByText('무료 베타 신청')).toBeNull();
+    expect(screen.queryByText('신청 접수 중')).toBeNull();
   });
 
   it('헤더에서 신청 CTA를 빼되 다른 메뉴는 유지한다', async () => {
