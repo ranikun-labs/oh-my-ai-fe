@@ -46,9 +46,30 @@ export type ConfirmResult =
   | { kind: 'error'; reason: ConsentFailure };
 
 export type TokenResult =
-  | { kind: 'issued'; consentToken: string; expiresIn: number; issuedWith: string }
+  | {
+      kind: 'issued';
+      consentToken: string;
+      expiresIn: number;
+      issuedWith: string;
+      // G4 응답의 client(계약 §10.2 #116 G4). 형식이 맞을 때만 채운다. 화면 표시는 이 값만 쓴다(G5).
+      client?: { name: string; scopes: string };
+    }
   | { kind: 'unavailable' }
   | { kind: 'error'; reason: ConsentFailure };
+
+// G4 응답의 client {name, scopes}. 둘 다 비어 있지 않은 문자열일 때만 돌려준다(아니면 빈 객체).
+function readClient(body: unknown): { client?: { name: string; scopes: string } } {
+  const client = (body as { client?: { name?: unknown; scopes?: unknown } } | null)?.client;
+  if (
+    typeof client?.name === 'string' &&
+    client.name !== '' &&
+    typeof client.scopes === 'string' &&
+    client.scopes !== ''
+  ) {
+    return { client: { name: client.name, scopes: client.scopes } };
+  }
+  return {};
+}
 
 // 같은 요청을 다시 보내면 안 되고, 동의 화면에 다시 들어가 새 토큰을 받아야 하는 실패.
 export function needsReentry(reason: ConsentFailure): boolean {
@@ -176,6 +197,7 @@ export function createConsentApi(config: ConsentApiConfig) {
             consentToken: b.consentToken,
             expiresIn: b.expiresIn,
             issuedWith: bearer,
+            ...readClient(res.body),
           };
         }
         return { kind: 'error', reason: 'failed' };
