@@ -1,15 +1,27 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
-import { CONSENT_SUBMIT_TARGET } from '@/constants/beta-api';
+import {
+  CONSENT_CONFIRM_URL,
+  CONSENT_SUBMIT_TARGET,
+  CONSENT_TOKEN_URL,
+} from '@/constants/beta-api';
 import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
 import { OAUTH_HOST } from '@/lib/beta-api/disconnect-handoff';
-import { isConsentEntry, type ConsentEntry } from '@/lib/beta-api/consent-entry';
+import { isConsentEntry, parseConsentEntry, type ConsentEntry } from '@/lib/beta-api/consent-entry';
 import { parseApiOrigin } from '@/lib/beta-api/origin';
-import { needsReentry, type ConsentApi, type ConsentFailure } from '@/lib/beta-api/consent';
+import {
+  createConsentApi,
+  needsReentry,
+  type BearerProvider,
+  type ConsentApi,
+  type ConsentFailure,
+  type ConsentTargets,
+} from '@/lib/beta-api/consent';
+import { clearAccessToken, getAccessToken } from '@/lib/beta-api/session';
 
 // 서버가 검증한 연결 요청 정보. 값이 없으면(null) 요청 앱·권한을 보여 주지 않고 허용을 막는다.
 // 이 화면은 요청을 스스로 만들거나 추정하지 않는다. 검증된 값은 OAuth 연결 PR에서 여기로 넘긴다.
@@ -28,7 +40,7 @@ export interface ConsentConnection {
   entry?: ConsentEntry;
 }
 
-type ConsentFlow = 'idle' | 'working' | 'sent' | 'denied' | { failure: ConsentFailure };
+type ConsentFlow = 'idle' | 'working' | 'sent' | 'denied' | 'login' | { failure: ConsentFailure };
 
 interface OAuthConsentPageProps {
   request?: VerifiedConsentRequest | null;
@@ -39,6 +51,24 @@ interface OAuthConsentPageProps {
   navigateTo?: (url: string) => void;
   submitTarget?: string | null;
   submit?: SubmitFn<{ decision: ConsentDecision }>;
+  // consent가 없을 때 기본 동의 API를 만드는 입력. 테스트에서 합성 값을 넣는다. 기본은 상수(현재 null)와 로그인 메모리 토큰이다.
+  consentTargets?: ConsentTargets;
+  getBearer?: BearerProvider;
+  // 테스트용 fetch 주입점. 없으면 전역 fetch.
+  fetchImpl?: typeof fetch;
+}
+
+// 동의 화면에서 로그인 화면으로 돌아가는 경로. G3 entry 세 값만 쿼리로 넘기고, 파서를 통과하지 못하면 쿼리 없이 /login으로 보낸다.
+// 토큰·nonce는 절대 넣지 않는다.
+function buildLoginPath(entry: ConsentEntry): string {
+  const q = new URLSearchParams({
+    clientId: entry.clientId,
+    interactionUid: entry.interactionUid,
+    bindingHash: entry.bindingHash,
+  }).toString();
+  return parseConsentEntry(q).kind === 'ok'
+    ? `${BETA_ROUTE_PATHS.login}?${q}`
+    : BETA_ROUTE_PATHS.login;
 }
 
 // `/oauth/consent` 연결 허용 화면. 검증된 요청이 없고 제출 경로가 null이면 아무 요청도 보내지 않는다.
@@ -49,33 +79,57 @@ export function OAuthConsentPage({
   navigateTo = (url: string) => window.location.assign(url),
   submitTarget = CONSENT_SUBMIT_TARGET,
   submit,
+  consentTargets = { confirmUrl: CONSENT_CONFIRM_URL, tokenUrl: CONSENT_TOKEN_URL },
+  getBearer = getAccessToken,
+  fetchImpl,
 }: OAuthConsentPageProps = {}) {
   const { phase, run, ready, busy } = useGatedSubmit<{ decision: ConsentDecision }>(
     submitTarget,
     submit,
   );
   const verified = request !== null;
+  const { confirmUrl, tokenUrl } = consentTargets;
+  // consent prop이 없고 기존 제출 경로(submitTarget)도 없으면 로그인 Bearer로 만든 기본 동의 API를 쓴다.
+  const defaultApi = useMemo(
+    () => createConsentApi({ targets: { confirmUrl, tokenUrl }, getBearer, fetchImpl }),
+    [confirmUrl, tokenUrl, getBearer, fetchImpl],
+  );
+  const effectiveConsent: ConsentConnection | null =
+    consent ?? (submitTarget === null ? { api: defaultApi } : null);
+  // 로그인 Bearer 기반 기본 연결일 때만 401을 로그인 안내로 바꾼다. 주입된 consent는 기존 재진입 안내를 유지한다.
+  const effectiveDefault = consent === null ? effectiveConsent : null;
   const routerState = useLocation().state as { consentEntry?: unknown } | null;
   const stateEntry = isConsentEntry(routerState?.consentEntry) ? routerState.consentEntry : null;
   // 두 출처(prop·router state)에 같은 런타임 검증을 적용한다. 검증을 통과한 값만 쓰며, 이 값은 인증 근거가 아니다.
-  const propEntry = isConsentEntry(consent?.entry) ? consent.entry : null;
+  const propEntry = isConsentEntry(effectiveConsent?.entry) ? effectiveConsent.entry : null;
   const entry = propEntry ?? stateEntry;
   const [flow, setFlow] = useState<ConsentFlow>('idle');
   const flowInFlight = useRef(false);
   // 연결 정보가 있으면 허용은 서버 동의 API 경로로만 보낸다. 대상이 null이면 준비 중으로 남는다.
   const consentReady =
-    consent !== null &&
+    effectiveConsent !== null &&
     entry !== null &&
-    consent.api.isConfirmAvailable() &&
-    consent.api.isTokenAvailable();
+    effectiveConsent.api.isConfirmAvailable() &&
+    effectiveConsent.api.isTokenAvailable();
   const flowDone =
     flow === 'sent' ||
     flow === 'denied' ||
     (typeof flow === 'object' && needsReentry(flow.failure));
   // 어떤 허용 경로든 서버 검증 request와 유효한 entry가 모두 있어야 한다.
-  const allowReady = entry !== null && (consent !== null ? consentReady : ready);
+  // 거부는 주입 연결이 있거나 기본 연결이 준비됐을 때만 서버 없이 화면에서 처리한다.
+  const denyViaConsent = consent !== null || consentReady;
+  const allowReady = entry !== null && (effectiveConsent !== null ? consentReady : ready);
+  // (주입된 consent는 자기 Bearer 공급자를 쓰므로 사전 확인은 기본 연결에만 한다.)
+  // 로그인 Bearer가 없거나 서버가 401로 거절했으면 허용 대신 로그인 안내를 보인다. 동의 API가 준비된 경우에만 해당한다.
+  const loginNeeded =
+    consentReady && (flow === 'login' || (consent === null && getBearer() === null));
   const allowEnabled =
-    verified && allowReady && !busy && flow !== 'working' && !(consent !== null && flowDone);
+    verified &&
+    allowReady &&
+    !loginNeeded &&
+    !busy &&
+    flow !== 'working' &&
+    !(effectiveConsent !== null && flowDone);
 
   // nonce는 최상위 이동 URL에만 쓰고 저장·로그·화면에 남기지 않는다. 호스트가 없거나 형식이 틀리면 이동하지 않고 완료도 표시하지 않는다.
   function finishWithNonce(nonce: string): ConsentFlow {
@@ -87,6 +141,14 @@ export function OAuthConsentPage({
     return 'sent';
   }
 
+  async function readBearer(): Promise<string | null> {
+    try {
+      return (await getBearer()) || null;
+    } catch {
+      return null;
+    }
+  }
+
   // 토큰 발급 -> 확인 1회. 토큰은 지역 변수로만 두고 어떤 실패에서도 다시 보내지 않는다.
   async function allowViaConsentApi(conn: ConsentConnection, ids: ConsentEntry) {
     if (flowInFlight.current) return;
@@ -95,12 +157,26 @@ export function OAuthConsentPage({
     try {
       const ref = { clientId: ids.clientId, interactionUid: ids.interactionUid };
       // 토큰 발급과 확인은 api.allow 안에서만 이어지고, 토큰은 이 화면으로 나오지 않는다.
+      const bearerBefore = await readBearer();
       const result = await conn.api.allow(ref, ids.bindingHash);
-      setFlow(
-        result.kind === 'confirmed'
-          ? finishWithNonce(result.nonce)
-          : { failure: result.kind === 'error' ? result.reason : 'failed' },
-      );
+      if (result.kind === 'confirmed') {
+        setFlow(finishWithNonce(result.nonce));
+      } else if (
+        conn === effectiveDefault &&
+        result.kind === 'error' &&
+        result.reason === 'unauthenticated'
+      ) {
+        // 호출 중 로그인으로 Bearer가 바뀐 경우는 토큰을 지우지 않는다. 다시 누르면 동의 토큰부터 새로 받는다.
+        const bearerNow = await readBearer();
+        if (bearerBefore !== null && bearerNow !== null && bearerNow !== bearerBefore) {
+          setFlow('idle');
+        } else {
+          clearAccessToken();
+          setFlow('login');
+        }
+      } else {
+        setFlow({ failure: result.kind === 'error' ? result.reason : 'failed' });
+      }
     } catch {
       setFlow({ failure: 'lost' });
     } finally {
@@ -181,7 +257,7 @@ export function OAuthConsentPage({
             aria-describedby="consent-note"
             onClick={() => {
               if (!verified || entry === null) return;
-              if (consent !== null) void allowViaConsentApi(consent, entry);
+              if (effectiveConsent !== null) void allowViaConsentApi(effectiveConsent, entry);
               else void run({ decision: 'allow' });
             }}
           >
@@ -191,13 +267,13 @@ export function OAuthConsentPage({
             type="button"
             className="beta-btn beta-btn-second"
             disabled={
-              consent !== null
+              denyViaConsent
                 ? !verified || busy || flow === 'working' || flow === 'denied' || flow === 'sent'
                 : !verified || !ready || busy
             }
-            onClick={() => (consent !== null ? setFlow('denied') : void run({ decision: 'deny' }))}
+            onClick={() => (denyViaConsent ? setFlow('denied') : void run({ decision: 'deny' }))}
           >
-            {consent !== null || ready ? '거부하기' : '거부하기 · 준비 중'}
+            {denyViaConsent || ready ? '거부하기' : '거부하기 · 준비 중'}
           </button>
           <Link className="beta-link" to={buildConnectSectionPath('disconnect')}>
             나중에 해제하는 방법 보기
@@ -239,6 +315,17 @@ export function OAuthConsentPage({
             허용하지 않기로 했어요. 이 화면에서는 서버에 요청을 보내지 않아요. 이미 진행 중인 연결이
             있는지는 여기서 확인할 수 없어요. AI 앱으로 돌아가 필요하면 연결을 다시 시작해 주세요.
           </p>
+        ) : null}
+        {loginNeeded && entry !== null ? (
+          <div className="beta-alert beta-alert-warn" role="alert">
+            <p>
+              <strong>먼저 로그인해 주세요</strong>
+            </p>
+            <p>로그인 정보가 없거나 만료됐어요. 로그인하면 이 허용 화면으로 돌아와요.</p>
+            <Link className="beta-link" to={buildLoginPath(entry)}>
+              로그인하러 가기
+            </Link>
+          </div>
         ) : null}
         {typeof flow === 'object' ? <ConsentFailureNotice failure={flow.failure} /> : null}
       </section>
