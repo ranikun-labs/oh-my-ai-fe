@@ -1,0 +1,309 @@
+import { DEVAI_AUTH_ENABLED, DEVAI_AUTH_PATHS } from '@/constants/devai-auth';
+import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
+import { createDevAiAuthClient } from '@/lib/devai-auth/client';
+
+// 모든 값은 합성 데이터다. 실제 네트워크 요청은 나가지 않는다.
+const ORIGIN = APPROVED_BETA_API_ORIGIN;
+const TOKEN_A = 'synthetic-access-a';
+const TOKEN_B = 'synthetic-access-b';
+
+function json(status: number, body?: unknown): Response {
+  return new Response(body === undefined ? null : JSON.stringify(body), { status });
+}
+
+function make(fetchImpl: typeof fetch, enabled = true) {
+  return createDevAiAuthClient({
+    origin: ORIGIN,
+    enabled,
+    paths: DEVAI_AUTH_PATHS,
+    fetchImpl,
+  });
+}
+
+const urlOf = (call: unknown[]) => String(call[0]);
+const initOf = (call: unknown[]) => call[1] as RequestInit;
+
+describe('devai auth client: 기본 꺼짐과 가용성', () => {
+  it('기능 플래그 기본값은 꺼짐이다', () => {
+    expect(DEVAI_AUTH_ENABLED).toBe(false);
+  });
+
+  it('꺼져 있으면 fetch를 부르지 않고 unavailable을 돌려준다', async () => {
+    const fetchImpl = vi.fn();
+    const client = make(fetchImpl as unknown as typeof fetch, false);
+    expect(client.isAvailable()).toBe(false);
+    expect(await client.login({ loginId: 'synthetic', password: 'pw' })).toEqual({
+      kind: 'unavailable',
+    });
+    expect(await client.signup({ loginId: 'a', email: 'a@example.test', password: 'p' })).toEqual({
+      kind: 'unavailable',
+    });
+    expect(await client.logout()).toEqual({ kind: 'unavailable' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('승인 Origin이 아니면 켜져 있어도 호출하지 않는다', async () => {
+    const fetchImpl = vi.fn();
+    const client = createDevAiAuthClient({
+      origin: 'https://evil.example.test',
+      enabled: true,
+      paths: DEVAI_AUTH_PATHS,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(await client.login({ loginId: 'a', password: 'p' })).toEqual({ kind: 'unavailable' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe('devai auth client: 로그인과 메모리 보관', () => {
+  it('로그인 성공 시 Access를 메모리에만 두고 Web Storage·쿠키에 쓰지 않는다', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const cookieSet = vi.spyOn(document, 'cookie', 'set');
+    const fetchImpl = vi.fn().mockResolvedValue(json(200, { accessToken: TOKEN_A }));
+    const client = make(fetchImpl as unknown as typeof fetch);
+    expect(await client.login({ loginId: 'synthetic', password: 'pw' })).toEqual({ kind: 'ok' });
+    expect(client.getStatus()).toBe('signed_in');
+    expect(setItem).not.toHaveBeenCalled();
+    expect(cookieSet).not.toHaveBeenCalled();
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
+    setItem.mockRestore();
+    cookieSet.mockRestore();
+  });
+
+  it('새 클라이언트(새로고침)는 로그아웃 상태로 시작한다', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(json(200, { accessToken: TOKEN_A }));
+    await make(fetchImpl as unknown as typeof fetch).login({ loginId: 'a', password: 'p' });
+    expect(make(vi.fn() as unknown as typeof fetch).getStatus()).toBe('signed_out');
+  });
+
+  it('성공 응답이어도 토큰이 없으면 성공으로 보이지 않는다', async () => {
+    const client = make(vi.fn().mockResolvedValue(json(200, {})) as unknown as typeof fetch);
+    expect(await client.login({ loginId: 'a', password: 'p' })).toEqual({
+      kind: 'error',
+      reason: 'malformed',
+    });
+    expect(client.getStatus()).toBe('signed_out');
+  });
+
+  it('401·403(자격 없음)·503·네트워크 오류를 구분하고 로그아웃 상태를 유지한다', async () => {
+    const cases: [() => Promise<Response>, string][] = [
+      [async () => json(401), 'unauthenticated'],
+      [async () => json(403, { error: 'DEV_AI_NOT_GRANTED' }), 'not_granted'],
+      [async () => json(403, { error: 'CSRF_INVALID' }), 'forbidden'],
+      [async () => json(503), 'temporarily_unavailable'],
+      [async () => json(500), 'failed'],
+      [
+        async () => {
+          throw new TypeError('network');
+        },
+        'network',
+      ],
+    ];
+    for (const [impl, reason] of cases) {
+      const client = make(vi.fn(impl) as unknown as typeof fetch);
+      expect(await client.login({ loginId: 'a', password: 'p' })).toEqual({
+        kind: 'error',
+        reason,
+      });
+      expect(client.getStatus()).toBe('signed_out');
+    }
+  });
+});
+
+describe('devai auth client: 가입·이메일 인증은 거절을 성공으로 보이지 않는다', () => {
+  it('2xx만 ok이고 409는 conflict다', async () => {
+    const ok = make(vi.fn().mockResolvedValue(json(201)) as unknown as typeof fetch);
+    expect(await ok.signup({ loginId: 'a', email: 'a@example.test', password: 'p' })).toEqual({
+      kind: 'ok',
+    });
+    const dup = make(vi.fn().mockResolvedValue(json(409)) as unknown as typeof fetch);
+    expect(await dup.signup({ loginId: 'a', email: 'a@example.test', password: 'p' })).toEqual({
+      kind: 'error',
+      reason: 'conflict',
+    });
+    const bad = make(vi.fn().mockResolvedValue(json(400)) as unknown as typeof fetch);
+    expect(await bad.confirmEmailVerification({ email: 'a@example.test', code: 'x' })).toEqual({
+      kind: 'error',
+      reason: 'invalid_input',
+    });
+  });
+});
+
+describe('devai auth client: credentials 사용 범위', () => {
+  it('세션 경로(login·refresh·logout)만 include, 가입·이메일 인증은 omit이다', async () => {
+    const fetchImpl = vi.fn().mockImplementation(async (url: string) =>
+      String(url).endsWith(DEVAI_AUTH_PATHS.login) || String(url).endsWith(DEVAI_AUTH_PATHS.refresh)
+        ? json(200, { accessToken: TOKEN_A })
+        : json(200),
+    );
+    const client = make(fetchImpl as unknown as typeof fetch);
+    await client.signup({ loginId: 'a', email: 'a@example.test', password: 'p' });
+    await client.requestEmailVerification('a@example.test');
+    await client.confirmEmailVerification({ email: 'a@example.test', code: 'c' });
+    await client.login({ loginId: 'a', password: 'p' });
+    // 401 → refresh 경로를 태워 refresh 요청도 확인한다.
+    fetchImpl.mockImplementationOnce(async () => json(401));
+    fetchImpl.mockImplementationOnce(async () => json(200, { accessToken: TOKEN_B }));
+    await client.authorizedPost('/api/v1/dev-ai/synthetic', { x: 1 });
+    await client.logout();
+
+    const byPath = new Map<string, string>();
+    for (const call of fetchImpl.mock.calls) {
+      byPath.set(urlOf(call).replace(ORIGIN, ''), String(initOf(call).credentials));
+    }
+    expect(byPath.get(DEVAI_AUTH_PATHS.signup)).toBe('omit');
+    expect(byPath.get(DEVAI_AUTH_PATHS.emailVerificationRequest)).toBe('omit');
+    expect(byPath.get(DEVAI_AUTH_PATHS.emailVerificationConfirm)).toBe('omit');
+    expect(byPath.get(DEVAI_AUTH_PATHS.login)).toBe('include');
+    expect(byPath.get(DEVAI_AUTH_PATHS.refresh)).toBe('include');
+    expect(byPath.get(DEVAI_AUTH_PATHS.logout)).toBe('include');
+    expect(byPath.get('/api/v1/dev-ai/synthetic')).toBe('omit');
+  });
+
+  it('모든 요청은 승인 Origin 아래로만 나가고 Authorization은 보호 요청에만 붙는다', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(json(200, { accessToken: TOKEN_A }));
+    const client = make(fetchImpl as unknown as typeof fetch);
+    await client.login({ loginId: 'a', password: 'p' });
+    await client.authorizedPost('/api/v1/dev-ai/synthetic');
+    expect(await client.authorizedPost('//evil.example.test/x')).toBeNull();
+    expect(await client.authorizedPost('https://evil.example.test/x')).toBeNull();
+    for (const call of fetchImpl.mock.calls) expect(urlOf(call).startsWith(ORIGIN)).toBe(true);
+    const loginInit = initOf(fetchImpl.mock.calls[0]);
+    expect((loginInit.headers as Record<string, string>).Authorization).toBeUndefined();
+    const protectedInit = initOf(fetchImpl.mock.calls[1]);
+    expect((protectedInit.headers as Record<string, string>).Authorization).toBe(
+      `Bearer ${TOKEN_A}`,
+    );
+  });
+});
+
+describe('devai auth client: 401 refresh', () => {
+  it('401이면 refresh 1회 뒤 새 토큰으로 1회만 재시도한다', async () => {
+    const seen: string[] = [];
+    const fetchImpl = vi.fn().mockImplementation(async (url: string, init: RequestInit) => {
+      const path = String(url).replace(ORIGIN, '');
+      const auth = (init.headers as Record<string, string>).Authorization;
+      seen.push(`${path}|${auth ?? ''}`);
+      if (path === DEVAI_AUTH_PATHS.login) return json(200, { accessToken: TOKEN_A });
+      if (path === DEVAI_AUTH_PATHS.refresh) return json(200, { accessToken: TOKEN_B });
+      return auth === `Bearer ${TOKEN_B}` ? json(200) : json(401);
+    });
+    const client = make(fetchImpl as unknown as typeof fetch);
+    await client.login({ loginId: 'a', password: 'p' });
+    const res = await client.authorizedPost('/api/v1/dev-ai/synthetic');
+    expect(res?.status).toBe(200);
+    expect(seen).toEqual([
+      `${DEVAI_AUTH_PATHS.login}|`,
+      `/api/v1/dev-ai/synthetic|Bearer ${TOKEN_A}`,
+      `${DEVAI_AUTH_PATHS.refresh}|`,
+      `/api/v1/dev-ai/synthetic|Bearer ${TOKEN_B}`,
+    ]);
+  });
+
+  it('재시도도 401이면 더 반복하지 않는다(refresh 1회, 요청 2회)', async () => {
+    const fetchImpl = vi.fn().mockImplementation(async (url: string) => {
+      const path = String(url).replace(ORIGIN, '');
+      if (path === DEVAI_AUTH_PATHS.login) return json(200, { accessToken: TOKEN_A });
+      if (path === DEVAI_AUTH_PATHS.refresh) return json(200, { accessToken: TOKEN_B });
+      return json(401);
+    });
+    const client = make(fetchImpl as unknown as typeof fetch);
+    await client.login({ loginId: 'a', password: 'p' });
+    const res = await client.authorizedPost('/api/v1/dev-ai/synthetic');
+    expect(res?.status).toBe(401);
+    const paths = fetchImpl.mock.calls.map((c) => urlOf(c).replace(ORIGIN, ''));
+    expect(paths.filter((p) => p === DEVAI_AUTH_PATHS.refresh)).toHaveLength(1);
+    expect(paths.filter((p) => p === '/api/v1/dev-ai/synthetic')).toHaveLength(2);
+  });
+
+  it('동시 401 요청 여러 개도 refresh는 한 번만 보낸다', async () => {
+    let releaseRefresh: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      releaseRefresh = resolve;
+    });
+    const fetchImpl = vi.fn().mockImplementation(async (url: string, init: RequestInit) => {
+      const path = String(url).replace(ORIGIN, '');
+      if (path === DEVAI_AUTH_PATHS.login) return json(200, { accessToken: TOKEN_A });
+      if (path === DEVAI_AUTH_PATHS.refresh) {
+        await gate;
+        return json(200, { accessToken: TOKEN_B });
+      }
+      const auth = (init.headers as Record<string, string>).Authorization;
+      return auth === `Bearer ${TOKEN_B}` ? json(200) : json(401);
+    });
+    const client = make(fetchImpl as unknown as typeof fetch);
+    await client.login({ loginId: 'a', password: 'p' });
+    const pending = Promise.all([
+      client.authorizedPost('/api/v1/dev-ai/one'),
+      client.authorizedPost('/api/v1/dev-ai/two'),
+      client.authorizedPost('/api/v1/dev-ai/three'),
+    ]);
+    await vi.waitFor(() => {
+      const refreshCalls = fetchImpl.mock.calls.filter((c) =>
+        urlOf(c).endsWith(DEVAI_AUTH_PATHS.refresh),
+      );
+      expect(refreshCalls).toHaveLength(1);
+    });
+    releaseRefresh?.();
+    const results = await pending;
+    expect(results.map((r) => r?.status)).toEqual([200, 200, 200]);
+    const refreshCalls = fetchImpl.mock.calls.filter((c) =>
+      urlOf(c).endsWith(DEVAI_AUTH_PATHS.refresh),
+    );
+    expect(refreshCalls).toHaveLength(1);
+  });
+
+  it('refresh가 실패하면 Access를 버리고 로그아웃 상태가 되며 요청을 다시 보내지 않는다', async () => {
+    const fetchImpl = vi.fn().mockImplementation(async (url: string) => {
+      const path = String(url).replace(ORIGIN, '');
+      if (path === DEVAI_AUTH_PATHS.login) return json(200, { accessToken: TOKEN_A });
+      if (path === DEVAI_AUTH_PATHS.refresh) return json(400, { error: 'invalid_grant' });
+      return json(401);
+    });
+    const client = make(fetchImpl as unknown as typeof fetch);
+    const seen: string[] = [];
+    client.subscribe((s) => seen.push(s));
+    await client.login({ loginId: 'a', password: 'p' });
+    expect(await client.authorizedPost('/api/v1/dev-ai/synthetic')).toBeNull();
+    expect(client.getStatus()).toBe('signed_out');
+    expect(seen).toEqual(['signed_in', 'signed_out']);
+    const protectedCalls = fetchImpl.mock.calls.filter((c) =>
+      urlOf(c).endsWith('/api/v1/dev-ai/synthetic'),
+    );
+    expect(protectedCalls).toHaveLength(1);
+    // 로그아웃 상태에서는 보호 요청 자체를 보내지 않는다.
+    expect(await client.authorizedPost('/api/v1/dev-ai/synthetic')).toBeNull();
+    expect(
+      fetchImpl.mock.calls.filter((c) => urlOf(c).endsWith('/api/v1/dev-ai/synthetic')),
+    ).toHaveLength(1);
+  });
+
+  it('refresh 응답이 네트워크 오류여도 로그아웃 상태가 된다', async () => {
+    const fetchImpl = vi.fn().mockImplementation(async (url: string) => {
+      const path = String(url).replace(ORIGIN, '');
+      if (path === DEVAI_AUTH_PATHS.login) return json(200, { accessToken: TOKEN_A });
+      if (path === DEVAI_AUTH_PATHS.refresh) throw new TypeError('network');
+      return json(401);
+    });
+    const client = make(fetchImpl as unknown as typeof fetch);
+    await client.login({ loginId: 'a', password: 'p' });
+    expect(await client.authorizedPost('/api/v1/dev-ai/synthetic')).toBeNull();
+    expect(client.getStatus()).toBe('signed_out');
+  });
+});
+
+describe('devai auth client: 로그아웃', () => {
+  it('서버 호출이 실패해도 로컬 Access는 버린다', async () => {
+    const fetchImpl = vi.fn().mockImplementation(async (url: string) =>
+      String(url).endsWith(DEVAI_AUTH_PATHS.logout)
+        ? json(503)
+        : json(200, { accessToken: TOKEN_A }),
+    );
+    const client = make(fetchImpl as unknown as typeof fetch);
+    await client.login({ loginId: 'a', password: 'p' });
+    expect(await client.logout()).toEqual({ kind: 'error', reason: 'temporarily_unavailable' });
+    expect(client.getStatus()).toBe('signed_out');
+    expect(await client.authorizedPost('/api/v1/dev-ai/synthetic')).toBeNull();
+  });
+});
