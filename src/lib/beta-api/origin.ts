@@ -78,6 +78,12 @@ export function parseApprovedApiUrl(value: string | null | undefined): string | 
     if (url.origin !== APPROVED_BETA_API_ORIGIN) return null;
     if (url.username || url.password || url.hash || url.search) return null;
     if (value.includes('#') || value.includes('?') || value.includes('@')) return null;
+    // 비정규 경로 우회 차단: 중복 슬래시, 백슬래시, 제어문자·공백, 인코딩된 점·슬래시·백슬래시.
+    if (url.pathname.includes('//')) return null;
+    if (value.includes('\\')) return null;
+    // eslint-disable-next-line no-control-regex
+    if (/[\u0000-\u0020\u007f]/.test(value)) return null;
+    if (/%2e|%2f|%5c/i.test(value)) return null;
     return url.href === value ? value : null;
   } catch {
     return null;
