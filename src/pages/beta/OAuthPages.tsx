@@ -21,7 +21,8 @@ import {
   type ConsentFailure,
   type ConsentTargets,
 } from '@/lib/beta-api/consent';
-import { clearAccessToken, getAccessToken } from '@/lib/beta-api/session';
+import { defaultBearerProvider } from '@/lib/beta-api/bearer';
+import { clearAccessToken } from '@/lib/beta-api/session';
 
 // 서버가 검증한 연결 요청 정보. 값이 없으면(null) 요청 앱·권한을 보여 주지 않고 허용을 막는다.
 // 이 화면은 요청을 스스로 만들거나 추정하지 않는다. 검증된 값은 OAuth 연결 PR에서 여기로 넘긴다.
@@ -80,7 +81,7 @@ export function OAuthConsentPage({
   submitTarget = CONSENT_SUBMIT_TARGET,
   submit,
   consentTargets = { confirmUrl: CONSENT_CONFIRM_URL, tokenUrl: CONSENT_TOKEN_URL },
-  getBearer = getAccessToken,
+  getBearer = defaultBearerProvider,
   fetchImpl,
 }: OAuthConsentPageProps = {}) {
   const { phase, run, ready, busy } = useGatedSubmit<{ decision: ConsentDecision }>(
