@@ -10,6 +10,7 @@ const INPUT = {
   interactionUid: 'u1',
   bindingHash: 'h1',
   consentToken: 'synthetic-consent-token',
+  issuedWith: 'synthetic-bearer',
 };
 
 function res(status: number, body?: unknown) {
@@ -59,7 +60,8 @@ describe('consent confirm', () => {
     expect(init?.method).toBe('POST');
     expect(init?.credentials).toBe('omit');
     expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer synthetic-bearer');
-    expect(JSON.parse(init?.body as string)).toEqual(INPUT);
+    const { issuedWith: _unused, ...wire } = INPUT;
+    expect(JSON.parse(init?.body as string)).toEqual(wire);
   });
 
   it('does not call fetch without a Bearer', async () => {
@@ -112,6 +114,7 @@ describe('consent token issue', () => {
       kind: 'issued',
       consentToken: 'synthetic-consent-token',
       expiresIn: 300,
+      issuedWith: 'synthetic-bearer',
     });
     const [url, init] = f.mock.calls[0]!;
     expect(url).toBe(TOKEN);
@@ -157,5 +160,82 @@ describe('consent error classification (R1 M-01)', () => {
       .fn<typeof fetch>()
       .mockResolvedValue(new Response('{"__proto__":{"error":"CSRF_INVALID"}}', { status: 403 }));
     expect(await make(f).confirm(INPUT)).toEqual({ kind: 'error', reason: 'failed' });
+  });
+});
+
+describe('consent token and confirm share one auth context (R1 M-02, m-02)', () => {
+  const ISSUED = res(200, { consentToken: 'synthetic-consent-token', expiresIn: 300 });
+  const REF = { clientId: 'c1', interactionUid: 'u1' };
+
+  function withBearers(f: typeof fetch, bearers: Array<string | null>) {
+    let i = 0;
+    return createConsentApi({
+      targets: { confirmUrl: CONFIRM, tokenUrl: TOKEN },
+      getBearer: () => bearers[Math.min(i++, bearers.length - 1)] ?? null,
+      fetchImpl: f,
+    });
+  }
+  // allow()는 발급 때 getBearer를 한 번, confirm 직전에 한 번 읽는다.
+  const ok = () =>
+    vi.fn<typeof fetch>((input) =>
+      Promise.resolve(String(input) === TOKEN ? ISSUED.clone() : res(200, {})),
+    );
+
+  it('confirms when the Bearer is unchanged', async () => {
+    const f = ok();
+    expect(await withBearers(f, ['b1', 'b1']).allow(REF, 'h1')).toEqual({ kind: 'submitted' });
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not confirm when the Bearer changed after issue', async () => {
+    const f = ok();
+    expect(await withBearers(f, ['b1', 'b2']).allow(REF, 'h1')).toEqual({
+      kind: 'error',
+      reason: 'unauthenticated',
+    });
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(String(f.mock.calls[0]![0])).toBe(TOKEN);
+  });
+
+  it('does not confirm when the Bearer is gone after issue', async () => {
+    const f = ok();
+    expect((await withBearers(f, ['b1', null]).allow(REF, 'h1')).kind).toBe('error');
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('confirm alone refuses a different issuing Bearer', async () => {
+    const f = vi.fn<typeof fetch>();
+    const api = withBearers(f, ['b2']);
+    expect(await api.confirm({ ...INPUT, issuedWith: 'b1' })).toEqual({
+      kind: 'error',
+      reason: 'unauthenticated',
+    });
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it('keeps the Bearer only in the Authorization header', async () => {
+    const f = ok();
+    await withBearers(f, ['secret-bearer-xyz', 'secret-bearer-xyz']).allow(REF, 'h1');
+    for (const [url, init] of f.mock.calls) {
+      expect(String(url)).not.toContain('secret-bearer-xyz');
+      expect(String(init?.body)).not.toContain('secret-bearer-xyz');
+    }
+  });
+
+  const badExpiry: Array<[string, string]> = [
+    ['missing', '{"consentToken":"t"}'],
+    ['zero', '{"consentToken":"t","expiresIn":0}'],
+    ['negative', '{"consentToken":"t","expiresIn":-1}'],
+    ['string', '{"consentToken":"t","expiresIn":"300"}'],
+    ['null', '{"consentToken":"t","expiresIn":null}'],
+    ['infinite', '{"consentToken":"t","expiresIn":1e999}'],
+    ['empty token', '{"consentToken":"","expiresIn":300}'],
+  ];
+  it.each(badExpiry)('treats %s token response as a failure, not an issue', async (_n, raw) => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(new Response(raw, { status: 200 }));
+    expect(await make(f).issueToken(REF)).toEqual({ kind: 'error', reason: 'failed' });
+    const g = vi.fn<typeof fetch>().mockResolvedValue(new Response(raw, { status: 200 }));
+    expect(await make(g).allow(REF, 'h1')).toEqual({ kind: 'error', reason: 'failed' });
+    expect(g).toHaveBeenCalledTimes(1);
   });
 });

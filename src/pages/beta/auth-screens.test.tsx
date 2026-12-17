@@ -543,4 +543,80 @@ describe('OAuthConsentPage with consent API connection', () => {
     expect(f).toHaveBeenCalledTimes(2);
     expect(screen.queryByText(/허용 요청을 보냈어요/)).toBeNull();
   });
+
+  it('sends one request set on a synchronous double click', async () => {
+    const f = route(() => Promise.resolve(json(200, {})));
+    renderWithRouter(<OAuthConsentPage request={verified} consent={conn(f)} />, '/oauth/consent');
+    const allow = screen.getByRole('button', { name: '허용하기' });
+    fireEvent.click(allow);
+    fireEvent.click(allow);
+    await screen.findByText(/허용 요청을 보냈어요/);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not resubmit after a 401 and asks for a fresh start', async () => {
+    const f = route(() => Promise.resolve(json(401, { error: 'unauthorized' })));
+    renderWithRouter(<OAuthConsentPage request={verified} consent={conn(f)} />, '/oauth/consent');
+    const allow = screen.getByRole('button', { name: '허용하기' });
+    fireEvent.click(allow);
+    await screen.findByText('허용 요청을 끝내지 못했어요');
+    expect(allow).toBeDisabled();
+    fireEvent.click(allow);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['confirm', { confirmUrl: CONFIRM, tokenUrl: null }],
+    ['token', { confirmUrl: null, tokenUrl: TOKEN }],
+  ])('keeps allow disabled and sends nothing when only the %s URL exists', (_n, targets) => {
+    const f = vi.fn<typeof fetch>();
+    renderWithRouter(
+      <OAuthConsentPage request={verified} consent={conn(f, targets)} />,
+      '/oauth/consent',
+    );
+    const allow = screen.getByRole('button', { name: '허용하기 · 준비 중' });
+    expect(allow).toBeDisabled();
+    fireEvent.click(allow);
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it('does not confirm when the Bearer changes between issue and confirm', async () => {
+    const f = route(() => Promise.resolve(json(200, {})));
+    const bearers = ['synthetic-bearer-a', 'synthetic-bearer-b'];
+    let i = 0;
+    const c = {
+      ...conn(f),
+      api: createConsentApi({
+        targets: { confirmUrl: CONFIRM, tokenUrl: TOKEN },
+        getBearer: () => bearers[Math.min(i++, 1)]!,
+        fetchImpl: f,
+      }),
+    };
+    renderWithRouter(<OAuthConsentPage request={verified} consent={c} />, '/oauth/consent');
+    fireEvent.click(screen.getByRole('button', { name: '허용하기' }));
+    await screen.findByText('허용 요청을 끝내지 못했어요');
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(String(f.mock.calls[0]![0])).toBe(TOKEN);
+    expect(screen.queryByText(/허용 요청을 보냈어요/)).toBeNull();
+  });
+
+  it('never exposes the Bearer in url, storage, console or DOM', async () => {
+    const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
+      vi.spyOn(console, m).mockImplementation(() => {}),
+    );
+    const f = route(() => Promise.resolve(json(403, { error: 'CSRF_INVALID' })));
+    const { container } = renderWithRouter(
+      <OAuthConsentPage request={verified} consent={conn(f)} />,
+      '/oauth/consent',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '허용하기' }));
+    await screen.findByText('허용 요청을 끝내지 못했어요');
+    const B = 'synthetic-bearer';
+    expect(window.location.href).not.toContain(B);
+    expect(JSON.stringify({ ...window.localStorage })).not.toContain(B);
+    expect(JSON.stringify({ ...window.sessionStorage })).not.toContain(B);
+    expect(container.innerHTML).not.toContain(B);
+    for (const s of spies) expect(JSON.stringify(s.mock.calls)).not.toContain(B);
+    spies.forEach((s) => s.mockRestore());
+  });
 });
