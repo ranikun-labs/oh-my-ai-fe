@@ -3,6 +3,7 @@ import { Link, matchPath, Outlet, useLocation } from 'react-router';
 
 import '@/styles/beta-landing.css';
 import { BETA_APPLICATION_AVAILABILITY, LOGIN_AVAILABILITY } from '@/constants/availability';
+import { APPLY_INVITE_ENTRY_VISIBLE } from '@/constants/devai-auth';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { PublicNotice, PublicNoticeSummary } from '@/components/beta/PublicNotice';
 
@@ -57,9 +58,11 @@ export function BetaLayout() {
               </span>
             </button>
           ) : null}
-          <Link className="beta-btn beta-btn-primary beta-nav-apply" to={BETA_ROUTE_PATHS.beta}>
-            {BETA_APPLICATION_AVAILABILITY === 'available' ? '무료 베타 신청' : '신청 안내 보기'}
-          </Link>
+          {APPLY_INVITE_ENTRY_VISIBLE ? (
+            <Link className="beta-btn beta-btn-primary beta-nav-apply" to={BETA_ROUTE_PATHS.beta}>
+              {BETA_APPLICATION_AVAILABILITY === 'available' ? '무료 베타 신청' : '신청 안내 보기'}
+            </Link>
+          ) : null}
         </nav>
       </header>
       <main id="beta-main" className="beta-wrap">
