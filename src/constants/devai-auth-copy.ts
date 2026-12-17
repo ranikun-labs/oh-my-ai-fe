@@ -16,7 +16,8 @@ export const CONNECTION_STATE_FIRST_LINE = DEVAI_AUTH_ENABLED
 export const EMAIL_VERIFICATION_LIMIT_NOTICE = '여러 번 틀리면 잠시 제한될 수 있어요(최대 15분).';
 
 // 가입 후 안내. 신규·중복 여부와 상관없이 같은 문구를 쓴다(계정 존재를 암시하지 않는다).
-export const SIGNUP_SENT_NOTICE = '입력한 이메일로 안내를 보냈어요.';
+export const SIGNUP_SENT_NOTICE =
+  '입력한 이메일로 안내가 발송될 수 있어요. 메일함을 확인해 주세요.';
 
 // 미연결 대체안(남은 항목). 지적 번호는 이전 검수 기준이다.
 export const DEVAI_AUTH_COPY_PENDING = {

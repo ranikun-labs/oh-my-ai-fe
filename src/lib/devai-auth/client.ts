@@ -34,7 +34,6 @@ export interface DevAiAuthConfig {
   requestTimeoutMs?: number;
   // logout이 진행 중인 refresh를 기다리는 상한(밀리초). 넘으면 기다리지 않고 logout을 보낸다.
   logoutRefreshWaitMs?: number;
-  // 이메일 인증 시도 초과 뒤 임시 제한 시간(밀리초). 기본 15분(Owner 결정).
 }
 
 export type DevAiAuthFailure =
