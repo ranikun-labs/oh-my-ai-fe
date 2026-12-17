@@ -75,6 +75,9 @@ function buildLoginPath(entry: ConsentEntry): string {
     : BETA_ROUTE_PATHS.login;
 }
 
+// G4 동의 토큰 만료(300초)가 이 시간 안으로 다가오면 확정 대신 토큰을 다시 받는다. 제안값이다.
+const TOKEN_EXPIRY_MARGIN_MS = 30_000;
+
 // 기본 연결의 대상. 켜짐: 승인 Origin 아래 기존 계약 경로(G4·G2)와 설정된 OAuth issuer Origin. 꺼짐: 기존 상수(현재 null이라 준비 중).
 // 꺼짐의 OAuth 대상은 RPL-519(#40)의 승인 Origin 상수(CONSENT_REDIRECT_ORIGIN)를 쓴다. 두 PR을 합칠 때 OAUTH_HOST를 되살리지 않는다.
 const DEFAULT_CONSENT_TARGETS: ConsentTargets = DEVAI_AUTH_ENABLED
@@ -103,7 +106,9 @@ export function OAuthConsentPage({
   // 인증 연결이 켜진 기본 연결(주입 consent·제출 경로 없음)에서는 화면 진입 때 G4로 동의 토큰을 받고, 그 응답의 client로 앱·권한을 표시한다.
   const devaiDefault = DEVAI_AUTH_ENABLED && consent === null && submitTarget === null;
   const [prepared, setPrepared] = useState<VerifiedConsentRequest | null>(null);
-  const tokenRef = useRef<{ consentToken: string; issuedWith: string } | null>(null);
+  const tokenRef = useRef<{ consentToken: string; issuedWith: string; expiresAtMs: number } | null>(
+    null,
+  );
   const prepareStarted = useRef<string | null>(null);
   const [tokenReady, setTokenReady] = useState(false);
   const view = devaiDefault ? prepared : request;
@@ -194,7 +199,11 @@ export function OAuthConsentPage({
         setFlow({ failure: issued.kind === 'error' ? issued.reason : 'failed' });
         return;
       }
-      tokenRef.current = { consentToken: issued.consentToken, issuedWith: issued.issuedWith };
+      tokenRef.current = {
+        consentToken: issued.consentToken,
+        issuedWith: issued.issuedWith,
+        expiresAtMs: Date.now() + issued.expiresIn * 1000,
+      };
       setTokenReady(true);
       setPrepared({
         appName: issued.client.name,
@@ -217,6 +226,21 @@ export function OAuthConsentPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [devaiDefault, consentReady, entry?.interactionUid]);
 
+  // 확정이 실패한 뒤 막히지 않도록, 사용자가 누를 때마다 새 G4 토큰을 1회 받는다.
+  async function reprepare(conn: ConsentConnection, ids: ConsentEntry) {
+    if (flowInFlight.current) return;
+    flowInFlight.current = true;
+    tokenRef.current = null;
+    setTokenReady(false);
+    setPrepared(null);
+    setFlow('working');
+    try {
+      await prepareConsent(conn, ids);
+    } finally {
+      flowInFlight.current = false;
+    }
+  }
+
   // 켜짐 기본 연결의 허용: 진입 때 받은 토큰으로 G2 확정 1회. 토큰은 한 번 쓰면 버리고 다시 보내지 않는다.
   async function confirmPrepared(conn: ConsentConnection, ids: ConsentEntry) {
     const token = tokenRef.current;
@@ -226,6 +250,20 @@ export function OAuthConsentPage({
     setTokenReady(false);
     setFlow('working');
     try {
+      // 토큰 만료(300초)가 가까우면 확정을 보내지 않고 새 토큰을 1회 다시 받는다. 사용자는 갱신된 화면을 확인하고 다시 누른다.
+      if (Date.now() >= token.expiresAtMs - TOKEN_EXPIRY_MARGIN_MS) {
+        setPrepared(null);
+        await prepareConsent(conn, ids);
+        return;
+      }
+      // FE 안에서 Bearer가 발급 때와 달라진 경우(같은 탭의 다른 로그인 등)는 서버 401이 아니다. 이미 새 Access가 있으므로
+      // refresh 없이 G4만 다시 받는다. 로그아웃(null)은 아래 일반 경로(복구 시도 없이 로그인 안내)를 따른다.
+      const bearerNow = await readBearer();
+      if (bearerNow !== null && bearerNow !== token.issuedWith) {
+        setPrepared(null);
+        await prepareConsent(conn, ids);
+        return;
+      }
       const result = await conn.api.confirm({
         clientId: ids.clientId,
         interactionUid: ids.interactionUid,
@@ -237,12 +275,9 @@ export function OAuthConsentPage({
       if (result.kind === 'confirmed') {
         setFlow(finishWithNonce(result.nonce));
       } else if (result.kind === 'error' && result.reason === 'unauthenticated') {
-        // 토큰은 발급 때의 access(jti)에 묶여 있다. refresh하면 jti가 바뀌므로 새 토큰을 다시 받고 사용자가 다시 확인한다.
+        // 토큰은 발급 때의 access(jti)에 묶여 있다. 새 토큰을 다시 받고 사용자가 다시 확인한다.
         if ((await recoverFromUnauthenticated()) === 'refreshed') {
           setPrepared(null);
-          prepareStarted.current = null;
-          setFlow('idle');
-          prepareStarted.current = ids.interactionUid;
           await prepareConsent(conn, ids);
         } else {
           await signOut();
@@ -460,6 +495,22 @@ export function OAuthConsentPage({
           </div>
         ) : null}
         {typeof flow === 'object' ? <ConsentFailureNotice failure={flow.failure} /> : null}
+        {devaiDefault &&
+        typeof flow === 'object' &&
+        flow.failure !== 'not_granted' &&
+        flow.failure !== 'approval_pending' &&
+        effectiveConsent !== null &&
+        entry !== null ? (
+          // 실패한 토큰은 다시 보내지 않는다. 누를 때마다 새 G4 토큰을 1회 받는다(자동 반복 없음).
+          <button
+            type="button"
+            className="beta-btn beta-btn-second"
+            disabled={busy}
+            onClick={() => void reprepare(effectiveConsent, entry)}
+          >
+            다시 준비하기
+          </button>
+        ) : null}
       </section>
       {devaiDefault ? null : (
         <p className="beta-note" role="status">

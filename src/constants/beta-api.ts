@@ -1,5 +1,9 @@
 import { resolveLoginConsentConfig } from '@/lib/beta-api/login-consent-config';
-import { parseApprovedApiOrigin, parseMcpServerUrl } from '@/lib/beta-api/origin';
+import {
+  parseApprovedApiOrigin,
+  parseApprovedOauthOrigin,
+  parseMcpServerUrl,
+} from '@/lib/beta-api/origin';
 
 // 무료 Beta API 경로·도메인의 단일 원본. 값이 정해지기 전까지 모두 null(미정)이다.
 // 주소·경로가 생기면 이 파일의 값만 바꾼다. 화면 컴포넌트에는 주소나 경로를 쓰지 않는다.
@@ -82,7 +86,9 @@ export function resolveBetaOrigins(
     betaApiOrigin: apiEnabled
       ? parseApprovedApiOrigin(readHttpsUrl(env[BETA_ORIGIN_ENV_KEYS.betaApi]))
       : null,
-    oauthIssuerOrigin: readHttpsUrl(env[BETA_ORIGIN_ENV_KEYS.oauthIssuer]),
+    oauthIssuerOrigin: parseApprovedOauthOrigin(
+      readHttpsUrl(env[BETA_ORIGIN_ENV_KEYS.oauthIssuer]),
+    ),
     mcpServerUrl: parseMcpServerUrl(readHttpsUrl(env[BETA_ORIGIN_ENV_KEYS.mcpServer])),
   };
 }
