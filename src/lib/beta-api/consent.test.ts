@@ -5,6 +5,8 @@ import { createConsentApi, needsReentry, type ConsentFailure } from '@/lib/beta-
 // 모든 값은 합성 데이터다.
 const CONFIRM = 'https://synthetic.example.test/api/v1/auth/dev-ai/consent/confirm';
 const TOKEN = 'https://synthetic.example.test/api/v1/auth/dev-ai/consent/token';
+const NONCE = 'N'.repeat(43);
+const OK_BODY = { nonce: NONCE, expiresAt: 1800000000 };
 const INPUT = {
   clientId: 'c1',
   interactionUid: 'u1',
@@ -53,8 +55,12 @@ describe('consent api with null targets', () => {
 
 describe('consent confirm', () => {
   it('sends the contract body with Bearer and no cookies', async () => {
-    const f = vi.fn<typeof fetch>().mockResolvedValue(res(200, {}));
-    expect(await make(f).confirm(INPUT)).toEqual({ kind: 'submitted' });
+    const f = vi.fn<typeof fetch>().mockResolvedValue(res(200, OK_BODY));
+    expect(await make(f).confirm(INPUT)).toEqual({
+      kind: 'confirmed',
+      nonce: NONCE,
+      expiresAt: 1800000000,
+    });
     const [url, init] = f.mock.calls[0]!;
     expect(url).toBe(CONFIRM);
     expect(init?.method).toBe('POST');
@@ -79,14 +85,14 @@ describe('consent confirm', () => {
   });
 
   const cases: Array<[number, unknown, ConsentFailure]> = [
-    [400, { code: 'INVALID_REQUEST' }, 'invalid_request'],
-    [401, { code: 'UNAUTHENTICATED' }, 'unauthenticated'],
-    [403, { code: 'DEV_AI_NOT_GRANTED' }, 'not_granted'],
-    [403, { error: { code: 'CSRF_INVALID' } }, 'csrf_invalid'],
+    [400, { error: 'INVALID_REQUEST' }, 'invalid_request'],
+    [401, { error: 'UNAUTHENTICATED' }, 'unauthenticated'],
+    [403, { error: 'DEV_AI_NOT_GRANTED' }, 'not_granted'],
+    [403, { error: 'CSRF_INVALID' }, 'csrf_invalid'],
     [409, { error: 'APPROVAL_PENDING' }, 'approval_pending'],
-    [410, { code: 'EXPIRED' }, 'csrf_invalid'],
+    [410, { error: 'EXPIRED' }, 'csrf_invalid'],
     [503, undefined, 'server_busy'],
-    [500, { code: 'GENERAL_FAILURE' }, 'failed'],
+    [500, { error: 'GENERAL_FAILURE' }, 'failed'],
   ];
   it.each(cases)('maps %s %j to %s without a second request', async (status, body, reason) => {
     const f = vi.fn<typeof fetch>().mockResolvedValue(res(status, body));
@@ -127,7 +133,7 @@ describe('consent token issue', () => {
   });
 
   it('does not invent a token from a malformed 200', async () => {
-    const f = vi.fn<typeof fetch>().mockResolvedValue(res(200, {}));
+    const f = vi.fn<typeof fetch>().mockResolvedValue(res(200, OK_BODY));
     expect(await make(f).issueToken(INPUT)).toEqual({ kind: 'error', reason: 'failed' });
   });
 });
@@ -183,12 +189,16 @@ describe('consent token and confirm share one auth context (R1 M-02, m-02)', () 
   // allow()는 발급 때 getBearer를 한 번, confirm 직전에 한 번 읽는다.
   const ok = () =>
     vi.fn<typeof fetch>((input) =>
-      Promise.resolve(String(input) === TOKEN ? ISSUED.clone() : res(200, {})),
+      Promise.resolve(String(input) === TOKEN ? ISSUED.clone() : res(200, OK_BODY)),
     );
 
   it('confirms when the Bearer is unchanged', async () => {
     const f = ok();
-    expect(await withBearers(f, ['b1', 'b1']).allow(REF, 'h1')).toEqual({ kind: 'submitted' });
+    expect(await withBearers(f, ['b1', 'b1']).allow(REF, 'h1')).toEqual({
+      kind: 'confirmed',
+      nonce: NONCE,
+      expiresAt: 1800000000,
+    });
     expect(f).toHaveBeenCalledTimes(2);
   });
 
@@ -242,5 +252,51 @@ describe('consent token and confirm share one auth context (R1 M-02, m-02)', () 
     const g = vi.fn<typeof fetch>().mockResolvedValue(new Response(raw, { status: 200 }));
     expect(await make(g).allow(REF, 'h1')).toEqual({ kind: 'error', reason: 'failed' });
     expect(g).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('consent R2 follow-up: wire shape, nonce, partial null', () => {
+  it('reads only {"error": code}; other shapes are an unknown failure', async () => {
+    for (const body of [{ code: 'CSRF_INVALID' }, { error: { code: 'CSRF_INVALID' } }]) {
+      const f = vi.fn<typeof fetch>().mockResolvedValue(res(403, body));
+      expect(await make(f).confirm(INPUT)).toEqual({ kind: 'error', reason: 'failed' });
+    }
+  });
+
+  it('maps 410 EXPIRED and 403 CSRF_INVALID to the same reason', async () => {
+    const a = await make(
+      vi.fn<typeof fetch>().mockResolvedValue(res(410, { error: 'EXPIRED' })),
+    ).confirm(INPUT);
+    const b = await make(
+      vi.fn<typeof fetch>().mockResolvedValue(res(403, { error: 'CSRF_INVALID' })),
+    ).confirm(INPUT);
+    expect(a).toEqual(b);
+  });
+
+  const badOk: Array<[string, unknown]> = [
+    ['empty body', {}],
+    ['short nonce', { nonce: 'abc', expiresAt: 1800000000 }],
+    ['nonce with symbols', { nonce: '+'.repeat(43), expiresAt: 1800000000 }],
+    ['non-string nonce', { nonce: 1, expiresAt: 1800000000 }],
+    ['missing expiresAt', { nonce: NONCE }],
+    ['string expiresAt', { nonce: NONCE, expiresAt: '1800000000' }],
+    ['negative expiresAt', { nonce: NONCE, expiresAt: -1 }],
+    ['fractional expiresAt', { nonce: NONCE, expiresAt: 1.5 }],
+  ];
+  it.each(badOk)('treats a 200 with %s as a failure', async (_n, body) => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(res(200, body));
+    expect(await make(f).confirm(INPUT)).toEqual({ kind: 'error', reason: 'failed' });
+  });
+
+  it.each([
+    ['confirm only', { confirmUrl: CONFIRM, tokenUrl: null }],
+    ['token only', { confirmUrl: null, tokenUrl: TOKEN }],
+  ])('allow() sends zero requests when only %s is set', async (_n, targets) => {
+    const f = vi.fn<typeof fetch>();
+    const api = createConsentApi({ targets, getBearer: () => 'b', fetchImpl: f });
+    expect(await api.allow({ clientId: 'c1', interactionUid: 'u1' }, 'h1')).toEqual({
+      kind: 'unavailable',
+    });
+    expect(f).not.toHaveBeenCalled();
   });
 });
