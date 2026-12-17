@@ -1,4 +1,4 @@
-import { BETA_PUBLIC_API_ENABLED } from '@/constants/beta-api';
+import { BETA_PUBLIC_API_ENABLED, LOGIN_ENABLED } from '@/constants/beta-api';
 
 // 무료 Beta 임시 홈페이지의 준비 상태 원본. 실제 API(신청·로그인·연결 상태)가 생기면 이 파일의 값만 교체한다.
 // 지금은 API가 없으므로 모든 값은 "준비 중"·"안내"다. 가짜 성공 상태를 만들지 않는다.
@@ -18,8 +18,8 @@ export const V01_FEATURE_AVAILABILITY_LABEL: Record<FeatureAvailability, string>
   available: '사용 가능',
 };
 
-// Shared Identity 연동 계약이 확인되지 않았다. 로그인은 비활성으로 둔다.
-export const LOGIN_AVAILABILITY: FeatureAvailability = 'preparing';
+// 로그인은 VITE_LOGIN_ENABLED='true'이고 LOGIN_URL이 승인 호스트 핀을 통과할 때만 열린다(RPL-519). 빌드 env가 비면 'preparing'.
+export const LOGIN_AVAILABILITY: FeatureAvailability = LOGIN_ENABLED ? 'available' : 'preparing';
 
 // 초대 확인·수락 API와 OAuth 로그인은 현재 503을 돌려준다(연동 전).
 export const OAUTH_AVAILABILITY: FeatureAvailability = 'preparing';

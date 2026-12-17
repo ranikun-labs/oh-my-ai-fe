@@ -25,7 +25,7 @@ afterEach(() => {
 
 // 회귀 보호: 운영 OFF 상태를 지킨다.
 describe('login api: off by default (regression guard)', () => {
-  it('keeps LOGIN_URL null in production constants', () => {
+  it('keeps LOGIN_URL null when the build env is unset', () => {
     expect(LOGIN_URL).toBeNull();
   });
 

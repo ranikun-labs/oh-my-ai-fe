@@ -6,4 +6,8 @@ interface ImportMetaEnv {
   readonly VITE_BETA_API_ORIGIN?: string;
   readonly VITE_OAUTH_ISSUER_ORIGIN?: string;
   readonly VITE_MCP_SERVER_URL?: string;
+  readonly VITE_LOGIN_URL?: string;
+  readonly VITE_CONSENT_TOKEN_URL?: string;
+  readonly VITE_CONSENT_CONFIRM_URL?: string;
+  readonly VITE_LOGIN_ENABLED?: string;
 }
