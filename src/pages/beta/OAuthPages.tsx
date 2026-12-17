@@ -57,7 +57,9 @@ export function OAuthConsentPage({
   const verified = request !== null;
   const routerState = useLocation().state as { consentEntry?: unknown } | null;
   const stateEntry = isConsentEntry(routerState?.consentEntry) ? routerState.consentEntry : null;
-  const entry = consent?.entry ?? stateEntry;
+  // 두 출처(prop·router state)에 같은 런타임 검증을 적용한다. 검증을 통과한 값만 쓰며, 이 값은 인증 근거가 아니다.
+  const propEntry = isConsentEntry(consent?.entry) ? consent.entry : null;
+  const entry = propEntry ?? stateEntry;
   const [flow, setFlow] = useState<ConsentFlow>('idle');
   const flowInFlight = useRef(false);
   // 연결 정보가 있으면 허용은 서버 동의 API 경로로만 보낸다. 대상이 null이면 준비 중으로 남는다.
@@ -70,7 +72,8 @@ export function OAuthConsentPage({
     flow === 'sent' ||
     flow === 'denied' ||
     (typeof flow === 'object' && needsReentry(flow.failure));
-  const allowReady = consent !== null ? consentReady : ready;
+  // 어떤 허용 경로든 서버 검증 request와 유효한 entry가 모두 있어야 한다.
+  const allowReady = entry !== null && (consent !== null ? consentReady : ready);
   const allowEnabled =
     verified && allowReady && !busy && flow !== 'working' && !(consent !== null && flowDone);
 
@@ -176,11 +179,11 @@ export function OAuthConsentPage({
             className="beta-btn beta-btn-primary"
             disabled={!allowEnabled}
             aria-describedby="consent-note"
-            onClick={() =>
-              consent !== null && entry !== null
-                ? void allowViaConsentApi(consent, entry)
-                : void run({ decision: 'allow' })
-            }
+            onClick={() => {
+              if (!verified || entry === null) return;
+              if (consent !== null) void allowViaConsentApi(consent, entry);
+              else void run({ decision: 'allow' });
+            }}
           >
             {allowReady ? '허용하기' : '허용하기 · 준비 중'}
           </button>
@@ -233,8 +236,8 @@ export function OAuthConsentPage({
         ) : null}
         {flow === 'denied' ? (
           <p className="beta-alert beta-alert-warn" role="status">
-            허용하지 않았어요. 서버에는 아무것도 보내지 않았고 연결은 만들어지지 않았어요. AI 앱으로
-            돌아가 필요하면 연결을 다시 시작해 주세요.
+            허용하지 않기로 했어요. 이 화면에서는 서버에 요청을 보내지 않아요. 이미 진행 중인 연결이
+            있는지는 여기서 확인할 수 없어요. AI 앱으로 돌아가 필요하면 연결을 다시 시작해 주세요.
           </p>
         ) : null}
         {typeof flow === 'object' ? <ConsentFailureNotice failure={flow.failure} /> : null}

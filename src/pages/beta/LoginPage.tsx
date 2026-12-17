@@ -70,15 +70,7 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
         ) : null}
         {entry.kind === 'ok' ? (
           <p className="beta-note" role="status">
-            AI 연결 요청을 받았어요. 연결 허용은 로그인 뒤 허용 화면에서 정해요.{' '}
-            <Link
-              className="beta-link"
-              to={BETA_ROUTE_PATHS.oauthConsent}
-              state={{ consentEntry: entry.entry }}
-              replace
-            >
-              허용 화면으로 이동
-            </Link>
+            AI 연결 요청을 받았어요. 로그인이 열리면 이어서 연결 허용 화면으로 안내해요.
           </p>
         ) : null}
 
