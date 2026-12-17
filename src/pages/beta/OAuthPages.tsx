@@ -7,10 +7,10 @@ import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit'
 import {
   CONSENT_CONFIRM_URL,
   CONSENT_SUBMIT_TARGET,
+  CONSENT_REDIRECT_ORIGIN,
   CONSENT_TOKEN_URL,
 } from '@/constants/beta-api';
 import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
-import { OAUTH_HOST } from '@/lib/beta-api/disconnect-handoff';
 import { isConsentEntry, parseConsentEntry, type ConsentEntry } from '@/lib/beta-api/consent-entry';
 import { parseApiOrigin } from '@/lib/beta-api/origin';
 import {
@@ -75,7 +75,7 @@ function buildLoginPath(entry: ConsentEntry): string {
 export function OAuthConsentPage({
   request = null,
   consent = null,
-  oauthHost = OAUTH_HOST,
+  oauthHost = CONSENT_REDIRECT_ORIGIN,
   navigateTo = (url: string) => window.location.assign(url),
   submitTarget = CONSENT_SUBMIT_TARGET,
   submit,

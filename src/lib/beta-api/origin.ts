@@ -61,3 +61,25 @@ export function parseHttpsHref(value: string | null): string | null {
     return null;
   }
 }
+
+// 승인된 OAuth(동의 후 이동) Origin(RPL-519). 정확히 같은 문자열만 통과한다. 경로·끝 슬래시·포트는 거부한다.
+export const APPROVED_OAUTH_ORIGIN = 'https://oauth.devai.ranikunlabs.com';
+
+export function parseApprovedOauthOrigin(value: string | null | undefined): string | null {
+  return value === APPROVED_OAUTH_ORIGIN ? value : null;
+}
+
+// 승인된 Beta API Origin 아래의 https 전체 주소만 통과한다(로그인·동의 API 주소용).
+// userinfo·쿼리·fragment를 거부하고, 경로는 `new URL` 재직렬화와 같은 정규형이어야 한다.
+export function parseApprovedApiUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.origin !== APPROVED_BETA_API_ORIGIN) return null;
+    if (url.username || url.password || url.hash || url.search) return null;
+    if (value.includes('#') || value.includes('?') || value.includes('@')) return null;
+    return url.href === value ? value : null;
+  } catch {
+    return null;
+  }
+}
