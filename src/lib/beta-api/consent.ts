@@ -76,13 +76,16 @@ function readErrorCode(body: unknown): string | null {
   return null;
 }
 
+// HTTP 상태가 본문 코드보다 우선한다. 401·410·500·503은 본문이 무엇을 말해도 상태 기준으로 처리한다(R1 M-01).
+// 그 밖의 상태(400·403·409 등)만 본문 코드를 보며, 조회는 자기 속성만 허용해 상속 속성 이름에 걸리지 않는다.
 function classify(status: number, body: unknown): ConsentFailure {
-  const code = readErrorCode(body);
-  if (code !== null && code in CODE_MAP) return CODE_MAP[code]!;
-  if (status === 410) return 'csrf_invalid';
-  if (status === 400) return 'invalid_request';
   if (status === 401) return 'unauthenticated';
+  if (status === 410) return 'csrf_invalid';
   if (status === 503) return 'server_busy';
+  if (status >= 500) return 'failed';
+  const code = readErrorCode(body);
+  if (code !== null && Object.hasOwn(CODE_MAP, code)) return CODE_MAP[code]!;
+  if (status === 400) return 'invalid_request';
   return 'failed';
 }
 
