@@ -5,12 +5,12 @@ import { CONNECTION_STATE_GUIDE } from '@/constants/availability';
 import { APPLY_INVITE_ENTRY_VISIBLE, DEVAI_AUTH_ENABLED } from '@/constants/devai-auth';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 
-// 플래그 꺼짐(기본) 회귀와 켜짐 경로. 켜짐은 모듈 목으로 주입한다.
-describe('Dev AI 인증 플래그 꺼짐(기본)', () => {
-  it('기본값은 꺼짐이고 신청 진입이 그대로 보인다', async () => {
-    expect(DEVAI_AUTH_ENABLED).toBe(false);
+// 인증 스위치 켜짐(RPL-446, 2026-12-18 Owner 활성화 승인). 신청·초대 입구는 스위치와 무관하게 유지되어야 한다.
+describe('Dev AI 인증 스위치 기본값', () => {
+  it('기본값은 켜짐이고 신청·초대 진입이 보인다', async () => {
+    expect(DEVAI_AUTH_ENABLED).toBe(true);
     expect(APPLY_INVITE_ENTRY_VISIBLE).toBe(true);
-    expect(CONNECTION_STATE_GUIDE[0]).toBe('승인됨: 베타 신청이 승인된 상태');
+    expect(CONNECTION_STATE_GUIDE[0]).toBe('가입 완료: 이메일 인증을 마치고 가입이 끝난 상태');
     const { BetaLayout } = await import('@/components/layout/BetaLayout');
     render(
       <MemoryRouter>
@@ -21,28 +21,29 @@ describe('Dev AI 인증 플래그 꺼짐(기본)', () => {
       'href',
       BETA_ROUTE_PATHS.beta,
     );
+    expect(screen.getByRole('link', { name: '사용 가이드' })).toBeInTheDocument();
   });
 });
 
-describe('Dev AI 인증 플래그 켜짐 경로', () => {
+describe('Dev AI 인증 스위치 켜짐 경로(모듈 목으로 주입)', () => {
   beforeEach(() => {
     vi.resetModules();
-    // 스위치 원본만 켠다. APPLY_INVITE_ENTRY_VISIBLE는 목 없이 실제로 계산된다.
     vi.doMock('@/constants/devai-auth-flag', () => ({ DEVAI_AUTH_ENABLED: true }));
   });
   afterEach(() => {
     vi.doUnmock('@/constants/devai-auth-flag');
     vi.doUnmock('@/constants/availability');
+    vi.doUnmock('@/lib/beta-api/auth-session');
     vi.resetModules();
   });
 
-  it('진입 표시 여부는 스위치에서 실제로 계산된다', async () => {
+  it('스위치를 켜도 신청·초대 진입 표시는 유지된다', async () => {
     const mod = await import('@/constants/devai-auth');
     expect(mod.DEVAI_AUTH_ENABLED).toBe(true);
-    expect(mod.APPLY_INVITE_ENTRY_VISIBLE).toBe(false);
+    expect(mod.APPLY_INVITE_ENTRY_VISIBLE).toBe(true);
   });
 
-  it('접수가 열려 있어도(applyOpen) 홈 1차 버튼은 신청이 아니라 가이드다', async () => {
+  it('접수가 열려 있으면 홈 1차 버튼은 신청이고 신청 입구가 유지된다', async () => {
     vi.doMock('@/constants/availability', async (importOriginal) => {
       const actual = await importOriginal<typeof import('@/constants/availability')>();
       return { ...actual, BETA_APPLICATION_AVAILABILITY: 'available' as const };
@@ -55,25 +56,14 @@ describe('Dev AI 인증 플래그 켜짐 경로', () => {
     );
     const hero = screen.getByRole('heading', { level: 1 }).closest('.beta-hero') as HTMLElement;
     const heroLinks = Array.from(hero.querySelectorAll('a')).map((a) => a.getAttribute('href'));
-    expect(heroLinks).not.toContain(BETA_ROUTE_PATHS.beta);
+    expect(heroLinks).toContain(BETA_ROUTE_PATHS.beta);
     expect(heroLinks).toContain(BETA_ROUTE_PATHS.guide);
-    expect(screen.queryByText('무료 베타 신청')).toBeNull();
-    expect(screen.queryByText('신청 접수 중')).toBeNull();
+    expect(screen.getAllByText('무료 베타 신청').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('신청 접수 중').length).toBeGreaterThan(0);
+    expect(screen.queryByText('가입 기능 준비 중')).toBeNull();
   });
 
-  it('헤더에서 신청 CTA를 빼되 다른 메뉴는 유지한다', async () => {
-    const { BetaLayout } = await import('@/components/layout/BetaLayout');
-    render(
-      <MemoryRouter>
-        <BetaLayout />
-      </MemoryRouter>,
-    );
-    expect(screen.queryByRole('link', { name: '신청 안내 보기' })).toBeNull();
-    expect(screen.queryByRole('link', { name: '무료 베타 신청' })).toBeNull();
-    expect(screen.getByRole('link', { name: '사용 가이드' })).toBeInTheDocument();
-  });
-
-  it('홈에서 신청·초대 CTA와 접수 문구를 빼고 가입을 가능하다고 보이게 하지 않는다', async () => {
+  it('접수 준비 중이면 신청 안내 입구와 준비 중 문구가 보인다', async () => {
     const { BetaLandingPage } = await import('@/pages/beta/BetaLandingPage');
     render(
       <MemoryRouter>
@@ -83,11 +73,42 @@ describe('Dev AI 인증 플래그 켜짐 경로', () => {
     const toApply = screen
       .queryAllByRole('link')
       .filter((a) => a.getAttribute('href') === BETA_ROUTE_PATHS.beta);
-    expect(toApply.map((a) => a.textContent)).not.toContain('베타 신청 안내');
-    expect(toApply.map((a) => a.textContent)).not.toContain('무료 베타 신청');
-    expect(screen.queryByText('신청 접수 준비 중')).toBeNull();
+    expect(toApply.map((a) => a.textContent)).toContain('베타 신청 안내');
+    expect(screen.getAllByText('신청 접수 준비 중').length).toBeGreaterThan(0);
     expect(screen.queryByText('신청 접수 중')).toBeNull();
-    expect(screen.getAllByText('가입 기능 준비 중').length).toBeGreaterThan(0);
+  });
+
+  it('헤더에 신청 입구와 다른 메뉴가 함께 보인다', async () => {
+    const { BetaLayout } = await import('@/components/layout/BetaLayout');
+    render(
+      <MemoryRouter>
+        <BetaLayout />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: '신청 안내 보기' })).toHaveAttribute(
+      'href',
+      BETA_ROUTE_PATHS.beta,
+    );
+    expect(screen.getByRole('link', { name: '사용 가이드' })).toBeInTheDocument();
+  });
+
+  it('Dev AI 로그인 클라이언트를 쓸 수 있으면 헤더에 로그인 입구와 신청 입구가 함께 보인다', async () => {
+    vi.doMock('@/lib/beta-api/auth-session', () => ({ DEVAI_LOGIN_TARGET: 'devai-auth:login' }));
+    const { BetaLayout } = await import('@/components/layout/BetaLayout');
+    render(
+      <MemoryRouter>
+        <BetaLayout />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: '로그인' })).toHaveAttribute(
+      'href',
+      BETA_ROUTE_PATHS.login,
+    );
+    expect(screen.getByRole('link', { name: '신청 안내 보기' })).toHaveAttribute(
+      'href',
+      BETA_ROUTE_PATHS.beta,
+    );
+    expect(screen.queryByText('로그인 준비 중')).toBeNull();
   });
 
   it("연결 상태 안내의 '승인됨' 문구를 가입 완료로 바꾼다", async () => {
