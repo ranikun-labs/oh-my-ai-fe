@@ -5,11 +5,14 @@ import '@/styles/beta-landing.css';
 import { BETA_APPLICATION_AVAILABILITY, LOGIN_AVAILABILITY } from '@/constants/availability';
 import { APPLY_INVITE_ENTRY_VISIBLE } from '@/constants/devai-auth';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
 import { PublicNotice, PublicNoticeSummary } from '@/components/beta/PublicNotice';
 
 // Dev AI 공개 홈페이지 공통 셸. 외부 저장소·설치 안내로 가는 링크는 두지 않는다.
 export function BetaLayout() {
-  const loginPreparing = LOGIN_AVAILABILITY === 'preparing';
+  // Dev AI 로그인 클라이언트를 쓸 수 있으면(스위치 ON + 승인 Origin) 로그인 입구를 링크로 보인다. 아니면 기존 '준비 중' 표시를 그대로 둔다.
+  const devAiLoginReady = DEVAI_LOGIN_TARGET !== null;
+  const loginPreparing = LOGIN_AVAILABILITY === 'preparing' && !devAiLoginReady;
   // 전문 개인정보 고지(수집 항목·보관 기간·동의 맥락)는 신청 화면에만 둔다. 다른 화면은 요약과 신청 화면 링크만 둔다.
   const { pathname, hash } = useLocation();
   // matchPath는 끝 슬래시(/beta/)와 대소문자를 같은 경로로 본다. Workers가 /beta를 /beta/로 리다이렉트하므로 둘 다 전문 고지여야 한다.
@@ -57,6 +60,11 @@ export function BetaLayout() {
                 준비 중
               </span>
             </button>
+          ) : null}
+          {devAiLoginReady ? (
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
+              로그인
+            </Link>
           ) : null}
           {APPLY_INVITE_ENTRY_VISIBLE ? (
             <Link className="beta-btn beta-btn-primary beta-nav-apply" to={BETA_ROUTE_PATHS.beta}>

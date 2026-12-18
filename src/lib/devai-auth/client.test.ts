@@ -23,9 +23,9 @@ function make(fetchImpl: typeof fetch, enabled = true) {
 const urlOf = (call: unknown[]) => String(call[0]);
 const initOf = (call: unknown[]) => call[1] as RequestInit;
 
-describe('devai auth client: 기본 꺼짐과 가용성', () => {
-  it('기능 플래그 기본값은 꺼짐이다', () => {
-    expect(DEVAI_AUTH_ENABLED).toBe(false);
+describe('devai auth client: 기본 상태와 가용성', () => {
+  it('기능 플래그 기본값은 켜짐이다(RPL-446, 2026-12-18 Owner 승인)', () => {
+    expect(DEVAI_AUTH_ENABLED).toBe(true);
   });
 
   it('꺼져 있으면 fetch를 부르지 않고 unavailable을 돌려준다', async () => {
