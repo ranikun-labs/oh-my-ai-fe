@@ -79,7 +79,7 @@ function buildLoginPath(entry: ConsentEntry): string {
 const TOKEN_EXPIRY_MARGIN_MS = 30_000;
 
 // 기본 연결의 대상. 켜짐: 승인 Origin 아래 기존 계약 경로(G4·G2)와 설정된 OAuth issuer Origin. 꺼짐: 기존 상수(현재 null이라 준비 중).
-// 꺼짐의 OAuth 대상은 RPL-519(#40)의 승인 Origin 상수(CONSENT_REDIRECT_ORIGIN)를 쓴다. 두 PR을 합칠 때 OAUTH_HOST를 되살리지 않는다.
+// 꺼짐: 승인 OAuth Origin 상수(CONSENT_REDIRECT_ORIGIN, RPL-519). 값이 없으면 null이라 이동하지 않는다.
 const DEFAULT_CONSENT_TARGETS: ConsentTargets = DEVAI_AUTH_ENABLED
   ? devAiConsentTargets
   : { confirmUrl: CONSENT_CONFIRM_URL, tokenUrl: CONSENT_TOKEN_URL };
