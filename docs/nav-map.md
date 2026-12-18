@@ -10,6 +10,7 @@
 | `/connect` | `BETA_ROUTE_PATHS.connect` | Remote MCP 연결 안내 | 예 | 연결 기능은 준비 중 |
 | `/beta` | `BETA_ROUTE_PATHS.beta` | 무료 베타 신청 | 예 | 접수 플래그가 꺼져 있으면 제출 비활성 |
 | `/login` | `BETA_ROUTE_PATHS.login` | 가입·로그인 입구 | 예 | 주소 미정이면 준비 중 |
+| `/login/google/complete` | `BETA_ROUTE_PATHS.googleLoginComplete` | Google 로그인 완료 복귀 | 아니오 | 서버가 302로 보냄. Google 스위치(`VITE_DEVAI_GOOGLE_LOGIN_ENABLED`)가 꺼져 있으면 복구 요청 없이 준비 중 안내(SPA 전용) |
 | `/beta/signup` | `BETA_ROUTE_PATHS.signup` | 초대받은 사용자 가입 | 아니오 | 제출 경로 미정(null)이면 제출 안 함. 가입 티켓은 읽지 않음(SPA 전용) |
 | `/beta/result` | `BETA_ROUTE_PATHS.betaResult` | 신청 결과 | 아니오 | 처리 결과 화면(SPA 전용) |
 | `/invite` | `BETA_ROUTE_PATHS.inviteHome` | 초대 링크 확인 | 아니오 | 초대 토큰 화면(SPA 전용) |

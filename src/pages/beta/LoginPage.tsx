@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
+import { GoogleLoginButton } from '@/components/beta/GoogleLoginButton';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
 import { PasswordInput } from '@/components/beta/PasswordInput';
 import { Input } from '@/components/ui/input';
@@ -122,6 +123,8 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
             AI 연결 요청을 받았어요. 로그인이 열리면 이어서 연결 허용 화면으로 안내해요.
           </p>
         ) : null}
+
+        <GoogleLoginButton entry={entry} />
 
         <form
           method="post"
