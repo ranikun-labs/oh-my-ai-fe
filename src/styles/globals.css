@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+@import '@ranikun-labs/react-ui/source.css';
+@import '@ranikun-labs/react-ui/theme-bridge.css';
 @import 'tw-animate-css';
 @import './fonts.css';
 

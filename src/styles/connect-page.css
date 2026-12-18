@@ -1,0 +1,44 @@
+@import './connect-theme.devai-candidate.css';
+/*
+ * /connect 전용 스타일 (공통 UI @ranikun-labs/react-ui 적용 Pilot). 후보, 미승인.
+ * Theme(후보 C안 Green, light)은 ConnectPage 루트의 data-product/data-mode 범위 안에서만 값이 생긴다. <html>·다른 화면은 그대로다.
+ *
+ * 충돌 해소: globals.css의 `@theme inline`이 --color-text-secondary/tertiary를 제품 변수(--text-secondary/--text-tertiary)로
+ * 잇고 있어(제품 선언이 theme-bridge보다 뒤라 우선) 공통 Theme 값이 닿지 않는다. 전역 선언은 그대로 두고,
+ * 이 범위 안에서만 제품 변수를 Theme 값으로 잇는다.
+ */
+[data-product='devai'][data-mode='light'] {
+  --text-secondary: var(--color-text-secondary);
+  --text-tertiary: var(--color-text-tertiary);
+}
+
+/* 공통 Card는 테두리·그림자가 없다. 종이색(#f6f6f1) 위 흰 면이 사라지지 않도록 1px 경계를 더한다. */
+.connect-card {
+  box-shadow: 0 0 0 1px var(--beta-line);
+  padding: var(--beta-space-16) var(--beta-space-20);
+  display: grid;
+  gap: var(--beta-space-12);
+  justify-items: start;
+}
+
+.connect-card code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  background: var(--color-brand-subtle);
+  color: var(--color-text-strong);
+  padding: 4px 10px;
+  border-radius: var(--radius-badge);
+}
+
+.connect-card .connect-card-link {
+  padding-left: 0;
+  min-height: var(--beta-touch-min);
+  display: inline-flex;
+  align-items: center;
+}
+
+/* 상태 Badge는 표 안에서 한 줄로 둔다. */
+.connect-badge {
+  white-space: nowrap;
+}

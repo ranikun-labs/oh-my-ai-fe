@@ -29,7 +29,7 @@ describe('connect availability table with the apply feature ON (D-N02)', () => {
     const table = findAvailabilityTable();
     const row = within(table).getByRole('row', { name: /무료 베타 신청/ });
     expect(within(row).getByRole('rowheader')).toHaveTextContent('무료 베타 신청');
-    expect(within(row).getByText('사용 가능')).toHaveClass('beta-status-available');
+    expect(within(row).getByText('사용 가능')).toHaveAttribute('data-tone', 'success');
     expect(within(row).getByText('지금 신청을 받고 있어요.')).toBeVisible();
     // 접수가 열리지 않았다는 OFF 설명은 남지 않아야 한다.
     expect(table.textContent ?? '').not.toContain('접수가 아직 열리지 않아서');
@@ -43,9 +43,9 @@ describe('connect availability table with the apply feature ON (D-N02)', () => {
     );
     const table = findAvailabilityTable();
     const login = within(table).getByRole('row', { name: /가입·로그인/ });
-    expect(within(login).getByText('준비 중')).toHaveClass('beta-status-preparing');
+    expect(within(login).getByText('준비 중')).toHaveAttribute('data-tone', 'info');
     expect(within(login).getByText('로그인 연결이 아직 준비되지 않았어요.')).toBeVisible();
     const mcp = within(table).getByRole('row', { name: /Remote MCP 서버/ });
-    expect(within(mcp).getByText('확인 안 됨')).toHaveClass('beta-status-unconfirmed');
+    expect(within(mcp).getByText('확인 안 됨')).toHaveAttribute('data-tone', 'neutral');
   });
 });
