@@ -204,6 +204,10 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
     // 이미 로그아웃 상태(Access 없음)면 refresh를 시작하지 않는다. 로그아웃 뒤 늦게 온 401이 로그인 상태를 되살리지 못하게 한다.
     refreshSession: (): Promise<boolean> =>
       base === null || accessToken === null ? Promise.resolve(false) : refreshOnce(),
+    // Google 로그인 완료 페이지용. 새로고침 뒤처럼 메모리 Access가 없어도 서버 refresh 쿠키로 Access를 받는다.
+    // 성공하면 같은 클라이언트 메모리에 Access가 들어가므로 동의 화면의 Bearer 공급이 그대로 쓴다.
+    restoreSession: (): Promise<boolean> =>
+      base === null ? Promise.resolve(false) : refreshOnce(),
     getStatus: status,
     // 보호된 요청의 Bearer 공급 지점. consent 흐름이 이 값을 읽는다. 로그아웃 상태면 null이다.
     getAccessToken: (): string | null => accessToken,

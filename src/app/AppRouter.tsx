@@ -15,6 +15,7 @@ import { ConnectPage } from '@/pages/beta/ConnectPage';
 import { GuidePage } from '@/pages/beta/GuidePage';
 import { InvitePage } from '@/pages/beta/InvitePage';
 import { LoginPage } from '@/pages/beta/LoginPage';
+import { GoogleLoginCompletePage } from '@/pages/beta/GoogleLoginCompletePage';
 import { OAuthConsentPage } from '@/pages/beta/OAuthPages';
 import { SignupPage } from '@/pages/beta/SignupPage';
 import { PrivacyPolicyPage } from '@/pages/beta/PrivacyPolicyPage';
@@ -32,6 +33,7 @@ export function AppRouter() {
         <Route path={BETA_ROUTE_PATHS.betaResult} element={<BetaResultPage />} />
         <Route path={BETA_ROUTE_PATHS.inviteHome} element={<InvitePage />} />
         <Route path={BETA_ROUTE_PATHS.login} element={<LoginPage />} />
+        <Route path={BETA_ROUTE_PATHS.googleLoginComplete} element={<GoogleLoginCompletePage />} />
         <Route path={BETA_ROUTE_PATHS.signup} element={<SignupPage />} />
         <Route path={BETA_ROUTE_PATHS.privacy} element={<PrivacyPolicyPage />} />
         <Route
