@@ -38,7 +38,7 @@ const PASSWORD = 'pw-secret-ttl-012';
 const BINDING = 'b'.repeat(64);
 const SESSION_KEY = 'omai.disconnect.session';
 const HANDOFF = '/api/v1/auth/dev-ai/disconnect/handoff';
-const LOGIN = '/api/v1/auth/login';
+const LOGIN = '/api/v1/auth/dev-ai/session/login';
 
 function memoryStore(initial: Record<string, string> = {}): KeyValueStore {
   const map = new Map(Object.entries(initial));
