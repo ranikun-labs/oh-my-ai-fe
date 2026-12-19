@@ -1,5 +1,7 @@
+import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
 import {
   DISCONNECT_CONFIG,
+  DISCONNECT_LOGIN_PATH,
   DISCONNECT_SCREEN_COPY,
   DISCONNECT_SESSION_STORAGE_KEY,
   buildConsumeUrl,
@@ -46,6 +48,8 @@ const CLIENT = 'client-dev-ai';
 const ACCESS = 'access-token-value';
 const NOW = 1_800_000_000;
 const RETURN_PATH = '/connect';
+// 운영 상수가 켜진 뒤에도 OFF 설정으로 게이트 동작을 시험하려고 쓴다.
+const OFF: DisconnectConfig = { ...DISCONNECT_CONFIG, enabled: false };
 
 function memStore(): KeyValueStore & { map: Map<string, string> } {
   const map = new Map<string, string>();
@@ -114,12 +118,72 @@ describe('disconnectKey and format checks', () => {
 });
 
 describe('execution gate: nothing moves unless flag and values are confirmed', () => {
-  it('the shipped config is not ready, so no navigation and no storage write', () => {
-    expect(isDisconnectReady(DISCONNECT_CONFIG)).toBe(false);
+  it('the shipped DEV config is ready and uses only the approved destinations', () => {
+    expect(DISCONNECT_CONFIG.enabled).toBe(true);
+    expect(DISCONNECT_CONFIG.clientId).toBe('devai-claude');
+    expect(DISCONNECT_CONFIG.oauthHost).toBe('https://oauth.devai.ranikunlabs.com');
+    expect(DISCONNECT_CONFIG.startPath).toBe('/disconnect/start');
+    expect(DISCONNECT_CONFIG.consumePath).toBe('/disconnect/consume');
+    expect(DISCONNECT_CONFIG.handoffOrigin).toBe(APPROVED_BETA_API_ORIGIN);
+    expect(isDisconnectReady(DISCONNECT_CONFIG)).toBe(true);
+  });
+
+  it('with the shipped config, ① and ④ go only to the OAuth host, and ② only to the approved origin', () => {
+    const start = new URL(buildStartUrl(DISCONNECT_CONFIG, 'devai-claude', KEY) as string);
+    expect(start.origin).toBe('https://oauth.devai.ranikunlabs.com');
+    expect(start.pathname).toBe('/disconnect/start');
+
+    const consume = new URL(buildConsumeUrl(DISCONNECT_CONFIG, NONCE, UID) as string);
+    expect(consume.origin).toBe('https://oauth.devai.ranikunlabs.com');
+    expect(consume.pathname).toBe('/disconnect/consume');
+    expect(consume.search).toBe('');
+
+    const built = buildHandoffRequest(
+      {
+        accessToken: ACCESS,
+        clientId: 'devai-claude',
+        disconnectKey: KEY,
+        bindingHash: BINDING,
+        interactionUid: UID,
+      },
+      DISCONNECT_CONFIG.handoffOrigin,
+    );
+    expect(built?.url).toBe(`${APPROVED_BETA_API_ORIGIN}/api/v1/auth/dev-ai/disconnect/handoff`);
+  });
+
+  it('with the shipped config, starting the flow assigns only the OAuth start URL', () => {
     const deps = flowDeps();
-    expect(startDisconnect(deps, DISCONNECT_CONFIG, CLIENT)).toEqual({ kind: 'unavailable' });
-    expect(deps.assign).not.toHaveBeenCalled();
-    expect(deps.store.map.size).toBe(0);
+    expect(startDisconnect(deps, DISCONNECT_CONFIG, 'devai-claude')).toEqual({
+      kind: 'navigating',
+    });
+    expect(deps.assign).toHaveBeenCalledTimes(1);
+    const target = new URL(deps.assign.mock.calls[0][0] as string);
+    expect(target.origin).toBe('https://oauth.devai.ranikunlabs.com');
+    expect(target.pathname).toBe('/disconnect/start');
+  });
+
+  it('the login path is the Dev AI session login path, not the product login path', () => {
+    expect(DISCONNECT_LOGIN_PATH).toBe('/api/v1/auth/dev-ai/session/login');
+    expect(DISCONNECT_LOGIN_PATH).not.toBe('/api/v1/auth/login');
+  });
+
+  it('login posts loginId and password to the approved origin with credentials omitted', async () => {
+    const fetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ accessToken: ACCESS, tokenType: 'Bearer' }), { status: 200 }),
+    );
+    const result = await loginForDisconnect({
+      fetch,
+      approvedHandoffOrigin: DISCONNECT_CONFIG.handoffOrigin,
+      userId: 'dev-login',
+      password: 'pw',
+    });
+    expect(result).toEqual({ kind: 'ok', accessToken: ACCESS });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(`${APPROVED_BETA_API_ORIGIN}/api/v1/auth/dev-ai/session/login`);
+    expect(JSON.parse(String(init.body))).toEqual({ loginId: 'dev-login', password: 'pw' });
+    expect(init.credentials).toBe('omit');
   });
 
   it.each([
@@ -230,8 +294,8 @@ describe('① top-level start: GET query carries clientId and disconnectKey only
       DISCONNECT_SESSION_STORAGE_KEY,
       JSON.stringify({ disconnectKey: KEY, startedAt: NOW }),
     );
-    expect(inspectRetry(deps, DISCONNECT_CONFIG)).toEqual({ kind: 'unavailable' });
-    expect(confirmRetry(deps, DISCONNECT_CONFIG, CLIENT)).toEqual({ kind: 'unavailable' });
+    expect(inspectRetry(deps, OFF)).toEqual({ kind: 'unavailable' });
+    expect(confirmRetry(deps, OFF, CLIENT)).toEqual({ kind: 'unavailable' });
     expect(deps.assign).not.toHaveBeenCalled();
   });
 
@@ -562,8 +626,8 @@ describe('screens and URL builders', () => {
   });
 
   it('the consume URL is null when the flow is not ready', () => {
-    expect(buildConsumeUrl(DISCONNECT_CONFIG, NONCE, UID)).toBeNull();
-    expect(buildStartUrl(DISCONNECT_CONFIG, CLIENT, KEY)).toBeNull();
+    expect(buildConsumeUrl(OFF, NONCE, UID)).toBeNull();
+    expect(buildStartUrl(OFF, CLIENT, KEY)).toBeNull();
   });
 });
 

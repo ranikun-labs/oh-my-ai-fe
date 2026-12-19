@@ -4,7 +4,16 @@ import { MemoryRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';
 
-// 기능 OFF(운영 상수 null)에서 복귀 fragment는 ②·④로 가지 않고 준비 중으로 남는다.
+// 이 파일은 기능 OFF를 시험한다. 운영 설정은 켜져 있으므로 테스트에서만 enabled를 끈다.
+vi.mock('@/lib/beta-api/disconnect-handoff', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/beta-api/disconnect-handoff')>();
+  return {
+    ...actual,
+    DISCONNECT_CONFIG: { ...actual.DISCONNECT_CONFIG, enabled: false },
+  };
+});
+
+// 기능 OFF에서 복귀 fragment는 ②·④로 가지 않고 준비 중으로 남는다.
 describe('disconnect return page (feature OFF)', () => {
   let fetchSpy: ReturnType<typeof vi.fn>;
 

@@ -7,20 +7,25 @@
 // 운영 상수가 null이거나 기능 플래그가 꺼져 있으면 어떤 이동도 하지 않는다.
 import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
 
-// 기능 플래그. 켜기 전까지 false다.
-export const DISCONNECT_FLOW_ENABLED = false;
+// 기능 플래그. DEV 운영 값으로 켠다(RPL-447).
+export const DISCONNECT_FLOW_ENABLED = true;
 
-// 운영 상수. 확정 전까지 null을 유지한다.
-export const OAUTH_HOST: string | null = null;
-export const DISCONNECT_START_PATH: string | null = null;
-export const DISCONNECT_CONSUME_PATH: string | null = null;
+// 운영 상수(DEV). 근거는 각 줄 옆에 적는다.
+// OAuth 호스트 origin. 서버 배포 기본값 OAUTH_ISSUER(server/deploy/oauth-lambda-deploy.sh:70)와 같다.
+export const OAUTH_HOST: string | null = 'https://oauth.devai.ranikunlabs.com';
+// server/oauth/lambda-entry.mjs:25 (DISCONNECT_START_PATH)
+export const DISCONNECT_START_PATH: string | null = '/disconnect/start';
+// server/oauth/lambda-entry.mjs:24 (DISCONNECT_CONSUME_PATH)
+export const DISCONNECT_CONSUME_PATH: string | null = '/disconnect/consume';
 
-// ② 경로는 확정이다. ② 호스트는 확정되지 않았다. Beta API 승인 Origin과 같다는 근거가 없으므로 null을 유지한다.
+// ② 경로: Identity DisconnectHandoffController.java:35.
 export const DISCONNECT_HANDOFF_PATH = '/api/v1/auth/dev-ai/disconnect/handoff';
-export const DISCONNECT_HANDOFF_ORIGIN: string | null = null;
+// ② 호스트는 Beta API 승인 Origin이다(Identity 호스트 = api.devai.ranikunlabs.com, 계약 f3e470c §10.2.b:1101).
+export const DISCONNECT_HANDOFF_ORIGIN: string | null = APPROVED_BETA_API_ORIGIN;
 
-// ② 요청 본문의 clientId. 확정 전까지 null이라 어떤 이동도 하지 않는다.
-export const DISCONNECT_CLIENT_ID: string | null = null;
+// ② 요청 본문의 clientId. DEV 배포 env OAUTH_CLIENT_ID = devai-claude (Main이 DEV Lambda dev-platform-oauth에서 직접 확인, 2026-12-19).
+// 서버는 /disconnect/start에서 이 값과 다른 clientId를 400으로 거부한다(disconnect-flow.mjs).
+export const DISCONNECT_CLIENT_ID: string | null = 'devai-claude';
 
 // ①에서 시작한 interaction의 수명(초). 서버 TTL과 같다.
 export const DISCONNECT_INTERACTION_TTL_S = 600;
@@ -477,7 +482,8 @@ export async function resumeDisconnect(
 }
 
 // ---- 해제 화면 안 로그인 (accessToken은 화면 메모리에만 둔다) ----
-export const DISCONNECT_LOGIN_PATH = '/api/v1/auth/login';
+// Dev AI 세션 로그인 경로. 제품 /api/v1/auth/login이 아니다(DevAiAuthController.java:41, 본문 {loginId, password}만 허용).
+export const DISCONNECT_LOGIN_PATH = '/api/v1/auth/dev-ai/session/login';
 const ACCESS_TOKEN_FORMAT = /^[\x21-\x7e]{1,4096}$/;
 
 export type LoginResult =
@@ -511,7 +517,8 @@ export async function loginForDisconnect(opts: {
       opts.fetch(origin + DISCONNECT_LOGIN_PATH, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: opts.userId, password: opts.password }),
+        // 서버 계약 키는 loginId다. 서버는 다른 키를 거부한다(strict).
+        body: JSON.stringify({ loginId: opts.userId, password: opts.password }),
         credentials: 'omit',
         redirect: 'error',
         cache: 'no-store',

@@ -27,7 +27,7 @@ const SESSION_KEY = 'omai.disconnect.session';
 
 function fakeFetch(loginResponse: () => Response) {
   return vi.fn(async (url: string) => {
-    if (url.endsWith('/api/v1/auth/login')) return loginResponse();
+    if (url.endsWith('/api/v1/auth/dev-ai/session/login')) return loginResponse();
     if (url.endsWith('/api/v1/auth/dev-ai/disconnect/handoff')) {
       return new Response(
         JSON.stringify({
@@ -90,10 +90,10 @@ describe('disconnect login inside the return screen', () => {
     await waitFor(() => expect(fetch.mock.calls.length).toBeGreaterThanOrEqual(2));
 
     const [loginUrl, loginInit] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(loginUrl).toBe('https://api.devai.ranikunlabs.com/api/v1/auth/login');
+    expect(loginUrl).toBe('https://api.devai.ranikunlabs.com/api/v1/auth/dev-ai/session/login');
     expect(loginInit.credentials).toBe('omit');
     expect(JSON.parse(loginInit.body as string)).toEqual({
-      userId: 'user-1',
+      loginId: 'user-1',
       password: 'pw-secret',
     });
     expect(password.value).toBe('');
@@ -164,7 +164,7 @@ describe('disconnect login inside the return screen', () => {
     submitLogin('user-1', 'pw');
     await waitFor(() => expect(fetch.mock.calls.length).toBeGreaterThanOrEqual(2));
     const loginCalls = fetch.mock.calls.filter(([url]) =>
-      String(url).endsWith('/api/v1/auth/login'),
+      String(url).endsWith('/api/v1/auth/dev-ai/session/login'),
     );
     expect(loginCalls).toHaveLength(1);
   });

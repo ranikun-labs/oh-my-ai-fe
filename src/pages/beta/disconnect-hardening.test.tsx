@@ -25,7 +25,7 @@ const NONCE = 'NONCE-VALUE-0123456789';
 const BINDING = 'a'.repeat(64);
 const SESSION_KEY = 'omai.disconnect.session';
 const HANDOFF = '/api/v1/auth/dev-ai/disconnect/handoff';
-const LOGIN = '/api/v1/auth/login';
+const LOGIN = '/api/v1/auth/dev-ai/session/login';
 
 function forgedFragment() {
   window.history.replaceState(
