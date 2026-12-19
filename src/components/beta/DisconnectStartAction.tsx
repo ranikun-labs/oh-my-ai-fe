@@ -26,7 +26,8 @@ function transportOf() {
 export function DisconnectStartAction() {
   const { waiting, run } = useServerWait();
   const [phase, setPhase] = useState<Phase>('idle');
-  const live = isDisconnectReady(DISCONNECT_CONFIG) && transportOf() !== null;
+  // 버튼 활성은 해제 설정만 본다. 서버 준비 확인(wake)은 별도 기능이라 이 조건에 넣지 않는다(RPL-447 MAJOR-1).
+  const live = isDisconnectReady(DISCONNECT_CONFIG);
 
   if (!live) {
     return (
@@ -44,7 +45,11 @@ export function DisconnectStartAction() {
 
   const start = async () => {
     const transport = transportOf();
-    if (transport === null) return;
+    // 준비 확인 기능이 꺼져 있으면 바로 ①로 간다. 기다릴 서버 확인이 없다.
+    if (transport === null) {
+      begin();
+      return;
+    }
     setPhase('idle');
     const outcome = await run(transport);
     if (outcome === null || outcome.kind === 'cancelled') return;
