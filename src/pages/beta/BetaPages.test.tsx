@@ -2,7 +2,14 @@
 // 꺼짐으로 고정한다. 켜짐 경로는 devai-auth-flow.enabled.test.tsx·consent-entry.scope.test.ts가 따로 시험한다.
 vi.mock('@/constants/devai-auth-flag', () => ({ DEVAI_AUTH_ENABLED: false }));
 
-import { render, screen, within } from '@testing-library/react';
+// 해제 시작 클릭이 실제 이동(최상위 이동)을 어느 주소로 요청하는지만 본다. jsdom은 이동하지 않는다.
+const assign = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/beta-api/disconnect-browser', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/beta-api/disconnect-browser')>();
+  return { ...actual, flowDeps: () => ({ ...actual.flowDeps(), assign }) };
+});
+
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';
@@ -118,7 +125,17 @@ describe('beta landing readiness states', () => {
     renderAt('/oauth/disconnect');
     expect(screen.getByRole('heading', { name: '평소 쓰는 AI에 연결해요' })).toBeVisible();
     expect(document.getElementById('disconnect')).not.toBeNull();
-    expect(screen.getByRole('button', { name: '연결 해제 · 준비 중' })).toBeDisabled();
+    const start = screen.getByRole('button', { name: '연결 해제 시작' });
+    expect(start).toBeEnabled();
+    assign.mockClear();
+    fireEvent.click(start);
+    // ①은 OAuth 호스트의 /disconnect/start 로 최상위 이동 한 번만 한다. 서버 준비 확인(wake)은 거치지 않는다.
+    expect(assign).toHaveBeenCalledTimes(1);
+    const target = new URL(assign.mock.calls[0][0] as string);
+    expect(target.origin).toBe('https://oauth.devai.ranikunlabs.com');
+    expect(target.pathname).toBe('/disconnect/start');
+    expect(target.searchParams.get('clientId')).toBe('devai-claude');
+    expect(target.searchParams.get('disconnectKey')).toMatch(/^[0-9a-f]{64}$/);
     expect(screen.getByText(/다시 연결이 필요해요/)).toBeVisible();
   });
 
@@ -167,7 +184,7 @@ describe('beta landing readiness states', () => {
     expect(screen.getByText(/아직 연결 준비 중이에요/)).toBeVisible();
     unmount();
     renderAt('/oauth/disconnect');
-    expect(screen.getByRole('button', { name: '연결 해제 · 준비 중' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '연결 해제 시작' })).toBeEnabled();
     expect(screen.getByText(/다시 연결이 필요해요/)).toBeVisible();
   });
 

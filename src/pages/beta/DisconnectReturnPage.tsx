@@ -80,6 +80,8 @@ const LOGIN_MESSAGE = {
   invalid: '아이디 또는 비밀번호를 확인해 주세요.',
   unavailable: '진행 중이에요. 잠시 후 로그인부터 다시 해 주세요.',
   failed: '요청을 처리하지 못했어요. 다시 시도해 주세요.',
+  // 권한 없음(DEV_AI_NOT_GRANTED)·CSRF 거부는 기다리거나 다시 시도해도 풀리지 않는다. 고정 안내만 보인다.
+  forbidden: '이 계정으로는 연결 해제를 진행할 수 없어요. 계정 권한을 확인해 주세요.',
 } as const;
 
 // ④ 이동 전 결과를 화면 상태로 바꾼다. 결과 화면은 OAuth 호스트가 맡는다.
@@ -217,7 +219,7 @@ export function DisconnectReturnPage() {
         setBusy(false);
         // 503·5xx·네트워크 실패는 서버가 아직 깨어나는 중일 수 있다. 준비를 기다린 뒤에만 다시 로그인을 안내한다.
         // 잘못된 아이디·비밀번호는 기다리지 않는다. 비밀번호는 저장하지 않고 다시 보내지도 않는다.
-        if (login.kind !== 'invalid' && wakeTransport() !== null) {
+        if (login.kind !== 'invalid' && login.kind !== 'forbidden' && wakeTransport() !== null) {
           setMessage(null);
           setPhase('waking');
           void waitForServer();

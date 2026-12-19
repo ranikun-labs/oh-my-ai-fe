@@ -456,6 +456,21 @@ describe('resume: fragment-only return, ② handoff, then ④ top-level navigati
     expect(deps.assign).toHaveBeenCalledTimes(1);
   });
 
+  it('a 403 from the login (no Dev AI grant or CSRF) is a forbidden result, not a retryable failure', async () => {
+    const fetch = vi.fn(
+      async () => new Response('{"error":"DEV_AI_NOT_GRANTED"}', { status: 403 }),
+    );
+    await expect(
+      loginForDisconnect({
+        fetch,
+        approvedHandoffOrigin: DISCONNECT_CONFIG.handoffOrigin,
+        userId: 'u',
+        password: 'p',
+      }),
+    ).resolves.toEqual({ kind: 'forbidden' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('a config origin other than the approved origin blocks the return flow', async () => {
     const fetch = okFetch();
     const deps = flowDeps();

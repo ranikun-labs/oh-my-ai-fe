@@ -489,6 +489,7 @@ const ACCESS_TOKEN_FORMAT = /^[\x21-\x7e]{1,4096}$/;
 export type LoginResult =
   | { kind: 'ok'; accessToken: string }
   | { kind: 'invalid' }
+  | { kind: 'forbidden' }
   | { kind: 'unavailable' }
   | { kind: 'failed' };
 
@@ -531,6 +532,7 @@ export async function loginForDisconnect(opts: {
     const res = await Promise.race([sent, timedOut]);
     if (res === null) return { kind: 'failed' };
     if (res.status === 400 || res.status === 401) return { kind: 'invalid' };
+    if (res.status === 403) return { kind: 'forbidden' };
     if (res.status === 503) return { kind: 'unavailable' };
     if (res.status !== 200) return { kind: 'failed' };
     let body: unknown;
