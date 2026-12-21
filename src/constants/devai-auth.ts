@@ -47,6 +47,9 @@ export const DEVAI_EMAIL_VERIFICATION = {
   attemptLockoutMinutes: 15,
 } as const;
 
+// 서버 loginId 규칙(부록 J.8 확정): 소문자·숫자·점·밑줄·하이픈 4~32자. 인증 화면에서 직접 입력받을 때 쓴다.
+export const DEVAI_LOGIN_ID_PATTERN = /^[a-z0-9._-]{4,32}$/;
+
 // 요청 1건의 시간 상한과, logout이 진행 중인 refresh를 기다리는 상한(밀리초). 제안값이며 Owner 확정 전이다.
 export const DEVAI_AUTH_REQUEST_TIMEOUT_MS = 10_000;
 export const DEVAI_AUTH_LOGOUT_REFRESH_WAIT_MS = 3_000;

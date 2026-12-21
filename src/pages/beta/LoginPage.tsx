@@ -197,6 +197,13 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
             로그인했어요. 연결을 이어가려면 AI 앱에서 연결을 처음부터 다시 시작해 주세요.
           </p>
         ) : null}
+        {phase === 'failed' ? (
+          <p className="beta-note">
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.emailVerification}>
+              이메일 인증을 아직 마치지 않았나요?
+            </Link>
+          </p>
+        ) : null}
         {phase === 'expired' ? <AuthStatusGuidance kind="session_expired" /> : null}
         {phase === 'network' ? <AuthStatusGuidance kind="error" /> : null}
         {phase === 'preparing' ? (
