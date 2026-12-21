@@ -12,6 +12,7 @@
 | `/login` | `BETA_ROUTE_PATHS.login` | 가입·로그인 입구 | 예 | 주소 미정이면 준비 중 |
 | `/login/google/complete` | `BETA_ROUTE_PATHS.googleLoginComplete` | Google 로그인 완료 복귀 | 아니오 | 서버가 302로 보냄. Google 스위치(`VITE_DEVAI_GOOGLE_LOGIN_ENABLED`)가 꺼져 있으면 복구 요청 없이 준비 중 안내(SPA 전용) |
 | `/beta/signup` | `BETA_ROUTE_PATHS.signup` | 초대받은 사용자 가입 | 아니오 | 제출 경로 미정(null)이면 제출 안 함. 가입 티켓은 읽지 않음(SPA 전용) |
+| `/beta/verify-email` | `BETA_ROUTE_PATHS.emailVerification` | 이메일 인증 코드 입력 | 아니오 | loginId를 라우터 state로만 받음(없으면 안내). 재발송은 대기 60초, 제출 경로 미정이면 제출 안 함(SPA 전용) |
 | `/beta/result` | `BETA_ROUTE_PATHS.betaResult` | 신청 결과 | 아니오 | 처리 결과 화면(SPA 전용) |
 | `/invite` | `BETA_ROUTE_PATHS.inviteHome` | 초대 링크 확인 | 아니오 | 초대 토큰 화면(SPA 전용) |
 | `/oauth/consent` | `BETA_ROUTE_PATHS.oauthConsent` | OAuth 동의 | 아니오 | 검증된 요청 정보가 없으면 허용 비활성(SPA 전용) |

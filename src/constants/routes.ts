@@ -25,6 +25,8 @@ export const BETA_ROUTE_PATHS = {
   googleLoginComplete: '/login/google/complete',
   // 초대받은 사용자의 가입 화면. 초대 수락 뒤 이어지는 화면이라 Beta 경로(/beta/*) 아래에 둔다.
   signup: '/beta/signup',
+  // 이메일 인증 코드 입력 화면. 가입 뒤와 미인증 안내에서 이어진다. 계정 식별값(loginId)은 라우터 state로만 받는다.
+  emailVerification: '/beta/verify-email',
   oauthConsent: '/oauth/consent',
   // 개인정보 처리방침 초안 골격. 확정 전이므로 정적 출력(prerender) 대상이 아니다.
   privacy: '/privacy',
