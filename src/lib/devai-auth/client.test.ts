@@ -123,7 +123,7 @@ describe('devai auth client: 가입·이메일 인증은 거절을 성공으로 
       reason: 'failed',
     });
     const bad = make(vi.fn().mockResolvedValue(json(400)) as unknown as typeof fetch);
-    expect(await bad.confirmEmailVerification({ email: 'a@example.test', code: 'x' })).toEqual({
+    expect(await bad.confirmEmailVerification({ loginId: 'a', code: 'x' })).toEqual({
       kind: 'error',
       reason: 'invalid_input',
     });
@@ -142,8 +142,8 @@ describe('devai auth client: credentials 사용 범위', () => {
       );
     const client = make(fetchImpl as unknown as typeof fetch);
     await client.signup({ loginId: 'a', email: 'a@example.test', password: 'p' });
-    await client.requestEmailVerification('a@example.test');
-    await client.confirmEmailVerification({ email: 'a@example.test', code: 'c' });
+    await client.requestEmailVerification('a');
+    await client.confirmEmailVerification({ loginId: 'a', code: 'c' });
     await client.login({ loginId: 'a', password: 'p' });
     // 401 → refresh 경로를 태워 refresh 요청도 확인한다.
     fetchImpl.mockImplementationOnce(async () => json(401));
@@ -310,5 +310,22 @@ describe('devai auth client: 로그아웃', () => {
     expect(await client.logout()).toEqual({ kind: 'error', reason: 'temporarily_unavailable' });
     expect(client.getStatus()).toBe('signed_out');
     expect(await client.authorizedPost('/api/v1/dev-ai/synthetic')).toBeNull();
+  });
+});
+
+describe('devai auth client: 이메일 인증 본문은 loginId 계약을 따른다', () => {
+  it('재발급은 {loginId}만, 확인은 {loginId, code}만 보내고 email 필드는 없다', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(json(202));
+    const client = make(fetchImpl as unknown as typeof fetch);
+    expect(await client.requestEmailVerification('user01')).toEqual({ kind: 'ok' });
+    expect(await client.confirmEmailVerification({ loginId: 'user01', code: '123456' })).toEqual({
+      kind: 'ok',
+    });
+    const [requestCall, confirmCall] = fetchImpl.mock.calls;
+    expect(JSON.parse(String(initOf(requestCall).body))).toEqual({ loginId: 'user01' });
+    expect(JSON.parse(String(initOf(confirmCall).body))).toEqual({
+      loginId: 'user01',
+      code: '123456',
+    });
   });
 });

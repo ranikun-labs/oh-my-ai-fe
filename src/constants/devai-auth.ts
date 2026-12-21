@@ -37,6 +37,16 @@ export const DEVAI_ACCESS_TOKEN_EXPECTATION = {
   lifetimeSeconds: 1800,
 } as const;
 
+// 이메일 인증 정책 값의 단일 원본. DEV 값이며 서버 계약(platform-v2-auth-contract §3.10.a·부록 J) 기준이다.
+// 서버 응답에는 이 숫자가 없으므로 화면 문구는 이 상수만 읽는다. 서버 값이 바뀌면 여기서만 고친다.
+export const DEVAI_EMAIL_VERIFICATION = {
+  codeDigits: 6,
+  codeValidMinutes: 15,
+  maxAttempts: 5,
+  resendWaitSeconds: 60,
+  attemptLockoutMinutes: 15,
+} as const;
+
 // 요청 1건의 시간 상한과, logout이 진행 중인 refresh를 기다리는 상한(밀리초). 제안값이며 Owner 확정 전이다.
 export const DEVAI_AUTH_REQUEST_TIMEOUT_MS = 10_000;
 export const DEVAI_AUTH_LOGOUT_REFRESH_WAIT_MS = 3_000;

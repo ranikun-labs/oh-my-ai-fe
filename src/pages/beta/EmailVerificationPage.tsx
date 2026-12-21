@@ -1,0 +1,268 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useLocation } from 'react-router';
+
+import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
+import {
+  useGatedSubmit,
+  type SubmitFn,
+  type SubmitOutcome,
+} from '@/components/beta/useGatedSubmit';
+import { Input } from '@/components/ui/input';
+import { DEVAI_EMAIL_VERIFICATION } from '@/constants/devai-auth';
+import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { devAiAuth } from '@/lib/devai-auth';
+import type { DevAiAuthResult } from '@/lib/devai-auth/client';
+
+// 이메일 인증 코드 입력 화면(`/beta/verify-email`). 계정 식별값 loginId만 라우터 state로 받는다.
+// 인증 코드·비밀번호는 URL·저장소·로그에 남기지 않는다. 서버는 만료·횟수 초과·불일치를 구분하지 않으므로 안내 문구도 하나로 묶는다.
+const CODE_PATTERN = new RegExp(`^\\d{${DEVAI_EMAIL_VERIFICATION.codeDigits}}$`);
+const VERIFY_TARGET: string | null = devAiAuth.isAvailable()
+  ? 'devai-auth:email-verification'
+  : null;
+
+export interface ConfirmInput {
+  loginId: string;
+  code: string;
+}
+
+interface EmailVerificationPageProps {
+  submitTarget?: string | null;
+  submit?: SubmitFn<ConfirmInput>;
+  // 재발송 함수 교체 자리(테스트용). 기본은 인증 클라이언트의 재발급 요청이다.
+  resend?: (loginId: string) => Promise<SubmitOutcome>;
+  // 현재 시각 주입점(테스트용).
+  now?: () => number;
+}
+
+// 클라이언트 결과를 화면 상태로 바꾼다. 2xx만 성공이다. 제한·서버 오류는 네트워크 안내로 묶는다.
+function toOutcome(result: DevAiAuthResult): SubmitOutcome {
+  if (result.kind === 'ok') return 'done';
+  if (result.kind === 'error') {
+    const reason = result.reason;
+    if (reason === 'network' || reason === 'temporarily_unavailable' || reason === 'rate_limited') {
+      return 'network';
+    }
+  }
+  return 'failed';
+}
+
+async function defaultResend(loginId: string): Promise<SubmitOutcome> {
+  return toOutcome(await devAiAuth.requestEmailVerification(loginId));
+}
+
+export function EmailVerificationPage({
+  submitTarget = VERIFY_TARGET,
+  submit,
+  resend = defaultResend,
+  now = Date.now,
+}: EmailVerificationPageProps = {}) {
+  const location = useLocation();
+  const rawLoginId = (location.state as { loginId?: unknown } | null)?.loginId;
+  const loginId = typeof rawLoginId === 'string' ? rawLoginId.trim() : '';
+
+  const confirmSubmit: SubmitFn<ConfirmInput> =
+    submit ??
+    (async (_target, input) => toOutcome(await devAiAuth.confirmEmailVerification(input)));
+  const { phase, run, ready, busy } = useGatedSubmit<ConfirmInput>(submitTarget, confirmSubmit);
+
+  const [code, setCode] = useState('');
+  const [attempted, setAttempted] = useState(false);
+  const [resendPhase, setResendPhase] = useState<'idle' | 'sending' | 'accepted' | SubmitOutcome>(
+    'idle',
+  );
+  // 유효시간 안내의 기준 시각: 화면 진입 또는 마지막 재발송. 실제 발송 시각(가입 시점)과 다를 수 있어 안내용으로만 쓴다.
+  // 진입 시각을 기준으로 하므로 만료 안내는 서버 만료보다 늦게 뜬다. 입력 자체를 막지 않는다.
+  const [sentAt, setSentAt] = useState(() => now());
+  // 재발송 대기 기준 시각: 이 화면에서 재발송을 보낸 때만 있다. 가입 직후 서버 대기는 서버가 202로 조용히 처리한다.
+  const [resentAt, setResentAt] = useState<number | null>(null);
+  const [tick, setTick] = useState(() => now());
+
+  const cooldownLeft =
+    resentAt === null
+      ? 0
+      : Math.max(
+          0,
+          DEVAI_EMAIL_VERIFICATION.resendWaitSeconds - Math.floor((tick - resentAt) / 1000),
+        );
+  const expiryMs = DEVAI_EMAIL_VERIFICATION.codeValidMinutes * 60 * 1000;
+  const expired = tick - sentAt >= expiryMs;
+  const resendLocked = cooldownLeft > 0 || resendPhase === 'sending' || submitTarget === null;
+
+  // 1초마다 시각을 갱신한다. 대기·유효시간 안내가 줄어들게 한다.
+  useEffect(() => {
+    if (phase === 'done') return undefined;
+    const timer = setInterval(() => setTick(now()), 1000);
+    return () => clearInterval(timer);
+  }, [phase, now]);
+
+  const codeError = attempted && !CODE_PATTERN.test(code.trim());
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || loginId === '') return;
+    setAttempted(true);
+    const trimmed = code.trim();
+    if (!CODE_PATTERN.test(trimmed)) return;
+    void run({ loginId, code: trimmed });
+  }
+
+  async function handleResend() {
+    if (resendLocked || loginId === '') return;
+    setResendPhase('sending');
+    const outcome = await resend(loginId).catch((): SubmitOutcome => 'network');
+    if (outcome === 'done') {
+      // 202는 '접수'다. 발송을 단정하지 않는 문구를 쓴다.
+      const at = now();
+      setSentAt(at);
+      setResentAt(at);
+      setTick(at);
+      setResendPhase('accepted');
+      return;
+    }
+    setResendPhase(outcome);
+  }
+
+  if (loginId === '') {
+    return (
+      <div className="beta-section">
+        <section aria-labelledby="verify-title" className="beta-panel">
+          <span className="beta-pill">계정</span>
+          <h1 id="verify-title" className="beta-page-title">
+            이메일 인증
+          </h1>
+          <div className="beta-alert beta-alert-warn" role="alert">
+            <p>
+              <strong>인증할 계정 정보가 없어요</strong>
+            </p>
+            <p>가입 화면에서 다시 시작하거나 로그인 화면으로 이동해 주세요.</p>
+          </div>
+          <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
+            로그인 화면으로 이동
+          </Link>
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="beta-section">
+      <section aria-labelledby="verify-title" className="beta-panel">
+        <span className="beta-pill">이메일 인증</span>
+        <h1 id="verify-title" className="beta-page-title">
+          인증번호를 입력해 주세요
+        </h1>
+        <p className="beta-lead">
+          가입할 때 입력한 이메일로 6자리 인증번호를 보냈어요. 메일에 적힌 번호를 입력해 주세요.
+        </p>
+        <p className="beta-note" id="verify-validity">
+          인증번호는 발송 후 {DEVAI_EMAIL_VERIFICATION.codeValidMinutes}분 동안 유효해요.{' '}
+          {DEVAI_EMAIL_VERIFICATION.maxAttempts}번 틀리면{' '}
+          {DEVAI_EMAIL_VERIFICATION.attemptLockoutMinutes}분 동안 새 인증번호를 받을 수 없어요.
+        </p>
+
+        {phase !== 'done' ? (
+          <form
+            method="post"
+            className="beta-form"
+            aria-labelledby="verify-title"
+            noValidate
+            onSubmit={handleSubmit}
+          >
+            <div className="beta-field">
+              <label htmlFor="verify-code" className="beta-label">
+                인증번호 6자리
+              </label>
+              <Input
+                id="verify-code"
+                name="code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={DEVAI_EMAIL_VERIFICATION.codeDigits}
+                className="beta-input"
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                aria-invalid={codeError ? true : undefined}
+                aria-describedby={codeError ? 'verify-code-error' : 'verify-validity'}
+              />
+              {codeError ? (
+                <p id="verify-code-error" className="beta-note" role="alert">
+                  인증번호 6자리 숫자를 입력해 주세요.
+                </p>
+              ) : null}
+            </div>
+            <button
+              type="submit"
+              className="beta-btn beta-btn-primary"
+              disabled={!ready || busy}
+              aria-busy={busy || undefined}
+            >
+              {!ready ? '인증 준비 중' : busy ? '확인 중' : '인증하기'}
+            </button>
+          </form>
+        ) : null}
+
+        {expired && phase !== 'done' ? (
+          <p className="beta-note" role="status">
+            인증번호 유효시간이 지났을 수 있어요. 아래에서 새 인증번호를 받아 주세요.
+          </p>
+        ) : null}
+        {phase === 'submitting' ? (
+          <p className="beta-note" role="status">
+            확인 중이에요. 잠시만 기다려 주세요.
+          </p>
+        ) : null}
+        {phase === 'failed' ? (
+          <p className="beta-alert beta-alert-danger" role="alert">
+            인증번호가 맞지 않거나 만료됐을 수 있어요. 메일의 가장 최근 인증번호를 다시 확인해
+            주세요. 계속 안 되면 새 인증번호를 받아 주세요.
+          </p>
+        ) : null}
+        {phase === 'network' ? <AuthStatusGuidance kind="error" /> : null}
+        {phase === 'preparing' ? (
+          <p className="beta-note" role="status">
+            인증 연결 주소가 아직 정해지지 않아서 지금은 확인할 수 없어요.
+          </p>
+        ) : null}
+        {phase === 'done' ? (
+          <section className="beta-alert" role="status" aria-label="인증 완료">
+            <p>
+              <strong>이메일 인증이 끝났어요</strong>
+            </p>
+            <p>
+              로그인 화면에서 로그인해 주세요. 이용 자격이 아직 없으면 안내에 따라 문의해 주세요.
+            </p>
+            <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.login}>
+              로그인 화면으로
+            </Link>
+          </section>
+        ) : null}
+
+        {phase !== 'done' ? (
+          <div className="beta-row">
+            <button
+              type="button"
+              className="beta-btn"
+              disabled={resendLocked}
+              aria-describedby="verify-resend-note"
+              onClick={() => void handleResend()}
+            >
+              인증번호 다시 받기
+            </button>
+            <p id="verify-resend-note" className="beta-note" role="status">
+              {resendPhase === 'sending'
+                ? '요청을 보내고 있어요.'
+                : resendPhase === 'accepted'
+                  ? `요청을 접수했어요. 계정 정보가 맞다면 인증번호 메일이 발송돼요. 메일함(스팸함 포함)을 확인해 주세요.${cooldownLeft > 0 ? ` ${cooldownLeft}초 뒤에 다시 받을 수 있어요.` : ''}`
+                  : resendPhase === 'network' || resendPhase === 'failed'
+                    ? '새 인증번호 요청을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.'
+                    : cooldownLeft > 0
+                      ? `${cooldownLeft}초 뒤에 다시 받을 수 있어요.`
+                      : ''}
+            </p>
+          </div>
+        ) : null}
+      </section>
+    </div>
+  );
+}

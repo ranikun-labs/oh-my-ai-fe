@@ -64,8 +64,9 @@ export interface LoginInput {
 }
 
 export interface EmailVerificationConfirmInput {
-  email: string;
-  // 인증 코드 또는 링크 토큰. 방식은 미확정(UNKNOWN)이라 불투명 문자열로만 다룬다.
+  // 서버 계약(§3.10.a·부록 J): 인증 요청·확인 본문은 loginId로 계정을 찾는다. email 필드는 보내지 않는다(서버가 모르는 필드는 400).
+  loginId: string;
+  // 6자리 숫자 인증 코드. 서버가 형식을 다시 검사한다. 로그·URL·저장소에 남기지 않는다.
   code: string;
 }
 
@@ -226,13 +227,14 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
         password: input.password,
       }),
 
-    // 인증 코드 재발급·확인. 서버는 제한 중에도 재발급에 202, 확인에 400을 주므로 FE는 제한 여부를 구분하지 않는다.
-    requestEmailVerification: (email: string) =>
-      postPlain(config.paths.emailVerificationRequest, { email }),
+    // 인증 코드 재발급 요청. 계정 존재·쿨다운과 무관하게 서버가 202를 준다. 2xx는 '접수'일 뿐 메일 발송 확정이 아니다.
+    requestEmailVerification: (loginId: string) =>
+      postPlain(config.paths.emailVerificationRequest, { loginId }),
 
+    // 인증 코드 확인. 서버는 만료·횟수 초과·불일치를 구분하지 않고 모두 400으로 준다(invalid_input).
     confirmEmailVerification: (input: EmailVerificationConfirmInput) =>
       postPlain(config.paths.emailVerificationConfirm, {
-        email: input.email,
+        loginId: input.loginId,
         code: input.code,
       }),
 
