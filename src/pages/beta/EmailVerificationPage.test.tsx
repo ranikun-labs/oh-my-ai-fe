@@ -33,13 +33,53 @@ afterEach(() => {
 });
 
 describe('이메일 인증 화면: 입력과 제출', () => {
-  it('계정 정보(loginId)가 없으면 입력 대신 안내와 로그인 이동만 보인다', () => {
+  it('state에 loginId가 없으면 아이디 입력 칸을 보여준다', () => {
     renderPage({ loginId: null });
-    expect(screen.getByRole('alert').textContent).toContain('인증할 계정 정보가 없어요');
-    expect(screen.queryByLabelText('인증번호 6자리')).toBeNull();
-    expect(screen.getByRole('link', { name: '로그인 화면으로 이동' }).getAttribute('href')).toBe(
-      '/login',
-    );
+    expect(screen.getByLabelText('아이디')).toBeTruthy();
+    expect(screen.getByLabelText('인증번호 6자리')).toBeTruthy();
+  });
+
+  it('state에 loginId가 있으면 아이디 입력 칸을 숨긴다', () => {
+    renderPage();
+    expect(screen.queryByLabelText('아이디')).toBeNull();
+  });
+
+  it('아이디 형식이 맞지 않으면 요청하지 않고 오류를 연결한다', () => {
+    const submit = vi.fn<SubmitFn<ConfirmInput>>().mockResolvedValue('done');
+    renderPage({ loginId: null, submit });
+    const id = screen.getByLabelText('아이디');
+    fireEvent.change(id, { target: { value: 'AB' } });
+    fireEvent.change(screen.getByLabelText('인증번호 6자리'), {
+      target: { value: SYNTHETIC_CODE },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '인증하기' }));
+    expect(submit).not.toHaveBeenCalled();
+    expect(id.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('alert').textContent).toContain('4~32자');
+  });
+
+  it('입력한 아이디와 코드로 한 번 확인하고, 재발송도 같은 아이디로 보낸다', async () => {
+    const submit = vi.fn<SubmitFn<ConfirmInput>>().mockResolvedValue('failed');
+    const resend = vi.fn<(loginId: string) => Promise<SubmitOutcome>>().mockResolvedValue('done');
+    renderPage({ loginId: null, submit, resend });
+    fireEvent.change(screen.getByLabelText('아이디'), { target: { value: 'typed-user01' } });
+    fireEvent.change(screen.getByLabelText('인증번호 6자리'), {
+      target: { value: SYNTHETIC_CODE },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '인증하기' }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    expect(submit.mock.calls[0][1]).toEqual({ loginId: 'typed-user01', code: SYNTHETIC_CODE });
+    fireEvent.click(screen.getByRole('button', { name: '인증번호 다시 받기' }));
+    await waitFor(() => expect(resend).toHaveBeenCalledWith('typed-user01'));
+  });
+
+  it('아이디가 없으면 재발송 버튼이 잠겨 있다', () => {
+    const resend = vi.fn<(loginId: string) => Promise<SubmitOutcome>>().mockResolvedValue('done');
+    renderPage({ loginId: null, resend });
+    expect(
+      (screen.getByRole('button', { name: '인증번호 다시 받기' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(resend).not.toHaveBeenCalled();
   });
 
   it('6자리 숫자가 아니면 요청을 보내지 않고 오류를 연결한다', () => {

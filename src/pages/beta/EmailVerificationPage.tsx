@@ -8,12 +8,12 @@ import {
   type SubmitOutcome,
 } from '@/components/beta/useGatedSubmit';
 import { Input } from '@/components/ui/input';
-import { DEVAI_EMAIL_VERIFICATION } from '@/constants/devai-auth';
+import { DEVAI_EMAIL_VERIFICATION, DEVAI_LOGIN_ID_PATTERN } from '@/constants/devai-auth';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { devAiAuth } from '@/lib/devai-auth';
 import type { DevAiAuthResult } from '@/lib/devai-auth/client';
 
-// 이메일 인증 코드 입력 화면(`/beta/verify-email`). 계정 식별값 loginId만 라우터 state로 받는다.
+// 이메일 인증 코드 입력 화면(`/beta/verify-email`). 계정 식별값 loginId는 라우터 state로 받고, state가 없으면 직접 입력받는다.
 // 인증 코드·비밀번호는 URL·저장소·로그에 남기지 않는다. 서버는 만료·횟수 초과·불일치를 구분하지 않으므로 안내 문구도 하나로 묶는다.
 const CODE_PATTERN = new RegExp(`^\\d{${DEVAI_EMAIL_VERIFICATION.codeDigits}}$`);
 const VERIFY_TARGET: string | null = devAiAuth.isAvailable()
@@ -58,7 +58,13 @@ export function EmailVerificationPage({
 }: EmailVerificationPageProps = {}) {
   const location = useLocation();
   const rawLoginId = (location.state as { loginId?: unknown } | null)?.loginId;
-  const loginId = typeof rawLoginId === 'string' ? rawLoginId.trim() : '';
+  const stateLoginId = typeof rawLoginId === 'string' ? rawLoginId.trim() : '';
+  // state에 loginId가 없으면(로그인 실패 뒤 직접 진입 등) 입력 칸을 보여준다. 값은 화면 상태에만 둔다.
+  const needsLoginIdInput = stateLoginId === '';
+  const [typedLoginId, setTypedLoginId] = useState('');
+  const [loginIdAttempted, setLoginIdAttempted] = useState(false);
+  const loginId = needsLoginIdInput ? typedLoginId.trim() : stateLoginId;
+  const loginIdValid = DEVAI_LOGIN_ID_PATTERN.test(loginId);
 
   const confirmSubmit: SubmitFn<ConfirmInput> =
     submit ??
@@ -86,7 +92,8 @@ export function EmailVerificationPage({
         );
   const expiryMs = DEVAI_EMAIL_VERIFICATION.codeValidMinutes * 60 * 1000;
   const expired = tick - sentAt >= expiryMs;
-  const resendLocked = cooldownLeft > 0 || resendPhase === 'sending' || submitTarget === null;
+  const resendLocked =
+    cooldownLeft > 0 || resendPhase === 'sending' || submitTarget === null || !loginIdValid;
 
   // 1초마다 시각을 갱신한다. 대기·유효시간 안내가 줄어들게 한다.
   useEffect(() => {
@@ -96,18 +103,22 @@ export function EmailVerificationPage({
   }, [phase, now]);
 
   const codeError = attempted && !CODE_PATTERN.test(code.trim());
+  const loginIdError = needsLoginIdInput && loginIdAttempted && !loginIdValid;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || loginId === '') return;
+    if (busy) return;
     setAttempted(true);
+    setLoginIdAttempted(true);
     const trimmed = code.trim();
-    if (!CODE_PATTERN.test(trimmed)) return;
+    if (!loginIdValid || !CODE_PATTERN.test(trimmed)) return;
     void run({ loginId, code: trimmed });
   }
 
   async function handleResend() {
-    if (resendLocked || loginId === '') return;
+    if (busy) return;
+    setLoginIdAttempted(true);
+    if (resendLocked) return;
     setResendPhase('sending');
     const outcome = await resend(loginId).catch((): SubmitOutcome => 'network');
     if (outcome === 'done') {
@@ -120,28 +131,6 @@ export function EmailVerificationPage({
       return;
     }
     setResendPhase(outcome);
-  }
-
-  if (loginId === '') {
-    return (
-      <div className="beta-section">
-        <section aria-labelledby="verify-title" className="beta-panel">
-          <span className="beta-pill">계정</span>
-          <h1 id="verify-title" className="beta-page-title">
-            이메일 인증
-          </h1>
-          <div className="beta-alert beta-alert-warn" role="alert">
-            <p>
-              <strong>인증할 계정 정보가 없어요</strong>
-            </p>
-            <p>가입 화면에서 다시 시작하거나 로그인 화면으로 이동해 주세요.</p>
-          </div>
-          <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
-            로그인 화면으로 이동
-          </Link>
-        </section>
-      </div>
-    );
   }
 
   return (
@@ -168,6 +157,33 @@ export function EmailVerificationPage({
             noValidate
             onSubmit={handleSubmit}
           >
+            {needsLoginIdInput ? (
+              <div className="beta-field">
+                <label htmlFor="verify-login-id" className="beta-label">
+                  아이디
+                </label>
+                <Input
+                  id="verify-login-id"
+                  name="loginId"
+                  type="text"
+                  autoComplete="username"
+                  className="beta-input"
+                  value={typedLoginId}
+                  onChange={(event) => setTypedLoginId(event.target.value)}
+                  aria-invalid={loginIdError ? true : undefined}
+                  aria-describedby={loginIdError ? 'verify-login-id-error' : 'verify-login-id-hint'}
+                />
+                <p id="verify-login-id-hint" className="beta-note">
+                  가입할 때 정한 아이디를 입력해 주세요. 영문 소문자·숫자·점(.)·밑줄(_)·하이픈(-)을
+                  써서 4~32자예요.
+                </p>
+                {loginIdError ? (
+                  <p id="verify-login-id-error" className="beta-note" role="alert">
+                    아이디는 영문 소문자·숫자·점(.)·밑줄(_)·하이픈(-)을 써서 4~32자로 입력해 주세요.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             <div className="beta-field">
               <label htmlFor="verify-code" className="beta-label">
                 인증번호 6자리
@@ -230,7 +246,8 @@ export function EmailVerificationPage({
               <strong>이메일 인증이 끝났어요</strong>
             </p>
             <p>
-              로그인 화면에서 로그인해 주세요. 이용 자격이 아직 없으면 안내에 따라 문의해 주세요.
+              이메일 인증만으로는 이용 권한이 생기지 않아요. 운영자가 이용 권한을 준 뒤에 로그인하고
+              MCP를 연결할 수 있어요.
             </p>
             <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.login}>
               로그인 화면으로
