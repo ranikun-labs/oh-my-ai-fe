@@ -16,3 +16,6 @@ docs/nav-map.md
 # 외부 디자인 원본(byte-for-byte 보존) — 포맷팅 금지. 출처·해시는 design/PROVENANCE.md.
 # design/README.md, design/PROVENANCE.md(우리 문서)는 검증 대상으로 남긴다.
 design/claude-export/
+
+# /connect 후보 Theme 생성물 — 헤더상 손으로 고치지 않는 파일이라 포맷팅 대상에서 뺀다(RPL-148).
+src/styles/connect-theme.devai-candidate.css
