@@ -1,0 +1,259 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router';
+
+import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
+import { PasswordInput } from '@/components/beta/PasswordInput';
+import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
+import { Input } from '@/components/ui/input';
+import { DEVAI_LOGIN_ID_PATTERN, DEVAI_SIGNUP_RULES } from '@/constants/devai-auth';
+import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { devAiAuth } from '@/lib/devai-auth';
+import type { SignupInput } from '@/lib/devai-auth/client';
+
+// 공개 웹 가입 화면(`/beta/signup`, DEC-176). 입력은 loginId·이메일·비밀번호뿐이다.
+// 가입 성공(서버 201 verification_required)은 계정 생성일 뿐이다. 이용 권한은 운영자 부여 전까지 생기지 않는다.
+// 비밀번호·인증 코드는 URL·라우터 state·저장소·로그에 남기지 않는다. 다음 화면에는 loginId만 넘긴다.
+// 초대 티켓(beta_signup_ticket) 경로는 이 화면이 읽지 않는다. 기존 초대 가입 화면은 SignupPage.tsx에 남겨 두었다.
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const SIGNUP_TARGET: string | null = devAiAuth.isAvailable() ? 'devai-auth:signup' : null;
+
+type SignupReason = 'invalid' | 'rate_limited' | 'network' | 'failed';
+
+export interface EmailSignupPageProps {
+  submitTarget?: string | null;
+  submit?: SubmitFn<SignupInput>;
+}
+
+export function EmailSignupPage({
+  submitTarget = SIGNUP_TARGET,
+  submit,
+}: EmailSignupPageProps = {}) {
+  const navigate = useNavigate();
+  const [reason, setReason] = useState<SignupReason | null>(null);
+  const submittedLoginId = useRef('');
+
+  const gatedSubmit: SubmitFn<SignupInput> = async (target, input) => {
+    setReason(null);
+    submittedLoginId.current = input.loginId;
+    if (submit !== undefined) return submit(target, input);
+    const result = await devAiAuth.signup(input);
+    if (result.kind === 'ok') return 'done';
+    if (result.kind === 'unavailable') return 'failed';
+    switch (result.reason) {
+      case 'network':
+      case 'temporarily_unavailable':
+        return 'network';
+      case 'rate_limited':
+        setReason('rate_limited');
+        return 'failed';
+      case 'invalid_input':
+        setReason('invalid');
+        return 'failed';
+      default:
+        setReason('failed');
+        return 'failed';
+    }
+  };
+  const { phase, run, ready, busy } = useGatedSubmit<SignupInput>(submitTarget, gatedSubmit);
+
+  const [loginId, setLoginId] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [attempted, setAttempted] = useState(false);
+
+  const loginIdOk = DEVAI_LOGIN_ID_PATTERN.test(loginId.trim());
+  const emailOk = EMAIL_PATTERN.test(email.trim());
+  const passwordBytes = new TextEncoder().encode(password).length;
+  const passwordOk =
+    password.length >= DEVAI_SIGNUP_RULES.passwordMinChars &&
+    passwordBytes <= DEVAI_SIGNUP_RULES.passwordMaxBytes;
+  const confirmOk = password !== '' && password === confirm;
+
+  // 가입 성공이면 인증 화면으로 간다. 넘기는 값은 loginId 하나다.
+  useEffect(() => {
+    if (phase !== 'done') return;
+    void navigate(BETA_ROUTE_PATHS.emailVerification, {
+      state: { loginId: submittedLoginId.current },
+    });
+  }, [phase, navigate]);
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    setAttempted(true);
+    if (!loginIdOk || !emailOk || !passwordOk || !confirmOk) return;
+    void run({ loginId: loginId.trim(), email: email.trim(), password });
+  }
+
+  const loginIdError = attempted && !loginIdOk;
+  const emailError = attempted && !emailOk;
+  const passwordError = attempted && !passwordOk;
+  const confirmError = attempted && password !== '' && !confirmOk;
+
+  return (
+    <div className="beta-section">
+      <section aria-labelledby="signup-title" className="beta-panel">
+        <span className="beta-pill">계정 만들기</span>
+        <h1 id="signup-title" className="beta-h2">
+          계정 만들기
+        </h1>
+        <p className="beta-lead">
+          아이디, 이메일, 비밀번호를 입력해 주세요. 가입 뒤 이메일 인증을 하면 로그인할 수 있어요.
+        </p>
+        <p className="beta-note">
+          계정을 만들어도 이용 권한은 바로 생기지 않아요. 운영자가 이용 권한을 준 뒤에 MCP를 연결할
+          수 있어요.
+        </p>
+
+        <form
+          method="post"
+          className="beta-form"
+          aria-labelledby="signup-title"
+          noValidate
+          onSubmit={handleSubmit}
+        >
+          <div className="beta-field">
+            <label htmlFor="signup-login-id" className="beta-label">
+              아이디
+            </label>
+            <Input
+              id="signup-login-id"
+              name="loginId"
+              type="text"
+              autoComplete="username"
+              className="beta-input"
+              value={loginId}
+              onChange={(event) => setLoginId(event.target.value)}
+              aria-invalid={loginIdError ? true : undefined}
+              aria-describedby={loginIdError ? 'signup-login-id-error' : 'signup-login-id-hint'}
+            />
+            <p id="signup-login-id-hint" className="beta-note">
+              영문 소문자·숫자·점(.)·밑줄(_)·하이픈(-)을 써서 4~32자로 입력해 주세요.
+            </p>
+            {loginIdError ? (
+              <p id="signup-login-id-error" className="beta-note" role="alert">
+                아이디는 영문 소문자·숫자·점(.)·밑줄(_)·하이픈(-)을 써서 4~32자로 입력해 주세요.
+              </p>
+            ) : null}
+          </div>
+
+          <div className="beta-field">
+            <label htmlFor="signup-email" className="beta-label">
+              이메일
+            </label>
+            <Input
+              id="signup-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              className="beta-input"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              aria-invalid={emailError ? true : undefined}
+              aria-describedby={emailError ? 'signup-email-error' : undefined}
+            />
+            {emailError ? (
+              <p id="signup-email-error" className="beta-note" role="alert">
+                이메일 주소를 확인해 주세요.
+              </p>
+            ) : null}
+          </div>
+
+          <div className="beta-field">
+            <label htmlFor="signup-password" className="beta-label">
+              비밀번호
+            </label>
+            <PasswordInput
+              id="signup-password"
+              name="password"
+              type="password"
+              className="beta-input"
+              autoComplete="new-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              aria-invalid={passwordError ? true : undefined}
+              aria-describedby={passwordError ? 'signup-password-error' : 'signup-password-hint'}
+            />
+            <p id="signup-password-hint" className="beta-note">
+              {DEVAI_SIGNUP_RULES.passwordMinChars}자 이상으로 입력해 주세요.
+            </p>
+            {passwordError ? (
+              <p id="signup-password-error" className="beta-note" role="alert">
+                비밀번호는 {DEVAI_SIGNUP_RULES.passwordMinChars}자 이상,{' '}
+                {DEVAI_SIGNUP_RULES.passwordMaxBytes}바이트 이하로 입력해 주세요.
+              </p>
+            ) : null}
+          </div>
+
+          <div className="beta-field">
+            <label htmlFor="signup-password-confirm" className="beta-label">
+              비밀번호 확인
+            </label>
+            <PasswordInput
+              id="signup-password-confirm"
+              name="passwordConfirm"
+              type="password"
+              className="beta-input"
+              autoComplete="new-password"
+              value={confirm}
+              onChange={(event) => setConfirm(event.target.value)}
+              aria-invalid={confirmError ? true : undefined}
+              aria-describedby={confirmError ? 'signup-confirm-error' : undefined}
+            />
+            {confirmError ? (
+              <p id="signup-confirm-error" className="beta-note" role="alert">
+                비밀번호가 서로 달라요. 같은 비밀번호를 두 번 입력해 주세요.
+              </p>
+            ) : null}
+          </div>
+
+          <button
+            type="submit"
+            className="beta-btn beta-btn-primary"
+            disabled={!ready || busy}
+            aria-busy={busy || undefined}
+          >
+            {!ready ? '가입 준비 중' : busy ? '확인 중' : '가입하기'}
+          </button>
+        </form>
+
+        {phase === 'submitting' ? (
+          <p className="beta-note" role="status">
+            확인 중이에요. 잠시만 기다려 주세요.
+          </p>
+        ) : null}
+        {phase === 'failed' && reason === 'invalid' ? (
+          <p className="beta-alert beta-alert-danger" role="alert">
+            입력한 내용을 다시 확인해 주세요. 아이디·이메일 형식과 비밀번호 조건을 확인해 주세요.
+          </p>
+        ) : null}
+        {phase === 'failed' && reason === 'rate_limited' ? (
+          <p className="beta-alert beta-alert-warn" role="alert">
+            요청이 많아 잠시 제한됐어요. 잠시 뒤 다시 시도해 주세요.
+          </p>
+        ) : null}
+        {phase === 'failed' && (reason === 'failed' || reason === null) ? (
+          <p className="beta-alert beta-alert-danger" role="alert">
+            가입을 완료하지 못했어요. 입력을 확인하고 다시 시도해 주세요.
+          </p>
+        ) : null}
+        {phase === 'network' ? <AuthStatusGuidance kind="error" /> : null}
+        {phase === 'preparing' ? (
+          <p className="beta-note" role="status">
+            가입 연결 주소가 아직 정해지지 않아서 지금은 가입할 수 없어요.
+          </p>
+        ) : null}
+      </section>
+
+      <section aria-labelledby="signup-next-title" className="beta-panel">
+        <h2 id="signup-next-title" className="beta-h3">
+          이미 가입하셨나요?
+        </h2>
+        <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
+          로그인 화면으로 이동
+        </Link>
+      </section>
+    </div>
+  );
+}
