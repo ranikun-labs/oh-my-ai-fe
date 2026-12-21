@@ -47,6 +47,9 @@ export const DEVAI_EMAIL_VERIFICATION = {
   attemptLockoutMinutes: 15,
 } as const;
 
+// 서버 가입 규칙(DevAiSignupService.MIN_PASSWORD_CHARS=8, 본문 상한 72바이트). 화면 검사는 이 값만 쓴다.
+export const DEVAI_SIGNUP_RULES = { passwordMinChars: 8, passwordMaxBytes: 72 } as const;
+
 // 서버 loginId 규칙(부록 J.8 확정): 소문자·숫자·점·밑줄·하이픈 4~32자. 인증 화면에서 직접 입력받을 때 쓴다.
 export const DEVAI_LOGIN_ID_PATTERN = /^[a-z0-9._-]{4,32}$/;
 

@@ -1,0 +1,60 @@
+// RPL-519: 가입 → 이메일 인증 → 로그인 → 승인 대기 흐름을 API mock으로 확인한다.
+// 승인 Origin을 빌드에 넣은 빌드(VITE_BETA_API_ORIGIN=https://api.devai.ranikunlabs.com)에서 DEVAI_MOCK_E2E=1일 때만 돈다.
+// 모든 인증 API는 page.route로 막는다. 실제 DEV 서버는 호출하지 않는다. 실제 계정 E2E는 Owner가 코드를 입력해 따로 한다.
+import { expect, test } from '@playwright/test';
+
+const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+const ENABLED = env?.DEVAI_MOCK_E2E === '1';
+const API = 'https://api.devai.ranikunlabs.com';
+const PASSWORD = 'synthetic-pw-123';
+
+test.skip(!ENABLED, 'DEVAI_MOCK_E2E=1과 승인 Origin 빌드가 있을 때만 돈다.');
+
+test('가입 → 이메일 인증 → 로그인 → 승인 대기 (API mock)', async ({ page }) => {
+  const paths: string[] = [];
+  const bodies: string[] = [];
+  await page.route(`${API}/api/v1/auth/dev-ai/**`, async (route) => {
+    const url = new URL(route.request().url());
+    paths.push(url.pathname);
+    bodies.push(route.request().postData() ?? '');
+    const json = (status: number, body: string) =>
+      route.fulfill({ status, contentType: 'application/json', body });
+    if (url.pathname.endsWith('/dev-ai/signup'))
+      return json(201, '{"status":"verification_required"}');
+    if (url.pathname.endsWith('/email-verification/confirm'))
+      return json(200, '{"status":"verified"}');
+    if (url.pathname.endsWith('/session/login')) return json(403, '{"error":"DEV_AI_NOT_GRANTED"}');
+    return json(404, '{"error":"NOT_FOUND"}');
+  });
+
+  await page.goto('/beta/signup');
+  await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
+  await page.getByLabel('이메일', { exact: true }).fill('synthetic01@example.test');
+  await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
+  await page.getByLabel('비밀번호 확인', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: '가입하기' }).click();
+
+  await expect(page).toHaveURL(/\/beta\/verify-email$/);
+  await expect(page.getByLabel('아이디', { exact: true })).toHaveCount(0);
+  await page.getByLabel('인증번호 6자리').fill('123456');
+  await page.getByRole('button', { name: '인증하기' }).click();
+  await expect(page.getByText('이메일 인증이 끝났어요')).toBeVisible();
+
+  await page.getByRole('link', { name: '로그인 화면으로' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
+  await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
+  await expect(page.getByText('아직 이용 승인 전이에요')).toBeVisible();
+
+  expect(paths).toEqual([
+    '/api/v1/auth/dev-ai/signup',
+    '/api/v1/auth/dev-ai/email-verification/confirm',
+    '/api/v1/auth/dev-ai/session/login',
+  ]);
+  // 본문은 계약 필드만 있고, URL에는 비밀번호·코드가 없다.
+  expect(Object.keys(JSON.parse(bodies[0]))).toEqual(['loginId', 'email', 'password']);
+  expect(Object.keys(JSON.parse(bodies[1]))).toEqual(['loginId', 'code']);
+  expect(page.url()).not.toContain(PASSWORD);
+  expect(page.url()).not.toContain('123456');
+});

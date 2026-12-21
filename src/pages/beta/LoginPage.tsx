@@ -186,7 +186,7 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
             확인 중이에요. 잠시만 기다려 주세요.
           </p>
         ) : null}
-        {phase === 'failed' ? (
+        {phase === 'failed' && failure !== 'not_granted' ? (
           <p className="beta-alert beta-alert-danger" role="alert">
             {(failure !== null ? FAILURE_MESSAGE[failure] : undefined) ??
               '아이디 또는 비밀번호가 맞지 않아요. 다시 입력해 주세요.'}
@@ -196,6 +196,15 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
           <p className="beta-note" role="status">
             로그인했어요. 연결을 이어가려면 AI 앱에서 연결을 처음부터 다시 시작해 주세요.
           </p>
+        ) : null}
+        {phase === 'failed' && failure === 'not_granted' ? (
+          <section className="beta-alert beta-alert-warn" role="status" aria-label="승인 대기">
+            <p>
+              <strong>아직 이용 승인 전이에요</strong>
+            </p>
+            <p>현재 상태: 승인 대기. 계정은 만들어졌지만 이용 권한이 아직 없어요.</p>
+            <p>다음 행동: 운영자가 이용 권한을 준 뒤에 다시 로그인해 주세요.</p>
+          </section>
         ) : null}
         {phase === 'failed' ? (
           <p className="beta-note">
