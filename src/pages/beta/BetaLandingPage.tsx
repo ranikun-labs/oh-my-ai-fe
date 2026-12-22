@@ -13,7 +13,7 @@ import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
 
 // Dev AI 공개 홈(`/`). 섹션 순서는 고정이다:
 // 1 핵심 가치 → 2 업무 활용 예시 → 3 일반 사용자·개발자 진입 → 4 기능 3개 → 5 이용 방법 → 6 무료 Open Beta → 7 고객 지원.
-// CTA는 라우트 상수나 buildGuideSectionPath로만 연결한다. 개인정보 안내는 신청 화면의 고지 영역(#notice-title)을 가리킨다.
+// CTA는 라우트 상수나 buildGuideSectionPath로만 연결한다. 개인정보 안내는 처리방침(/privacy)을 가리킨다.
 // 기능 3개는 출시 전이라 섹션 제목 옆에 한 번만 'V0.1 출시 예정'을 붙인다.
 
 // 요청 문장은 실제로 절차가 나오거나 검사가 되는 것만 둔다(availability.ts V01_FEATURES 참고).

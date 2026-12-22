@@ -27,8 +27,8 @@ export function InviteAlreadyAcceptedNotice() {
         </button>
       )}
       <p className="beta-note">로그인이 안 되면 문의해 주세요.</p>
-      <Link className="beta-link" to={BETA_ROUTE_PATHS.beta}>
-        베타 신청 안내 보기
+      <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
+        가입 화면으로 이동
       </Link>
     </section>
   );

@@ -53,7 +53,8 @@ export const AGE_CONFIRM_TEXT = '만 14세 이상입니다';
 export const PENDING_LABEL = '준비 중';
 
 // 방문 통계 고지. 신청 양식 수집 항목(APPLY_FIELDS)과 섞지 않는다. 분석 스크립트는 코드에 두지 않고 Cloudflare 대시보드에서 켠다.
-// 켜고 끄는 스위치는 legal-owner-fields.ts의 VISIT_STATISTICS_ENABLED다. 꺼져 있으면 null이고 화면에서 빠진다.
-export const ANALYTICS_NOTICE_TEXT: string | null = VISIT_STATISTICS_ENABLED
-  ? '방문 통계는 Cloudflare Web Analytics로 집계해요. 쿠키를 쓰지 않고 개인을 식별하지 않아요.'
-  : null;
+// 켜고 끄는 스위치는 legal-owner-fields.ts의 VISIT_STATISTICS_ENABLED다. false일 때만 null이 되어 화면에서 빠진다(미확인이면 문구를 유지한다).
+export const ANALYTICS_NOTICE_TEXT: string | null =
+  VISIT_STATISTICS_ENABLED === false
+    ? null
+    : '방문 통계는 Cloudflare Web Analytics로 집계해요. 쿠키를 쓰지 않고 개인을 식별하지 않아요.';

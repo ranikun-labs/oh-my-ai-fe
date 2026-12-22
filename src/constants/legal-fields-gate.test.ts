@@ -16,12 +16,38 @@ import { buildTerms } from '@/constants/terms';
 import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
 
 const KEYS = Object.keys(LEGAL_OWNER_FIELD_LABELS) as LegalOwnerFieldKey[];
-const FILLED = Object.fromEntries(KEYS.map((key) => [key, `합성값-${key}`])) as LegalOwnerFields;
-const base = { apiOrigin: APPROVED_BETA_API_ORIGIN, mode: 'production', root: '/r' };
+const FILLED = {
+  ...Object.fromEntries(KEYS.map((key) => [key, `합성값-${key}`])),
+  effectiveDate: '2030-01-31',
+} as LegalOwnerFields;
+const base = {
+  apiOrigin: APPROVED_BETA_API_ORIGIN,
+  mode: 'production',
+  root: '/r',
+  visitStatistics: false as boolean | null,
+};
 
 describe('가입이 열린 운영 빌드의 빈칸 검사', () => {
   it.each(KEYS)('%s 한 칸만 비어도 막고 그 칸 이름을 알려 준다', (key) => {
-    for (const blank of [null, '', '  ', '확인 중', '[확인: 값]']) {
+    for (const blank of [
+      null,
+      '',
+      '  ',
+      '\u200b',
+      '\u3164',
+      '-',
+      '—',
+      '확인 중',
+      '확인중',
+      '확\u200b인 중',
+      '확인\u00a0필요',
+      '미정',
+      '준비 중',
+      'TBD',
+      't b d',
+      'todo: 채우기',
+      '[확인: 값]',
+    ]) {
       const error = findLegalGateError({
         ...base,
         outDir: 'dist',
@@ -39,6 +65,23 @@ describe('가입이 열린 운영 빌드의 빈칸 검사', () => {
       expect(findLegalGateError({ ...base, apiOrigin, outDir: 'dist', fields })).toBeNull();
   });
 
+  it('시행일은 달력에 있는 YYYY-MM-DD만 받는다', () => {
+    const run = (effectiveDate: string) =>
+      findLegalGateError({ ...base, outDir: 'dist', fields: { ...FILLED, effectiveDate } });
+    for (const good of ['2026-12-24', '2028-02-29', ' 2026-12-24 ']) expect(run(good)).toBeNull();
+    for (const bad of ['2026-02-30', '2027-02-29', '2026-13-01', '게시일', '2026-1-2', '20261224'])
+      expect(run(bad)).toContain('effectiveDate');
+  });
+
+  it('방문 통계 설정을 확인하지 않았으면 막고, true와 false는 통과한다', () => {
+    const run = (visitStatistics: boolean | null, apiOrigin: string | null = base.apiOrigin) =>
+      findLegalGateError({ ...base, outDir: 'dist', fields: FILLED, visitStatistics, apiOrigin });
+    expect(run(null)).toContain('VISIT_STATISTICS_ENABLED');
+    expect(run(true)).toBeNull();
+    expect(run(false)).toBeNull();
+    expect(run(null, null)).toBeNull();
+  });
+
   it('시험용 예외는 정해진 모드와 임시 폴더가 함께 맞을 때만 적용한다', () => {
     const fields = { ...FILLED, effectiveDate: null };
     const run = (mode: string, outDir: string) =>
@@ -53,7 +96,7 @@ describe('가입이 열린 운영 빌드의 빈칸 검사', () => {
 describe('운영자가 채우는 값', () => {
   it('모든 칸이 처리방침이나 이용약관에 실제로 쓰인다', () => {
     const text = JSON.stringify([buildPrivacyPolicy(FILLED), buildTerms(FILLED)]);
-    for (const key of KEYS) expect(text).toContain(`합성값-${key}`);
+    for (const key of KEYS) expect(text).toContain(FILLED[key]);
     expect(text).not.toMatch(/확인 중|\[확인|null|undefined/);
   });
 

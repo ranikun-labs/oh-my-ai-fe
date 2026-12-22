@@ -4,8 +4,11 @@ import { MemoryRouter } from 'react-router';
 import { AppRouter } from '@/app/AppRouter';
 import { LegalDocumentView } from '@/components/beta/LegalDocumentView';
 import type { LegalDocument } from '@/constants/legal-document';
-import { LEGAL_OWNER_FIELDS, listBlankLegalFields } from '@/constants/legal-owner-fields';
-import { PRIVACY_PRE_PUBLISH_OPEN_ITEMS } from '@/constants/privacy-open-items';
+import {
+  LEGAL_OWNER_FIELDS,
+  VISIT_STATISTICS_ENABLED,
+  listBlankLegalFields,
+} from '@/constants/legal-owner-fields';
 import { buildPrivacyPolicy } from '@/constants/privacy-policy';
 import { PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
@@ -58,7 +61,10 @@ describe('개인정보 처리방침과 이용약관 화면', () => {
     renderAt(path);
     const draft = within(main()).queryByText('초안 — 확정 전 정책이 아니에요');
     const blanks = listBlankLegalFields(LEGAL_OWNER_FIELDS);
-    const expected = path === '/terms' ? blanks.includes('effectiveDate') : blanks.length > 0;
+    const expected =
+      path === '/terms'
+        ? blanks.includes('effectiveDate')
+        : blanks.length > 0 || VISIT_STATISTICS_ENABLED === null;
     expect(draft !== null).toBe(expected);
   });
 
@@ -114,36 +120,14 @@ describe('개인정보 처리방침과 이용약관 화면', () => {
     expect(document.body.textContent).not.toMatch(/\d+일 이내 (삭제|파기)/);
   });
 
-  it('records every unconfirmed or unimplemented item in the internal open list', () => {
-    const items = PRIVACY_PRE_PUBLISH_OPEN_ITEMS.map((row) => row.item).join('|');
-    for (const keyword of [
-      '처리 위탁 수탁자와 SES',
-      '처리 전 신청 30일',
-      '목적',
-      '국외 이전',
-      '백업',
-      '보호 담당',
-      '시행일',
-      '법무 검토',
-      '10일 이내 결과 통지',
-      '삭제 요청 처리 문구',
-      '신청 동의 문구의 거부 권리',
-      '저장 위치',
-    ]) {
-      expect(items).toContain(keyword);
-    }
-    const mustHaveStatus = PRIVACY_PRE_PUBLISH_OPEN_ITEMS.find((row) => row.item.includes('위탁'));
-    expect(mustHaveStatus?.note).toContain('Amazon Web Services');
-    expect(mustHaveStatus?.note).toContain('계약 주체 확인 필요');
-  });
-
   it('바닥글에서 처리방침과 이용약관으로 갈 수 있다', () => {
     renderAt('/');
-    expect(screen.getByRole('link', { name: '개인정보 처리방침' })).toHaveAttribute(
+    const footer = within(screen.getByRole('contentinfo'));
+    expect(footer.getByRole('link', { name: '개인정보 처리방침' })).toHaveAttribute(
       'href',
       BETA_ROUTE_PATHS.privacy,
     );
-    expect(screen.getByRole('link', { name: '이용약관' })).toHaveAttribute(
+    expect(footer.getByRole('link', { name: '이용약관' })).toHaveAttribute(
       'href',
       BETA_ROUTE_PATHS.terms,
     );

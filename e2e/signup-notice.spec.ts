@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
 const ENABLED = env?.DEVAI_MOCK_E2E === '1';
 const SHOTS = env?.DEVAI_SHOTS_DIR;
+const SHOT_FILTER = env?.DEVAI_SHOTS_FILTER;
 const API = 'https://api.devai.ranikunlabs.com';
 const PASSWORD = 'synthetic-pw-123';
 const AGE_ERROR = '만 14세 이상인지 확인해 주세요.';
@@ -49,7 +50,8 @@ async function expectNoOverflow(page: Page) {
 }
 
 async function shot(page: Page, name: string) {
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+  if (SHOTS && (!SHOT_FILTER || name.includes(SHOT_FILTER)))
+    await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 }
 
 for (const width of [320, 390, 1440]) {
@@ -70,6 +72,12 @@ for (const width of [320, 390, 1440]) {
     await expect(page.getByText(TERMS_ERROR)).toBeVisible();
     await expect(age).toBeFocused();
     await expect(age).toBeInViewport();
+    // 오류 문구는 도움말과 색이 다르고, 입력칸 오류와 같은 색이다.
+    const color = (id: string) =>
+      page.locator(`#${id}`).evaluate((el) => getComputedStyle(el).color);
+    const errorColor = await color('signup-age-error');
+    expect(await color('signup-terms-error')).toBe(errorColor);
+    expect(await color('signup-password-hint')).not.toBe(errorColor);
     await expectNoOverflow(page);
     await shot(page, `signup-${width}-unchecked`);
     expect(signups).toHaveLength(0);

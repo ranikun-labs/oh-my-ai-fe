@@ -13,6 +13,10 @@ describe('already accepted notice', () => {
     expect(screen.getByRole('status')).toHaveTextContent('이미 수락됐을 수 있습니다.');
     expect(screen.getByRole('button', { name: '로그인 · 준비 중' })).toBeDisabled();
     expect(screen.getByText('로그인이 안 되면 문의해 주세요.')).toBeVisible();
+    expect(screen.getByRole('link', { name: '가입 화면으로 이동' })).toHaveAttribute(
+      'href',
+      '/beta/signup',
+    );
   });
 
   it('does not reveal whether an account exists', () => {
