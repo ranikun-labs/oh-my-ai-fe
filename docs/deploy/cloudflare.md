@@ -118,12 +118,13 @@ exit $status
 
 ```bash
 grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
-  | grep -vE '^(https://api\.devai\.ranikunlabs\.com(/|$)|https://devai\.ranikunlabs\.com(/|$)|https://mcp\.devai\.ranikunlabs\.com/mcp(/|$)|https://github\.com/ranikun-labs/oh-my-ai(/|#|$)|http://www\.w3\.org(/|$)|https://react\.dev(/|$)|https://reactrouter\.com(/|$)|http://localhost$)'
+  | grep -vE '^(https://api\.devai\.ranikunlabs\.com(/|$)|https://devai\.ranikunlabs\.com(/|$)|https://mcp\.devai\.ranikunlabs\.com/mcp(/|$)|https://oauth\.devai\.ranikunlabs\.com(/|$)|https://github\.com/ranikun-labs/oh-my-ai(/|#|$)|http://www\.w3\.org(/|$)|https://react\.dev(/|$)|https://reactrouter\.com(/|$)|http://localhost$)'
 ```
 
-허용 목록은 세 종류로 나눈다.
+허용 목록은 네 종류로 나눈다.
 
 - API 전송 목적지 허용 목록(fetch 대상): FE `https://devai.ranikunlabs.com`, Beta API `https://api.devai.ranikunlabs.com`, MCP `https://mcp.devai.ranikunlabs.com/mcp`. API origin 허용 범위는 이 목록이 전부다. 넓히지 않는다.
+- 화면 이동 주소(fetch 대상 아님): `https://oauth.devai.ranikunlabs.com` 하나(Owner 승인 2026-12-22, RPL-603). 연결 해제와 동의 뒤에 브라우저가 이동하는 주소다. 근거: `src/lib/beta-api/disconnect-handoff.ts`(`OAUTH_HOST`), `src/pages/beta/OAuthPages.tsx`(`finishWithNonce`). 하위 도메인·wildcard·다른 Origin으로 넓히지 않는다.
 - 공개 링크 허용 목록(사용자가 누르는 링크, 전송 대상 아님): `https://github.com/ranikun-labs/oh-my-ai`와 그 `#readme`·`#ai-설치-가이드` 앵커. 근거: `src/constants/availability.ts`(`LOCAL_HARNESS_DOCS_URL`, `LOCAL_HARNESS_INSTALL_GUIDE_URL`), `src/pages/beta/BetaLandingPage.tsx`의 Local Harness 링크.
 - 코드 내 문자열(네트워크 목적지 아님): `http://www.w3.org`(SVG 네임스페이스), `https://react.dev`·`https://reactrouter.com`(라이브러리 문서 문자열), `http://localhost`(URL 기본 base 문자열).
 
