@@ -1,6 +1,6 @@
 // RPL-519: 이메일 인증 코드 입력 화면. 모든 값은 합성 데이터다. 실제 주소·계정·코드를 쓰지 않는다.
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation, useNavigationType } from 'react-router';
 
 import type { SubmitFn, SubmitOutcome } from '@/components/beta/useGatedSubmit';
 import { EmailVerificationPage, type ConfirmInput } from '@/pages/beta/EmailVerificationPage';
@@ -162,7 +162,7 @@ describe('이메일 인증 화면: 가입 직후 첫 요청 결과', () => {
     renderPage({ resend, initialSend: { outcome: 'accepted', at: Date.now() } });
     expect(screen.getByText(/요청을 접수했어요/)).toBeTruthy();
     expect(screen.queryByText(/보냈어요/)).toBeNull();
-    expect(screen.queryByText(/아직 인증번호를 보내지 못했어요/)).toBeNull();
+    expect(screen.queryByText(/요청 결과를 확인하지 못했어요/)).toBeNull();
     expect(
       (screen.getByRole('button', { name: '인증번호 다시 받기' }) as HTMLButtonElement).disabled,
     ).toBe(true);
@@ -174,7 +174,7 @@ describe('이메일 인증 화면: 가입 직후 첫 요청 결과', () => {
   it('첫 요청이 실패했으면 다시 받기 안내를 보이고 버튼을 바로 누를 수 있다', async () => {
     const resend = vi.fn<(loginId: string) => Promise<SubmitOutcome>>().mockResolvedValue('done');
     renderPage({ resend, initialSend: { outcome: 'failed', at: Date.now() } });
-    expect(screen.getByText(/아직 인증번호를 보내지 못했어요/)).toBeTruthy();
+    expect(screen.getByText(/요청 결과를 확인하지 못했어요/)).toBeTruthy();
     expect(screen.queryByText(/보냈어요/)).toBeNull();
     const button = screen.getByRole('button', { name: '인증번호 다시 받기' }) as HTMLButtonElement;
     expect(button.disabled).toBe(false);
@@ -187,7 +187,7 @@ describe('이메일 인증 화면: 가입 직후 첫 요청 결과', () => {
     const resend = vi.fn<(loginId: string) => Promise<SubmitOutcome>>().mockResolvedValue('done');
     renderPage({ resend });
     expect(screen.queryByText(/보냈어요/)).toBeNull();
-    expect(screen.queryByText(/아직 인증번호를 보내지 못했어요/)).toBeNull();
+    expect(screen.queryByText(/요청 결과를 확인하지 못했어요/)).toBeNull();
     expect(screen.queryByText(/요청을 접수했어요/)).toBeNull();
     expect(resend).not.toHaveBeenCalled();
   });
@@ -195,7 +195,7 @@ describe('이메일 인증 화면: 가입 직후 첫 요청 결과', () => {
   it('아이디 입력으로 들어온 직접 진입도 보냈다고 말하지 않는다', () => {
     renderPage({ loginId: null });
     expect(screen.queryByText(/보냈어요/)).toBeNull();
-    expect(screen.queryByText(/아직 인증번호를 보내지 못했어요/)).toBeNull();
+    expect(screen.queryByText(/요청 결과를 확인하지 못했어요/)).toBeNull();
   });
 });
 
@@ -227,5 +227,86 @@ describe('이메일 인증 화면: 재발송', () => {
     expect(
       (screen.getByRole('button', { name: '인증번호 다시 받기' }) as HTMLButtonElement).disabled,
     ).toBe(false);
+  });
+});
+
+describe('이메일 인증 화면: 첫 요청 상태 보정과 live 영역(RPL-446 보강)', () => {
+  it('미래 시각이나 유한하지 않은 시각은 버려서 재발송 잠금이 60초를 넘지 않는다', () => {
+    const future = Date.now() + 3_600_000;
+    const { unmount } = renderPage({ initialSend: { outcome: 'accepted', at: future } });
+    expect(
+      (screen.getByRole('button', { name: '인증번호 다시 받기' }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+    expect(screen.queryByText(/초 뒤에 다시 받을 수 있어요/)).toBeNull();
+    expect(screen.queryByText(/요청을 접수했어요/)).toBeNull();
+    unmount();
+    renderPage({ initialSend: { outcome: 'accepted', at: Number.NaN } });
+    expect(
+      (screen.getByRole('button', { name: '인증번호 다시 받기' }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+    expect(screen.queryByText(/초 뒤에 다시 받을 수 있어요/)).toBeNull();
+  });
+
+  it('카운트다운은 live 영역(role=status) 밖에 있다', () => {
+    renderPage({ initialSend: { outcome: 'accepted', at: Date.now() } });
+    const countdown = screen.getByText(/초 뒤에 다시 받을 수 있어요/);
+    expect(countdown.closest('[role="status"]')).toBeNull();
+    expect(countdown.closest('[aria-live]')).toBeNull();
+  });
+
+  it('실패 뒤 재발송이 접수되면 state를 접수 결과로 바꿔 새로고침해도 실패 문구가 돌아오지 않는다', async () => {
+    const resend = vi.fn<(loginId: string) => Promise<SubmitOutcome>>().mockResolvedValue('done');
+    const seen: { type: string; state: unknown }[] = [];
+    function Probe() {
+      const loc = useLocation();
+      seen.push({ type: useNavigationType(), state: loc.state });
+      return null;
+    }
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: '/beta/verify-email',
+            state: {
+              loginId: SYNTHETIC_LOGIN_ID,
+              initialSend: { outcome: 'failed', at: Date.now() },
+            },
+          },
+        ]}
+      >
+        <Probe />
+        <EmailVerificationPage submitTarget="synthetic-target" resend={resend} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '인증번호 다시 받기' }));
+    await waitFor(() => expect(screen.getByText(/요청을 접수했어요/)).toBeTruthy());
+    const last = seen.at(-1);
+    expect(last?.type).toBe('REPLACE');
+    expect(last?.state).toMatchObject({
+      loginId: SYNTHETIC_LOGIN_ID,
+      initialSend: { outcome: 'accepted' },
+    });
+    expect(screen.queryByText(/요청 결과를 확인하지 못했어요/)).toBeNull();
+  });
+
+  it('직접 진입에서 재발송이 접수돼도 state에 접수 결과를 새로 넣지 않는다', async () => {
+    const resend = vi.fn<(loginId: string) => Promise<SubmitOutcome>>().mockResolvedValue('done');
+    const seen: { type: string; state: unknown }[] = [];
+    function Probe() {
+      const loc = useLocation();
+      seen.push({ type: useNavigationType(), state: loc.state });
+      return null;
+    }
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/beta/verify-email', state: null }]}>
+        <Probe />
+        <EmailVerificationPage submitTarget="synthetic-target" resend={resend} />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText('아이디'), { target: { value: 'typed-user01' } });
+    fireEvent.click(screen.getByRole('button', { name: '인증번호 다시 받기' }));
+    await waitFor(() => expect(screen.getByText(/요청을 접수했어요/)).toBeTruthy());
+    expect(seen.every((entry) => entry.type !== 'REPLACE')).toBe(true);
+    expect(JSON.stringify(seen.at(-1)?.state ?? null)).not.toContain('initialSend');
   });
 });

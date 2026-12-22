@@ -211,3 +211,24 @@ describe('가입 화면: 첫 인증번호 자동 요청', () => {
     expect(JSON.stringify(locations.at(-1))).not.toContain(EMAIL);
   });
 });
+
+describe('가입 화면: 첫 요청 시각은 응답을 받은 시각', () => {
+  it('요청 응답이 늦게 와도 state의 at은 응답을 받은 뒤 시각이다', async () => {
+    const clock = { now: 1_000 };
+    const dateSpy = vi.spyOn(Date, 'now').mockImplementation(() => clock.now);
+    mocks.signup.mockResolvedValue({ kind: 'ok' });
+    mocks.requestVerification.mockImplementation(async () => {
+      clock.now = 9_000;
+      return { kind: 'ok' };
+    });
+    renderSignup();
+    fill({});
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    await waitFor(() => expect(screen.getByText('verify-screen')).toBeTruthy());
+    expect(locations.at(-1)?.state).toEqual({
+      loginId: LOGIN_ID,
+      initialSend: { outcome: 'accepted', at: 9_000 },
+    });
+    dateSpy.mockRestore();
+  });
+});

@@ -21,6 +21,9 @@ test('가입 → 이메일 인증 → 로그인 → 승인 대기 (API mock)', a
       route.fulfill({ status, contentType: 'application/json', body });
     if (url.pathname.endsWith('/dev-ai/signup'))
       return json(201, '{"status":"verification_required"}');
+    // 가입 직후 첫 인증번호 요청(202 접수). 발송을 확정하지 않는다.
+    if (url.pathname.endsWith('/email-verification/request'))
+      return json(202, '{"status":"accepted"}');
     if (url.pathname.endsWith('/email-verification/confirm'))
       return json(200, '{"status":"verified"}');
     if (url.pathname.endsWith('/session/login')) return json(403, '{"error":"DEV_AI_NOT_GRANTED"}');
@@ -49,12 +52,14 @@ test('가입 → 이메일 인증 → 로그인 → 승인 대기 (API mock)', a
 
   expect(paths).toEqual([
     '/api/v1/auth/dev-ai/signup',
+    '/api/v1/auth/dev-ai/email-verification/request',
     '/api/v1/auth/dev-ai/email-verification/confirm',
     '/api/v1/auth/dev-ai/session/login',
   ]);
   // 본문은 계약 필드만 있고, URL에는 비밀번호·코드가 없다.
   expect(Object.keys(JSON.parse(bodies[0]))).toEqual(['loginId', 'email', 'password']);
-  expect(Object.keys(JSON.parse(bodies[1]))).toEqual(['loginId', 'code']);
+  expect(Object.keys(JSON.parse(bodies[1]))).toEqual(['loginId']);
+  expect(Object.keys(JSON.parse(bodies[2]))).toEqual(['loginId', 'code']);
   expect(page.url()).not.toContain(PASSWORD);
   expect(page.url()).not.toContain('123456');
 });

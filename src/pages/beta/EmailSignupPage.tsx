@@ -23,13 +23,13 @@ const SIGNUP_TARGET: string | null = devAiAuth.isAvailable() ? 'devai-auth:signu
 type SignupReason = 'invalid' | 'rate_limited' | 'network' | 'failed';
 
 // 가입 성공 뒤 첫 인증번호 요청. 응답이 실패하거나 예외가 나도 가입 결과는 바꾸지 않는다.
+// 시각은 응답을 받은 뒤에 찍는다(서버 발급 이후 기준으로 재발송 잠금을 세기 위해).
 async function requestFirstVerification(loginId: string): Promise<InitialVerificationSend> {
-  const at = Date.now();
   try {
     const result = await devAiAuth.requestEmailVerification(loginId);
-    return { outcome: result.kind === 'ok' ? 'accepted' : 'failed', at };
+    return { outcome: result.kind === 'ok' ? 'accepted' : 'failed', at: Date.now() };
   } catch {
-    return { outcome: 'failed', at };
+    return { outcome: 'failed', at: Date.now() };
   }
 }
 

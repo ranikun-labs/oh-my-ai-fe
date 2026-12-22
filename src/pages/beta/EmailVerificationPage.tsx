@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import {
@@ -60,6 +60,7 @@ export function EmailVerificationPage({
   now = Date.now,
 }: EmailVerificationPageProps = {}) {
   const location = useLocation();
+  const navigate = useNavigate();
   const rawLoginId = (location.state as { loginId?: unknown } | null)?.loginId;
   const stateLoginId = typeof rawLoginId === 'string' ? rawLoginId.trim() : '';
   // state에 loginId가 없으면(로그인 실패 뒤 직접 진입 등) 입력 칸을 보여준다. 값은 화면 상태에만 둔다.
@@ -68,8 +69,8 @@ export function EmailVerificationPage({
   const [loginIdAttempted, setLoginIdAttempted] = useState(false);
   const loginId = needsLoginIdInput ? typedLoginId.trim() : stateLoginId;
   const loginIdValid = DEVAI_LOGIN_ID_PATTERN.test(loginId);
-  // 가입 직후 첫 요청 결과. 없으면 null이고, 그때는 발송 여부를 말하지 않는다.
-  const initialSend = readInitialVerificationSend(location.state);
+  // 가입 직후 첫 요청 결과. 없거나 형식·시각이 맞지 않으면 null이고, 그때는 발송 여부를 말하지 않는다.
+  const initialSend = readInitialVerificationSend(location.state, now());
 
   const confirmSubmit: SubmitFn<ConfirmInput> =
     submit ??
@@ -138,6 +139,13 @@ export function EmailVerificationPage({
       setResentAt(at);
       setTick(at);
       setResendPhase('accepted');
+      // 가입 직후 실패 안내가 새로고침 뒤 되살아나지 않게, 같은 항목을 접수 결과로 바꾼다(기록 항목을 늘리지 않는다).
+      if (initialSend !== null) {
+        void navigate(location.pathname, {
+          replace: true,
+          state: { ...(location.state as object), initialSend: { outcome: 'accepted', at } },
+        });
+      }
       return;
     }
     setResendPhase(outcome);
@@ -237,7 +245,8 @@ export function EmailVerificationPage({
         ) : null}
         {initialSend?.outcome === 'failed' && resendPhase === 'idle' && phase !== 'done' ? (
           <p className="beta-alert beta-alert-warn" role="alert">
-            아직 인증번호를 보내지 못했어요. 아래 ‘인증번호 다시 받기’ 버튼으로 다시 받아 주세요.
+            요청 결과를 확인하지 못했어요. 메일이 오지 않으면 아래 ‘인증번호 다시 받기’ 버튼으로
+            다시 받아 주세요.
           </p>
         ) : null}
         {expired && phase !== 'done' ? (
@@ -288,17 +297,21 @@ export function EmailVerificationPage({
             >
               인증번호 다시 받기
             </button>
+            {/* 상태 문구만 live 영역에 둔다. 매초 바뀌는 카운트다운은 밖에 둬서 스크린리더가 초마다 읽지 않게 한다. */}
             <p id="verify-resend-note" className="beta-note" role="status">
               {resendPhase === 'sending'
                 ? '요청을 보내고 있어요.'
                 : resendPhase === 'accepted'
-                  ? `요청을 접수했어요. 계정 정보가 맞다면 인증번호 메일이 발송돼요. 메일함(스팸함 포함)을 확인해 주세요.${cooldownLeft > 0 ? ` ${cooldownLeft}초 뒤에 다시 받을 수 있어요.` : ''}`
+                  ? '요청을 접수했어요. 계정 정보가 맞다면 인증번호 메일이 발송돼요. 메일함(스팸함 포함)을 확인해 주세요.'
                   : resendPhase === 'network' || resendPhase === 'failed'
                     ? '새 인증번호 요청을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.'
-                    : cooldownLeft > 0
-                      ? `${cooldownLeft}초 뒤에 다시 받을 수 있어요.`
-                      : ''}
+                    : ''}
             </p>
+            {cooldownLeft > 0 ? (
+              <p id="verify-cooldown" className="beta-note">
+                {cooldownLeft}초 뒤에 다시 받을 수 있어요.
+              </p>
+            ) : null}
           </div>
         ) : null}
       </section>
