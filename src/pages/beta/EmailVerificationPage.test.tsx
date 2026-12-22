@@ -1,6 +1,14 @@
 // RPL-519: 이메일 인증 코드 입력 화면. 모든 값은 합성 데이터다. 실제 주소·계정·코드를 쓰지 않는다.
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, useLocation, useNavigationType } from 'react-router';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  BrowserRouter,
+  Link,
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigationType,
+} from 'react-router';
 
 import type { SubmitFn, SubmitOutcome } from '@/components/beta/useGatedSubmit';
 import { EmailVerificationPage, type ConfirmInput } from '@/pages/beta/EmailVerificationPage';
@@ -308,5 +316,63 @@ describe('이메일 인증 화면: 첫 요청 상태 보정과 live 영역(RPL-4
     await waitFor(() => expect(screen.getByText(/요청을 접수했어요/)).toBeTruthy());
     expect(seen.every((entry) => entry.type !== 'REPLACE')).toBe(true);
     expect(JSON.stringify(seen.at(-1)?.state ?? null)).not.toContain('initialSend');
+  });
+});
+
+describe('이메일 인증 화면: 떠난 뒤 늦은 재발송 응답(RPL-446 d1)', () => {
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('재발송 응답이 늦게 와도 다른 화면으로 떠났으면 인증 화면으로 되돌리지 않는다', async () => {
+    // BrowserRouter는 history.state.usr에서 라우터 state를 읽는다.
+    window.history.replaceState(
+      {
+        usr: { loginId: SYNTHETIC_LOGIN_ID, initialSend: { outcome: 'failed', at: Date.now() } },
+        key: 'd1-test',
+        idx: 0,
+      },
+      '',
+      '/beta/verify-email',
+    );
+    let resolveResend!: (outcome: SubmitOutcome) => void;
+    const resend = vi.fn(
+      () =>
+        new Promise<SubmitOutcome>((resolve) => {
+          resolveResend = resolve;
+        }),
+    );
+    render(
+      <BrowserRouter>
+        <Link to="/login">로그인 이동</Link>
+        <Routes>
+          <Route
+            path="/beta/verify-email"
+            element={<EmailVerificationPage submitTarget="synthetic-target" resend={resend} />}
+          />
+          <Route path="/login" element={<p>login-screen</p>} />
+        </Routes>
+      </BrowserRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '인증번호 다시 받기' }));
+    await waitFor(() => expect(resend).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('link', { name: '로그인 이동' }));
+    await waitFor(() => expect(screen.getByText('login-screen')).toBeTruthy());
+    await act(async () => {
+      resolveResend('done');
+    });
+    expect(window.location.pathname).toBe('/login');
+    expect(screen.getByText('login-screen')).toBeTruthy();
+  });
+});
+
+describe('이메일 인증 화면: 카운트다운과 재발송 버튼 연결', () => {
+  it('카운트다운이 보이면 재발송 버튼의 설명(aria-describedby)에 함께 연결된다', () => {
+    renderPage({ initialSend: { outcome: 'accepted', at: Date.now() } });
+    const button = screen.getByRole('button', { name: '인증번호 다시 받기' });
+    const described = (button.getAttribute('aria-describedby') ?? '').split(' ');
+    expect(described).toContain('verify-cooldown');
+    const countdown = document.getElementById('verify-cooldown');
+    expect(countdown?.textContent).toMatch(/초 뒤에 다시 받을 수 있어요/);
   });
 });

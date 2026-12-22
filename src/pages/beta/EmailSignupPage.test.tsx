@@ -12,9 +12,10 @@ vi.mock('@/lib/devai-auth', () => ({
 }));
 
 import { StrictMode } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 
+import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { EmailSignupPage } from '@/pages/beta/EmailSignupPage';
 
 const LOGIN_ID = 'synthetic01';
@@ -230,5 +231,43 @@ describe('가입 화면: 첫 요청 시각은 응답을 받은 시각', () => {
       initialSend: { outcome: 'accepted', at: 9_000 },
     });
     dateSpy.mockRestore();
+  });
+});
+
+describe('가입 화면: 첫 요청이 끝나기 전에 떠나도 인증 화면으로 끌려가지 않는다(RPL-446 d1)', () => {
+  it('첫 요청 응답이 늦게 와도 로그인 화면에 머문다', async () => {
+    let resolveRequest!: (outcome: { kind: 'ok' }) => void;
+    mocks.signup.mockResolvedValue({ kind: 'ok' });
+    mocks.requestVerification.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveRequest = resolve;
+        }),
+    );
+    const seen: string[] = [];
+    function Track() {
+      seen.push(useLocation().pathname);
+      return null;
+    }
+    render(
+      <MemoryRouter initialEntries={['/beta/signup']}>
+        <Track />
+        <Routes>
+          <Route path="/beta/signup" element={<EmailSignupPage />} />
+          <Route path="/beta/verify-email" element={<p>verify-screen</p>} />
+          <Route path={BETA_ROUTE_PATHS.login} element={<p>login-screen</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fill({});
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    await waitFor(() => expect(mocks.requestVerification).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('link', { name: '로그인 화면으로 이동' }));
+    await waitFor(() => expect(screen.getByText('login-screen')).toBeTruthy());
+    await act(async () => {
+      resolveRequest({ kind: 'ok' });
+    });
+    expect(seen.at(-1)).toBe(BETA_ROUTE_PATHS.login);
+    expect(screen.queryByText('verify-screen')).toBeNull();
   });
 });
