@@ -190,9 +190,8 @@ export function GuidePage() {
               일반 사용자
             </h2>
             <p>
-              설치나 코드는 필요 없어요. 지금 안내하는 범위는 한국어로 글 다듬기, 시작 전 위험 점검,
-              보고서 구조 확인이에요. AI 설정에서 Dev AI를 한 번 연결하면, 평소처럼 대화하면서
-              요청하면 돼요.
+              설치나 코드는 필요 없어요. 지금 안내하는 범위는 한국어로 글 다듬기와 시작 전 위험
+              점검이에요. AI 설정에서 Dev AI를 한 번 연결하면, 평소처럼 대화하면서 요청하면 돼요.
             </p>
             <h3 className="beta-h3">이렇게 요청해 보세요</h3>
             <ol className="beta-list">
@@ -219,10 +218,7 @@ export function GuidePage() {
               이 회의 메모를 한국어로 자연스럽게 다듬어 줘. 결론, 결정 사항, 다음 할 일 순서로 써
               줘.
             </p>
-            <p className="beta-req">이 보고서가 정해진 구조를 갖췄는지 Dev AI로 확인해 줘.</p>
-            <p className="beta-note">
-              보고서 확인은 구조만 보는 참고용이에요. 내용이 맞는지는 직접 확인해 주세요.
-            </p>
+            <p className="beta-req">이 계획을 시니어 관점으로 검토해 줘.</p>
             <p className="beta-callout">
               Dev AI는 방법을 안내해요. 문서를 고치거나 보내는 일은 연결한 AI와 내가 해요.
             </p>

@@ -68,15 +68,24 @@ describe('Dev AI guide (B+ structure)', () => {
     expect(examples).toEqual([
       '이 글을 한국어로 자연스럽게 다듬어 줘. 전문 용어와 숫자는 그대로 둬.',
       '이 회의 메모를 한국어로 자연스럽게 다듬어 줘. 결론, 결정 사항, 다음 할 일 순서로 써 줘.',
-      '이 보고서가 정해진 구조를 갖췄는지 Dev AI로 확인해 줘.',
+      '이 계획을 시니어 관점으로 검토해 줘.',
       '설계 리스크 검토해 줘.',
       '개발 진행 절차의 순서와 확인 항목을 알려 줘.',
       '개발 결과 보고 절차를 알려 줘.',
       '시니어 관점으로 검토해 줘.',
       '개발 결과 보고 절차를 알려 줘.',
-      '이 보고서가 정해진 구조를 갖췄는지 Dev AI로 확인해 줘.',
+      '이 개발 결과 보고가 Dev AI의 보고 형식을 갖췄는지 확인해 줘.',
     ]);
-    expect(container.querySelector('section#general')).toHaveTextContent('참고용이에요');
+    // 구조 검사는 Dev AI의 개발 결과 보고 형식만 본다. 일반 보고서를 검사해 주는 것처럼 안내하지 않는다.
+    expect(container.querySelector('section#general')!.textContent).not.toMatch(
+      /구조|형식을 갖췄는지/,
+    );
+    expect(container.querySelector('section#features')).toHaveTextContent(
+      'Dev AI의 개발 결과 보고 형식을 갖췄는지',
+    );
+    expect(container.querySelector('section#features')).toHaveTextContent(
+      '목표 이어가기는 직접 요청할 때만 안내해요.',
+    );
     expect(container.querySelector('section#features')).toHaveTextContent('참고용으로 확인해요');
   });
 
