@@ -2,14 +2,15 @@ import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
 
 import { ClaudeConnectionInfo } from '@/components/beta/ClaudeConnectionInfo';
+import { ClaudeConnectorNotes, ClaudeConnectorSteps } from '@/components/beta/ClaudeConnectorSteps';
 import { DisconnectStartAction } from '@/components/beta/DisconnectStartAction';
 import { ServiceErrorGuidance } from '@/components/beta/ServiceErrorGuidance';
 import {
+  CLIENT_SCOPE_TEXT,
   CLIENT_SUPPORT_LABEL,
   CLIENT_SUPPORT_ROWS,
   CONNECTION_STATE_GUIDE,
   DEV_AI_AVAILABILITY_ROWS,
-  MCP_COLD_START_MINUTES,
   type FeatureAvailability,
 } from '@/constants/availability';
 import { MCP_CONNECTION_INFO } from '@/lib/beta-api/connection-info';
@@ -47,7 +48,7 @@ export function ConnectPage() {
           이메일 인증을 마친 계정으로 Dev AI 도구를 Claude에서 연결해요.{' '}
           {MCP_CONNECTION_INFO ? '아직 연결을 확인하는 단계예요.' : 'V0.1 출시 예정이에요.'}
         </p>
-        <p className="beta-scope">Claude부터 지원하며 ChatGPT는 준비 중이에요.</p>
+        <p className="beta-scope">{CLIENT_SCOPE_TEXT}</p>
         <p className="beta-note">
           이 화면은 연결 방법과 상태 설명만 보여줘요. 실제 연결 상태는 아직 확인할 수 없어요.
         </p>
@@ -59,21 +60,20 @@ export function ConnectPage() {
         </h2>
         <ul className="beta-list">
           <li>
-            Claude 웹: 서버 주소를 추가하는 방식이 문서상 가능해요. 이 Beta에서는 아직 검증하지
-            않았어요.
+            Claude 웹: 커스텀 커넥터에 서버 주소와 클라이언트 ID를 넣는 방식이 문서상 가능해요. 이
+            Beta에서는 아직 검증하지 않았어요.
           </li>
           <li>
-            Claude Code: 서버 주소를 등록하는 방식이 문서상 가능해요. 이 Beta에서는 아직 검증하지
-            않았어요.
+            Claude Code·Codex·ChatGPT: 준비 중이에요. 서버 주소를 직접 등록해도 지금은 연결되지
+            않아요.
           </li>
-          <li>Codex: 연결이 되는지 아직 확인하지 않았어요.</li>
-          <li>ChatGPT 웹: 준비 중이에요. Claude부터 지원해요.</li>
           <li>연결하려면 먼저 가입하고 이메일 인증을 마쳐야 해요.</li>
         </ul>
-        <p className="beta-note">
-          서버가 쉬고 있다가 깨어나는 데 약 {MCP_COLD_START_MINUTES}분 걸릴 수 있어요. 그동안 서버
-          준비 중 안내가 나오면 잠시 뒤 다시 시도하세요.
-        </p>
+        <ol className="connect-steps">
+          <ClaudeConnectorSteps />
+        </ol>
+        <ClaudeConnectorNotes />
+        <p className="beta-note">서버 오류가 나오면 잠시 뒤 다시 시도해 주세요.</p>
       </section>
 
       <section aria-labelledby="onboard-title" className="beta-panel">
@@ -82,8 +82,8 @@ export function ConnectPage() {
         </h2>
         <ol className="connect-steps">
           <li>
-            서버 등록: Claude의 커스텀 커넥터 추가 화면에 서버 주소와 클라이언트 ID를 함께 넣어요.
-            클라이언트 ID 칸은 고급 설정 안에 있어요.
+            서버 등록: 위 순서대로 Claude 웹의 커스텀 커넥터에 아래 서버 주소와 클라이언트 ID를
+            넣어요.
             <ClaudeConnectionInfo />
           </li>
           <li>

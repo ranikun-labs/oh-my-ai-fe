@@ -1,38 +1,37 @@
 import { Link } from 'react-router';
 
-import { V01_FEATURE_AVAILABILITY, V01_FEATURE_AVAILABILITY_LABEL } from '@/constants/availability';
+import {
+  CLIENT_SCOPE_TEXT,
+  V01_FEATURE_AVAILABILITY,
+  V01_FEATURE_AVAILABILITY_LABEL,
+  V01_FEATURES,
+} from '@/constants/availability';
 
 import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS, buildBetaNoticePath, buildGuideSectionPath } from '@/constants/routes';
 import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
 
 // Dev AI 공개 홈(`/`). 섹션 순서는 고정이다:
-// 1 핵심 가치 → 2 업무 활용 예시 → 3 일반 사용자·개발자 진입 → 4 기능 4개 → 5 이용 방법 → 6 무료 Open Beta → 7 고객 지원.
+// 1 핵심 가치 → 2 업무 활용 예시 → 3 일반 사용자·개발자 진입 → 4 기능 3개 → 5 이용 방법 → 6 무료 Open Beta → 7 고객 지원.
 // CTA는 라우트 상수나 buildGuideSectionPath로만 연결한다. 개인정보 안내는 신청 화면의 고지 영역(#notice-title)을 가리킨다.
-// 기능 4개는 출시 전이라 섹션 제목 옆에 한 번만 'V0.1 출시 예정'을 붙인다.
+// 기능 3개는 출시 전이라 섹션 제목 옆에 한 번만 'V0.1 출시 예정'을 붙인다.
 
-const V01_FEATURES = [
-  { title: '문서 찾기', body: 'Dev AI에 정리된 업무 가이드와 기준 문서를 찾아 안내해요.' },
-  { title: '작업 경로', body: '어떤 방식으로 시작할지 확인하고 안내해요.' },
-  { title: '절차', body: '진행 순서와 확인 항목을 안내해요.' },
-  { title: '검수 확인', body: '결과가 정해진 형식을 갖췄는지 참고용으로 확인해요.' },
-] as const;
-
+// 요청 문장은 실제로 절차가 나오거나 검사가 되는 것만 둔다(availability.ts V01_FEATURES 참고).
 const EXAMPLES = [
   {
-    kicker: '보고서 정리',
-    title: '결론과 핵심부터 정리하기',
-    request: '이 보고서를 결론과 핵심부터 정리해 줘.',
-  },
-  {
-    kicker: '문서 작성',
+    kicker: '글 다듬기',
     title: '읽기 쉬운 한국어로 다듬기',
-    request: '이 글을 처음 읽는 사람도 이해할 수 있는 한국어로 다듬어 줘.',
+    request: '이 글을 한국어로 자연스럽게 다듬어 줘.',
   },
   {
-    kicker: '개발 착수',
-    title: '구현 전에 확인할 것',
-    request: '이 기능을 구현하기 전에 확인할 개발 절차를 알려 줘.',
+    kicker: '시작 전 점검',
+    title: '설계의 위험 먼저 살펴보기',
+    request: '설계 리스크 검토해 줘.',
+  },
+  {
+    kicker: '보고서 확인',
+    title: '보고서 구조를 참고용으로 확인하기',
+    request: '이 보고서가 정해진 구조를 갖췄는지 Dev AI로 확인해 줘.',
   },
 ] as const;
 
@@ -48,11 +47,11 @@ export function BetaLandingPage() {
           <span className="beta-pill">무료 Open Beta</span>
           <h1 id="hero-title">AI와 일하는 방법을, 더 명확하게.</h1>
           <p className="beta-lead">
-            Dev AI는 평소 쓰는 AI에 업무 지식, 진행 절차, 확인 기준을 연결해요.
+            Dev AI는 평소 쓰는 AI에 업무 방식, 진행 절차, 확인 기준을 연결해요.
           </p>
           <p className="beta-scope">
             신청이나 초대 없이 웹에서 가입해요. 이메일 인증을 마치고 로그인한 뒤 Claude에 연결해요.
-            연결은 Claude부터 지원해요.
+            지금은 Claude 웹 연결만 안내해요.
           </p>
           <p className="beta-note">
             Dev AI는 업무 방법을 확인하고 안내하며, 실제 작업은 연결한 AI가 수행한다.
@@ -118,7 +117,10 @@ export function BetaLandingPage() {
           <article className="beta-card">
             <p className="beta-kicker">일반 사용자</p>
             <h3 className="beta-h3">AI를 더 쉽게 시작하고 싶다면</h3>
-            <p>보고서 정리, 한국어 다듬기, 회의 메모 정리에 쓸 요청 방법부터 안내해요.</p>
+            <p>
+              보고서와 회의 메모를 한국어로 다듬고, 시작 전에 위험을 점검하는 요청 방법부터
+              안내해요.
+            </p>
             <Link className="beta-link" to={buildGuideSectionPath('general')}>
               일반 사용자 가이드 보기
             </Link>
@@ -136,13 +138,13 @@ export function BetaLandingPage() {
 
       <section className="beta-section" aria-labelledby="features-title">
         <h2 id="features-title" className="beta-h2">
-          핵심 기능 4가지{' '}
+          핵심 기능 3가지{' '}
           <span className="beta-badge">
             {V01_FEATURE_AVAILABILITY_LABEL[V01_FEATURE_AVAILABILITY]}
           </span>
         </h2>
         <p className="beta-note">
-          아래 네 기능은 아직 쓸 수 없어요. 출시되면 방법을 안내하고, 작업은 연결한 AI가 해요.
+          아래 세 기능은 아직 쓸 수 없어요. 출시되면 방법을 안내하고, 작업은 연결한 AI가 해요.
         </p>
         <ul className="beta-feature-grid">
           {V01_FEATURES.map((feature, index) => (
@@ -159,7 +161,7 @@ export function BetaLandingPage() {
         <h2 id="how-title" className="beta-h2">
           이용 방법
         </h2>
-        <p className="beta-note">Claude부터 지원하며 ChatGPT는 준비 중이에요.</p>
+        <p className="beta-note">{CLIENT_SCOPE_TEXT}</p>
         <ol className="beta-steps">
           <li>
             <span className="beta-step-num">01</span>

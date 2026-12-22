@@ -50,7 +50,7 @@ describe('Dev AI home (C 구성, flags off)', () => {
     expect(h1s[0]).toHaveTextContent('AI와 일하는 방법을, 더 명확하게.');
   });
 
-  it('shows the four features under one V0.1 출시 예정 badge in the section heading', () => {
+  it('shows the three deployed features under one V0.1 출시 예정 badge in the section heading', () => {
     const { container } = renderLanding();
     const section = container.querySelector<HTMLElement>(
       'section[aria-labelledby="features-title"]',
@@ -58,11 +58,13 @@ describe('Dev AI home (C 구성, flags off)', () => {
     expect(section.querySelector('h2 .beta-badge')).toHaveTextContent('V0.1 출시 예정');
     const items = section.querySelectorAll('.beta-feature-item');
     expect(Array.from(items).map((li) => li.querySelector('h3')?.textContent)).toEqual([
-      '문서 찾기',
       '작업 경로',
       '절차',
       '검수 확인',
     ]);
+    expect(section.querySelector('h2')).toHaveTextContent('핵심 기능 3가지');
+    expect(section).toHaveTextContent('아래 세 기능은 아직 쓸 수 없어요');
+    expect(container.textContent).not.toMatch(/문서 찾기|문서를 찾|네 기능|4가지/);
     expect(container.textContent).not.toMatch(/사용 가능|지금 사용할 수|현재 제공/);
   });
 
@@ -71,7 +73,9 @@ describe('Dev AI home (C 구성, flags off)', () => {
     expect(container.textContent).toMatch(
       /신청이나 초대 없이 웹에서 가입해요\.\s*이메일 인증을 마치고 로그인한 뒤 Claude에 연결해요/,
     );
-    expect(container.textContent).toMatch(/Claude부터 지원하며 ChatGPT는\s*준비 중/);
+    expect(container.textContent).toMatch(
+      /지금은 Claude 웹 연결만 안내해요\. Claude Code·Codex·ChatGPT는 준비 중이에요/,
+    );
   });
 
   it('keeps forbidden internal names and claims out of the home copy', () => {

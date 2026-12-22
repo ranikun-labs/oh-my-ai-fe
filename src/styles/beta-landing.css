@@ -696,7 +696,7 @@ textarea.beta-input {
 }
 
 .beta-feature-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .beta-feature-grid .beta-card {
@@ -785,12 +785,6 @@ textarea.beta-input {
 .beta-flow-caption {
   font-size: 13px;
   color: var(--product-on-dark-muted);
-}
-
-@media (max-width: 900px) {
-  .beta-feature-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 720px) {
@@ -979,6 +973,7 @@ textarea.beta-input {
 
 .beta-feature-item {
   display: grid;
+  align-content: start;
   gap: var(--beta-space-8);
   border-top: 2px solid var(--product-green);
   padding-top: var(--beta-space-16);

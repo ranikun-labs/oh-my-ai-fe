@@ -46,12 +46,64 @@ describe('Dev AI guide (B+ structure)', () => {
     expect(container.querySelector('section#developer')!.textContent).toMatch(/MCP/);
   });
 
-  it('shows the four V0.1 features under one 출시 예정 section badge and never as available', () => {
+  it('shows the three deployed V0.1 features under one 출시 예정 section badge and never as available', () => {
     const { container } = renderGuide();
     const features = container.querySelector<HTMLElement>('section#features')!;
-    expect(within(features).getAllByRole('heading', { level: 3 })).toHaveLength(4);
+    expect(
+      within(features)
+        .getAllByRole('heading', { level: 3 })
+        .map((el) => el.textContent),
+    ).toEqual(['작업 경로', '절차', '검수 확인']);
+    expect(container.textContent).not.toMatch(/문서 찾기|문서를 찾|가이드를 찾|네 기능/);
     expect(features.querySelector('h2 .beta-badge')).toHaveTextContent('V0.1 출시 예정');
     expect(container.textContent).not.toMatch(/사용 가능|연결 완료|대신 수행/);
+  });
+
+  it('uses only request examples that the deployed server answers, and marks the check as reference only', () => {
+    const { container } = renderGuide();
+    const examples = Array.from(container.querySelectorAll('.beta-req')).map((el) =>
+      (el.textContent ?? '').trim(),
+    );
+    // 서버의 절차 연결 규칙으로 확인한 문장이다. 문장을 바꾸면 서버에서 결과가 나오는지 다시 확인한다.
+    expect(examples).toEqual([
+      '이 글을 한국어로 자연스럽게 다듬어 줘. 전문 용어와 숫자는 그대로 둬.',
+      '이 회의 메모를 한국어로 자연스럽게 다듬어 줘. 결론, 결정 사항, 다음 할 일 순서로 써 줘.',
+      '이 보고서가 정해진 구조를 갖췄는지 Dev AI로 확인해 줘.',
+      '설계 리스크 검토해 줘.',
+      '개발 진행 절차의 순서와 확인 항목을 알려 줘.',
+      '개발 결과 보고 절차를 알려 줘.',
+      '시니어 관점으로 검토해 줘.',
+      '개발 결과 보고 절차를 알려 줘.',
+      '이 보고서가 정해진 구조를 갖췄는지 Dev AI로 확인해 줘.',
+    ]);
+    expect(container.querySelector('section#general')).toHaveTextContent('참고용이에요');
+    expect(container.querySelector('section#features')).toHaveTextContent('참고용으로 확인해요');
+  });
+
+  it('asks to retry later without promising a server wake-up time', () => {
+    const { container } = renderGuide();
+    expect(container.querySelector('section#support')).toHaveTextContent(
+      '서버 오류가 나오면 잠시 뒤 다시 시도해 주세요.',
+    );
+    expect(container.textContent).not.toMatch(/2분|깨어나/);
+  });
+
+  it('describes the current Claude connector order with the pre-registered OAuth client', () => {
+    renderGuide();
+    const panel = screen.getByRole('tabpanel');
+    const steps = Array.from(panel.querySelectorAll('ol > li')).map((li) => li.textContent ?? '');
+    expect(steps).toHaveLength(6);
+    expect(steps[1]).toMatch(/커스텀 커넥터\(Custom connector\)/);
+    expect(steps[2]).toMatch(/서버 주소를 넣고 계속\(Continue\)/);
+    expect(steps[3]).toMatch(/OAuth를 고르고.*Your own OAuth client.*클라이언트 ID.*비워 둬요/);
+    expect(steps[4]).toMatch(/연결\(Connect\).*로그인해 권한을 허용/);
+    expect(within(panel).getByRole('link', { name: /Claude 커넥터 설정/ })).toHaveAttribute(
+      'href',
+      'https://claude.ai/customize/connectors',
+    );
+    expect(panel).toHaveTextContent('화면 표기는 다를 수 있어요');
+    expect(panel).toHaveTextContent(/무료 계정은 커스텀 커넥터를 1개까지.*관리자가 먼저/);
+    expect(panel).not.toHaveTextContent('고급 설정');
   });
 
   it('switches AI tabs with click and arrow keys, and shows the unverified notice for other AI', () => {
@@ -65,7 +117,7 @@ describe('Dev AI guide (B+ structure)', () => {
     expect(other).toHaveAttribute('aria-selected', 'true');
     expect(
       screen.getByText(
-        'Claude부터 지원하며 ChatGPT는 준비 중이에요. 준비되면 이곳에 단계를 추가해요.',
+        '지금은 Claude 웹 연결만 안내해요. Claude Code·Codex·ChatGPT는 준비 중이에요. 준비되면 이곳에 단계를 추가해요.',
       ),
     ).toBeVisible();
 

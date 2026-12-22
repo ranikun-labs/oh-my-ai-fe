@@ -196,12 +196,14 @@ describe('beta landing readiness states', () => {
     expect(
       within(table).getByRole('row', { name: /Claude 웹 문서상 가능 · 미검증/ }),
     ).toBeVisible();
-    expect(
-      within(table).getByRole('row', { name: /Claude Code 문서상 가능 · 미검증/ }),
-    ).toBeVisible();
-    expect(within(table).getByRole('row', { name: /Codex 확인 안 됨/ })).toBeVisible();
+    expect(within(table).getByRole('row', { name: /Claude Code 준비 중/ })).toBeVisible();
+    expect(within(table).getByRole('row', { name: /Codex 준비 중/ })).toBeVisible();
     expect(within(table).getByRole('row', { name: /ChatGPT 웹 준비 중/ })).toBeVisible();
-    expect(screen.getAllByText(/약 2분/)[0]).toBeVisible();
+    expect(within(table).getAllByText(/문서상 가능/)).toHaveLength(1);
+    expect(screen.getByText(/서버 주소를 직접 등록해도 지금은 연결되지/)).toBeVisible();
+    expect(screen.getByText(/Your own OAuth client/)).toBeVisible();
+    expect(screen.getAllByText(/잠시 뒤 다시 시도해 주세요/)[0]).toBeVisible();
+    expect(document.body.textContent).not.toMatch(/2분|깨어나|고급 설정/);
     expect(screen.getByText('준비 중', { selector: 'code' })).toBeVisible();
     expect(screen.getByRole('button', { name: '주소 복사 · 준비 중' })).toBeDisabled();
     expect(screen.getByRole('link', { name: '동의 안내 보기' })).toHaveAttribute(
@@ -220,7 +222,7 @@ describe('beta landing readiness states', () => {
     expect(steps[0]).toMatch(/^서버 등록:/);
     expect(steps[1]).toMatch(/^권한 허용: 허용 범위를 확인하고 허용해요\./);
     expect(steps[2]).toMatch(/^첫 호출 확인:/);
-    expect(container.textContent).not.toMatch(/문서 찾기 1개|연결 해제: 더 이상/);
+    expect(container.textContent).not.toMatch(/문서 찾기|연결 해제: 더 이상/);
   });
 
   it('separates removing the connection in Claude from revoking Dev AI permission', () => {
