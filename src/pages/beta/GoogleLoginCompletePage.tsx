@@ -114,7 +114,27 @@ export function GoogleLoginCompletePage({
             </p>
           </div>
         ) : null}
-        {outcome === 'error' ? <AuthStatusGuidance kind="error" /> : null}
+        {outcome === 'error' ? (
+          // 취소·만료·가입 닫힘·지원하지 않는 이메일·서버 장애가 모두 여기로 온다. 원인을 단정하지 않는다.
+          <div className="beta-alert beta-alert-danger" role="alert">
+            <p>
+              <strong>Google 로그인을 마치지 못했어요</strong>
+            </p>
+            <p>
+              로그인 화면에서 다시 시도해 주세요. 계속 안 되면 지금 새 가입을 받지 않거나, 지원하지
+              않는 이메일이거나, 일시적인 문제일 수 있어요.
+            </p>
+            <p>AI 앱에서 연결하던 중이었다면 AI 앱에서 연결을 처음부터 다시 시작해 주세요.</p>
+            <div className="beta-row">
+              <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
+                로그인 화면으로
+              </Link>
+              <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
+                이메일로 회원가입
+              </Link>
+            </div>
+          </div>
+        ) : null}
         {outcome === 'invalid' ? (
           <div className="beta-alert beta-alert-warn" role="alert">
             <p>

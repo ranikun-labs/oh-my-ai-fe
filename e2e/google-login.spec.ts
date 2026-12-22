@@ -90,14 +90,25 @@ test.describe('Google 스위치를 켠 빌드', () => {
     }
   });
 
-  // /login은 미리 만든 HTML(쿼리 없는 주소가 들어 있음) 위에서 시작한다. 진입값이 있으면 그 주소가 남아 있으면 안 된다.
+  // 운영(auto-trailing-slash)은 /login을 /login/으로 보내 dist/login/index.html을 준다. vite preview는 /login에 루트 HTML을 주므로
+  // 처음부터 /login/로 연다. 미리 만든 HTML의 버튼 주소에는 진입값이 없다. 화면이 뜬 뒤에는 진입값 4개가 붙어 있어야 한다.
   test('Claude 연결 중이면 진입값 4개가 시작 주소에 그대로 붙는다', async ({ page }) => {
-    await page.goto(`/login?${ENTRY}`);
+    const response = await page.goto(`/login/?${ENTRY}`);
+    const html = (await response?.text()) ?? '';
+    expect(html).toContain('data-render-path="/login"');
+    expect(html).toContain(`href="${START}"`);
     await expect(page.getByRole('link', { name: BUTTON })).toHaveCount(1);
     await expect(page.getByRole('link', { name: BUTTON })).toHaveAttribute(
       'href',
       `${START}?${ENTRY}`,
     );
+    const href = await page.getByRole('link', { name: BUTTON }).getAttribute('href');
+    expect(Object.fromEntries(new URL(href ?? '').searchParams)).toEqual({
+      clientId: 'client_1',
+      interactionUid: 'uid-1',
+      bindingHash: HASH,
+      scope: 'docs:read',
+    });
   });
 
   test('웹 로그인: 운영 보안 헤더에서 Google 왕복 뒤 로그인 완료를 보인다', async ({
@@ -119,7 +130,7 @@ test.describe('Google 스위치를 켠 빌드', () => {
   }) => {
     await applyDeployHeaders(page);
     const seen = await mockRoundTrip(page, baseURL ?? '', ENTRY);
-    await page.goto(`/login?${ENTRY}`);
+    await page.goto(`/login/?${ENTRY}`);
     await page.getByRole('link', { name: BUTTON }).click();
     await expect(page).toHaveURL(`${baseURL}/oauth/consent`);
     await expect.poll(() => seen.api.length).toBeGreaterThan(1);
@@ -132,10 +143,10 @@ test.describe('Google 스위치를 켠 빌드', () => {
 
   test('오류로 돌아오면 안내만 보이고 서버를 다시 부르지 않는다', async ({ page, baseURL }) => {
     const seen = await mockRoundTrip(page, baseURL ?? '', `${ENTRY}&error=general_error`);
-    await page.goto(`/login?${ENTRY}`);
+    await page.goto(`/login/?${ENTRY}`);
     await page.getByRole('link', { name: BUTTON }).click();
-    await expect(page.getByText('요청을 처리하지 못했어요')).toBeVisible();
-    await expect(page.getByText(/잠시 뒤 다시 시도해 주세요/)).toBeVisible();
+    await expect(page.getByText('Google 로그인을 마치지 못했어요')).toBeVisible();
+    await expect(page.getByRole('link', { name: '이메일로 회원가입' })).toBeVisible();
     expect(seen.api).toEqual([]);
   });
 
@@ -162,10 +173,11 @@ test.describe('Google 스위치를 끈 빌드', () => {
     page.on('request', (request) => {
       if (!request.url().startsWith('http://127.0.0.1:4173/')) external.push(request.url());
     });
-    for (const path of ['/login', `/login?${ENTRY}`, '/beta/signup']) {
+    for (const path of ['/login/', `/login/?${ENTRY}`, '/beta/signup']) {
       await page.goto(path);
       await expect(page.getByLabel('아이디', { exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: BUTTON })).toHaveCount(0);
+      await expect(page.getByText(/Google로 가입하면/)).toHaveCount(0);
       expect(await page.content()).not.toContain('google/start');
     }
     await page.goto('/login/google/complete');
