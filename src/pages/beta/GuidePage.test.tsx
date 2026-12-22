@@ -193,3 +193,40 @@ describe('guide badges and tab panels', () => {
     ).not.toHaveAttribute('hidden');
   });
 });
+
+// 홈과 가이드의 기능 상태 문구는 V01_FEATURE_AVAILABILITY 하나로 함께 바뀐다.
+describe('guide feature status', () => {
+  afterEach(() => {
+    vi.doUnmock('@/constants/availability');
+    vi.resetModules();
+  });
+
+  it('drops every not-yet-available sentence when the single status becomes available', async () => {
+    vi.resetModules();
+    vi.doMock('@/constants/availability', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('@/constants/availability')>();
+      return { ...actual, V01_FEATURE_AVAILABILITY: 'available' };
+    });
+    const { GuidePage: AvailableGuide } = await import('@/pages/beta/GuidePage');
+    const { V01_FEATURE_COPY } = await import('@/constants/availability');
+    const { container } = render(
+      <MemoryRouter>
+        <AvailableGuide />
+      </MemoryRouter>,
+    );
+    for (const text of Object.values(V01_FEATURE_COPY.available)) {
+      expect(container.textContent).toContain(text);
+    }
+    expect(container.textContent).not.toMatch(/출시 예정|아직 쓸 수 없어요|출시 후/);
+  });
+
+  it('suggests a direct request that the server rules connect', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <GuidePage />
+      </MemoryRouter>,
+    );
+    expect(container.textContent).toContain('“Dev AI로 검토해 줘”');
+    expect(container.textContent).not.toContain('Dev AI로 확인해 줘');
+  });
+});

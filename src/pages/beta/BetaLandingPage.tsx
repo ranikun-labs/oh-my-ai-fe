@@ -92,7 +92,9 @@ export function BetaLandingPage() {
               {signupReady ? '무료로 시작하기' : '사용 가이드 보기'}
             </Link>
             <p className="home-small home-hero-note">
-              <Phrases parts={copy.heroNote} />
+              <Phrases
+                parts={signupReady ? copy.heroNote.signupOpen : copy.heroNote.signupClosed}
+              />
             </p>
           </div>
           <div className="home-bubbles">
@@ -216,12 +218,7 @@ export function BetaLandingPage() {
           <div>
             <dt>대화할 때마다 작동하나요?</dt>
             <dd>
-              <Phrases
-                parts={[
-                  '필요한 때를 AI가 판단합니다.',
-                  '직접 쓰려면 “Dev AI로 검토해 줘”라고 말해 보세요.',
-                ]}
-              />
+              <Phrases parts={copy.faqWhenUsed} />
             </dd>
           </div>
           <div>

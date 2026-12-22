@@ -4,12 +4,17 @@ import { Link } from 'react-router';
 import { ClaudeConnectionInfo } from '@/components/beta/ClaudeConnectionInfo';
 import { ClaudeConnectorNotes, ClaudeConnectorSteps } from '@/components/beta/ClaudeConnectorSteps';
 
-import { CLIENT_SCOPE_TEXT, V01_FEATURES } from '@/constants/availability';
+import {
+  CLIENT_SCOPE_TEXT,
+  V01_FEATURE_AVAILABILITY,
+  V01_FEATURE_COPY,
+  V01_FEATURES,
+} from '@/constants/availability';
 import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS, buildBetaNoticePath, buildConnectSectionPath } from '@/constants/routes';
 
 // `/guide` Dev AI 사용 가이드. 정적 콘텐츠만 쓴다(CMS·외부 문서 서버 없음).
-// 목차 앵커는 아래 section id와 1:1이다. 기능은 아직 검증 전이라 모두 'V0.1 출시 예정'으로 표시한다.
+// 목차 앵커는 아래 section id와 1:1이다. 기능 상태 문구는 V01_FEATURE_AVAILABILITY 값에 따라 바뀐다(V01_FEATURE_COPY).
 // 개발자 절에만 MCP 용어를 쓴다. 일반 사용자 화면은 "AI 연결"로 말한다.
 const TOC = [
   { id: 'start', label: '시작하기' },
@@ -27,6 +32,8 @@ const AI_TABS = [
 ] as const;
 
 type AiTab = (typeof AI_TABS)[number]['id'];
+
+const FEATURE_COPY = V01_FEATURE_COPY[V01_FEATURE_AVAILABILITY];
 
 export function GuidePage() {
   const [tab, setTab] = useState<AiTab>('claude');
@@ -255,18 +262,14 @@ export function GuidePage() {
             <p className="beta-req">설계 리스크 검토해 줘.</p>
             <p className="beta-req">개발 진행 절차의 순서와 확인 항목을 알려 줘.</p>
             <p className="beta-req">개발 결과 보고 절차를 알려 줘.</p>
-            <p className="beta-callout">
-              세 기능은 V0.1 출시 예정이에요. 지금은 연결 방법을 미리 볼 수 있어요.
-            </p>
+            <p className="beta-callout">{FEATURE_COPY.developerNote}</p>
           </section>
 
           <section id="features" aria-labelledby="features-h" className="beta-panel">
             <h2 id="features-h" className="beta-h2">
-              기능별 설명·요청 예시 <span className="beta-badge">V0.1 출시 예정</span>
+              기능별 설명·요청 예시 <span className="beta-badge">{FEATURE_COPY.badge}</span>
             </h2>
-            <p className="beta-note">
-              아래 기능은 아직 쓸 수 없어요. 예시는 출시 후 쓸 수 있는 요청 문장이에요.
-            </p>
+            <p className="beta-note">{FEATURE_COPY.listNote}</p>
             <ul className="beta-feature-list">
               {V01_FEATURES.map((feature) => (
                 <li key={feature.title} className="beta-feature-row">
@@ -348,11 +351,11 @@ export function GuidePage() {
               <dd>AI 설정에서 Dev AI 연결을 한 번 더 눌러 주세요.</dd>
               <dt>AI가 Dev AI를 쓰지 않아요.</dt>
               <dd>
-                클라이언트 설정에서 연결이 켜져 있는지 확인하고, 요청에 “Dev AI로 확인해 줘”를 붙여
+                클라이언트 설정에서 연결이 켜져 있는지 확인하고, 요청에 “Dev AI로 검토해 줘”를 붙여
                 보세요.
               </dd>
               <dt>기능이 동작하지 않아요.</dt>
-              <dd>세 기능은 V0.1 출시 예정이라 아직 쓸 수 없어요.</dd>
+              <dd>{FEATURE_COPY.troubleshooting}</dd>
             </dl>
             <p className="beta-note">
               서버 오류가 나오면 잠시 뒤 다시 시도해 주세요. 연결 해제 안내는{' '}
