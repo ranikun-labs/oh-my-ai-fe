@@ -3,6 +3,14 @@
 // 비밀번호·이메일·인증 코드는 넘기지 않는다.
 // accepted는 서버 202 '접수'다. 메일이 실제로 나갔다는 뜻이 아니다.
 
+import { DEVAI_LOGIN_ID_PATTERN } from '@/constants/devai-auth';
+
+// 로그인 실패 안내의 인증 링크가 넘기는 라우터 state. 아이디 형식인 값만 넘긴다. 이메일 등 다른 입력은 방문 기록에 남기지 않는다.
+export function verifyLinkState(input: string): { loginId: string } | undefined {
+  const loginId = input.trim();
+  return DEVAI_LOGIN_ID_PATTERN.test(loginId) ? { loginId } : undefined;
+}
+
 export interface InitialVerificationSend {
   outcome: 'accepted' | 'failed';
   // 응답을 받은 시각(ms). 재발송 대기 기준으로 쓴다.

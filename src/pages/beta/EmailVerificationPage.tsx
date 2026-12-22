@@ -14,7 +14,7 @@ import { devAiAuth } from '@/lib/devai-auth';
 import type { DevAiAuthResult } from '@/lib/devai-auth/client';
 import { readInitialVerificationSend } from '@/pages/beta/emailVerificationHandoff';
 
-// 이메일 인증 코드 입력 화면(`/beta/verify-email`). 계정 식별값 loginId는 라우터 state로 받고, state가 없으면 직접 입력받는다.
+// 이메일 인증 코드 입력 화면(`/beta/verify-email`). 계정 식별값 loginId는 라우터 state로 받는다. 가입 직후가 아니면 입력 칸을 보여 준다.
 // 가입 직후에는 가입 화면이 보낸 첫 인증번호 요청 결과(initialSend)를 함께 받는다. 이 화면은 요청을 스스로 보내지 않는다.
 // 결과가 없는 직접 진입(로그인 실패 뒤 등)은 '보냈다'고 말하지 않는다.
 // 인증 코드·비밀번호는 URL·저장소·로그에 남기지 않는다. 서버는 만료·횟수 초과·불일치를 구분하지 않으므로 안내 문구도 하나로 묶는다.
@@ -64,9 +64,11 @@ export function EmailVerificationPage({
   const rawLoginId = (location.state as { loginId?: unknown } | null)?.loginId;
   const trimmedLoginId = typeof rawLoginId === 'string' ? rawLoginId.trim() : '';
   const stateLoginId = DEVAI_LOGIN_ID_PATTERN.test(trimmedLoginId) ? trimmedLoginId : '';
-  // state에 loginId가 없거나 아이디 형식이 아니면(직접 진입, 로그인 화면의 오입력 등) 입력 칸을 보여준다. 값은 화면 상태에만 둔다.
-  const needsLoginIdInput = stateLoginId === '';
-  const [typedLoginId, setTypedLoginId] = useState('');
+  // 가입 직후(첫 요청 결과가 함께 온 경우)에만 받은 아이디를 그대로 쓴다. 로그인 실패 뒤에는 잘못 입력한 아이디일 수 있어
+  // 입력 칸에 미리 채워 보여 주고 고칠 수 있게 한다. 고친 값은 화면 상태에만 둔다.
+  const fromSignup = Boolean((location.state as { initialSend?: unknown } | null)?.initialSend);
+  const needsLoginIdInput = stateLoginId === '' || !fromSignup;
+  const [typedLoginId, setTypedLoginId] = useState(stateLoginId);
   const [loginIdAttempted, setLoginIdAttempted] = useState(false);
   const loginId = needsLoginIdInput ? typedLoginId.trim() : stateLoginId;
   const loginIdValid = DEVAI_LOGIN_ID_PATTERN.test(loginId);

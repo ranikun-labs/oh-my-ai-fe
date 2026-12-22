@@ -52,9 +52,32 @@ describe('이메일 인증 화면: 입력과 제출', () => {
     expect(screen.getByLabelText('인증번호 6자리')).toBeTruthy();
   });
 
-  it('state에 loginId가 있으면 아이디 입력 칸을 숨긴다', () => {
-    renderPage();
-    expect(screen.queryByLabelText('아이디')).toBeNull();
+  it.each(['accepted', 'failed'] as const)(
+    '가입 직후(첫 요청 결과 %s)에는 아이디 입력 칸을 숨긴다',
+    (outcome) => {
+      renderPage({ initialSend: { outcome, at: Date.now() } });
+      expect(screen.queryByLabelText('아이디')).toBeNull();
+    },
+  );
+
+  it('로그인 실패 뒤에는 아이디를 미리 채우고, 고친 값으로만 요청한다', async () => {
+    const submit = vi.fn<SubmitFn<ConfirmInput>>().mockResolvedValue('failed');
+    const resend = vi.fn<(loginId: string) => Promise<SubmitOutcome>>().mockResolvedValue('done');
+    renderPage({ submit, resend });
+    const id = screen.getByLabelText('아이디') as HTMLInputElement;
+    expect(id.value).toBe(SYNTHETIC_LOGIN_ID);
+    expect(submit).not.toHaveBeenCalled();
+    expect(resend).not.toHaveBeenCalled();
+    fireEvent.change(id, { target: { value: 'synthetic02' } });
+    fireEvent.click(screen.getByRole('button', { name: '인증번호 다시 받기' }));
+    await waitFor(() => expect(resend).toHaveBeenCalledWith('synthetic02'));
+    await waitFor(() => expect(screen.getByText(/요청을 접수했어요/)).toBeTruthy());
+    fireEvent.change(screen.getByLabelText('인증번호 6자리'), {
+      target: { value: SYNTHETIC_CODE },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '인증하기' }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    expect(submit.mock.calls[0][1]).toEqual({ loginId: 'synthetic02', code: SYNTHETIC_CODE });
   });
 
   it('아이디 형식이 맞지 않으면 요청하지 않고 오류를 연결한다', () => {
