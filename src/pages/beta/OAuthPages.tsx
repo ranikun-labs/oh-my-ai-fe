@@ -62,13 +62,14 @@ interface OAuthConsentPageProps {
   fetchImpl?: typeof fetch;
 }
 
-// 동의 화면에서 로그인 화면으로 돌아가는 경로. G3 entry 세 값만 쿼리로 넘기고, 파서를 통과하지 못하면 쿼리 없이 /login으로 보낸다.
+// 동의 화면에서 로그인 화면으로 돌아가는 경로. G3 entry 값만 쿼리로 넘긴다(인증 연결이 켜진 경로에서는 scope까지 네 값). 파서를 통과하지 못하면 쿼리 없이 /login으로 보낸다.
 // 토큰·nonce는 절대 넣지 않는다.
 function buildLoginPath(entry: ConsentEntry): string {
   const q = new URLSearchParams({
     clientId: entry.clientId,
     interactionUid: entry.interactionUid,
     bindingHash: entry.bindingHash,
+    ...(entry.scope === undefined ? {} : { scope: entry.scope }),
   }).toString();
   return parseConsentEntry(q).kind === 'ok'
     ? `${BETA_ROUTE_PATHS.login}?${q}`

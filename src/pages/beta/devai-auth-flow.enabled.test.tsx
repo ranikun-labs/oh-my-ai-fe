@@ -73,7 +73,14 @@ function makeServer(opts: {
 }
 
 // 동의 화면은 request·consentTargets 없이 기본 연결로 렌더한다(앱 라우터와 같은 조건). 연결 대상은 클라이언트 모듈이 제공한다.
-async function setup(server: ReturnType<typeof makeServer>) {
+// at을 넘기면 그 위치에서 시작한다(새로고침 재현용).
+async function setup(
+  server: ReturnType<typeof makeServer>,
+  at: { pathname: string; search?: string; state?: unknown } = {
+    pathname: '/login',
+    search: `?${new URLSearchParams(ENTRY as Record<string, string>)}`,
+  },
+) {
   vi.resetModules();
   vi.doMock('@/constants/devai-auth-flag', () => ({ DEVAI_AUTH_ENABLED: true }));
   vi.doMock('@/lib/devai-auth', async () => {
@@ -93,11 +100,7 @@ async function setup(server: ReturnType<typeof makeServer>) {
   const session = await import('@/lib/beta-api/session');
   const navigateTo = vi.fn();
   render(
-    <MemoryRouter
-      initialEntries={[
-        { pathname: '/login', search: `?${new URLSearchParams(ENTRY as Record<string, string>)}` },
-      ]}
-    >
+    <MemoryRouter initialEntries={[at]}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route
@@ -203,6 +206,30 @@ describe('플래그 켜짐: 동의 화면 진입 -> G4 -> 버튼 활성 -> G2', 
     expect(confirmCalls(server)).toHaveLength(0);
     const { defaultBearerProvider } = await import('@/lib/beta-api/bearer');
     expect(defaultBearerProvider()).toBeNull();
+  });
+
+  it('새로고침 뒤 로그인하러 가기는 요청 정보 네 값을 모두 넘겨, 다시 로그인하면 같은 동의 화면으로 돌아온다', async () => {
+    // 새로고침하면 메모리의 로그인 정보는 사라지고, 연결 요청 정보(라우터 state)만 남는다.
+    const server = makeServer({ refreshOk: false, validBearer: () => 'tok-1' });
+    await setup(server, { pathname: '/oauth/consent', state: { consentEntry: ENTRY } });
+    const link = await screen.findByRole('link', { name: '로그인하러 가기' });
+    const target = new URL(link.getAttribute('href')!, 'https://fe.example.test');
+    expect(target.origin + target.pathname).toBe('https://fe.example.test/login');
+    expect(Object.fromEntries(target.searchParams)).toEqual(ENTRY);
+    // 기존 허용 검사가 그대로 받아야 한다.
+    const { parseConsentEntry } = await import('@/lib/beta-api/consent-entry');
+    expect(parseConsentEntry(target.search)).toEqual({ kind: 'ok', entry: ENTRY });
+
+    fireEvent.click(link);
+    expect(await screen.findByText(/AI 연결 요청을 받았어요/)).toBeInTheDocument();
+    await login();
+    const allow = await screen.findByRole('button', { name: '허용하기' });
+    await waitFor(() => expect(allow).toBeEnabled());
+    expect(tokenCalls(server).at(-1)?.body).toEqual({
+      clientId: 'c1',
+      interactionUid: 'u1',
+      scope: SCOPE,
+    });
   });
 
   it('refresh 성공 뒤 재시도도 401이면 G4 2회, 서버 로그아웃 1회, Bearer와 기존 보관소 모두 null이다', async () => {
