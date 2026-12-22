@@ -16,7 +16,7 @@ export interface LoginInput {
 export type LoginFailure =
   | 'invalid_input' // 400
   | 'bad_credentials' // 401
-  | 'not_granted' // 403 DEV_AI_NOT_GRANTED: 계정은 있으나 이용 권한이 아직 없음(승인 대기)
+  | 'not_granted' // 403 DEV_AI_NOT_GRANTED: 미인증 또는 이용 권한 없음(서버가 구분하지 않음)
   | 'server' // 500
   | 'malformed' // 200인데 본문이 계약과 다름
   | 'network' // 응답 유실·네트워크 오류
