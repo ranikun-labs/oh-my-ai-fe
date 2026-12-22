@@ -94,6 +94,22 @@ describe('Google로 계속하기 버튼', () => {
     expect(screen.getByLabelText('아이디')).toBeInTheDocument();
   });
 
+  it('가입 화면의 Google 안내는 스위치가 켜졌을 때만 보인다', () => {
+    const notice = 'Google로 가입하면 아이디·비밀번호 입력과 이메일 인증이 필요 없어요.';
+    const renderSignup = () =>
+      render(
+        <MemoryRouter initialEntries={['/beta/signup']}>
+          <AppRouter />
+        </MemoryRouter>,
+      );
+    renderSignup();
+    expect(screen.getByText(notice)).toBeInTheDocument();
+    cleanup();
+    flags.google = false;
+    const { container } = renderSignup();
+    expect(container).not.toHaveTextContent('Google');
+  });
+
   it('스위치가 꺼진 로그인 화면에는 Google 버튼이 없다', () => {
     flags.google = false;
     render(
