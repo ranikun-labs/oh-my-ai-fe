@@ -198,11 +198,16 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
           </p>
         ) : null}
         {phase === 'failed' && failure === 'not_granted' ? (
-          <section className="beta-alert beta-alert-warn" role="status" aria-label="승인 대기">
+          // 서버(403 DEV_AI_NOT_GRANTED)는 미인증 계정과 이용 권한 없는 계정을 구분해 주지 않는다. 그래서 어느 쪽인지 단정하지 않는다.
+          <section className="beta-alert beta-alert-warn" role="status" aria-label="로그인 안내">
             <p>
-              <strong>아직 이용 승인 전이에요</strong>
+              <strong>아직 로그인할 수 없어요</strong>
             </p>
-            <p>현재 상태: 승인 대기. 계정은 만들어졌지만 이용 권한이 아직 없어요.</p>
+            <p>
+              이메일 인증을 아직 마치지 않았다면 먼저 인증해 주세요. 아래 링크에서 인증 화면으로 갈
+              수 있어요.
+            </p>
+            <p>이메일 인증을 마쳤다면 이용 권한이 아직 없을 수 있어요.</p>
             <p>다음 행동: 운영자가 이용 권한을 준 뒤에 다시 로그인해 주세요.</p>
           </section>
         ) : null}

@@ -204,12 +204,13 @@ export function EmailVerificationPage({
                   aria-describedby={loginIdError ? 'verify-login-id-error' : 'verify-login-id-hint'}
                 />
                 <p id="verify-login-id-hint" className="beta-note">
-                  가입할 때 정한 아이디를 입력해 주세요. 영문 소문자·숫자·점(.)·밑줄(_)·하이픈(-)을
-                  써서 4~32자예요.
+                  가입할 때 정한 아이디를 입력해 주세요. 영문·숫자·점(.)·밑줄(_)·하이픈(-)을 써서
+                  4~32자예요.
                 </p>
                 {loginIdError ? (
                   <p id="verify-login-id-error" className="beta-note" role="alert">
-                    아이디는 영문 소문자·숫자·점(.)·밑줄(_)·하이픈(-)을 써서 4~32자로 입력해 주세요.
+                    아이디는 영문·숫자·점(.)·밑줄(_)·하이픈(-)을 써서 4~32자로 입력해 주세요.
+                    점·밑줄·하이픈은 연달아 쓸 수 없고, 맨 앞과 맨 끝은 영문이나 숫자여야 해요.
                   </p>
                 ) : null}
               </div>

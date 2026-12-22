@@ -39,6 +39,11 @@ export const DEVAI_ACCESS_TOKEN_EXPECTATION = {
 
 // 이메일 인증 정책 값의 단일 원본. DEV 값이며 서버 계약(platform-v2-auth-contract §3.10.a·부록 J) 기준이다.
 // 서버 응답에는 이 숫자가 없으므로 화면 문구는 이 상수만 읽는다. 서버 값이 바뀌면 여기서만 고친다.
+// 대조(platform-services origin/dev, 2026-12-22):
+// - codeDigits 6: 서버 DevAiEmailVerificationService.CODE_DIGITS = 6. 일치.
+// - attemptLockoutMinutes 15: 서버 attemptLockoutSeconds 기본 900(DevAiAuthProperties). 일치.
+// - codeValidMinutes 15, maxAttempts 5, resendWaitSeconds 60: 서버에 코드 기본값이 없는 필수 설정(runbook dev-ai-auth-config.md, codeTtl·maxAttempts·resendCooldown).
+//   저장소 안에서 확인되는 값은 테스트 fixture뿐이다(codeTtl 600초, maxAttempts 5, resendCooldown 60). 배포 값은 확인 불가(UNKNOWN). 고치지 않고 보고한다.
 export const DEVAI_EMAIL_VERIFICATION = {
   codeDigits: 6,
   codeValidMinutes: 15,
@@ -50,8 +55,12 @@ export const DEVAI_EMAIL_VERIFICATION = {
 // 서버 가입 규칙(DevAiSignupService.MIN_PASSWORD_CHARS=8, 본문 상한 72바이트). 화면 검사는 이 값만 쓴다.
 export const DEVAI_SIGNUP_RULES = { passwordMinChars: 8, passwordMaxBytes: 72 } as const;
 
-// 서버 loginId 규칙(부록 J.8 확정): 소문자·숫자·점·밑줄·하이픈 4~32자. 인증 화면에서 직접 입력받을 때 쓴다.
-export const DEVAI_LOGIN_ID_PATTERN = /^[a-z0-9._-]{4,32}$/;
+// 서버 정본: platform-services platform-core/identity DevAiLoginId.normalize(origin/dev, 계약 부록 J.5). 이 패턴과 어긋나면 서버 정본을 따른다.
+// - 허용: ASCII 영문·숫자·점(.)·밑줄(_)·하이픈(-), 4~32자. 대문자는 서버가 소문자로 바꾸므로 받는다.
+// - 첫·끝은 영문·숫자. 구분자(. _ -)는 연속으로 올 수 없다(`ab..cd` 거부).
+// - 비 ASCII·공백·기타 기호는 거부한다. 앞뒤 공백은 서버가 trim하지 않으므로 화면이 trim한 값만 보낸다.
+// 서버는 signup·email-verification·session/login 모두 이 규칙을 쓴다(확인: DevAiSignupService, DevAiEmailVerificationService, DevAiSessionService).
+export const DEVAI_LOGIN_ID_PATTERN = /^(?=.{4,32}$)[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*$/;
 
 // 요청 1건의 시간 상한과, logout이 진행 중인 refresh를 기다리는 상한(밀리초). 제안값이며 Owner 확정 전이다.
 export const DEVAI_AUTH_REQUEST_TIMEOUT_MS = 10_000;
