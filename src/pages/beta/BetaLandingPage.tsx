@@ -29,9 +29,9 @@ const EXAMPLES = [
     request: '설계 리스크 검토해 줘.',
   },
   {
-    kicker: '보고서 확인',
-    title: '보고서 구조를 참고용으로 확인하기',
-    request: '이 보고서가 정해진 구조를 갖췄는지 Dev AI로 확인해 줘.',
+    kicker: '개발 결과 보고',
+    title: 'Dev AI 보고 형식인지 참고용으로 확인하기',
+    request: '이 개발 결과 보고가 Dev AI의 보고 형식을 갖췄는지 확인해 줘.',
   },
 ] as const;
 

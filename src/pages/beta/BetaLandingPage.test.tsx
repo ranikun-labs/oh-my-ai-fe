@@ -109,6 +109,10 @@ describe('Dev AI home (C 구성, flags off)', () => {
     expect(examples).not.toBeNull();
     expect(within(examples!).getByText('예시 화면 · 실제 AI 응답 아님')).toBeVisible();
     expect(within(examples!).getAllByRole('heading', { level: 3 })).toHaveLength(3);
+    expect(examples).toHaveTextContent(
+      '이 개발 결과 보고가 Dev AI의 보고 형식을 갖췄는지 확인해 줘.',
+    );
+    expect(examples).not.toHaveTextContent('정해진 구조');
   });
 
   it('shows at most one 준비 중 marker per section', () => {
