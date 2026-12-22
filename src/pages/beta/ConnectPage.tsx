@@ -35,16 +35,16 @@ export function ConnectPage() {
       <section aria-labelledby="connect-title" className="beta-panel">
         <p className="beta-state">
           <strong>
-            현재 상태: {MCP_CONNECTION_INFO ? '승인된 계정만 연결 가능' : '연결 준비 중'}
+            현재 상태: {MCP_CONNECTION_INFO ? '연결 정보 공개 · 연결은 확인 중' : '연결 준비 중'}
           </strong>
-          다음 행동: 가입과 이메일 인증을 마치고, 운영자 승인을 받은 뒤 Claude에 등록해요.
+          다음 행동: 가입하고 이메일 인증을 마친 뒤 로그인하고, Claude에 등록해요.
         </p>
         <p className="beta-eyebrow">AI 연결</p>
         <h1 id="connect-title" className="beta-page-title">
           평소 쓰는 AI에 연결해요
         </h1>
         <p className="beta-lead">
-          운영자가 승인한 계정으로 Dev AI 도구를 Claude에서 연결해요.{' '}
+          이메일 인증을 마친 계정으로 Dev AI 도구를 Claude에서 연결해요.{' '}
           {MCP_CONNECTION_INFO ? '아직 연결을 확인하는 단계예요.' : 'V0.1 출시 예정이에요.'}
         </p>
         <p className="beta-scope">Claude부터 지원하며 ChatGPT는 준비 중이에요.</p>
@@ -68,7 +68,7 @@ export function ConnectPage() {
           </li>
           <li>Codex: 연결이 되는지 아직 확인하지 않았어요.</li>
           <li>ChatGPT 웹: 준비 중이에요. Claude부터 지원해요.</li>
-          <li>가입만으로는 연결할 수 없어요. 운영자 승인이 끝난 뒤 연결해요.</li>
+          <li>연결하려면 먼저 가입하고 이메일 인증을 마쳐야 해요.</li>
         </ul>
         <p className="beta-note">
           서버가 쉬고 있다가 깨어나는 데 약 {MCP_COLD_START_MINUTES}분 걸릴 수 있어요. 그동안 서버
@@ -199,7 +199,7 @@ export function ConnectPage() {
         <p className="beta-note">
           재연결: 연결이 끊기면 설정을 다시 등록해요.{' '}
           {MCP_CONNECTION_INFO
-            ? '재연결도 승인된 계정만 할 수 있어요.'
+            ? '재연결할 때도 같은 계정으로 로그인해요.'
             : '재연결도 로그인 연결이 열린 뒤 가능해요.'}
         </p>
         <p className="beta-note">

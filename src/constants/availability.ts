@@ -80,7 +80,7 @@ export const DEV_AI_AVAILABILITY_ROWS: readonly DevAiAvailabilityRow[] = [
     status: ACCOUNT_AVAILABILITY,
     note:
       ACCOUNT_AVAILABILITY === 'available'
-        ? '가입과 로그인을 할 수 있어요. 연결은 운영자 승인 뒤에 할 수 있어요.'
+        ? '가입과 로그인을 할 수 있어요. 연결하려면 이메일 인증을 마쳐야 해요.'
         : '로그인 연결이 아직 준비되지 않았어요.',
   },
   {
@@ -93,7 +93,7 @@ export const DEV_AI_AVAILABILITY_ROWS: readonly DevAiAvailabilityRow[] = [
 // 연결 상태 설명. 실제 연결 상태를 보여주는 것이 아니라 "이런 단계가 있다"는 안내다.
 export const CONNECTION_STATE_GUIDE: readonly string[] = [
   CONNECTION_STATE_FIRST_LINE,
-  '승인 대기: 가입은 끝났지만 운영자 승인 전이라 아직 연결할 수 없는 상태',
+
   '서버 준비 중: 연결 준비에 약 2분이 걸린다',
   '등록됨: 클라이언트에 주소가 등록됐지만 아직 호출이 확인되지 않은 상태',
   '첫 호출 확인됨: 실제로 도구가 호출되어 연결이 끝난 상태',

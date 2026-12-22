@@ -69,7 +69,7 @@ describe('Dev AI home (C 구성, flags off)', () => {
   it('states the beta and AI connection scope next to the value statement', () => {
     const { container } = renderLanding();
     expect(container.textContent).toMatch(
-      /이메일 인증을 마친 뒤,\s*운영자가 승인하면 이용할 수 있어요/,
+      /신청이나 초대 없이 웹에서 가입할 수 있어요\.\s*이메일 인증을 마치고 로그인한 뒤 Claude에 연결해요/,
     );
     expect(container.textContent).toMatch(/Claude부터 지원하며 ChatGPT는\s*준비 중/);
   });
