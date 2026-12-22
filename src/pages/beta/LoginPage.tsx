@@ -8,6 +8,7 @@ import { PasswordInput } from '@/components/beta/PasswordInput';
 import { Input } from '@/components/ui/input';
 import { LOGIN_AVAILABILITY } from '@/constants/availability';
 import { LOGIN_URL } from '@/constants/beta-api';
+import { PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { isConsentEntry, parseConsentEntry } from '@/lib/beta-api/consent-entry';
 import { DEVAI_LOGIN_TARGET, loginViaDevAi } from '@/lib/beta-api/auth-session';
@@ -198,7 +199,7 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
           </p>
         ) : null}
         {phase === 'failed' && failure === 'not_granted' ? (
-          // 서버(403 DEV_AI_NOT_GRANTED)는 미인증 계정과 이용 권한 없는 계정을 구분해 주지 않는다. 그래서 어느 쪽인지 단정하지 않는다.
+          // 서버(403 DEV_AI_NOT_GRANTED)는 미인증 계정과 이용이 제한된 계정을 구분해 주지 않는다. 그래서 어느 쪽인지 단정하지 않는다.
           <section className="beta-alert beta-alert-warn" role="status" aria-label="로그인 안내">
             <p>
               <strong>아직 로그인할 수 없어요</strong>
@@ -208,8 +209,8 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
               수 있어요.
             </p>
             <p>
-              이메일 인증을 마쳤다면 이용 권한이 아직 없을 수 있어요. 이 경우 운영자가 이용 권한을
-              준 뒤에 다시 로그인해 주세요.
+              이메일 인증을 마쳤는데도 로그인할 수 없다면 이용이 제한된 계정일 수 있어요.{' '}
+              {PRIVACY_NOTICE.generalContactChannel ?? '문의 채널'}로 문의해 주세요.
             </p>
           </section>
         ) : null}

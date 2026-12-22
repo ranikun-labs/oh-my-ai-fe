@@ -54,11 +54,11 @@ test('가입 → 이메일 인증 → 로그인 → 로그인 불가 안내 (API
   ).toBeVisible();
   await expect(
     page.getByText(
-      '이메일 인증을 마쳤다면 이용 권한이 아직 없을 수 있어요. 이 경우 운영자가 이용 권한을 준 뒤에 다시 로그인해 주세요.',
+      '이메일 인증을 마쳤는데도 로그인할 수 없다면 이용이 제한된 계정일 수 있어요. support@ranikunlabs.com로 문의해 주세요.',
       { exact: true },
     ),
   ).toBeVisible();
-  await expect(page.getByText('승인 대기')).toHaveCount(0);
+  await expect(page.getByText(/승인 대기|운영자/)).toHaveCount(0);
 
   expect(paths).toEqual([
     '/api/v1/auth/dev-ai/signup',

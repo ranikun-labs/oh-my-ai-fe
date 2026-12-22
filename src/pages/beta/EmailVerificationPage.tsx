@@ -289,8 +289,7 @@ export function EmailVerificationPage({
               <strong>이메일 인증이 끝났어요</strong>
             </p>
             <p>
-              이메일 인증만으로는 이용 권한이 생기지 않아요. 운영자가 이용 권한을 준 뒤에 로그인하고
-              MCP를 연결할 수 있어요.
+              이제 로그인해 주세요. 로그인한 뒤에는 연결 안내에 따라 Claude에 Dev AI를 등록해요.
             </p>
             <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.login}>
               로그인 화면으로
