@@ -112,3 +112,28 @@ export function PublicNoticeSummary() {
     </footer>
   );
 }
+
+// 홈의 바닥글. 요약 안내와 같은 고지·문의·링크를 h2 모양으로 한 번만 보인다. 문장은 고지 원본에서 읽는다.
+export function HomeFooter() {
+  return (
+    <footer className="home-footer">
+      <div className="home-wrap">
+        <ul>
+          <li>
+            <span>
+              문의 <span>{PRIVACY_NOTICE.generalContactChannel ?? PENDING_LABEL}</span>
+            </span>
+          </li>
+          <li>
+            <Link to={BETA_ROUTE_PATHS.privacy}>개인정보 처리방침</Link>
+          </li>
+          <li>
+            <Link to={BETA_ROUTE_PATHS.terms}>이용약관</Link>
+          </li>
+        </ul>
+        <p>{MARKETING_USE_TEXT}</p>
+        {ANALYTICS_NOTICE_TEXT ? <p>{ANALYTICS_NOTICE_TEXT}</p> : null}
+      </div>
+    </footer>
+  );
+}

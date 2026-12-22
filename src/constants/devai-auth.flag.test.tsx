@@ -13,7 +13,7 @@ describe('Dev AI 인증 스위치 기본값', () => {
     expect(CONNECTION_STATE_GUIDE[0]).toBe('가입 완료: 이메일 인증을 마치고 가입이 끝난 상태');
     const { BetaLayout } = await import('@/components/layout/BetaLayout');
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[BETA_ROUTE_PATHS.guide]}>
         <BetaLayout />
       </MemoryRouter>,
     );
@@ -39,7 +39,7 @@ describe('Dev AI 인증 스위치 켜짐 경로(모듈 목으로 주입)', () =>
     vi.doMock('@/lib/beta-api/auth-session', () => ({ DEVAI_LOGIN_TARGET: 'devai-auth:login' }));
     const { BetaLayout } = await import('@/components/layout/BetaLayout');
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[BETA_ROUTE_PATHS.guide]}>
         <BetaLayout />
       </MemoryRouter>,
     );

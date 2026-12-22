@@ -14,13 +14,23 @@ describe('header sign-up CTA', () => {
 
   it('shows a disabled preparing button and no application link when sign-up is off', () => {
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[BETA_ROUTE_PATHS.guide]}>
         <BetaLayout />
       </MemoryRouter>,
     );
     expect(screen.getByRole('button', { name: '가입 준비 중' })).toBeDisabled();
     expect(screen.queryByRole('link', { name: '회원가입' })).toBeNull();
     expect(screen.queryByRole('link', { name: /신청/ })).toBeNull();
+  });
+
+  it('leaves the sign-up entry to the hero button on the home page', () => {
+    render(
+      <MemoryRouter initialEntries={[BETA_ROUTE_PATHS.landing]}>
+        <BetaLayout />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('button', { name: '가입 준비 중' })).toBeNull();
+    expect(screen.getByRole('button', { name: /로그인/ })).toBeDisabled();
   });
 
   it.each(['preparing', 'available'] as const)(
@@ -34,7 +44,7 @@ describe('header sign-up CTA', () => {
       });
       const { BetaLayout: OnLayout } = await import('@/components/layout/BetaLayout');
       render(
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[BETA_ROUTE_PATHS.guide]}>
           <OnLayout />
         </MemoryRouter>,
       );
