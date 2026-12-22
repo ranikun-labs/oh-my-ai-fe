@@ -44,7 +44,8 @@ export function ConnectPage() {
           평소 쓰는 AI에 연결해요
         </h1>
         <p className="beta-lead">
-          운영자가 승인한 계정으로 Dev AI 도구를 Claude에서 연결해요. V0.1 출시 예정이에요.
+          운영자가 승인한 계정으로 Dev AI 도구를 Claude에서 연결해요.{' '}
+          {MCP_CONNECTION_INFO ? '아직 연결을 확인하는 단계예요.' : 'V0.1 출시 예정이에요.'}
         </p>
         <p className="beta-scope">Claude부터 지원하며 ChatGPT는 준비 중이에요.</p>
         <p className="beta-note">
@@ -191,12 +192,15 @@ export function ConnectPage() {
           </dd>
           <dt>Dev AI 권한 폐기</dt>
           <dd>
-            Dev AI 서버에서 허용한 권한을 폐기하는 절차예요. 로그인 연결이 열린 뒤 이 화면에서 할 수
-            있어요. 지금은 실행할 수 없어요(준비 중).
+            Dev AI 서버에서 허용한 권한을 폐기하는 절차예요. 서버의 해제 기능이 열린 뒤 이 화면에서
+            할 수 있어요. 지금은 실행할 수 없어요(준비 중).
           </dd>
         </dl>
         <p className="beta-note">
-          재연결: 연결이 끊기면 설정을 다시 등록해요. 재연결도 로그인 연결이 열린 뒤 가능해요.
+          재연결: 연결이 끊기면 설정을 다시 등록해요.{' '}
+          {MCP_CONNECTION_INFO
+            ? '재연결도 승인된 계정만 할 수 있어요.'
+            : '재연결도 로그인 연결이 열린 뒤 가능해요.'}
         </p>
         <p className="beta-note">
           버튼을 누른 뒤 오류가 나오면 해제가 끝난 것이 아니에요. 서버의 해제 기능이 열리기 전에는
