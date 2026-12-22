@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 
-import { buildBetaNoticePath } from '@/constants/routes';
+import { BETA_ROUTE_PATHS, buildBetaNoticePath } from '@/constants/routes';
 import {
   ANALYTICS_NOTICE_TEXT,
   AGE_CONFIRM_ITEM,
@@ -12,6 +12,21 @@ import {
   PENDING_LABEL,
   PRIVACY_NOTICE,
 } from '@/constants/public-notice';
+
+// 모든 바닥글에 두는 처리방침·이용약관 링크.
+function LegalLinks() {
+  return (
+    <p className="beta-note">
+      <Link className="beta-link" to={BETA_ROUTE_PATHS.privacy}>
+        개인정보 처리방침
+      </Link>{' '}
+      ·{' '}
+      <Link className="beta-link" to={BETA_ROUTE_PATHS.terms}>
+        이용약관
+      </Link>
+    </p>
+  );
+}
 
 // 공개 페이지 하단 안내. 수집 항목은 신청 양식 필드 목록에서 만든다(양식과 고지가 어긋나지 않게).
 export function PublicNotice() {
@@ -69,6 +84,7 @@ export function PublicNotice() {
         </dd>
       </dl>
       <p className="beta-note">Dev AI의 무료 Open Beta는 준비 중이에요.</p>
+      <LegalLinks />
     </footer>
   );
 }
@@ -92,6 +108,7 @@ export function PublicNoticeSummary() {
           개인정보 안내 보기
         </Link>
       </div>
+      <LegalLinks />
     </footer>
   );
 }
