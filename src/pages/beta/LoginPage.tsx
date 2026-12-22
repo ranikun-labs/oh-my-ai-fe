@@ -8,7 +8,7 @@ import { PasswordInput } from '@/components/beta/PasswordInput';
 import { Input } from '@/components/ui/input';
 import { LOGIN_AVAILABILITY } from '@/constants/availability';
 import { LOGIN_URL } from '@/constants/beta-api';
-import { PRIVACY_NOTICE } from '@/constants/public-notice';
+import { LOGIN_FAILED_NOTICE, LOGIN_FAILED_VERIFY_LINK } from '@/constants/devai-auth-copy';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { isConsentEntry, parseConsentEntry } from '@/lib/beta-api/consent-entry';
 import { DEVAI_LOGIN_TARGET, loginViaDevAi } from '@/lib/beta-api/auth-session';
@@ -36,7 +36,7 @@ const SIGNUP_READY = DEVAI_LOGIN_TARGET !== null;
 
 const FAILURE_MESSAGE: Partial<Record<LoginFailure, string>> = {
   invalid_input: '아이디와 비밀번호 입력을 확인해 주세요.',
-  bad_credentials: '아이디 또는 비밀번호가 맞지 않아요. 다시 입력해 주세요.',
+  bad_credentials: LOGIN_FAILED_NOTICE,
   server: '로그인을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
   malformed: '로그인을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
   failed: '로그인을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
@@ -194,10 +194,9 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
             확인 중이에요. 잠시만 기다려 주세요.
           </p>
         ) : null}
-        {phase === 'failed' && failure !== 'not_granted' ? (
+        {phase === 'failed' ? (
           <p className="beta-alert beta-alert-danger" role="alert">
-            {(failure !== null ? FAILURE_MESSAGE[failure] : undefined) ??
-              '아이디 또는 비밀번호가 맞지 않아요. 다시 입력해 주세요.'}
+            {(failure !== null ? FAILURE_MESSAGE[failure] : undefined) ?? LOGIN_FAILED_NOTICE}
           </p>
         ) : null}
         {phase === 'done' && entry.kind !== 'ok' ? (
@@ -205,31 +204,20 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
             로그인했어요. 연결을 이어가려면 AI 앱에서 연결을 처음부터 다시 시작해 주세요.
           </p>
         ) : null}
-        {phase === 'failed' && failure === 'not_granted' ? (
-          // 서버(403 DEV_AI_NOT_GRANTED)는 미인증 계정과 이용이 제한된 계정을 구분해 주지 않는다. 그래서 어느 쪽인지 단정하지 않는다.
-          <section className="beta-alert beta-alert-warn" role="status" aria-label="로그인 안내">
-            <p>
-              <strong>아직 로그인할 수 없어요</strong>
-            </p>
-            <p>
-              이메일 인증을 아직 마치지 않았다면 먼저 인증해 주세요. 아래 링크에서 인증 화면으로 갈
-              수 있어요.
-            </p>
-            <p>
-              이메일 인증을 마쳤는데도 로그인할 수 없다면 이용이 제한된 계정일 수 있어요.{' '}
-              {PRIVACY_NOTICE.generalContactChannel ?? '문의 채널'}로 문의해 주세요.
-            </p>
-          </section>
-        ) : null}
-        {phase === 'failed' ? (
+        {phase === 'expired' ? <AuthStatusGuidance kind="session_expired" /> : null}
+        {phase === 'network' ? <AuthStatusGuidance kind="error" /> : null}
+        {phase === 'failed' || phase === 'network' ? (
+          // 실패 종류와 관계없이 같은 링크를 보인다. 입력한 아이디는 라우터 state로만 넘긴다.
           <p className="beta-note">
-            <Link className="beta-link" to={BETA_ROUTE_PATHS.emailVerification}>
-              이메일 인증을 아직 마치지 않았나요?
+            <Link
+              className="beta-link"
+              to={BETA_ROUTE_PATHS.emailVerification}
+              state={{ loginId: userId.trim() }}
+            >
+              {LOGIN_FAILED_VERIFY_LINK}
             </Link>
           </p>
         ) : null}
-        {phase === 'expired' ? <AuthStatusGuidance kind="session_expired" /> : null}
-        {phase === 'network' ? <AuthStatusGuidance kind="error" /> : null}
         {phase === 'preparing' ? (
           <p className="beta-note" role="status">
             로그인 연결 주소가 아직 정해지지 않아서 지금은 제출할 수 없어요. 임시 계정이나 로그인

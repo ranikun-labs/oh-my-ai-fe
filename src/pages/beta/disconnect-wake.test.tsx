@@ -162,7 +162,7 @@ describe('disconnect return: 로그인 실패 뒤 서버 준비 대기 (flag ON)
     await screen.findByLabelText('비밀번호');
     submitLogin('user-1', 'wrong');
     expect(await screen.findByRole('status')).toHaveTextContent(
-      '아이디 또는 비밀번호를 확인해 주세요.',
+      '아이디·비밀번호가 맞지 않거나 이메일 인증이 완료되지 않았습니다.',
     );
     expect(callsTo(fetch, '/api/v1/auth/ready')).toBe(0);
     expect(callsTo(fetch, '/api/v1/auth/wake')).toBe(0);

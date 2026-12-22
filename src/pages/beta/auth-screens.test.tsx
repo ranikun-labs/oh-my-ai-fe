@@ -114,7 +114,7 @@ describe('/login form', () => {
     fillLogin();
     fireEvent.submit(screen.getByRole('button', { name: '로그인' }).closest('form')!);
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '아이디 또는 비밀번호가 맞지 않아요',
+      '아이디·비밀번호가 맞지 않거나 이메일 인증이 완료되지 않았습니다.',
     );
     expect(document.body.textContent).not.toMatch(/로그인되었|성공|환영/);
   });

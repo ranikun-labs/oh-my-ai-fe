@@ -14,7 +14,8 @@ const REASON: Record<DevAiAuthFailure, LoginFailure> = {
   invalid_input: 'invalid_input',
   unauthenticated: 'bad_credentials',
   forbidden: 'failed',
-  not_granted: 'not_granted',
+  // 로그인 실패 안내는 하나다. 예전 서버의 403 응답도 401과 같게 다룬다(서버·웹 배포 순서와 무관).
+  not_granted: 'bad_credentials',
   rate_limited: 'failed',
   temporarily_unavailable: 'failed',
   network: 'network',

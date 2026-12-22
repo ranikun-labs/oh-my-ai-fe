@@ -1,7 +1,7 @@
 // Dev AI 인증 연결(DEVAI_AUTH_ENABLED=true) 경로의 화면 문구 초안. RPL-446.
 // 기존 신청·초대 모델의 문구(승인·초대 결정)가 이메일 인증 가입 모델과 어긋나는 곳의 대체 문구다.
 // 기본(꺼짐) 경로의 문구와 동의 문구(CONSENT_TEXT)·개인정보 처리방침 본문은 바꾸지 않는다.
-// 아래 항목 중 화면에 연결된 것은 CONNECTION_STATE_GUIDE의 첫 줄뿐이다. 나머지는 연결 PR에서 정할 때까지 대체안으로만 둔다.
+// 아래 항목 중 화면에 연결된 것은 CONNECTION_STATE_GUIDE의 첫 줄과 로그인 실패 안내(LOGIN_FAILED_*)뿐이다. 나머지는 연결 PR에서 정할 때까지 대체안으로만 둔다.
 
 import { DEVAI_AUTH_ENABLED } from '@/constants/devai-auth';
 
@@ -11,6 +11,12 @@ export const CONNECTION_STATE_FIRST_LINE_APPLY = '승인됨: 베타 신청이 �
 export const CONNECTION_STATE_FIRST_LINE = DEVAI_AUTH_ENABLED
   ? CONNECTION_STATE_FIRST_LINE_AUTH
   : CONNECTION_STATE_FIRST_LINE_APPLY;
+
+// 비밀번호 로그인 실패 안내. 로그인 화면과 연결 해제 화면의 재로그인이 함께 쓴다(RPL-627).
+export const LOGIN_FAILED_NOTICE =
+  '아이디·비밀번호가 맞지 않거나 이메일 인증이 완료되지 않았습니다.';
+// 로그인 실패 안내 옆의 이메일 인증 화면 링크. 모든 로그인 실패에 똑같이 보인다.
+export const LOGIN_FAILED_VERIFY_LINK = '이메일 인증을 아직 마치지 않았나요?';
 
 // 이메일 인증 일반 안내(화면은 아직 없다). 서버는 제한 여부를 응답으로 알려 주지 않으므로 일반 안내만 둔다.
 export const EMAIL_VERIFICATION_LIMIT_NOTICE = '여러 번 틀리면 잠시 제한될 수 있어요(최대 15분).';

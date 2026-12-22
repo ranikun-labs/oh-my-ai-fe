@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Navigate } from 'react-router';
+import { Link, Navigate } from 'react-router';
 
-import { buildConnectSectionPath } from '@/constants/routes';
+import { LOGIN_FAILED_NOTICE, LOGIN_FAILED_VERIFY_LINK } from '@/constants/devai-auth-copy';
+import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
 import { useServerWait } from '@/components/beta/useServerWait';
 import { flowDeps, safeSessionStore } from '@/lib/beta-api/disconnect-browser';
 import {
@@ -77,11 +78,11 @@ function initialPhase(hash: string): Phase {
 }
 
 const LOGIN_MESSAGE = {
-  invalid: '아이디 또는 비밀번호를 확인해 주세요.',
+  invalid: LOGIN_FAILED_NOTICE,
   unavailable: '진행 중이에요. 잠시 후 로그인부터 다시 해 주세요.',
   failed: '요청을 처리하지 못했어요. 다시 시도해 주세요.',
-  // 권한 없음(DEV_AI_NOT_GRANTED)·CSRF 거부는 기다리거나 다시 시도해도 풀리지 않는다. 고정 안내만 보인다.
-  forbidden: '이 계정으로는 연결 해제를 진행할 수 없어요. 계정 권한을 확인해 주세요.',
+  // CSRF·Origin 거부다. 계정 문제가 아니므로 계정 상태를 말하지 않는다. 서버 준비를 기다리지도 않는다.
+  forbidden: '요청을 처리하지 못했어요. 다시 시도해 주세요.',
 } as const;
 
 // ④ 이동 전 결과를 화면 상태로 바꾼다. 결과 화면은 OAuth 호스트가 맡는다.
@@ -100,6 +101,8 @@ export function DisconnectReturnPage() {
   const [phase, setPhase] = useState<Phase>(() => initialPhase(window.location.hash));
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // 로그인 실패 뒤 이메일 인증 화면으로 넘길 아이디. 라우터 state로만 넘기고 저장하지 않는다.
+  const [loginId, setLoginId] = useState('');
   const valuesRef = useRef<ReturnValues | null | undefined>(undefined);
   // 서버 준비(ready=true)를 기다린 흐름이면 true다. 이 뒤의 ② 호출만 5xx·네트워크 오류를 1회 재시도한다.
   const gatedRef = useRef(false);
@@ -198,6 +201,7 @@ export function DisconnectReturnPage() {
       const userId = String((form.elements.namedItem('userId') as HTMLInputElement).value);
       const passwordInput = form.elements.namedItem('password') as HTMLInputElement;
       const password = passwordInput.value;
+      setLoginId(userId);
       // 제출한 비밀번호는 바로 지운다.
       passwordInput.value = '';
       // 폼을 연 뒤 세션이 만료됐거나 사라졌으면 로그인 요청을 보내지 않는다(R-01).
@@ -277,6 +281,7 @@ export function DisconnectReturnPage() {
               name="userId"
               className="beta-input"
               autoComplete="username"
+              onChange={(event) => setLoginId(event.target.value)}
               required
               disabled={busy}
             />
@@ -301,6 +306,17 @@ export function DisconnectReturnPage() {
           {message !== null ? (
             <p className="beta-note" role="status">
               {message}
+            </p>
+          ) : null}
+          {message !== null && message !== WAKE_READY_MESSAGE ? (
+            <p className="beta-note">
+              <Link
+                className="beta-link"
+                to={BETA_ROUTE_PATHS.emailVerification}
+                state={{ loginId: loginId.trim() }}
+              >
+                {LOGIN_FAILED_VERIFY_LINK}
+              </Link>
             </p>
           ) : null}
         </form>
