@@ -91,6 +91,48 @@ describe('Google 로그인 완료 페이지', () => {
     expect(restore).not.toHaveBeenCalled();
   });
 
+  // 서버 오류 코드 5종. 서버는 동의 진입값을 알면 error와 함께 붙인다. 두 모양 모두 같은 안내여야 한다.
+  it.each([
+    ['invalid_state', '요청을 처리하지 못했어요', '잠시 뒤 다시 시도해 주세요'],
+    ['google_denied', '요청을 처리하지 못했어요', '잠시 뒤 다시 시도해 주세요'],
+    ['general_error', '요청을 처리하지 못했어요', '잠시 뒤 다시 시도해 주세요'],
+    ['email_in_use', '이미 이메일로 가입된 계정입니다', '이메일로 로그인하세요'],
+    ['not_granted', '아직 이용할 수 없어요', '이메일 인증을 마쳤는지 먼저 확인해 주세요'],
+  ])('오류 코드 %s는 제목과 다음 행동을 보이고 복구하지 않는다', (code, title, next) => {
+    for (const query of [`error=${code}`, `${ENTRY_QUERY}&error=${code}`]) {
+      const restore = vi.fn(async () => true);
+      const { container } = renderComplete(`/login/google/complete?${query}`, restore);
+      expect(screen.getByText(title)).toBeInTheDocument();
+      expect(container).toHaveTextContent(next);
+      expect(container).not.toHaveTextContent(code);
+      expect(screen.queryByTestId('consent-probe')).toBeNull();
+      expect(restore).not.toHaveBeenCalled();
+      cleanup();
+    }
+  });
+
+  // 위조된 쿼리는 성공으로 처리하지 않고, 받은 값을 화면에 쓰지 않는다.
+  it.each([
+    ['빈 error', 'error='],
+    ['HTML이 든 error', `error=${encodeURIComponent('<img src=x onerror=alert(1)>')}`],
+    ['대소문자가 다른 error', 'error=EMAIL_IN_USE'],
+    ['성공을 흉내 낸 값', 'success=true'],
+    ['토큰을 넣은 값', 'accessToken=forged-token'],
+    ['scope가 빠진 진입값', ENTRY_QUERY.replace('&scope=docs%3Aread', '')],
+    ['중복된 진입값', `${ENTRY_QUERY}&clientId=other`],
+    ['다른 이동 주소를 더한 진입값', `${ENTRY_QUERY}&next=https%3A%2F%2Fevil.example.test`],
+  ])('위조된 쿼리(%s)는 복구와 동의 이동 없이 오류 안내로 끝난다', (_label, query) => {
+    const restore = vi.fn(async () => true);
+    const { container } = renderComplete(`/login/google/complete?${query}`, restore);
+    expect(container).toHaveTextContent(
+      /요청을 처리하지 못했어요|연결 요청 정보가 올바르지 않아요/,
+    );
+    expect(container).not.toHaveTextContent(/onerror|forged-token|evil|EMAIL_IN_USE/);
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.queryByTestId('consent-probe')).toBeNull();
+    expect(restore).not.toHaveBeenCalled();
+  });
+
   it('스위치가 꺼져 있으면 복구 요청 없이 준비 중 안내만 보인다', async () => {
     const restore = vi.fn(async () => true);
     renderComplete('/login/google/complete', restore, false);

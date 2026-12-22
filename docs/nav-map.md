@@ -11,7 +11,7 @@
 | `/beta` | `BETA_ROUTE_PATHS.beta` | 옛 베타 신청 주소 | 아니오 | 접수 플래그가 꺼져 있으면(기본) `/beta/signup`으로 redirect. 메뉴·홈 버튼에서 연결하지 않음(SPA 전용) |
 | `/login` | `BETA_ROUTE_PATHS.login` | 가입·로그인 입구 | 예 | 주소 미정이면 준비 중. 로그인 실패 안내는 한 문구이고, 옆에 이메일 인증 화면 링크를 둠 |
 | `/login/google/complete` | `BETA_ROUTE_PATHS.googleLoginComplete` | Google 로그인 완료 복귀 | 아니오 | 서버가 302로 보냄. Google 스위치(`VITE_DEVAI_GOOGLE_LOGIN_ENABLED`)가 꺼져 있으면 복구 요청 없이 준비 중 안내(SPA 전용) |
-| `/beta/signup` | `BETA_ROUTE_PATHS.signup` | 이메일 가입(공개 웹 가입, DEC-176) | 아니오 | `EmailSignupPage`를 렌더링. 제출 경로 미정(null)이면 제출 안 함. 만 14세 이상·이용약관 확인란 2개를 모두 체크해야 제출하고, 확인 값은 서버로 보내지 않음. 초대 티켓(beta_signup_ticket)은 읽지 않음(SPA 전용). 초대 가입 화면 `SignupPage.tsx`는 라우트에 없음(사용처는 테스트뿐) |
+| `/beta/signup` | `BETA_ROUTE_PATHS.signup` | 이메일 가입(공개 웹 가입, DEC-176) | 아니오 | `EmailSignupPage`를 렌더링. Google 스위치가 켜져 있으면 "Google로 계속하기" 버튼도 보임. 제출 경로 미정(null)이면 제출 안 함. 만 14세 이상·이용약관 확인란 2개를 모두 체크해야 제출하고, 확인 값은 서버로 보내지 않음. 초대 티켓(beta_signup_ticket)은 읽지 않음(SPA 전용). 초대 가입 화면 `SignupPage.tsx`는 라우트에 없음(사용처는 테스트뿐) |
 | `/privacy` | `BETA_ROUTE_PATHS.privacy` | 개인정보 처리방침 | 아니오 | 문구는 `src/constants/privacy-policy.ts`, 운영자가 채우는 값은 `src/constants/legal-owner-fields.ts`(SPA 전용) |
 | `/terms` | `BETA_ROUTE_PATHS.terms` | 이용약관 | 아니오 | 문구는 `src/constants/terms.ts`. 바닥글과 가입 화면에서 연결(SPA 전용) |
 | `/beta/verify-email` | `BETA_ROUTE_PATHS.emailVerification` | 이메일 인증 코드 입력 | 아니오 | loginId를 라우터 state로만 받음(가입 직후에는 그대로 쓰고, 로그인 실패·연결 해제 재로그인에서 오면 입력 칸에 미리 채움. 없으면 직접 입력). 재발송은 대기 60초, 제출 경로 미정이면 제출 안 함(SPA 전용) |
