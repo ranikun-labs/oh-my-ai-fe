@@ -13,7 +13,9 @@ import {
   DEV_AI_AVAILABILITY_ROWS,
   type FeatureAvailability,
 } from '@/constants/availability';
+import { PRIVACY_NOTICE } from '@/constants/public-notice';
 import { MCP_CONNECTION_INFO } from '@/lib/beta-api/connection-info';
+import { DISCONNECT_CONFIG, isDisconnectReady } from '@/lib/beta-api/disconnect-handoff';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 
 const AVAILABILITY_LABEL: Record<FeatureAvailability | 'unconfirmed', string> = {
@@ -203,8 +205,9 @@ export function ConnectPage() {
             : '재연결도 로그인 연결이 열린 뒤 가능해요.'}
         </p>
         <p className="beta-note">
-          버튼을 누른 뒤 오류가 나오면 해제가 끝난 것이 아니에요. 서버의 해제 기능이 열리기 전에는
-          허용한 권한이 그대로 남아 있어요.
+          {isDisconnectReady(DISCONNECT_CONFIG)
+            ? '버튼을 누른 뒤 오류가 나오면 해제가 끝난 것이 아니에요.'
+            : `서버의 해제 기능이 열리기 전에는 허용한 권한이 그대로 남아 있어요. 해제에 대해 궁금한 점은 ${PRIVACY_NOTICE.generalContactChannel ?? '문의 채널'}로 문의해 주세요.`}
         </p>
         <DisconnectStartAction />
         <ServiceErrorGuidance kind="unauthorized" />

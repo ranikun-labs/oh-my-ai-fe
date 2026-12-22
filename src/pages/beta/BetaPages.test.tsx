@@ -127,17 +127,18 @@ describe('beta landing readiness states', () => {
     renderAt('/oauth/disconnect');
     expect(screen.getByRole('heading', { name: '평소 쓰는 AI에 연결해요' })).toBeVisible();
     expect(document.getElementById('disconnect')).not.toBeNull();
-    const start = screen.getByRole('button', { name: '연결 해제 시작' });
-    expect(start).toBeEnabled();
+    // 서버 해제 기능이 열리기 전에는 누를 수 없고, 어디로도 이동하지 않는다.
+    const start = screen.getByRole('button', { name: '연결 해제 · 준비 중' });
+    expect(start).toBeDisabled();
     assign.mockClear();
     fireEvent.click(start);
-    // ①은 OAuth 호스트의 /disconnect/start 로 최상위 이동 한 번만 한다. 서버 준비 확인(wake)은 거치지 않는다.
-    expect(assign).toHaveBeenCalledTimes(1);
-    const target = new URL(assign.mock.calls[0][0] as string);
-    expect(target.origin).toBe('https://oauth.devai.ranikunlabs.com');
-    expect(target.pathname).toBe('/disconnect/start');
-    expect(target.searchParams.get('clientId')).toBe('devai-claude');
-    expect(target.searchParams.get('disconnectKey')).toMatch(/^[0-9a-f]{64}$/);
+    expect(assign).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: '연결 해제 시작' })).toBeNull();
+    // 지금 할 수 있는 방법(Claude에서 제거)과 문의 주소는 같은 섹션에 남는다.
+    const section = document.getElementById('disconnect')!;
+    expect(section).toHaveTextContent('Claude 설정에서 Dev AI를 지우면');
+    expect(section).toHaveTextContent('support@ranikunlabs.com');
+    expect(section).not.toHaveTextContent('버튼을 누른 뒤');
     expect(screen.getByText(/다시 연결이 필요해요/)).toBeVisible();
   });
 
@@ -186,7 +187,7 @@ describe('beta landing readiness states', () => {
     expect(screen.getByText(/아직 연결 준비 중이에요/)).toBeVisible();
     unmount();
     renderAt('/oauth/disconnect');
-    expect(screen.getByRole('button', { name: '연결 해제 시작' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '연결 해제 · 준비 중' })).toBeDisabled();
     expect(screen.getByText(/다시 연결이 필요해요/)).toBeVisible();
   });
 

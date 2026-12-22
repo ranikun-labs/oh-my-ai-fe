@@ -7,8 +7,8 @@
 // 운영 상수가 null이거나 기능 플래그가 꺼져 있으면 어떤 이동도 하지 않는다.
 import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
 
-// 기능 플래그. DEV 운영 값으로 켠다(RPL-447).
-export const DISCONNECT_FLOW_ENABLED = true;
+// 기능 플래그. 서버 해제 기능이 아직 꺼져 있어 끈다(RPL-446). 켜는 방법: 서버 해제가 열린 것을 확인한 뒤 이 값을 true로 바꾼다.
+export const DISCONNECT_FLOW_ENABLED: boolean = false;
 
 // 운영 상수(DEV). 근거는 각 줄 옆에 적는다.
 // OAuth 호스트 origin. 서버 배포 기본값 OAUTH_ISSUER(server/deploy/oauth-lambda-deploy.sh:70)와 같다.

@@ -50,6 +50,8 @@ const NOW = 1_800_000_000;
 const RETURN_PATH = '/connect';
 // 운영 상수가 켜진 뒤에도 OFF 설정으로 게이트 동작을 시험하려고 쓴다.
 const OFF: DisconnectConfig = { ...DISCONNECT_CONFIG, enabled: false };
+// 운영 값은 그대로 두고 스위치만 켠 설정.
+const SHIPPED_ON: DisconnectConfig = { ...DISCONNECT_CONFIG, enabled: true };
 
 function memStore(): KeyValueStore & { map: Map<string, string> } {
   const map = new Map<string, string>();
@@ -118,22 +120,24 @@ describe('disconnectKey and format checks', () => {
 });
 
 describe('execution gate: nothing moves unless flag and values are confirmed', () => {
-  it('the shipped DEV config is ready and uses only the approved destinations', () => {
-    expect(DISCONNECT_CONFIG.enabled).toBe(true);
+  it('the shipped config is off, and turning only the flag on makes it ready with the approved destinations', () => {
+    expect(DISCONNECT_CONFIG.enabled).toBe(false);
+    expect(isDisconnectReady(DISCONNECT_CONFIG)).toBe(false);
+    expect(buildStartUrl(DISCONNECT_CONFIG, 'devai-claude', KEY)).toBeNull();
     expect(DISCONNECT_CONFIG.clientId).toBe('devai-claude');
     expect(DISCONNECT_CONFIG.oauthHost).toBe('https://oauth.devai.ranikunlabs.com');
     expect(DISCONNECT_CONFIG.startPath).toBe('/disconnect/start');
     expect(DISCONNECT_CONFIG.consumePath).toBe('/disconnect/consume');
     expect(DISCONNECT_CONFIG.handoffOrigin).toBe(APPROVED_BETA_API_ORIGIN);
-    expect(isDisconnectReady(DISCONNECT_CONFIG)).toBe(true);
+    expect(isDisconnectReady(SHIPPED_ON)).toBe(true);
   });
 
-  it('with the shipped config, ① and ④ go only to the OAuth host, and ② only to the approved origin', () => {
-    const start = new URL(buildStartUrl(DISCONNECT_CONFIG, 'devai-claude', KEY) as string);
+  it('with the shipped values turned on, ① and ④ go only to the OAuth host, and ② only to the approved origin', () => {
+    const start = new URL(buildStartUrl(SHIPPED_ON, 'devai-claude', KEY) as string);
     expect(start.origin).toBe('https://oauth.devai.ranikunlabs.com');
     expect(start.pathname).toBe('/disconnect/start');
 
-    const consume = new URL(buildConsumeUrl(DISCONNECT_CONFIG, NONCE, UID) as string);
+    const consume = new URL(buildConsumeUrl(SHIPPED_ON, NONCE, UID) as string);
     expect(consume.origin).toBe('https://oauth.devai.ranikunlabs.com');
     expect(consume.pathname).toBe('/disconnect/consume');
     expect(consume.search).toBe('');
@@ -146,14 +150,14 @@ describe('execution gate: nothing moves unless flag and values are confirmed', (
         bindingHash: BINDING,
         interactionUid: UID,
       },
-      DISCONNECT_CONFIG.handoffOrigin,
+      SHIPPED_ON.handoffOrigin,
     );
     expect(built?.url).toBe(`${APPROVED_BETA_API_ORIGIN}/api/v1/auth/dev-ai/disconnect/handoff`);
   });
 
-  it('with the shipped config, starting the flow assigns only the OAuth start URL', () => {
+  it('with the shipped values turned on, starting the flow assigns only the OAuth start URL', () => {
     const deps = flowDeps();
-    expect(startDisconnect(deps, DISCONNECT_CONFIG, 'devai-claude')).toEqual({
+    expect(startDisconnect(deps, SHIPPED_ON, 'devai-claude')).toEqual({
       kind: 'navigating',
     });
     expect(deps.assign).toHaveBeenCalledTimes(1);
