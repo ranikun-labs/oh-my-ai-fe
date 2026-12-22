@@ -10,11 +10,16 @@ export interface InitialVerificationSend {
 }
 
 // 라우터 state에서 첫 요청 결과만 꺼낸다. 형식이 맞지 않으면 없는 것으로 본다(보냈다고 말하지 않는다).
-export function readInitialVerificationSend(state: unknown): InitialVerificationSend | null {
+// 유한하지 않은 시각과 현재보다 미래인 시각은 버린다. 그래야 재발송 잠금이 서버 대기(60초)를 넘지 못한다.
+export function readInitialVerificationSend(
+  state: unknown,
+  nowMs: number,
+): InitialVerificationSend | null {
   if (typeof state !== 'object' || state === null) return null;
   const raw = (state as { initialSend?: unknown }).initialSend;
   if (typeof raw !== 'object' || raw === null) return null;
   const { outcome, at } = raw as { outcome?: unknown; at?: unknown };
-  if ((outcome !== 'accepted' && outcome !== 'failed') || typeof at !== 'number') return null;
+  if (outcome !== 'accepted' && outcome !== 'failed') return null;
+  if (typeof at !== 'number' || !Number.isFinite(at) || at > nowMs) return null;
   return { outcome, at };
 }
