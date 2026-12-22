@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
+import { GoogleLoginButton } from '@/components/beta/GoogleLoginButton';
 import { PasswordInput } from '@/components/beta/PasswordInput';
 import { SIGNUP_AGE_ID, SIGNUP_TERMS_ID, SignupNotice } from '@/components/beta/SignupNotice';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
@@ -144,6 +145,8 @@ export function EmailSignupPage({
           신청이나 초대 없이 가입할 수 있어요. 로그인한 뒤에는 연결 안내에 따라 Claude에 Dev AI를
           등록해요.
         </p>
+
+        <GoogleLoginButton />
 
         <form
           method="post"

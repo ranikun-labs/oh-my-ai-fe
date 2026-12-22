@@ -1,0 +1,175 @@
+// RPL-557: Google 로그인 스위치를 켠 빌드와 끈 빌드를 실제 브라우저에서 확인한다.
+// 켠 빌드(VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true + 승인 Origin 3개)는 DEVAI_GOOGLE_MOCK_E2E=1일 때만 돈다. 그 밖에는 끈 빌드 검사만 돈다.
+// 서버와 Google은 모두 page.route 모의다. 모의를 벗어난 요청은 이름 해석 단계에서 막아 실제 서버로 나가지 않는다.
+import { expect, test, type Page } from '@playwright/test';
+
+const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+const GOOGLE_ON = env?.DEVAI_GOOGLE_MOCK_E2E === '1';
+const API = 'https://api.devai.ranikunlabs.com';
+const START = `${API}/api/v1/auth/dev-ai/google/start`;
+const REFRESH = '/api/v1/auth/dev-ai/session/refresh';
+const HASH = 'd'.repeat(64);
+const ENTRY = `clientId=client_1&interactionUid=uid-1&bindingHash=${HASH}&scope=docs%3Aread`;
+const BUTTON = 'Google로 계속하기';
+
+// public/_headers와 같은 값. 운영 응답처럼 문서에 붙여, 이 헤더가 전체 페이지 이동과 복귀를 막지 않는지 본다.
+// 값이 _headers와 같은지는 static-hosting.test.ts가 고정한다. vite preview는 _headers를 적용하지 않는다.
+const DEPLOY_HEADERS = {
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+};
+
+test.use({
+  launchOptions: {
+    args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'],
+  },
+});
+
+async function applyDeployHeaders(page: Page) {
+  await page.route('http://127.0.0.1:4173/**', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), ...DEPLOY_HEADERS } });
+  });
+}
+
+const jumpTo = (url: string) =>
+  `<!doctype html><script>location.replace(${JSON.stringify(url)})</script>`;
+
+// 시작 → Google → 완료 화면 왕복을 모의한다. 서버의 302 대신 페이지 이동으로 흉내 낸다(모의 응답의 302 뒤 요청은 가로채지 못한다).
+async function mockRoundTrip(page: Page, origin: string, completeQuery: string) {
+  const seen: { starts: string[]; api: { path: string; bearer: string | null }[] } = {
+    starts: [],
+    api: [],
+  };
+  await page.route(`${API}/**`, async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname.endsWith('/google/start')) {
+      seen.starts.push(request.url());
+      return route.fulfill({
+        contentType: 'text/html',
+        body: jumpTo('https://accounts.google.com/o/oauth2/v2/auth?mock=1'),
+      });
+    }
+    seen.api.push({
+      path: url.pathname,
+      bearer: (await request.headerValue('authorization')) ?? null,
+    });
+    if (url.pathname === REFRESH)
+      return route.fulfill({
+        contentType: 'application/json',
+        body: '{"accessToken":"synthetic-access","tokenType":"Bearer","expiresIn":900}',
+      });
+    return route.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
+  });
+  await page.route('https://accounts.google.com/**', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: jumpTo(`${origin}/login/google/complete?${completeQuery}`),
+    }),
+  );
+  return seen;
+}
+
+test.describe('Google 스위치를 켠 빌드', () => {
+  test.skip(!GOOGLE_ON, 'DEVAI_GOOGLE_MOCK_E2E=1과 Google을 켠 빌드가 있을 때만 돈다.');
+
+  test('로그인·가입 화면에 누르기 쉬운 버튼이 있고 가로로 넘치지 않는다', async ({ page }) => {
+    for (const path of ['/login', '/beta/signup']) {
+      await page.goto(path);
+      const button = page.getByRole('link', { name: BUTTON });
+      await expect(button).toHaveAttribute('href', START);
+      const box = await button.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    }
+  });
+
+  // /login은 미리 만든 HTML(쿼리 없는 주소가 들어 있음) 위에서 시작한다. 진입값이 있으면 그 주소가 남아 있으면 안 된다.
+  test('Claude 연결 중이면 진입값 4개가 시작 주소에 그대로 붙는다', async ({ page }) => {
+    await page.goto(`/login?${ENTRY}`);
+    await expect(page.getByRole('link', { name: BUTTON })).toHaveCount(1);
+    await expect(page.getByRole('link', { name: BUTTON })).toHaveAttribute(
+      'href',
+      `${START}?${ENTRY}`,
+    );
+  });
+
+  test('웹 로그인: 운영 보안 헤더에서 Google 왕복 뒤 로그인 완료를 보인다', async ({
+    page,
+    baseURL,
+  }) => {
+    await applyDeployHeaders(page);
+    const seen = await mockRoundTrip(page, baseURL ?? '', '');
+    await page.goto('/login');
+    await page.getByRole('link', { name: BUTTON }).click();
+    await expect(page.getByText(/로그인했어요/)).toBeVisible();
+    expect(seen.starts).toEqual([START]);
+    expect(seen.api.map(({ path }) => path)).toEqual([REFRESH]);
+  });
+
+  test('Claude 연결: 왕복 뒤 동의 화면으로 가고 주소에 진입값·토큰이 남지 않는다', async ({
+    page,
+    baseURL,
+  }) => {
+    await applyDeployHeaders(page);
+    const seen = await mockRoundTrip(page, baseURL ?? '', ENTRY);
+    await page.goto(`/login?${ENTRY}`);
+    await page.getByRole('link', { name: BUTTON }).click();
+    await expect(page).toHaveURL(`${baseURL}/oauth/consent`);
+    await expect.poll(() => seen.api.length).toBeGreaterThan(1);
+    expect(seen.starts).toEqual([`${START}?${ENTRY}`]);
+    expect(seen.api[0]?.path).toBe(REFRESH);
+    // 동의 화면의 첫 요청은 복구한 Access를 쓴다.
+    expect(seen.api[1]?.path).toBe('/api/v1/auth/dev-ai/consent/token');
+    expect(seen.api[1]?.bearer).toBe('Bearer synthetic-access');
+  });
+
+  test('오류로 돌아오면 안내만 보이고 서버를 다시 부르지 않는다', async ({ page, baseURL }) => {
+    const seen = await mockRoundTrip(page, baseURL ?? '', `${ENTRY}&error=general_error`);
+    await page.goto(`/login?${ENTRY}`);
+    await page.getByRole('link', { name: BUTTON }).click();
+    await expect(page.getByText('요청을 처리하지 못했어요')).toBeVisible();
+    await expect(page.getByText(/잠시 뒤 다시 시도해 주세요/)).toBeVisible();
+    expect(seen.api).toEqual([]);
+  });
+
+  // 화면만 켜고 서버는 끈 상태. 앱 밖의 빈 404로 나가므로 서버를 먼저 켜야 한다. 뒤로 가면 로그인 화면이 다시 쓸 수 있어야 한다.
+  test('서버가 꺼져 있으면 앱을 벗어나고, 뒤로 가면 로그인 화면으로 돌아온다', async ({ page }) => {
+    await page.route(`${API}/**`, (route) =>
+      route.fulfill({ status: 404, contentType: 'application/json', body: '{"status":404}' }),
+    );
+    await page.goto('/login');
+    await page.getByRole('link', { name: BUTTON }).click();
+    await expect(page).toHaveURL(START);
+    await expect(page.getByRole('link', { name: '로그인' })).toHaveCount(0);
+    await page.goBack();
+    await expect(page.getByLabel('아이디', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: BUTTON })).toBeVisible();
+  });
+});
+
+test.describe('Google 스위치를 끈 빌드', () => {
+  test.skip(GOOGLE_ON, 'Google을 끈 빌드에서만 돈다.');
+
+  test('버튼과 시작 주소가 없고, 완료 주소로 들어와도 요청하지 않는다', async ({ page }) => {
+    const external: string[] = [];
+    page.on('request', (request) => {
+      if (!request.url().startsWith('http://127.0.0.1:4173/')) external.push(request.url());
+    });
+    for (const path of ['/login', `/login?${ENTRY}`, '/beta/signup']) {
+      await page.goto(path);
+      await expect(page.getByLabel('아이디', { exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: BUTTON })).toHaveCount(0);
+      expect(await page.content()).not.toContain('google/start');
+    }
+    await page.goto('/login/google/complete');
+    await expect(page.getByText(/Google 로그인은 아직 열리지 않았어요/)).toBeVisible();
+    expect(external).toEqual([]);
+  });
+});

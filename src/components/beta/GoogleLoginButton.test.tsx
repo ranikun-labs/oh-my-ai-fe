@@ -16,6 +16,7 @@ vi.mock('@/constants/devai-google-flag', () => ({
   },
 }));
 
+import { AppRouter } from '@/app/AppRouter';
 import { GoogleLoginButton } from '@/components/beta/GoogleLoginButton';
 import { parseConsentEntry } from '@/lib/beta-api/consent-entry';
 import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
@@ -69,6 +70,27 @@ describe('Google로 계속하기 버튼', () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole('link', { name: 'Google로 계속하기' })).toBeInTheDocument();
+    expect(screen.getByLabelText('아이디')).toBeInTheDocument();
+  });
+
+  // 화면 컴포넌트가 아니라 실제 라우트로 확인한다. 라우트에 없는 화면에만 버튼이 붙는 누락을 잡는다.
+  it.each(['/login', '/beta/signup'])('실제 라우트 %s에서 스위치대로 버튼이 바뀐다', (path) => {
+    const renderRoute = () =>
+      render(
+        <MemoryRouter initialEntries={[path]}>
+          <AppRouter />
+        </MemoryRouter>,
+      );
+    renderRoute();
+    expect(screen.getByRole('link', { name: 'Google로 계속하기' })).toHaveAttribute(
+      'href',
+      `${APPROVED_BETA_API_ORIGIN}/api/v1/auth/dev-ai/google/start`,
+    );
+    expect(screen.getByLabelText('아이디')).toBeInTheDocument();
+    cleanup();
+    flags.google = false;
+    renderRoute();
+    expect(screen.queryByRole('link', { name: 'Google로 계속하기' })).toBeNull();
     expect(screen.getByLabelText('아이디')).toBeInTheDocument();
   });
 
