@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router';
 
 import { BetaLayout } from '@/components/layout/BetaLayout';
+import { BETA_APPLICATION_AVAILABILITY } from '@/constants/availability';
 import {
   BETA_LEGACY_ROUTE_PATHS,
   BETA_ROUTE_PATHS,
@@ -20,6 +21,7 @@ import { OAuthConsentPage } from '@/pages/beta/OAuthPages';
 import { EmailSignupPage } from '@/pages/beta/EmailSignupPage';
 import { EmailVerificationPage } from '@/pages/beta/EmailVerificationPage';
 import { PrivacyPolicyPage } from '@/pages/beta/PrivacyPolicyPage';
+import { TermsPage } from '@/pages/beta/TermsPage';
 
 // 제품 라우트는 이 목록뿐이다. Starter 템플릿 경로(/:locale, /app/*)는 라우터에 두지 않는다.
 // 템플릿 페이지 파일은 남겨 두되(후속 정리), 사용자에게 렌더되지 않는다.
@@ -30,7 +32,17 @@ export function AppRouter() {
         <Route index element={<BetaLandingPage />} />
         <Route path={BETA_ROUTE_PATHS.connect} element={<ConnectPage />} />
         <Route path={BETA_ROUTE_PATHS.guide} element={<GuidePage />} />
-        <Route path={BETA_ROUTE_PATHS.beta} element={<BetaApplyPage />} />
+        {/* 옛 신청 주소. Open Beta는 신청이 필요 없으므로 접수를 다시 열지 않는 한 가입 화면으로 보낸다. */}
+        <Route
+          path={BETA_ROUTE_PATHS.beta}
+          element={
+            BETA_APPLICATION_AVAILABILITY === 'preparing' ? (
+              <Navigate to={BETA_ROUTE_PATHS.signup} replace />
+            ) : (
+              <BetaApplyPage />
+            )
+          }
+        />
         <Route path={BETA_ROUTE_PATHS.betaResult} element={<BetaResultPage />} />
         <Route path={BETA_ROUTE_PATHS.inviteHome} element={<InvitePage />} />
         <Route path={BETA_ROUTE_PATHS.login} element={<LoginPage />} />
@@ -38,6 +50,7 @@ export function AppRouter() {
         <Route path={BETA_ROUTE_PATHS.signup} element={<EmailSignupPage />} />
         <Route path={BETA_ROUTE_PATHS.emailVerification} element={<EmailVerificationPage />} />
         <Route path={BETA_ROUTE_PATHS.privacy} element={<PrivacyPolicyPage />} />
+        <Route path={BETA_ROUTE_PATHS.terms} element={<TermsPage />} />
         <Route
           path={BETA_LEGACY_ROUTE_PATHS.status}
           element={<Navigate to={buildConnectSectionPath('availability')} replace />}

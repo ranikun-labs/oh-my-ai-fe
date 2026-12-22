@@ -39,7 +39,7 @@
 - 빌드: `pnpm build`(client, SSR, prerender, prerender 검증). 출력은 `dist/`.
 - 비공개 준비 중인 빌드는 `VITE_*`를 비워 둔다. 가입·로그인·동의와 연결 정보가 준비 중으로 남는다. 연결 해제 버튼은 코드 상수를 쓰므로 `VITE_*`와 무관하게 켜져 있다.
 - 출시 빌드에는 아래 세 변수를 모두 넣는다. 값은 빌드 환경에서 주입하고 번들에 공개되므로 Secret을 넣지 않는다.
-  - `VITE_BETA_API_ORIGIN`: 가입·이메일 인증·로그인·동의 API. 비면 모두 준비 중이다.
+  - `VITE_BETA_API_ORIGIN`: 가입·이메일 인증·로그인·동의 API. 비면 모두 준비 중이다. 이 값을 넣은 빌드는 `src/constants/legal-owner-fields.ts`에 빈칸이 있으면 실패한다(`scripts/legal-fields-gate.ts`). 화면 시험만 할 때는 배포 폴더를 쓰지 않는 `pnpm build:e2e-mock`을 쓴다.
   - `VITE_MCP_SERVER_URL`: 연결 화면의 서버 주소. 비면 서버 주소와 클라이언트 ID가 모두 준비 중이고 복사할 수 없다.
   - `VITE_OAUTH_ISSUER_ORIGIN`: 동의 확정 뒤 Claude로 돌아가는 이동 주소(`OAuthPages.tsx`의 `finishWithNonce`). 비면 서버 확정까지 끝난 뒤 이동하지 못하고 실패하므로 실제 OAuth 시험 전에 반드시 넣는다.
 - 나머지는 출시 빌드에 필요 없다. `VITE_LOGIN_URL`, `VITE_LOGIN_ENABLED`, `VITE_CONSENT_TOKEN_URL`, `VITE_CONSENT_CONFIRM_URL`은 Dev AI 인증이 꺼진 이전 경로용이고, `VITE_APP_ORIGIN`은 아직 쓰는 화면이 없다. `VITE_DEVAI_GOOGLE_LOGIN_ENABLED`는 Google 로그인을 켤 때만 `true`로 넣는다.
@@ -149,10 +149,10 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 
 배포 후 실제 운영 주소에서 아래를 확인해야 배포 완료로 본다. 모두 NOT_RUN 상태다.
 
-- 대상 경로: `/`, `/beta`(신청 화면), `/connect`, `/login`, `/invite`, `/oauth/consent`, `/oauth/disconnect`.
+- 대상 경로: `/`, `/beta`(가입 화면으로 이동), `/privacy`, `/terms`, `/connect`, `/login`, `/invite`, `/oauth/consent`, `/oauth/disconnect`.
   - 직접 접근과 새로고침이 200(SPA shell)으로 열리는지 확인한다.
   - trailing slash 처리(`/connect` → `/connect/`)와 fragment(`/connect#disconnect`) 보존을 확인한다.
-  - `/beta`는 최초 307(`/beta/`), 최종 200이어야 한다(auto-trailing-slash 기준). 로컬 측정은 위 5장과 같다.
+  - `/beta`는 정적 파일이 없으므로 200(SPA shell)으로 열리고 화면이 `/beta/signup`으로 이동해야 한다. 위 5장의 307 측정은 신청 화면이 정적 파일이던 때의 기록이다.
 - 자산: JS·CSS·폰트 응답이 200이고 올바른 `Content-Type`(`text/javascript`, `text/css`, `font/*`)인지 확인한다.
 - 보안 헤더 4개가 모든 응답에 있는지 확인한다: `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`.
 - 기능 OFF 상태에서 브라우저 요청 0건(외부 API·OAuth·MCP 호출 없음).

@@ -3,6 +3,12 @@ import { MemoryRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';
 
+// 전문 고지는 신청 화면에만 있고, 신청 화면은 접수를 다시 열 때만 보인다(RPL-626). 그래서 접수 열림으로 고정한다.
+vi.mock('@/constants/availability', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/constants/availability')>();
+  return { ...actual, BETA_APPLICATION_AVAILABILITY: 'available' as const };
+});
+
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -54,23 +60,12 @@ describe('beta notice: trailing slash, hash target, and links', () => {
     },
   );
 
-  it('the home notice links point to the apply notice and move there with focus', () => {
-    renderAt('/');
+  it.each(['/', '/guide', '/connect'])('notice links on %s open the privacy policy', (path) => {
+    renderAt(path);
     const links = screen.getAllByRole('link', { name: '개인정보 안내 보기' });
     expect(links.length).toBeGreaterThan(0);
-    for (const link of links) {
-      expect(link).toHaveAttribute('href', '/beta#notice-title');
-    }
+    for (const link of links) expect(link).toHaveAttribute('href', '/privacy');
     fireEvent.click(links[0]);
-    expect(document.getElementById('notice-title')).toHaveFocus();
-  });
-
-  it('the guide notice link moves to the apply notice with focus', () => {
-    renderAt('/guide');
-    const footer = screen.getByRole('contentinfo');
-    const link = within(footer).getByRole('link', { name: '개인정보 안내 보기' });
-    expect(link).toHaveAttribute('href', '/beta#notice-title');
-    fireEvent.click(link);
-    expect(document.getElementById('notice-title')).toHaveFocus();
+    expect(screen.getByRole('heading', { level: 1, name: '개인정보 처리방침' })).toBeVisible();
   });
 });

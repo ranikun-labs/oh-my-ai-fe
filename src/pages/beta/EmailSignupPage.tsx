@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { PasswordInput } from '@/components/beta/PasswordInput';
+import { SIGNUP_AGE_ID, SIGNUP_TERMS_ID, SignupNotice } from '@/components/beta/SignupNotice';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
 import { Input } from '@/components/ui/input';
 import { DEVAI_LOGIN_ID_PATTERN, DEVAI_SIGNUP_RULES } from '@/constants/devai-auth';
@@ -79,6 +80,9 @@ export function EmailSignupPage({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  // 필수 확인 2개. 처음에는 해제 상태이고, 화면 안에서만 쓴다(서버로 보내거나 저장하지 않는다).
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [termsAgreed, setTermsAgreed] = useState(false);
   const [attempted, setAttempted] = useState(false);
 
   const loginIdOk = DEVAI_LOGIN_ID_PATTERN.test(loginId.trim());
@@ -104,7 +108,20 @@ export function EmailSignupPage({
     event.preventDefault();
     if (busy) return;
     setAttempted(true);
-    if (!loginIdOk || !emailOk || !passwordOk || !confirmOk) return;
+    // 화면 순서대로 처음 틀린 칸으로 초점을 옮긴다.
+    const checks: [boolean, string][] = [
+      [loginIdOk, 'signup-login-id'],
+      [emailOk, 'signup-email'],
+      [passwordOk, 'signup-password'],
+      [confirmOk, 'signup-password-confirm'],
+      [ageConfirmed, SIGNUP_AGE_ID],
+      [termsAgreed, SIGNUP_TERMS_ID],
+    ];
+    const firstInvalid = checks.find(([ok]) => !ok);
+    if (firstInvalid) {
+      document.getElementById(firstInvalid[1])?.focus();
+      return;
+    }
     void run({ loginId: loginId.trim(), email: email.trim(), password });
   }
 
@@ -231,6 +248,15 @@ export function EmailSignupPage({
               </p>
             ) : null}
           </div>
+
+          <SignupNotice
+            ageConfirmed={ageConfirmed}
+            termsAgreed={termsAgreed}
+            ageError={attempted && !ageConfirmed}
+            termsError={attempted && !termsAgreed}
+            onAgeChange={setAgeConfirmed}
+            onTermsChange={setTermsAgreed}
+          />
 
           <button
             type="submit"

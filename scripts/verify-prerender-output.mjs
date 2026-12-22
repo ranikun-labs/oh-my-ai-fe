@@ -9,7 +9,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // 승인 공개 페이지. src/prerender/manifest.ts의 PRERENDER_PAGES와 같아야 한다.
 export const APPROVED_PAGES = [
   { path: '/', outFile: 'index.html' },
-  { path: '/beta', outFile: 'beta/index.html' },
   { path: '/connect', outFile: 'connect/index.html' },
   { path: '/guide', outFile: 'guide/index.html' },
   { path: '/login', outFile: 'login/index.html' },

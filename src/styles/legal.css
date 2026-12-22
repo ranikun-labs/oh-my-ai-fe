@@ -1,0 +1,70 @@
+/* 처리방침·이용약관 화면과 가입 화면 안내(RPL-626). */
+.legal-document,
+.legal-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--beta-space-12);
+}
+
+.legal-section {
+  padding-top: var(--beta-space-16);
+}
+
+.legal-document p,
+.legal-document li {
+  max-width: 44em;
+}
+
+.legal-table {
+  overflow-x: auto;
+}
+
+.legal-table table {
+  min-width: 640px;
+}
+
+.legal-table th,
+.legal-table td {
+  vertical-align: top;
+}
+
+.signup-notice {
+  display: grid;
+  gap: var(--beta-space-12);
+  font-size: 15px;
+}
+
+/* 확인란과 문장을 한 줄에 두고, 문장이 길면 문장만 줄을 바꾼다. */
+.signup-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--beta-space-12);
+  min-height: 44px;
+  padding: var(--beta-space-8) 0;
+}
+
+.signup-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+}
+
+/* 공통 링크 모양은 버튼처럼 안쪽 여백이 있다. 안내와 확인 문장 안에서는 밑줄 있는 글자 링크로 보인다. */
+.beta-landing .signup-notice .beta-link {
+  padding-inline: 0;
+  text-decoration: underline;
+}
+
+.beta-landing .signup-check .beta-link {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.beta-landing .legal-document .beta-list,
+.beta-landing .signup-notice .beta-list {
+  padding-left: var(--beta-space-20);
+  list-style: disc;
+}

@@ -121,10 +121,11 @@ for (const width of [375, 390, 768, 1024, 1440]) {
   for (const path of [
     '/',
     '/guide',
-    '/beta',
     '/connect',
     '/login',
     '/beta/signup',
+    '/privacy',
+    '/terms',
     '/oauth/consent',
   ]) {
     test(`no horizontal page overflow at ${width}px on ${path}`, async ({ page }) => {
@@ -139,20 +140,15 @@ for (const width of [375, 390, 768, 1024, 1440]) {
   }
 }
 
-// 신청 입력값은 URL에 실리지 않는다. 현재 신청은 접수 준비 중이라 입력이 비활성이고, 쿼리가 생기지 않아야 한다.
-test('apply page keeps the URL free of query parameters and shows no form while closed', async ({
-  page,
-}) => {
-  await page.goto('/beta');
-  await expect(page.getByRole('heading', { level: 1, name: '무료 베타 신청' })).toBeVisible();
-  expect(new URL(page.url()).search).toBe('');
-  await expect(page.locator('form[aria-label="무료 베타 신청 양식"]')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '개인정보 안내 보기' })).toHaveAttribute(
-    'href',
-    '#notice-title',
-  );
-  expect(new URL(page.url()).search).toBe('');
-});
+// 옛 신청 주소는 가입 화면으로 보낸다(RPL-626). 끝 슬래시와 예전 고지 링크도 같다.
+for (const path of ['/beta', '/beta/', '/beta#notice-title']) {
+  test(`${path} opens the sign-up page and shows no application form`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/beta\/signup$/);
+    await expect(page.getByRole('heading', { level: 1, name: '계정 만들기' })).toBeVisible();
+    await expect(page.locator('form[aria-label="무료 베타 신청 양식"]')).toHaveCount(0);
+  });
+}
 
 // 모바일 헤더는 한 줄이다. 2줄로 늘어나면 본문이 아래로 밀리고 헤더 항목이 겹칠 수 있다.
 test('mobile header stays on one line at 390px', async ({ page }) => {
@@ -161,31 +157,6 @@ test('mobile header stays on one line at 390px', async ({ page }) => {
   const header = await page.locator('.beta-nav').boundingBox();
   expect(header).not.toBeNull();
   expect(header!.height).toBeLessThanOrEqual(64);
-});
-
-// 주소로 해시를 직접 열면 고지 제목이 화면 안에 들어오고 제목에 포커스가 간다.
-test('direct load of /beta#notice-title brings the notice heading into view and focuses it', async ({
-  page,
-}) => {
-  await page.goto('/beta#notice-title');
-  const heading = page.locator('#notice-title');
-  await expect(heading).toBeFocused();
-  const box = await heading.boundingBox();
-  const viewport = page.viewportSize();
-  expect(box).not.toBeNull();
-  // 맨 위 정렬 뒤 서브픽셀 반올림으로 -1px 안쪽까지 내려갈 수 있어 1px 여유를 둔다.
-  expect(box!.y).toBeGreaterThanOrEqual(-1);
-  expect(box!.y).toBeLessThan(viewport!.height);
-});
-
-// Workers는 /beta를 /beta/로 바꿔 보내므로 끝 슬래시 경로도 전문 고지와 해시 포커스가 맞아야 한다.
-test('/beta/ with a trailing slash shows the full notice, and its hash target takes focus', async ({
-  page,
-}) => {
-  await page.goto('/beta/');
-  await expect(page.getByRole('contentinfo').getByText('수집 항목')).toBeVisible();
-  await page.goto('/beta/#notice-title');
-  await expect(page.locator('#notice-title')).toBeFocused();
 });
 
 // Open Beta는 신청이 필요 없다. 가입이 꺼진 빌드에서도 준비 중만 알리고 신청을 대신 요구하지 않는다.

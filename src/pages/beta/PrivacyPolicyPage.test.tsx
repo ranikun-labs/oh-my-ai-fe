@@ -2,9 +2,14 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';
-import { BETA_ROUTE_PATHS } from '@/constants/routes';
-import { APPLY_FIELDS, PRIVACY_NOTICE } from '@/constants/public-notice';
+import { LegalDocumentView } from '@/components/beta/LegalDocumentView';
+import type { LegalDocument } from '@/constants/legal-document';
+import { LEGAL_OWNER_FIELDS, listBlankLegalFields } from '@/constants/legal-owner-fields';
 import { PRIVACY_PRE_PUBLISH_OPEN_ITEMS } from '@/constants/privacy-open-items';
+import { buildPrivacyPolicy } from '@/constants/privacy-policy';
+import { PRIVACY_NOTICE } from '@/constants/public-notice';
+import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { buildTerms } from '@/constants/terms';
 
 function renderAt(path: string) {
   return render(
@@ -14,70 +19,76 @@ function renderAt(path: string) {
   );
 }
 
-const SECTION_TITLES = ['수집 항목', '이용 목적', '보관·삭제', '제3자 제공', '이용자 권리', '문의'];
+const main = () => document.querySelector('main') as HTMLElement;
+const mainText = () => main().textContent ?? '';
 
-function mainText() {
-  return (document.querySelector('main') as HTMLElement).textContent ?? '';
+function allTexts(doc: LegalDocument): string[] {
+  const blocks = [...doc.intro, ...doc.sections.flatMap((section) => section.blocks)];
+  return [
+    doc.title,
+    doc.meta,
+    ...doc.sections.map((section) => section.title),
+    ...blocks.flatMap((block) => {
+      if (block.kind === 'text') return [block.text];
+      return block.kind === 'list' ? block.items : [...block.head, ...block.rows.flat()];
+    }),
+  ];
 }
 
-describe('privacy policy page', () => {
-  it('registers the privacy route as a SPA path', () => {
+const PAGES = [
+  ['/privacy', buildPrivacyPolicy(LEGAL_OWNER_FIELDS), 12],
+  ['/terms', buildTerms(LEGAL_OWNER_FIELDS), 10],
+] as const;
+
+describe('개인정보 처리방침과 이용약관 화면', () => {
+  it('두 경로를 SPA 라우트로 등록한다', () => {
     expect(BETA_ROUTE_PATHS.privacy).toBe('/privacy');
+    expect(BETA_ROUTE_PATHS.terms).toBe('/terms');
   });
 
-  it('keeps the draft marker and the six section headings', () => {
-    renderAt('/privacy');
-    expect(screen.getByRole('heading', { level: 1, name: '개인정보 처리방침' })).toBeVisible();
-    expect(screen.getByRole('status')).toHaveTextContent('초안 — 확정 전 정책이 아니에요');
-    expect(screen.getByText('초안')).toBeVisible();
-    const main = document.querySelector('main') as HTMLElement;
-    for (const title of SECTION_TITLES) {
-      expect(within(main).getByRole('heading', { level: 2, name: title })).toBeVisible();
-    }
+  it.each(PAGES)('%s는 상수 파일의 문구를 빠짐없이 보여 준다', (path, doc, sectionCount) => {
+    renderAt(path);
+    expect(screen.getByRole('heading', { level: 1, name: doc.title })).toBeVisible();
+    expect(within(main()).getAllByRole('heading', { level: 2 })).toHaveLength(sectionCount);
+    const text = mainText();
+    for (const part of allTexts(doc)) expect(text).toContain(part);
   });
 
-  it('shows the confirmed values from the shared constants and the owner decision', () => {
+  it.each(PAGES)('%s는 채우지 않은 칸이 있으면 초안 표시를 유지한다', (path) => {
+    renderAt(path);
+    const draft = within(main()).queryByText('초안 — 확정 전 정책이 아니에요');
+    const blanks = listBlankLegalFields(LEGAL_OWNER_FIELDS);
+    const expected = path === '/terms' ? blanks.includes('effectiveDate') : blanks.length > 0;
+    expect(draft !== null).toBe(expected);
+  });
+
+  it('확정본이면 초안 표시가 없다', () => {
+    render(<LegalDocumentView id="t" document={PAGES[1][1]} draft={false} />);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('핵심 약속과 연락처를 보여 준다', () => {
     renderAt('/privacy');
     const text = mainText();
     expect(text).toContain('Ranikun Labs(개인 운영)');
-    for (const field of APPLY_FIELDS) {
-      expect(text).toContain(`${field.label}(${field.required ? '필수' : '선택'})`);
-    }
-    expect(text).toContain('신청 검토와 초대 안내에 사용');
-    expect(text).toContain('만 14세 미만은 신청할 수 없어요.');
-    expect(text).toContain('Ranikun Labs(개인 운영) 개인정보 보호 담당');
-    expect(text).toContain('invite@notify.ranikunlabs.com');
-    expect(text).toContain('백업 보관 기간은 최대 35일이에요.');
-    expect(text).toContain('순차 삭제할 예정이고');
-    expect(text).toContain('AWS SES에 등록하고 검증해요');
-    expect(text).toContain('모든 신청자에게 자동으로 초대가 가는 것은 아니에요.');
-    expect(text).toContain('운영 방침: 연령 미충족을 알게 되면 신청을 거절해요.');
-    expect(text).toContain('그 신청 정보는 삭제할 예정이에요(운영 절차 준비 중).');
-    expect(text).toContain('만 14세 이상 자기확인 여부와 확인 시각(필수)');
-    expect(text).toContain('만 14세 미만 신청 제한 확인에만 써요.');
-    expect(text).toContain(
-      '신청한 날부터 30일이 지나면 만료되어 더 이상 처리하지 않으며, 이후 삭제해요.',
-    );
-    expect(text).toContain('최대 90일 보관 후 삭제해요(삭제 처리에 시간이 걸릴 수 있어요).');
-    expect(text).toContain(
-      '삭제를 요청하면 접수 후 30일 이내에 처리하고, 더 필요 없어진 정보는 지체 없이 파기해요.',
-    );
-    expect(text).toContain('수집한 정보는 마케팅에 활용하지 않아요.');
-    expect(text).toContain(
-      '신청 정보(이메일·이름·소개)와 연령 자기확인 여부·확인 시각: 수집·이용 동의',
-    );
-    expect(text).toContain('가입 후 서비스 제공: 계약 이행');
-    expect(text).toContain('기존 계정 정책을 따라요.');
-    expect(text).toContain(
-      '동의를 거부할 수 있어요. 다만 필수 동의를 하지 않으면 신청할 수 없어요.',
-    );
-    expect(PRIVACY_NOTICE.generalContactChannel).toBe('support@ranikunlabs.com');
-    expect(text).toContain(PRIVACY_NOTICE.generalContactChannel ?? '__none__');
+    expect(text).toContain('만 14세 미만의 가입을 받지 않습니다.');
+    expect(text).toContain('최대 35일');
     expect(text).toContain(PRIVACY_NOTICE.deletionRequestChannel ?? '__none__');
   });
 
-  it('keeps unconfirmed, unimplemented and dev-status wording off the public page', () => {
+  it('표는 이름이 있고 키보드로 움직일 수 있는 영역 안에 있다', () => {
     renderAt('/privacy');
+    const tables = within(main()).getAllByRole('table');
+    expect(tables).toHaveLength(4);
+    for (const table of tables) {
+      const region = table.parentElement as HTMLElement;
+      expect(region).toHaveAttribute('tabindex', '0');
+      expect(region).toHaveAccessibleName(/표$/);
+    }
+  });
+
+  it.each(PAGES)('%s에 개발 상태·내부 표현과 옛 신청 안내가 없다', (path) => {
+    renderAt(path);
     const text = mainText();
     for (const phrase of [
       '확인 필요',
@@ -85,24 +96,22 @@ describe('privacy policy page', () => {
       '미실시',
       '검토 중',
       '게시일에 확정',
-      '국외 이전',
-      '시행일',
-      'AWS, SES',
-      'Amazon Web Services',
-      '처리 위탁',
-      'AWS 서울',
-      'ap-northeast-2',
       '연령 인증',
-      '10일',
       '처리할 수 있',
+      'ap-northeast-2',
+      '[확인',
+      '제3자 제공이 아니',
+      '국외 이전이 없',
+      '초대',
+      '신청할 수 없어요',
+      '운영 절차 준비 중',
+      '접근 기록',
     ]) {
       expect(text).not.toContain(phrase);
     }
-  });
-
-  it('does not render internal asset strings', () => {
-    renderAt('/privacy');
-    expect(mainText()).not.toMatch(/GitHub|oh-my-ai|README|Jira|Confluence|RPL-|#475/);
+    expect(text).not.toMatch(/GitHub|oh-my-ai|README|Jira|Confluence|RPL-|#475/);
+    // 삭제·파기 날짜를 보장하는 표현은 쓰지 않는다.
+    expect(document.body.textContent).not.toMatch(/\d+일 이내 (삭제|파기)/);
   });
 
   it('records every unconfirmed or unimplemented item in the internal open list', () => {
@@ -128,32 +137,15 @@ describe('privacy policy page', () => {
     expect(mustHaveStatus?.note).toContain('계약 주체 확인 필요');
   });
 
-  it('keeps the full /privacy document free of unconfirmed wording and guaranteed deletion days', () => {
-    renderAt('/privacy');
-    // 공통 하단 고지(PublicNotice)까지 포함한 전체 본문을 검사한다.
-    const body = document.body.textContent ?? '';
-    // '예정이에요(운영 절차 준비 중)'은 검증 전 절차 표시로 허용한다.
-    for (const phrase of ['확인 필요', '미실시', '검토 중', '게시일에 확정', '구현']) {
-      expect(body).not.toContain(phrase);
-    }
-    // 처리 기한 30일(삭제 요청)은 Owner 기준이라 허용하고, 삭제·파기 기한을 보장하는 표현만 막는다.
-    expect(body).not.toMatch(/\d+일 이내 (삭제|파기)/);
-    expect(body).not.toContain('90일 이내 삭제');
-    expect(body).not.toMatch(/연령 인증/);
-    expect(body).toContain('support@ranikunlabs.com');
-  });
-
-  it('shows a link to the privacy page from the landing shell', () => {
+  it('바닥글에서 처리방침과 이용약관으로 갈 수 있다', () => {
     renderAt('/');
-    const link = screen.getByRole('link', { name: '개인정보 처리방침(초안)' });
-    expect(link).toHaveAttribute('href', BETA_ROUTE_PATHS.privacy);
-  });
-
-  it('shows a link to the privacy page near the apply form in the preparing state', () => {
-    renderAt('/beta');
-    const link = screen.getByRole('link', { name: '개인정보 처리방침(초안) 보기' });
-    expect(link).toHaveAttribute('href', BETA_ROUTE_PATHS.privacy);
-    // 접수 준비 중에는 신청 양식 대신 안내만 보이므로 체크박스가 없다. 링크가 체크박스를 늘리지 않는다.
-    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(screen.getByRole('link', { name: '개인정보 처리방침' })).toHaveAttribute(
+      'href',
+      BETA_ROUTE_PATHS.privacy,
+    );
+    expect(screen.getByRole('link', { name: '이용약관' })).toHaveAttribute(
+      'href',
+      BETA_ROUTE_PATHS.terms,
+    );
   });
 });
