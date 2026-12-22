@@ -9,6 +9,7 @@ import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit'
 import { Input } from '@/components/ui/input';
 import { DEVAI_LOGIN_ID_PATTERN, DEVAI_SIGNUP_RULES } from '@/constants/devai-auth';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { devAiAuth } from '@/lib/devai-auth';
 import type { SignupInput } from '@/lib/devai-auth/client';
 import type { InitialVerificationSend } from '@/pages/beta/emailVerificationHandoff';
@@ -147,6 +148,11 @@ export function EmailSignupPage({
         </p>
 
         <GoogleLoginButton />
+        {googleLoginAvailable() ? (
+          <p className="beta-note">
+            Google로 가입하면 아이디·비밀번호 입력과 이메일 인증이 필요 없어요.
+          </p>
+        ) : null}
 
         <form
           method="post"

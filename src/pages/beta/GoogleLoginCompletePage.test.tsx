@@ -74,14 +74,37 @@ describe('Google 로그인 완료 페이지', () => {
   it('그 밖의 error 값은 일반 오류로 보이고 원문은 화면에 쓰지 않는다', async () => {
     const restore = vi.fn(async () => true);
     renderComplete('/login/google/complete?error=google_denied', restore);
-    expect(await screen.findByText('요청을 처리하지 못했어요')).toBeInTheDocument();
+    expect(await screen.findByText('Google 로그인을 마치지 못했어요')).toBeInTheDocument();
     expect(screen.queryByText(/google_denied/)).toBeNull();
     expect(restore).not.toHaveBeenCalled();
   });
 
+  // 원인이 달라도 같은 화면이다. 한 원인으로 단정하지 않고, 화면 안에서 나갈 길을 준다.
+  it.each(['invalid_state', 'google_denied', 'general_error'])(
+    '일반 오류(%s)는 로그인·회원가입 링크를 주고 원인을 단정하지 않는다',
+    (code) => {
+      const { container } = renderComplete(
+        `/login/google/complete?error=${code}`,
+        async () => true,
+      );
+      expect(screen.getByRole('link', { name: '로그인 화면으로' })).toHaveAttribute(
+        'href',
+        '/login',
+      );
+      expect(screen.getByRole('link', { name: '이메일로 회원가입' })).toHaveAttribute(
+        'href',
+        '/beta/signup',
+      );
+      expect(container).toHaveTextContent(
+        '지금 새 가입을 받지 않거나, 지원하지 않는 이메일이거나, 일시적인 문제일 수 있어요',
+      );
+      expect(container).not.toHaveTextContent('연결 오류');
+    },
+  );
+
   it('복구에 실패하면 일반 오류를 보인다', async () => {
     renderComplete('/login/google/complete', async () => false);
-    expect(await screen.findByText('요청을 처리하지 못했어요')).toBeInTheDocument();
+    expect(await screen.findByText('Google 로그인을 마치지 못했어요')).toBeInTheDocument();
   });
 
   it('동의 진입값이 잘못되면 연결을 처음부터 다시 하라고 안내하고 복구하지 않는다', async () => {
@@ -93,9 +116,9 @@ describe('Google 로그인 완료 페이지', () => {
 
   // 서버 오류 코드 5종. 서버는 동의 진입값을 알면 error와 함께 붙인다. 두 모양 모두 같은 안내여야 한다.
   it.each([
-    ['invalid_state', '요청을 처리하지 못했어요', '잠시 뒤 다시 시도해 주세요'],
-    ['google_denied', '요청을 처리하지 못했어요', '잠시 뒤 다시 시도해 주세요'],
-    ['general_error', '요청을 처리하지 못했어요', '잠시 뒤 다시 시도해 주세요'],
+    ['invalid_state', 'Google 로그인을 마치지 못했어요', '로그인 화면에서 다시 시도해 주세요'],
+    ['google_denied', 'Google 로그인을 마치지 못했어요', '로그인 화면에서 다시 시도해 주세요'],
+    ['general_error', 'Google 로그인을 마치지 못했어요', '로그인 화면에서 다시 시도해 주세요'],
     ['email_in_use', '이미 가입된 계정이 있습니다', '기존 방법으로 로그인하세요'],
     ['not_granted', '아직 이용할 수 없어요', '이메일 인증을 마쳤는지 먼저 확인해 주세요'],
   ])('오류 코드 %s는 제목과 다음 행동을 보이고 복구하지 않는다', (code, title, next) => {
@@ -125,7 +148,7 @@ describe('Google 로그인 완료 페이지', () => {
     const restore = vi.fn(async () => true);
     const { container } = renderComplete(`/login/google/complete?${query}`, restore);
     expect(container).toHaveTextContent(
-      /요청을 처리하지 못했어요|연결 요청 정보가 올바르지 않아요/,
+      /Google 로그인을 마치지 못했어요|연결 요청 정보가 올바르지 않아요/,
     );
     expect(container).not.toHaveTextContent(/onerror|forged-token|evil|EMAIL_IN_USE/);
     expect(container.querySelector('img')).toBeNull();
