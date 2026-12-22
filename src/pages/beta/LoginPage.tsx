@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
@@ -34,6 +34,15 @@ const defaultSubmitTarget =
 
 // 가입 화면은 Dev AI 인증 클라이언트를 쓸 수 있을 때만 제출할 수 있다. 그때만 가입으로 연결한다.
 const SIGNUP_READY = DEVAI_LOGIN_TARGET !== null;
+
+// 화면 준비 여부. 미리 만든 HTML과 그것을 이어받는 첫 그리기는 false, 그 뒤와 앱 안에서 이동해 온 경우는 true다.
+const noSubscription = () => () => {};
+const usePageReady = () =>
+  useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
 
 const FAILURE_MESSAGE: Partial<Record<LoginFailure, string>> = {
   invalid_input: '아이디와 비밀번호 입력을 확인해 주세요.',
@@ -76,8 +85,11 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
   };
   const { phase, run, ready, busy } = useGatedSubmit<LoginInput>(submitTarget, gatedSubmit);
   const navigate = useNavigate();
+  const pageReady = usePageReady();
+  const { search } = useLocation();
   // G3 진입 쿼리 검사. 값은 화면에 보이지 않고, 통과한 값만 라우터 state로 동의 화면에 넘긴다.
-  const entry = parseConsentEntry(useLocation().search);
+  // 미리 만든 HTML은 쿼리를 모른다. 준비 전에 쿼리대로 그리면 불일치로 화면을 새로 그리면서 이미 친 입력이 지워진다(RPL-547).
+  const entry = parseConsentEntry(pageReady ? search : '');
 
   // 성공 뒤 이동. entry는 다시 검증하며 인증 근거로 쓰지 않는다. 값은 라우터 state(메모리)로만 넘긴다.
   useEffect(() => {
@@ -133,7 +145,8 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
           </p>
         ) : null}
 
-        <GoogleLoginButton entry={entry} />
+        {/* 준비 전 주소에는 진입값이 없다. 그때 누르면 AI 연결이 끊기므로 준비 뒤에만 그린다. */}
+        {pageReady ? <GoogleLoginButton entry={entry} /> : null}
 
         <form
           method="post"
@@ -152,6 +165,7 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
               type="text"
               className="beta-input"
               autoComplete="username"
+              disabled={!pageReady}
               value={userId}
               onChange={(event) => setUserId(event.target.value)}
               aria-invalid={missing === 'userId' ? true : undefined}
@@ -168,6 +182,7 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
               type="password"
               className="beta-input"
               autoComplete="current-password"
+              disabled={!pageReady}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               aria-invalid={missing === 'password' ? true : undefined}
@@ -183,7 +198,7 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
           <button
             type="submit"
             className="beta-btn beta-btn-primary"
-            disabled={!ready || busy}
+            disabled={!pageReady || !ready || busy}
             aria-busy={busy || undefined}
           >
             {!ready ? '로그인 준비 중' : busy ? '확인 중' : '로그인'}
