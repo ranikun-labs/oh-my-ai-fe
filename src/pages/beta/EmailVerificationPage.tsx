@@ -62,8 +62,9 @@ export function EmailVerificationPage({
   const location = useLocation();
   const navigate = useNavigate();
   const rawLoginId = (location.state as { loginId?: unknown } | null)?.loginId;
-  const stateLoginId = typeof rawLoginId === 'string' ? rawLoginId.trim() : '';
-  // state에 loginId가 없으면(로그인 실패 뒤 직접 진입 등) 입력 칸을 보여준다. 값은 화면 상태에만 둔다.
+  const trimmedLoginId = typeof rawLoginId === 'string' ? rawLoginId.trim() : '';
+  const stateLoginId = DEVAI_LOGIN_ID_PATTERN.test(trimmedLoginId) ? trimmedLoginId : '';
+  // state에 loginId가 없거나 아이디 형식이 아니면(직접 진입, 로그인 화면의 오입력 등) 입력 칸을 보여준다. 값은 화면 상태에만 둔다.
   const needsLoginIdInput = stateLoginId === '';
   const [typedLoginId, setTypedLoginId] = useState('');
   const [loginIdAttempted, setLoginIdAttempted] = useState(false);

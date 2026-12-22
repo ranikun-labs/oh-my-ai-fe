@@ -1,4 +1,4 @@
-// RPL-519: 가입 → 이메일 인증 → 로그인 → 로그인 불가 안내 흐름을 API mock으로 확인한다.
+// RPL-519: 가입 → 이메일 인증 → 로그인 → 로그인 실패 안내 흐름을 API mock으로 확인한다.
 // 승인 Origin을 빌드에 넣은 빌드(VITE_BETA_API_ORIGIN=https://api.devai.ranikunlabs.com)에서 DEVAI_MOCK_E2E=1일 때만 돈다.
 // 모든 인증 API는 page.route로 막는다. 실제 DEV 서버는 호출하지 않는다. 실제 계정 E2E는 Owner가 코드를 입력해 따로 한다.
 import { expect, test } from '@playwright/test';
@@ -10,7 +10,7 @@ const PASSWORD = 'synthetic-pw-123';
 
 test.skip(!ENABLED, 'DEVAI_MOCK_E2E=1과 승인 Origin 빌드가 있을 때만 돈다.');
 
-test('가입 → 이메일 인증 → 로그인 → 로그인 불가 안내 (API mock)', async ({ page }) => {
+test('가입 → 이메일 인증 → 로그인 → 로그인 실패 안내 (API mock)', async ({ page }) => {
   const paths: string[] = [];
   const bodies: string[] = [];
   await page.route(`${API}/api/v1/auth/dev-ai/**`, async (route) => {
@@ -52,15 +52,11 @@ test('가입 → 이메일 인증 → 로그인 → 로그인 불가 안내 (API
   await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
   await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: '로그인', exact: true }).click();
-  await expect(page.getByText('아직 로그인할 수 없어요')).toBeVisible();
   await expect(
-    page.getByText('이메일 인증을 아직 마치지 않았다면 먼저 인증해 주세요'),
+    page.getByText('아이디·비밀번호가 맞지 않거나 이메일 인증이 완료되지 않았습니다.'),
   ).toBeVisible();
   await expect(
-    page.getByText(
-      '이메일 인증을 마쳤는데도 로그인할 수 없다면 이용이 제한된 계정일 수 있어요. support@ranikunlabs.com로 문의해 주세요.',
-      { exact: true },
-    ),
+    page.getByRole('link', { name: '이메일 인증을 아직 마치지 않았나요?' }),
   ).toBeVisible();
   await expect(page.getByText(/승인 대기|운영자/)).toHaveCount(0);
 

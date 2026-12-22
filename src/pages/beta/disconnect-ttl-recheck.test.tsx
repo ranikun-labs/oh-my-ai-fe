@@ -274,7 +274,9 @@ describe('resume expiry unification and submit recovery (D-m01, D-m02, D-m03)', 
     renderPage();
     await screen.findByLabelText('비밀번호');
     fillAndSubmit();
-    expect(await screen.findByText('아이디 또는 비밀번호를 확인해 주세요.')).toBeVisible();
+    expect(
+      await screen.findByText('아이디·비밀번호가 맞지 않거나 이메일 인증이 완료되지 않았습니다.'),
+    ).toBeVisible();
     expect(loginCalls(fetch)).toHaveLength(1);
     fillFields();
     fireEvent.submit(document.querySelector('form[aria-label="연결 해제 로그인"]')!);

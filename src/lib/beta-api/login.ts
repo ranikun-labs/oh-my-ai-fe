@@ -15,8 +15,7 @@ export interface LoginInput {
 
 export type LoginFailure =
   | 'invalid_input' // 400
-  | 'bad_credentials' // 401
-  | 'not_granted' // 403 DEV_AI_NOT_GRANTED: 미인증 또는 이용이 제한된 계정(서버가 구분하지 않음)
+  | 'bad_credentials' // 401. 예전 서버의 403 DEV_AI_NOT_GRANTED도 여기로 묶는다(auth-session.ts)
   | 'server' // 500
   | 'malformed' // 200인데 본문이 계약과 다름
   | 'network' // 응답 유실·네트워크 오류

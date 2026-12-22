@@ -488,13 +488,13 @@ const ACCESS_TOKEN_FORMAT = /^[\x21-\x7e]{1,4096}$/;
 
 export type LoginResult =
   | { kind: 'ok'; accessToken: string }
-  | { kind: 'invalid' }
-  | { kind: 'forbidden' }
+  | { kind: 'invalid' } // 400·401, 예전 서버의 403 DEV_AI_NOT_GRANTED
+  | { kind: 'forbidden' } // 그 밖의 403(CSRF·Origin 거부)
   | { kind: 'unavailable' }
   | { kind: 'failed' };
 
 // 로그인 요청. 승인 Origin은 ② 전용 검사를 그대로 쓴다. credentials는 omit이다.
-// 응답에서 accessToken만 꺼낸다. 오류 본문은 읽지 않는다. 호출자는 토큰을 저장하거나 기록하지 않는다.
+// 응답에서 accessToken만 꺼낸다. 오류 본문은 403의 고정 코드 비교에만 쓴다. 호출자는 토큰을 저장하거나 기록하지 않는다.
 export async function loginForDisconnect(opts: {
   fetch: FetchLike;
   approvedHandoffOrigin: string | null;
@@ -532,7 +532,14 @@ export async function loginForDisconnect(opts: {
     const res = await Promise.race([sent, timedOut]);
     if (res === null) return { kind: 'failed' };
     if (res.status === 400 || res.status === 401) return { kind: 'invalid' };
-    if (res.status === 403) return { kind: 'forbidden' };
+    if (res.status === 403) {
+      const denied = (await res.json().catch(() => null)) as {
+        code?: unknown;
+        error?: unknown;
+      } | null;
+      const code = denied?.code ?? denied?.error;
+      return { kind: code === 'DEV_AI_NOT_GRANTED' ? 'invalid' : 'forbidden' };
+    }
     if (res.status === 503) return { kind: 'unavailable' };
     if (res.status !== 200) return { kind: 'failed' };
     let body: unknown;

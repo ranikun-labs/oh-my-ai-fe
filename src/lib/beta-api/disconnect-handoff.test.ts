@@ -456,10 +456,13 @@ describe('resume: fragment-only return, ② handoff, then ④ top-level navigati
     expect(deps.assign).toHaveBeenCalledTimes(1);
   });
 
-  it('a 403 from the login (no Dev AI grant or CSRF) is a forbidden result, not a retryable failure', async () => {
-    const fetch = vi.fn(
-      async () => new Response('{"error":"DEV_AI_NOT_GRANTED"}', { status: 403 }),
-    );
+  it.each([
+    ['{"error":"DEV_AI_NOT_GRANTED"}', 'invalid'],
+    ['{"code":"DEV_AI_NOT_GRANTED"}', 'invalid'],
+    ['{"error":"CSRF_INVALID"}', 'forbidden'],
+    ['not json', 'forbidden'],
+  ])('a 403 from the login with body %s is %s, not a retryable failure', async (body, kind) => {
+    const fetch = vi.fn(async () => new Response(body, { status: 403 }));
     await expect(
       loginForDisconnect({
         fetch,
@@ -467,7 +470,7 @@ describe('resume: fragment-only return, ② handoff, then ④ top-level navigati
         userId: 'u',
         password: 'p',
       }),
-    ).resolves.toEqual({ kind: 'forbidden' });
+    ).resolves.toEqual({ kind });
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 

@@ -125,7 +125,7 @@ describe('login flow: submit and consent handoff', () => {
 
   it.each([
     [400, '아이디와 비밀번호 입력을 확인해 주세요.'],
-    [401, '아이디 또는 비밀번호가 맞지 않아요'],
+    [401, '아이디·비밀번호가 맞지 않거나 이메일 인증이 완료되지 않았습니다.'],
     [500, '로그인을 처리하지 못했어요'],
     [503, '로그인을 처리하지 못했어요'],
   ])('shows the FE message for status %i and never the server message', async (status, text) => {
