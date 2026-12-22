@@ -12,7 +12,7 @@ import type { SignupInput } from '@/lib/devai-auth/client';
 import type { InitialVerificationSend } from '@/pages/beta/emailVerificationHandoff';
 
 // 공개 웹 가입 화면(`/beta/signup`, DEC-176). 입력은 loginId·이메일·비밀번호뿐이다.
-// 가입 성공(서버 201 verification_required)은 계정 생성일 뿐이다. 이용 권한은 운영자 부여 전까지 생기지 않는다.
+// 가입 성공(서버 201 verification_required)은 계정 생성일 뿐이다. 이메일 인증을 마쳐야 로그인할 수 있다(Open Beta, 운영자 승인 단계 없음).
 // 가입 성공 뒤 첫 인증번호 요청을 이 제출 흐름에서 정확히 1번 보낸다(effect로 보내지 않아 StrictMode·재렌더에서 중복되지 않는다).
 // 요청이 실패해도 가입은 성공이므로 인증 화면으로 가고, 결과(accepted·failed)만 넘겨 화면이 안내하게 한다.
 // 비밀번호·인증 코드는 URL·라우터 state·저장소·로그에 남기지 않는다. 다음 화면에는 loginId와 요청 결과만 넘긴다.
@@ -124,8 +124,8 @@ export function EmailSignupPage({
           아이디, 이메일, 비밀번호를 입력해 주세요. 가입 뒤 이메일 인증을 하면 로그인할 수 있어요.
         </p>
         <p className="beta-note">
-          계정을 만들어도 이용 권한은 바로 생기지 않아요. 운영자가 이용 권한을 준 뒤에 MCP를 연결할
-          수 있어요.
+          신청이나 초대 없이 가입할 수 있어요. 로그인한 뒤에는 연결 안내에 따라 Claude에 Dev AI를
+          등록해요.
         </p>
 
         <form
