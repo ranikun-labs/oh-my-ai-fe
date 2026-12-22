@@ -351,7 +351,7 @@ describe('status guidance', () => {
 
   it('gives the not-granted state the inquiry channel', () => {
     render(<AuthStatusGuidance kind="DEV_AI_NOT_GRANTED" />);
-    expect(screen.getByText(/support@ranikunlabs\.com로 이용 자격 확인을/)).toBeVisible();
+    expect(screen.getByText(/support@ranikunlabs\.com로 문의해 주세요/)).toBeVisible();
   });
 });
 

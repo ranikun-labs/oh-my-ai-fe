@@ -1,6 +1,8 @@
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 
+import { ClaudeConnectionInfo } from '@/components/beta/ClaudeConnectionInfo';
+
 import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
 
@@ -151,8 +153,8 @@ export function GuidePage() {
               AI에게 업무 방법을 물어보고 답을 참고해 일해요.
             </p>
             <p className="beta-scope">
-              Open Beta는 운영자 승인 없이 이메일 인증 후 이용하는 방식이에요. 가입·로그인은 준비
-              중이에요. 연결은 Claude를 먼저 검증하고, 다른 AI는 연결 검증 예정이에요.
+              가입만으로는 아직 쓸 수 없어요. 이메일 인증을 마치고 운영자 승인을 받은 뒤 연결할 수
+              있어요. Claude부터 지원하며 ChatGPT는 준비 중이에요.
             </p>
             <div className="beta-table-wrap">
               <table className="beta-table">
@@ -179,9 +181,27 @@ export function GuidePage() {
                 </tbody>
               </table>
             </div>
-            <ol className="beta-list">
-              <li>베타 신청 안내에서 접수 일정을 확인해요.</li>
-              <li>평소 쓰는 AI에 Dev AI를 연결해요.</li>
+            <ol className="connect-steps">
+              <li>
+                계정을 만들어요.{' '}
+                <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
+                  계정 만들기 화면 보기
+                </Link>
+              </li>
+              <li>이메일로 받은 인증번호를 입력해 인증을 마쳐요.</li>
+              <li>
+                로그인해요. 승인 전이면 아직 이용할 수 없다는 안내가 나와요.{' '}
+                <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
+                  로그인 화면 보기
+                </Link>
+              </li>
+              <li>운영자가 승인할 때까지 기다려요.</li>
+              <li>
+                승인된 뒤 Claude에 커스텀 커넥터로 연결해요.{' '}
+                <a className="beta-link" href="#connect-ai">
+                  연결 방법 보기
+                </a>
+              </li>
               <li>아래 요청 예시로 첫 요청을 보내요.</li>
             </ol>
           </section>
@@ -232,20 +252,21 @@ export function GuidePage() {
               개발자
             </h2>
             <p>
-              Dev AI는 Remote MCP 서버로 제공되고, 서버 이름은 “Dev AI”예요. MCP를 지원하는 AI
-              클라이언트에 서버 주소를 등록하고 OAuth로 허용하면, AI가 대화 중에 Dev AI 도구를
-              호출해 절차와 확인 기준을 받아 와요.
+              Dev AI는 Remote MCP 서버로 제공되고, 서버 이름은 “Dev AI”예요. Claude에 서버 주소와
+              클라이언트 ID를 등록하고 OAuth로 허용하면, AI가 대화 중에 Dev AI 도구를 호출해 절차와
+              확인 기준을 받아 와요.
             </p>
             <h3 className="beta-h3">1. Remote MCP 서버 등록</h3>
             <p>
-              클라이언트의 MCP 서버(커넥터) 추가 화면에 Dev AI 서버 주소를 넣어요. 주소는 베타 참여
-              후 안내해요. 로컬 설치나 API 키는 필요 없어요.
+              Claude의 커스텀 커넥터 추가 화면에 서버 주소와 클라이언트 ID를 함께 넣어요. 미리
+              등록한 클라이언트만 받으므로 ID를 비우면 연결되지 않아요. 두 값은 아래 “AI별 연결”에
+              있어요. 로컬 설치나 API 키는 필요 없어요.
             </p>
             <h3 className="beta-h3">2. OAuth 허용</h3>
             <p>
               등록하면 브라우저에 Dev AI 로그인과 권한 확인 화면이 열려요. 내용을 확인하고 허용하면
               클라이언트가 접근 토큰을 받아요. AI 클라이언트 설정에서 연결을 지울 수 있어요. Dev AI
-              쪽 권한까지 해제하는 방법은 베타 참여 후 안내해요.
+              쪽 권한 해제는 준비 중이고, 상태는 “AI 연결” 화면에서 안내해요.
             </p>
             <h3 className="beta-h3">3. 도구 호출</h3>
             <p>
@@ -260,8 +281,8 @@ export function GuidePage() {
             </p>
             <p className="beta-req">이 PR 설명이 정해진 형식을 갖췄는지 확인할 항목을 알려 줘.</p>
             <p className="beta-callout">
-              네 기능은 V0.1 출시 예정이에요. 지금은 연결할 수 없어요. 연결 방법만 미리 볼 수
-              있어요.
+              네 기능은 V0.1 출시 예정이에요. 운영자 승인 전에는 연결할 수 없고, 연결 방법만 미리 볼
+              수 있어요.
             </p>
           </section>
 
@@ -317,14 +338,21 @@ export function GuidePage() {
               aria-labelledby="guide-tab-claude"
               hidden={tab !== 'claude'}
             >
-              <ol className="beta-list">
-                <li>Claude 설정에서 커넥터 추가를 열어요.</li>
-                <li>Dev AI 서버 주소를 등록해요.</li>
-                <li>로그인과 권한 확인 화면에서 허용해요.</li>
+              <ol className="connect-steps">
+                <li>운영자 승인이 끝난 계정인지 확인해요.</li>
+                <li>Claude 설정의 커넥터에서 커스텀 커넥터 추가를 열어요.</li>
+                <li>이름에 “Dev AI”를, 서버 주소 칸에 아래 서버 주소를 넣어요.</li>
+                <li>
+                  고급 설정을 열어 OAuth 클라이언트 ID 칸에 아래 클라이언트 ID를 넣어요. 클라이언트
+                  비밀번호(Client Secret) 칸은 비워 둬요.
+                </li>
+                <li>추가한 뒤 연결을 누르고, Dev AI 로그인과 권한 확인 화면에서 허용해요.</li>
                 <li>새 대화에서 요청 예시를 보내 Dev AI 도구가 호출되는지 직접 확인해요.</li>
               </ol>
+              <ClaudeConnectionInfo />
               <p className="beta-note">
-                Claude 연결은 검증 예정이에요. 서버 주소는 베타 참여 후 안내해요.
+                서버 주소와 클라이언트 ID를 둘 다 넣어야 연결돼요. Claude 화면의 메뉴 이름은 조금
+                다를 수 있어요.
               </p>
             </div>
             <div
@@ -333,7 +361,7 @@ export function GuidePage() {
               aria-labelledby="guide-tab-other"
               hidden={tab !== 'other'}
             >
-              <p>다른 AI는 연결 검증 예정이에요. 검증이 끝나면 이곳에 단계를 추가해요.</p>
+              <p>Claude부터 지원하며 ChatGPT는 준비 중이에요. 준비되면 이곳에 단계를 추가해요.</p>
             </div>
           </section>
 
@@ -344,6 +372,11 @@ export function GuidePage() {
             <dl className="beta-faq">
               <dt>Dev AI가 작업을 해 주나요?</dt>
               <dd>아니요. Dev AI는 방법을 안내하고, 작업은 연결한 AI가 해요.</dd>
+              <dt>가입했는데 연결이 안 돼요.</dt>
+              <dd>
+                이메일 인증과 운영자 승인이 모두 끝나야 해요. 승인됐다면 서버 주소와 클라이언트 ID를
+                둘 다 넣었는지 확인해 주세요.
+              </dd>
               <dt>권한 확인 화면이 열리지 않아요.</dt>
               <dd>브라우저 팝업 차단을 풀고 다시 등록해 주세요.</dd>
               <dt>권한을 다시 허용했는데 연결이 안 돼요.</dt>
