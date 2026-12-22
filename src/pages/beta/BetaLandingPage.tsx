@@ -70,8 +70,8 @@ export function BetaLandingPage() {
             Dev AI는 평소 쓰는 AI에 업무 지식, 진행 절차, 확인 기준을 연결해요.
           </p>
           <p className="beta-scope">
-            웹에서 가입하고 이메일 인증을 마친 뒤, 운영자가 승인하면 이용할 수 있어요. 가입만으로는
-            아직 쓸 수 없어요. 연결은 Claude부터 지원해요.
+            누구나 신청이나 초대 없이 웹에서 가입할 수 있어요. 이메일 인증을 마치고 로그인한 뒤
+            Claude에 연결해요. 연결은 Claude부터 지원해요.
           </p>
           <p className="beta-note">
             Dev AI는 업무 방법을 확인하고 안내하며, 실제 작업은 연결한 AI가 수행한다.
@@ -174,13 +174,13 @@ export function BetaLandingPage() {
         <ol className="beta-steps">
           <li>
             <span className="beta-step-num">01</span>
-            <h3 className="beta-h3">가입과 승인</h3>
-            <p>가입하고 이메일 인증을 마친 뒤 로그인해요. 그다음 운영자 승인을 기다려요.</p>
+            <h3 className="beta-h3">가입과 로그인</h3>
+            <p>웹에서 가입하고 이메일 인증을 마친 뒤 로그인해요.</p>
           </li>
           <li>
             <span className="beta-step-num">02</span>
             <h3 className="beta-h3">Claude 연결</h3>
-            <p>승인된 뒤 Claude에 커스텀 커넥터로 Dev AI를 등록하고 허용해요.</p>
+            <p>Claude에 커스텀 커넥터로 Dev AI를 등록하고 허용해요.</p>
           </li>
           <li>
             <span className="beta-step-num">03</span>
@@ -204,11 +204,8 @@ export function BetaLandingPage() {
         </div>
         <p className="beta-lead">
           무료로 외부 개발자와 함께 연결 기능을 검증하는 단계예요.{' '}
-          {!entryVisible
-            ? '가입한 뒤 운영자가 승인하면 Claude에 연결할 수 있어요.'
-            : applyOpen
-              ? '지금 신청을 받고 있어요. 가입한 뒤 운영자가 승인하면 Claude에 연결할 수 있어요.'
-              : '신청 접수가 열리면 안내드릴게요. 가입한 뒤 운영자가 승인하면 Claude에 연결할 수 있어요.'}
+          {applyOpen && entryVisible ? '지금 신청을 받고 있어요. ' : ''}
+          신청하지 않아도 가입할 수 있어요. 이메일 인증을 마치고 로그인한 뒤 Claude에 연결해요.
         </p>
         {entryVisible ? (
           <p className="beta-note">

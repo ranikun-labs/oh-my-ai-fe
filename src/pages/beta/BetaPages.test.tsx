@@ -57,7 +57,9 @@ describe('beta landing readiness states', () => {
     );
     expect(screen.queryByText(/잠시 후 다시 시도/)).toBeNull();
     expect(screen.getByText(/이메일 인증을 마친 뒤 로그인해요/)).toBeVisible();
-    expect(screen.getByText(/가입만으로는 아직 쓸 수 없어요/)).toBeVisible();
+    expect(
+      screen.getByText(/로그인한 계정으로 Claude에 커스텀 커넥터를 등록하고 허용해요/),
+    ).toBeVisible();
   });
 
   it('keeps invite acceptance disabled and explains the single use and the sign-up step', () => {

@@ -39,8 +39,8 @@ export function BetaResultPage({
         </h2>
         <ol className="beta-list">
           <li>가입: 웹에서 계정을 만들고 이메일 인증을 마친 뒤 로그인해요.</li>
-          <li>승인: 가입만으로는 아직 쓸 수 없어요. 운영자가 승인할 때까지 기다려요.</li>
-          <li>연결: 승인된 뒤 Claude에 커스텀 커넥터로 연결해요.</li>
+
+          <li>연결: 로그인한 계정으로 Claude에 커스텀 커넥터를 등록하고 허용해요.</li>
         </ol>
       </section>
 

@@ -153,8 +153,8 @@ export function GuidePage() {
               AI에게 업무 방법을 물어보고 답을 참고해 일해요.
             </p>
             <p className="beta-scope">
-              가입만으로는 아직 쓸 수 없어요. 이메일 인증을 마치고 운영자 승인을 받은 뒤 연결할 수
-              있어요. Claude부터 지원하며 ChatGPT는 준비 중이에요.
+              누구나 신청이나 초대 없이 가입할 수 있어요. 가입한 뒤 이메일 인증을 마쳐야 로그인하고
+              연결할 수 있어요. Claude부터 지원하며 ChatGPT는 준비 중이에요.
             </p>
             <div className="beta-table-wrap">
               <table className="beta-table">
@@ -190,14 +190,14 @@ export function GuidePage() {
               </li>
               <li>이메일로 받은 인증번호를 입력해 인증을 마쳐요.</li>
               <li>
-                로그인해요. 승인 전이면 아직 이용할 수 없다는 안내가 나와요.{' '}
+                가입한 계정으로 로그인해요.{' '}
                 <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
                   로그인 화면 보기
                 </Link>
               </li>
-              <li>운영자가 승인할 때까지 기다려요.</li>
+
               <li>
-                승인된 뒤 Claude에 커스텀 커넥터로 연결해요.{' '}
+                Claude에 커스텀 커넥터로 Dev AI를 등록하고 허용해요.{' '}
                 <a className="beta-link" href="#connect-ai">
                   연결 방법 보기
                 </a>
@@ -281,8 +281,7 @@ export function GuidePage() {
             </p>
             <p className="beta-req">이 PR 설명이 정해진 형식을 갖췄는지 확인할 항목을 알려 줘.</p>
             <p className="beta-callout">
-              네 기능은 V0.1 출시 예정이에요. 운영자 승인 전에는 연결할 수 없고, 연결 방법만 미리 볼
-              수 있어요.
+              네 기능은 V0.1 출시 예정이에요. 지금은 연결 방법을 미리 볼 수 있어요.
             </p>
           </section>
 
@@ -339,7 +338,7 @@ export function GuidePage() {
               hidden={tab !== 'claude'}
             >
               <ol className="connect-steps">
-                <li>운영자 승인이 끝난 계정인지 확인해요.</li>
+                <li>이메일 인증을 마친 계정으로 로그인되는지 확인해요.</li>
                 <li>Claude 설정의 커넥터에서 커스텀 커넥터 추가를 열어요.</li>
                 <li>이름에 “Dev AI”를, 서버 주소 칸에 아래 서버 주소를 넣어요.</li>
                 <li>
@@ -374,8 +373,8 @@ export function GuidePage() {
               <dd>아니요. Dev AI는 방법을 안내하고, 작업은 연결한 AI가 해요.</dd>
               <dt>가입했는데 연결이 안 돼요.</dt>
               <dd>
-                이메일 인증과 운영자 승인이 모두 끝나야 해요. 승인됐다면 서버 주소와 클라이언트 ID를
-                둘 다 넣었는지 확인해 주세요.
+                이메일 인증을 마쳤는지, 서버 주소와 클라이언트 ID를 둘 다 넣었는지 먼저 확인해
+                주세요. 그래도 안 되면 아래 문의 주소로 알려 주세요.
               </dd>
               <dt>권한 확인 화면이 열리지 않아요.</dt>
               <dd>브라우저 팝업 차단을 풀고 다시 등록해 주세요.</dd>
