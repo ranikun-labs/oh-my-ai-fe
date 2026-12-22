@@ -13,13 +13,37 @@ export const BETA_APPLICATION_AVAILABILITY: FeatureAvailability = BETA_PUBLIC_AP
   ? 'available'
   : 'preparing';
 
-// V0.1 원격 기능 4개(문서 찾기·작업 경로·절차·검수 확인)의 준비 상태. 홈 기능 목록이 이 값과 라벨을 쓴다.
+// V0.1 원격 기능 3개(V01_FEATURES)의 준비 상태. 홈 기능 목록이 이 값과 라벨을 쓴다.
 // 출시 검증 전이라 'preparing'이다. 'available'로 바꾸기 전에는 '사용 가능'을 화면에 쓰지 않는다.
 export const V01_FEATURE_AVAILABILITY: FeatureAvailability = 'preparing';
 export const V01_FEATURE_AVAILABILITY_LABEL: Record<FeatureAvailability, string> = {
   preparing: 'V0.1 출시 예정',
   available: '사용 가능',
 };
+
+// 실제 배포 묶음이 제공하는 도구 3개(2026-12-22 확인). 홈과 가이드가 같은 목록을 쓴다. 내부 도구명은 화면에 쓰지 않는다.
+// example은 서버의 절차 연결 규칙에서 실제로 절차가 나오거나 검사가 되는 문장만 둔다.
+export const V01_FEATURES = [
+  {
+    title: '작업 경로',
+    body: '요청에 맞는 절차를 찾아 안내해요.',
+    example: '시니어 관점으로 검토해 줘.',
+  },
+  {
+    title: '절차',
+    body: '결과 보고, 한국어 글쓰기, 개발 진행, 시작 전 위험 점검, 목표 이어가기, 실행 환경 지원표의 진행 순서와 확인 항목을 안내해요.',
+    example: '개발 결과 보고 절차를 알려 줘.',
+  },
+  {
+    title: '검수 확인',
+    body: '보고서 구조와 한국어로 쓴 보고인지를 참고용으로 확인해요. 내용이 맞는지는 판단하지 않아요.',
+    example: '이 보고서가 정해진 구조를 갖췄는지 Dev AI로 확인해 줘.',
+  },
+] as const;
+
+// 연결할 수 있는 AI 범위 안내. 홈·가이드·연결 화면이 같은 문장을 쓴다.
+export const CLIENT_SCOPE_TEXT =
+  '지금은 Claude 웹 연결만 안내해요. Claude Code·Codex·ChatGPT는 준비 중이에요.';
 
 // 로그인은 VITE_LOGIN_ENABLED='true'이고 LOGIN_URL이 승인 호스트 핀을 통과할 때만 열린다(RPL-519). 빌드 env가 비면 'preparing'.
 export const LOGIN_AVAILABILITY: FeatureAvailability = LOGIN_ENABLED ? 'available' : 'preparing';
@@ -35,27 +59,23 @@ const ACCOUNT_AVAILABILITY: FeatureAvailability =
 // 초대 확인·수락 API와 OAuth 로그인은 현재 503을 돌려준다(연동 전).
 export const OAUTH_AVAILABILITY: FeatureAvailability = 'preparing';
 
-// 연결 상태 원격 서버는 유휴 후 깨어나는 데 약 2분이 걸리고, 준비 중에는 503을 돌려준다.
-export const MCP_COLD_START_MINUTES = 2;
-
-export type ClientSupportStatus = 'documented' | 'unconfirmed' | 'preparing';
+export type ClientSupportStatus = 'documented' | 'preparing';
 
 export interface ClientSupportRow {
   client: string;
   status: ClientSupportStatus;
 }
 
-// V0.1 원격 도구는 문서 찾기·작업 경로·절차·검수 확인 4개다(내부 도구명은 화면에 쓰지 않는다).
+// 서버에 등록된 클라이언트는 Claude 웹 커스텀 커넥터뿐이다. 실제 연결 시험 전이라 Claude 웹도 '미검증'으로 둔다.
 export const CLIENT_SUPPORT_ROWS: readonly ClientSupportRow[] = [
   { client: 'Claude 웹', status: 'documented' },
-  { client: 'Claude Code', status: 'documented' },
-  { client: 'Codex', status: 'unconfirmed' },
+  { client: 'Claude Code', status: 'preparing' },
+  { client: 'Codex', status: 'preparing' },
   { client: 'ChatGPT 웹', status: 'preparing' },
 ];
 
 export const CLIENT_SUPPORT_LABEL: Record<ClientSupportStatus, string> = {
   documented: '문서상 가능 · 미검증',
-  unconfirmed: '확인 안 됨',
   preparing: '준비 중',
 };
 
@@ -86,7 +106,7 @@ export const DEV_AI_AVAILABILITY_ROWS: readonly DevAiAvailabilityRow[] = [
   {
     item: 'Remote MCP 서버',
     status: 'unconfirmed',
-    note: '잠시 쉬었다가 깨어나는 데 약 2분 걸리고, 준비 중에는 잠시 뒤 다시 시도해야 해요.',
+    note: 'Claude에서 실제로 연결되는지 아직 확인하지 않았어요. 오류가 나오면 잠시 뒤 다시 시도해 주세요.',
   },
 ];
 
@@ -94,7 +114,7 @@ export const DEV_AI_AVAILABILITY_ROWS: readonly DevAiAvailabilityRow[] = [
 export const CONNECTION_STATE_GUIDE: readonly string[] = [
   CONNECTION_STATE_FIRST_LINE,
 
-  '서버 준비 중: 연결 준비에 약 2분이 걸린다',
+  '일시 오류: 서버가 응답하지 못해 잠시 뒤 다시 시도해야 하는 상태',
   '등록됨: 클라이언트에 주소가 등록됐지만 아직 호출이 확인되지 않은 상태',
   '첫 호출 확인됨: 실제로 도구가 호출되어 연결이 끝난 상태',
   '실패·만료: 연결이 끊겨 다시 연결해야 하는 상태',
@@ -128,12 +148,12 @@ export const FEATURE_PREVIEW_CARDS: readonly FeaturePreviewCard[] = [
     support: ['local'],
   },
   {
-    // 근거(①): project-context (설계·결정 맥락 저장·재개) + Jira-first 점검(기존 이슈 확인 advisory)
-    // 근거(②): Remote MCP 문서 찾기 도구(Beta 제공 예정). 이 근거가 빠지면 ①만 남긴다.
+    // 근거: project-context (설계·결정 맥락 저장·재개) + Jira-first 점검(기존 이슈 확인 advisory)
+    // Remote MCP(V0.1)는 문서 검색을 제공하지 않으므로 'beta_planned'를 붙이지 않는다.
     id: 'F2',
     title: 'AI 업무 파악',
     example: '기존 이슈와 설계 찾아 줘',
-    support: ['local', 'beta_planned'],
+    support: ['local'],
   },
   {
     // 근거: dev-main-flow (승인된 개발 작업의 구현·테스트·검수 절차)

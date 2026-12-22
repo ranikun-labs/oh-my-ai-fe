@@ -2,7 +2,9 @@ import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 
 import { ClaudeConnectionInfo } from '@/components/beta/ClaudeConnectionInfo';
+import { ClaudeConnectorNotes, ClaudeConnectorSteps } from '@/components/beta/ClaudeConnectorSteps';
 
+import { CLIENT_SCOPE_TEXT, V01_FEATURES } from '@/constants/availability';
 import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS, buildBetaNoticePath, buildConnectSectionPath } from '@/constants/routes';
 
@@ -17,29 +19,6 @@ const TOC = [
   { id: 'connect-ai', label: 'AI별 연결' },
   { id: 'support', label: '지원 범위·오류 해결' },
   { id: 'privacy', label: '개인정보·고객 지원' },
-] as const;
-
-const FEATURES = [
-  {
-    title: '문서 찾기',
-    body: 'Dev AI에 정리된 업무 가이드와 기준 문서를 찾아 안내해요.',
-    example: '이 작업에 참고할 가이드를 찾아 줘.',
-  },
-  {
-    title: '작업 경로',
-    body: '어떤 방식으로 시작할지 확인하고 안내해요.',
-    example: '이 일을 어떤 방식으로 시작하면 좋을지 알려 줘.',
-  },
-  {
-    title: '절차',
-    body: '진행 순서와 확인 항목을 안내해요.',
-    example: '이 작업의 진행 순서와 확인 항목을 알려 줘.',
-  },
-  {
-    title: '검수 확인',
-    body: '결과가 정해진 형식을 갖췄는지 참고용으로 확인해요.',
-    example: '이 결과가 정해진 형식을 갖췄는지 확인해 줘.',
-  },
 ] as const;
 
 const AI_TABS = [
@@ -154,7 +133,7 @@ export function GuidePage() {
             </p>
             <p className="beta-scope">
               신청이나 초대 없이 가입해요. 가입한 뒤 이메일 인증을 마쳐야 로그인하고 연결할 수
-              있어요. Claude부터 지원하며 ChatGPT는 준비 중이에요.
+              있어요. {CLIENT_SCOPE_TEXT}
             </p>
             <div className="beta-table-wrap">
               <table className="beta-table">
@@ -168,7 +147,7 @@ export function GuidePage() {
                 <tbody>
                   <tr>
                     <th scope="row">Dev AI</th>
-                    <td>업무 지식, 진행 순서, 확인 기준을 안내해요.</td>
+                    <td>시작 방법, 진행 순서, 확인 기준을 안내해요.</td>
                   </tr>
                   <tr>
                     <th scope="row">연결한 AI</th>
@@ -211,14 +190,15 @@ export function GuidePage() {
               일반 사용자
             </h2>
             <p>
-              설치나 코드는 필요 없어요. 지금 안내하는 범위는 보고서 정리, 한국어 다듬기, 회의 메모
-              보고 정리예요. AI 설정에서 Dev AI를 한 번 연결하면, 평소처럼 대화하면서 요청하면 돼요.
+              설치나 코드는 필요 없어요. 지금 안내하는 범위는 한국어로 글 다듬기, 시작 전 위험 점검,
+              보고서 구조 확인이에요. AI 설정에서 Dev AI를 한 번 연결하면, 평소처럼 대화하면서
+              요청하면 돼요.
             </p>
             <h3 className="beta-h3">이렇게 요청해 보세요</h3>
             <ol className="beta-list">
               <li>
-                <strong>무엇을 원하는지 먼저 써요.</strong> “정리해 줘”보다 “결론부터 정리해 줘”가
-                더 정확해요.
+                <strong>무엇을 원하는지 먼저 써요.</strong> “다듬어 줘”보다 “한국어로 자연스럽게
+                다듬어 줘”가 더 정확해요.
               </li>
               <li>
                 <strong>자료를 함께 붙여요.</strong> 보고서 초안, 회의 메모처럼 AI가 볼 내용을 같이
@@ -233,14 +213,15 @@ export function GuidePage() {
             </ol>
             <h3 className="beta-h3">요청 예시</h3>
             <p className="beta-req">
-              이 보고서를 결론과 핵심부터 정리해 줘. 근거와 남은 확인 사항은 아래에 나눠 줘.
+              이 글을 한국어로 자연스럽게 다듬어 줘. 전문 용어와 숫자는 그대로 둬.
             </p>
             <p className="beta-req">
-              이 글을 처음 읽는 사람도 이해할 수 있는 한국어로 다듬어 줘. 전문 용어와 숫자는 그대로
-              둬.
+              이 회의 메모를 한국어로 자연스럽게 다듬어 줘. 결론, 결정 사항, 다음 할 일 순서로 써
+              줘.
             </p>
-            <p className="beta-req">
-              이 회의 메모를 보고 형식에 맞춰 정리해 줘. 결론, 결정 사항, 다음 할 일 순서로 써 줘.
+            <p className="beta-req">이 보고서가 정해진 구조를 갖췄는지 Dev AI로 확인해 줘.</p>
+            <p className="beta-note">
+              보고서 확인은 구조만 보는 참고용이에요. 내용이 맞는지는 직접 확인해 주세요.
             </p>
             <p className="beta-callout">
               Dev AI는 방법을 안내해요. 문서를 고치거나 보내는 일은 연결한 AI와 내가 해요.
@@ -258,7 +239,7 @@ export function GuidePage() {
             </p>
             <h3 className="beta-h3">1. Remote MCP 서버 등록</h3>
             <p>
-              Claude의 커스텀 커넥터 추가 화면에 서버 주소와 클라이언트 ID를 함께 넣어요. 미리
+              Claude 웹의 커스텀 커넥터 추가 화면에 서버 주소와 클라이언트 ID를 함께 넣어요. 미리
               등록한 클라이언트만 받으므로 ID를 비우면 연결되지 않아요. 두 값은 아래 “AI별 연결”에
               있어요. 로컬 설치나 API 키는 필요 없어요.
             </p>
@@ -275,13 +256,11 @@ export function GuidePage() {
               AI가 해요.
             </p>
             <h3 className="beta-h3">요청 예시</h3>
-            <p className="beta-req">이 기능을 구현하기 전에 확인할 개발 절차를 알려 줘.</p>
-            <p className="beta-req">
-              이 변경을 설계, 구현, 테스트, 검수 순서로 나누고 단계마다 확인 항목을 붙여 줘.
-            </p>
-            <p className="beta-req">이 PR 설명이 정해진 형식을 갖췄는지 확인할 항목을 알려 줘.</p>
+            <p className="beta-req">설계 리스크 검토해 줘.</p>
+            <p className="beta-req">개발 진행 절차의 순서와 확인 항목을 알려 줘.</p>
+            <p className="beta-req">개발 결과 보고 절차를 알려 줘.</p>
             <p className="beta-callout">
-              네 기능은 V0.1 출시 예정이에요. 지금은 연결 방법을 미리 볼 수 있어요.
+              세 기능은 V0.1 출시 예정이에요. 지금은 연결 방법을 미리 볼 수 있어요.
             </p>
           </section>
 
@@ -293,7 +272,7 @@ export function GuidePage() {
               아래 기능은 아직 쓸 수 없어요. 예시는 출시 후 쓸 수 있는 요청 문장이에요.
             </p>
             <ul className="beta-feature-list">
-              {FEATURES.map((feature) => (
+              {V01_FEATURES.map((feature) => (
                 <li key={feature.title} className="beta-feature-row">
                   <div>
                     <h3 className="beta-h3">{feature.title}</h3>
@@ -339,20 +318,11 @@ export function GuidePage() {
             >
               <ol className="connect-steps">
                 <li>이메일 인증을 마친 계정으로 로그인되는지 확인해요.</li>
-                <li>Claude 설정의 커넥터에서 커스텀 커넥터 추가를 열어요.</li>
-                <li>이름에 “Dev AI”를, 서버 주소 칸에 아래 서버 주소를 넣어요.</li>
-                <li>
-                  고급 설정을 열어 OAuth 클라이언트 ID 칸에 아래 클라이언트 ID를 넣어요. 클라이언트
-                  비밀번호(Client Secret) 칸은 비워 둬요.
-                </li>
-                <li>추가한 뒤 연결을 누르고, Dev AI 로그인과 권한 확인 화면에서 허용해요.</li>
+                <ClaudeConnectorSteps />
                 <li>새 대화에서 요청 예시를 보내 Dev AI 도구가 호출되는지 직접 확인해요.</li>
               </ol>
               <ClaudeConnectionInfo />
-              <p className="beta-note">
-                서버 주소와 클라이언트 ID를 둘 다 넣어야 연결돼요. Claude 화면의 메뉴 이름은 조금
-                다를 수 있어요.
-              </p>
+              <ClaudeConnectorNotes />
             </div>
             <div
               role="tabpanel"
@@ -360,7 +330,7 @@ export function GuidePage() {
               aria-labelledby="guide-tab-other"
               hidden={tab !== 'other'}
             >
-              <p>Claude부터 지원하며 ChatGPT는 준비 중이에요. 준비되면 이곳에 단계를 추가해요.</p>
+              <p>{CLIENT_SCOPE_TEXT} 준비되면 이곳에 단계를 추가해요.</p>
             </div>
           </section>
 
@@ -386,10 +356,10 @@ export function GuidePage() {
                 보세요.
               </dd>
               <dt>기능이 동작하지 않아요.</dt>
-              <dd>네 기능은 V0.1 출시 예정이라 아직 쓸 수 없어요.</dd>
+              <dd>세 기능은 V0.1 출시 예정이라 아직 쓸 수 없어요.</dd>
             </dl>
             <p className="beta-note">
-              서버가 잠들어 있으면 깨어나는 데 약 2분 걸려요. 연결 해제 안내는{' '}
+              서버 오류가 나오면 잠시 뒤 다시 시도해 주세요. 연결 해제 안내는{' '}
               <Link className="beta-link" to={buildConnectSectionPath('disconnect')}>
                 AI 연결 화면
               </Link>

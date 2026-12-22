@@ -1,0 +1,36 @@
+// Claude 웹 커스텀 커넥터 등록 순서. 가이드와 연결 화면이 같은 순서를 쓴다. <ol> 안에 넣는다.
+// 근거: Anthropic 도움말 11175166(2026-12-22 확인). 한국어 메뉴의 실제 표기는 확인하지 못해 영어 이름을 함께 적는다.
+const CLAUDE_CONNECTORS_URL = 'https://claude.ai/customize/connectors';
+
+export function ClaudeConnectorSteps() {
+  return (
+    <>
+      <li>
+        Claude의 커넥터 설정에서 추가(Add)를 누르고 커스텀 커넥터(Custom connector)를 골라요.{' '}
+        <a className="beta-link" href={CLAUDE_CONNECTORS_URL} target="_blank" rel="noreferrer">
+          Claude 커넥터 설정 열기(새 탭)
+        </a>
+      </li>
+      <li>서버 주소를 넣고 계속(Continue)을 눌러요. 이름을 물으면 “Dev AI”로 적어요.</li>
+      <li>
+        로그인 방식에서 OAuth를 고르고 “직접 등록한 OAuth 클라이언트(Your own OAuth client)”를
+        선택해요. 클라이언트 ID를 넣고, 보안 비밀번호(Client Secret) 칸은 비워 둬요.
+      </li>
+      <li>추가(Add)한 뒤 연결(Connect)을 누르고, Dev AI에 로그인해 권한을 허용해요.</li>
+    </>
+  );
+}
+
+export function ClaudeConnectorNotes() {
+  return (
+    <>
+      <p className="beta-note">
+        서버 주소와 클라이언트 ID를 둘 다 넣어야 연결돼요. 화면 표기는 다를 수 있어요.
+      </p>
+      <p className="beta-note">
+        Claude 무료 계정은 커스텀 커넥터를 1개까지만 추가할 수 있고, 팀·기업 계정은 관리자가 먼저
+        추가해야 해요.
+      </p>
+    </>
+  );
+}

@@ -25,7 +25,7 @@ test('home sections follow the approved order and V0.1 features are never shown 
     'beta-title',
     'support-title',
   ]);
-  await expect(page.locator('.beta-feature-grid > li')).toHaveCount(4);
+  await expect(page.locator('.beta-feature-grid > li')).toHaveCount(3);
   await expect(page.locator('body')).not.toContainText(/사용 가능|현재 제공/);
 });
 
