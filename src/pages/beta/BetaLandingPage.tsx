@@ -1,236 +1,238 @@
+import { Fragment } from 'react';
 import { Link } from 'react-router';
 
-import {
-  CLIENT_SCOPE_TEXT,
-  V01_FEATURE_AVAILABILITY,
-  V01_FEATURE_AVAILABILITY_LABEL,
-  V01_FEATURES,
-} from '@/constants/availability';
-
-import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
-import { BETA_ROUTE_PATHS, buildBetaNoticePath, buildGuideSectionPath } from '@/constants/routes';
+import { V01_FEATURE_AVAILABILITY } from '@/constants/availability';
+import { HOME_CONNECTION_COPY, homeSignupMethod } from '@/constants/home-copy';
+import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
+import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 
-// Dev AI 공개 홈(`/`). 섹션 순서는 고정이다:
-// 1 핵심 가치 → 2 업무 활용 예시 → 3 일반 사용자·개발자 진입 → 4 기능 3개 → 5 이용 방법 → 6 무료 Open Beta → 7 고객 지원.
-// CTA는 라우트 상수나 buildGuideSectionPath로만 연결한다. 개인정보 안내는 신청 화면의 고지 영역(#notice-title)을 가리킨다.
-// 기능 3개는 출시 전이라 섹션 제목 옆에 한 번만 'V0.1 출시 예정'을 붙인다.
+// Dev AI 공개 홈(`/`). Owner가 채택한 h2 디자인이다(RPL-519). 섹션 순서는 고정이다:
+// 1 첫 화면 → 2 활용 사례 → 3 더 깊게 → 4 시작 방법 → 5 앞으로의 방향 → 6 궁금한 점.
+// 연결 시험 결과에 따라 달라지는 문구는 constants/home-copy.ts에서 읽는다.
+// 요청 문장은 서버의 절차 연결 규칙에서 실제로 이어지는 것만 둔다(2026-12-22 확인).
 
-// 요청 문장은 실제로 절차가 나오거나 검사가 되는 것만 둔다(availability.ts V01_FEATURES 참고).
-const EXAMPLES = [
+const MOMENTS = [
   {
-    kicker: '글 다듬기',
-    title: '읽기 쉬운 한국어로 다듬기',
-    request: '이 글을 한국어로 자연스럽게 다듬어 줘.',
+    title: ['글이 어려워', '잘 읽히지 않을 때'],
+    request: ['“이 내용을 쉽게 풀어 줘.”'],
+    gain: '결론부터 쉬운 말로 읽습니다.',
   },
   {
-    kicker: '시작 전 점검',
-    title: '설계의 위험 먼저 살펴보기',
-    request: '설계 리스크 검토해 줘.',
+    title: ['결정하기 전,', '마음에 걸릴 때'],
+    request: ['“이 결정에 문제가 있는지', '봐 줘.”'],
+    gain: '놓친 위험이나 더 단순한 방법이 보일 수 있습니다.',
   },
   {
-    kicker: '개발 결과 보고',
-    title: 'Dev AI 보고 형식인지 참고용으로 확인하기',
-    request: '이 개발 결과 보고가 Dev AI의 보고 형식을 갖췄는지 확인해 줘.',
+    title: ['끝낸 일을', '알려야 할 때'],
+    request: ['“오늘 한 일을', '이해하기 쉽게 정리해 줘.”'],
+    gain: '끝난 일과 아직 남은 일을 나눠 봅니다.',
   },
 ] as const;
 
+const STEPS_DEEPER = [
+  {
+    title: '처음에는 간단히',
+    request: ['“행사 계획을', '이해하기 쉽게 써 줘.”'],
+    result: ['결론이 먼저,', '남은 일은 따로 보입니다.'],
+  },
+  {
+    title: '다음에는 빈틈까지',
+    request: ['“이 계획에 빠진 위험이', '있는지 검토해 줘.”'],
+    result: ['틀어졌을 때 되돌릴 방법도', '살핍니다.'],
+  },
+  {
+    title: '그다음에는 판단까지',
+    request: ['“이대로 진행해도 될지', '검토해 줘.”'],
+    result: ['연결한 AI가 목표에 맞는지 살펴보고,', '그대로 진행할지, 고칠지 의견을 줍니다.'],
+  },
+] as const;
+
+// 묶음 단위로만 줄이 바뀌게 한다. 묶음 사이의 공백은 화면 낭독과 복사에서 낱말이 붙지 않게 남긴다.
+function Phrases({ parts }: { parts: readonly string[] }) {
+  return parts.map((part, index) => (
+    <Fragment key={part}>
+      {index > 0 ? ' ' : null}
+      <span className="home-phrase">{part}</span>
+    </Fragment>
+  ));
+}
+
 export function BetaLandingPage() {
-  // 가입 입구. 가입 화면이 실제로 제출할 수 있을 때(인증 스위치 + 승인 Origin)만 연결하고, 아니면 준비 중만 알린다.
+  // 가입 화면이 실제로 제출할 수 있을 때(인증 스위치 + 승인 Origin)만 가입으로 연결하고, 아니면 준비 중만 알린다.
   const signupReady = DEVAI_LOGIN_TARGET !== null;
-  const signupStatusLabel = signupReady ? '가입할 수 있어요' : '가입 준비 중';
+  const copy = HOME_CONNECTION_COPY[V01_FEATURE_AVAILABILITY];
 
   return (
     <>
-      <section className="beta-hero" aria-labelledby="hero-title">
-        <div className="beta-hero-text">
-          <span className="beta-pill">무료 Open Beta</span>
-          <h1 id="hero-title">AI와 일하는 방법을, 더 명확하게.</h1>
-          <p className="beta-lead">
-            Dev AI는 평소 쓰는 AI에 업무 방식, 진행 절차, 확인 기준을 연결해요.
-          </p>
-          <p className="beta-scope">
-            신청이나 초대 없이 웹에서 가입해요. 이메일 인증을 마치고 로그인한 뒤 Claude에 연결해요.
-            지금은 Claude 웹 연결만 안내해요.
-          </p>
-          <p className="beta-note">
-            Dev AI는 업무 방법을 확인하고 안내하며, 실제 작업은 연결한 AI가 수행한다.
-          </p>
-          <div className="beta-ctas">
-            {signupReady ? (
-              <>
-                <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.signup}>
-                  회원가입
-                </Link>
-                <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.login}>
-                  로그인
-                </Link>
-              </>
-            ) : (
-              <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.guide}>
-                사용 가이드 보기
-              </Link>
-            )}
+      <section className="home-hero" aria-labelledby="hero-title">
+        <div className="home-wrap">
+          <h1 id="hero-title" className="home-title" lang="en">
+            <Phrases parts={['Make more', 'of AI.']} />
+          </h1>
+        </div>
+        <div className="home-stage">
+          <div className="home-copy">
+            <p className="home-sub">
+              <Phrases parts={['AI를 더 잘', '쓰는 방법.']} />
+            </p>
+            <p className="home-desc">
+              <Phrases
+                parts={[
+                  '지금 쓰는 AI에 전문성을 더하세요.',
+                  '무엇을 물어야 할지 몰라도,',
+                  '놓치기 쉬운 것까지 AI가 살피도록 돕습니다.',
+                ]}
+              />
+            </p>
+            <Link
+              className="beta-btn beta-btn-primary home-cta"
+              to={signupReady ? BETA_ROUTE_PATHS.signup : BETA_ROUTE_PATHS.guide}
+            >
+              {signupReady ? '무료로 시작하기' : '사용 가이드 보기'}
+            </Link>
+            <p className="home-small home-hero-note">
+              <Phrases parts={copy.heroNote} />
+            </p>
           </div>
-          {signupReady ? null : (
-            <p className="beta-status-line">
-              <span className="beta-dot" aria-hidden="true" />
-              <span>{signupStatusLabel}</span>
+          <div className="home-bubbles">
+            <div className="home-bubble-3">
+              <div className="home-bubble-2">
+                <p className="home-bubble-1">
+                  <Phrases parts={['“우리 가게 예약 기능', '만들어 줘.”']} />
+                </p>
+                <p className="home-bubble-2-text">무엇을 만들지 정하고,</p>
+              </div>
+              <p className="home-bubble-3-text">
+                <Phrases parts={['만든 뒤에는', '테스트와 검수까지.']} />
+              </p>
+            </div>
+            <p className="home-small home-bubbles-label">
+              <Phrases parts={['예시: Dev AI가 AI에 알려 주는 것.', '실제 답변은 아닙니다.']} />
             </p>
-          )}
-        </div>
-        <figure className="beta-flow" aria-labelledby="flow-caption">
-          <p className="beta-example-tag">예시 그림 · 실제 AI 응답 아님</p>
-          <p className="beta-flow-q">“이번 작업을 어떤 순서로 진행하면 좋을까?”</p>
-          <ol className="beta-flow-steps">
-            <li>목표와 필요한 자료 확인</li>
-            <li>작업 순서와 확인 항목 정리</li>
-            <li>완료 기준에 맞춰 결과 점검</li>
-          </ol>
-          <figcaption id="flow-caption" className="beta-flow-caption">
-            Dev AI가 안내하려는 흐름을 나타낸 그림이에요.
-          </figcaption>
-        </figure>
-      </section>
-
-      <section className="beta-section beta-band" aria-labelledby="examples-title">
-        <h2 id="examples-title" className="beta-h2">
-          실제 업무에서는 이렇게 써요
-        </h2>
-        <p className="beta-example-tag">예시 화면 · 실제 AI 응답 아님</p>
-        <div className="beta-grid-3">
-          {EXAMPLES.map((example) => (
-            <article key={example.kicker} className="beta-card">
-              <p className="beta-kicker">{example.kicker}</p>
-              <h3 className="beta-h3">{example.title}</h3>
-              <p className="beta-quote">“{example.request}”</p>
-            </article>
-          ))}
+          </div>
         </div>
       </section>
 
-      <section className="beta-section" aria-labelledby="entry-title">
-        <h2 id="entry-title" className="beta-h2">
-          어디서부터 시작할지 고르세요
+      <section className="home-wrap home-section" aria-labelledby="moments-title">
+        <h2 id="moments-title" className="home-h2">
+          {copy.momentsTitle}
         </h2>
-        <div className="beta-ways">
-          <article className="beta-card">
-            <p className="beta-kicker">일반 사용자</p>
-            <h3 className="beta-h3">AI를 더 쉽게 시작하고 싶다면</h3>
-            <p>
-              보고서와 회의 메모를 한국어로 다듬고, 시작 전에 위험을 점검하는 요청 방법부터
-              안내해요.
-            </p>
-            <Link className="beta-link" to={buildGuideSectionPath('general')}>
-              일반 사용자 가이드 보기
-            </Link>
-          </article>
-          <article className="beta-card">
-            <p className="beta-kicker">개발자</p>
-            <h3 className="beta-h3">개발 업무를 체계적으로 하고 싶다면</h3>
-            <p>설계, 구현, 테스트, 검수 순서에 맞춘 확인 항목과 서버 등록 방법을 안내해요.</p>
-            <Link className="beta-link" to={buildGuideSectionPath('developer')}>
-              개발자 가이드 보기
-            </Link>
-          </article>
-        </div>
-      </section>
-
-      <section className="beta-section" aria-labelledby="features-title">
-        <h2 id="features-title" className="beta-h2">
-          핵심 기능 3가지{' '}
-          <span className="beta-badge">
-            {V01_FEATURE_AVAILABILITY_LABEL[V01_FEATURE_AVAILABILITY]}
-          </span>
-        </h2>
-        <p className="beta-note">
-          아래 세 기능은 아직 쓸 수 없어요. 출시되면 방법을 안내하고, 작업은 연결한 AI가 해요.
-        </p>
-        <ul className="beta-feature-grid">
-          {V01_FEATURES.map((feature, index) => (
-            <li key={feature.title} className="beta-feature-item">
-              <p className="beta-num">{String(index + 1).padStart(2, '0')}</p>
-              <h3 className="beta-h3">{feature.title}</h3>
-              <p>{feature.body}</p>
+        <ul className="home-moments">
+          {MOMENTS.map((moment) => (
+            <li key={moment.gain}>
+              <h3 className="home-moment-title">
+                <Phrases parts={moment.title} />
+              </h3>
+              <div>
+                <p className="home-moment-request">
+                  <Phrases parts={moment.request} />
+                </p>
+                <p className="home-moment-gain">{moment.gain}</p>
+              </div>
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="beta-section" aria-labelledby="how-title">
-        <h2 id="how-title" className="beta-h2">
-          이용 방법
+      <section className="home-wrap home-section" aria-labelledby="deeper-title">
+        <h2 id="deeper-title" className="home-h2-big">
+          <Phrases parts={['쉽게 시작하고,', '더 깊게.']} />
         </h2>
-        <p className="beta-note">{CLIENT_SCOPE_TEXT}</p>
-        <ol className="beta-steps">
+        <p className="home-lead">예를 들어, 동네 행사를 준비한다면</p>
+        <ol className="home-stair">
+          {STEPS_DEEPER.map((step) => (
+            <li key={step.title}>
+              <h3 className="home-stair-title">{step.title}</h3>
+              <p className="home-stair-request">
+                <Phrases parts={step.request} />
+              </p>
+              <p className="home-stair-result">
+                <Phrases parts={step.result} />
+              </p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="home-wrap home-start" aria-labelledby="start-title">
+        <h2 id="start-title" className="home-start-title">
+          시작 방법
+        </h2>
+        <ol className="home-start-steps">
           <li>
-            <span className="beta-step-num">01</span>
-            <h3 className="beta-h3">가입과 로그인</h3>
-            <p>웹에서 가입하고 이메일 인증을 마친 뒤 로그인해요.</p>
+            <h3 className="home-start-step">
+              {signupReady ? <Link to={BETA_ROUTE_PATHS.signup}>가입하기</Link> : '가입 준비 중'}
+            </h3>
+            {signupReady ? (
+              <p className="home-start-text">{homeSignupMethod(googleLoginAvailable())}</p>
+            ) : null}
           </li>
           <li>
-            <span className="beta-step-num">02</span>
-            <h3 className="beta-h3">Claude 연결</h3>
-            <p>Claude에 커스텀 커넥터로 Dev AI를 등록하고 허용해요.</p>
+            <h3 className="home-start-step">
+              <Link to={BETA_ROUTE_PATHS.connect}>Claude에 연결하기</Link>
+            </h3>
+            <p className="home-start-text">설정에서 한 번, 설치 없이</p>
           </li>
           <li>
-            <span className="beta-step-num">03</span>
-            <h3 className="beta-h3">첫 요청</h3>
-            <p>가이드의 요청 예시로 시작해요.</p>
+            <h3 className="home-start-step">
+              <Link to={BETA_ROUTE_PATHS.guide}>말 걸기</Link>
+            </h3>
+            {/* 서버의 연결 규칙은 정해진 낱말이 있어야 이어진다. 아무 말이나 된다고 쓰지 않는다. */}
+            <p className="home-start-text">가이드의 요청 예시로</p>
           </li>
         </ol>
-        <div className="beta-row">
-          <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
-            AI 연결 자세히 보기
-          </Link>
+      </section>
+
+      <section className="home-future" aria-labelledby="future-title">
+        <div className="home-wrap">
+          <h2 id="future-title" className="home-future-title">
+            앞으로의 방향
+          </h2>
+          <p className="home-vision">
+            <Phrases
+              parts={[
+                '어떤 AI로 바꾸더라도,',
+                '그동안 쌓은 지식과 경험을',
+                '그대로 이어 쓸 수 있게 하려 합니다.',
+              ]}
+            />
+          </p>
+          <p className="home-future-note">지금은 제공하지 않습니다.</p>
         </div>
       </section>
 
-      <section className="beta-section beta-dark-band" aria-labelledby="beta-title">
-        <h2 id="beta-title" className="beta-h2">
-          Open Beta는 개발자 중심이에요
+      <section className="home-wrap home-faq" aria-labelledby="faq-title">
+        <h2 id="faq-title" className="home-h2">
+          궁금한 점
         </h2>
-        <div className="beta-row">
-          <span
-            className={`beta-status ${signupReady ? 'beta-status-available' : 'beta-status-preparing'}`}
-          >
-            {signupStatusLabel}
-          </span>
-        </div>
-        <p className="beta-lead">
-          무료로 외부 개발자와 함께 연결 기능을 검증하는 단계예요. 신청 없이 가입하고, 이메일 인증을
-          마친 뒤 로그인해 Claude에 연결해요.
-        </p>
-        {signupReady ? (
-          <div className="beta-ctas">
-            <Link className="beta-btn beta-btn-lime" to={BETA_ROUTE_PATHS.signup}>
-              회원가입
-            </Link>
+        <dl className="home-faq-list">
+          <div>
+            <dt>그냥 AI에 시키면 되지 않나요?</dt>
+            <dd>
+              <Phrases parts={copy.faqPlainAi} />
+            </dd>
           </div>
-        ) : null}
-      </section>
-
-      <section className="beta-section" aria-labelledby="support-title">
-        <h2 id="support-title" className="beta-h2">
-          고객 지원
-        </h2>
-        <div className="beta-ways">
-          <article className="beta-card">
-            <h3 className="beta-h3">문의하기</h3>
-            <p>서비스, 베타, 개인정보 관련 문의는 메일로 받아요.</p>
-            <dl className="beta-kv">
-              <dt>문의</dt>
-              <dd>{PRIVACY_NOTICE.generalContactChannel ?? PENDING_LABEL}</dd>
-            </dl>
-          </article>
-          <article className="beta-card">
-            <h3 className="beta-h3">개인정보 안내</h3>
-            <p>정보를 받기 전에 처리 기준을 신청 화면의 “신청 안내와 개인정보”에 공개해요.</p>
-            <Link className="beta-link" to={buildBetaNoticePath()}>
-              개인정보 안내 보기
-            </Link>
-          </article>
-        </div>
+          <div>
+            <dt>대화할 때마다 작동하나요?</dt>
+            <dd>
+              <Phrases
+                parts={[
+                  '필요한 때를 AI가 판단합니다.',
+                  '직접 쓰려면 “Dev AI로 검토해 줘”라고 말해 보세요.',
+                ]}
+              />
+            </dd>
+          </div>
+          <div>
+            <dt>결과를 그대로 써도 되나요?</dt>
+            <dd>
+              <Phrases
+                parts={['글과 코드는 연결한 AI가 씁니다.', '사실과 숫자는 직접 확인해 주세요.']}
+              />
+            </dd>
+          </div>
+        </dl>
       </section>
     </>
   );

@@ -5,7 +5,7 @@ test('product landing and direct entry render on refresh', async ({ page }) => {
   const pageErrors: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: /AI와 일하는 방법을/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /Make more of AI/ })).toBeVisible();
   await page.goto('/invite');
   await expect(page.getByRole('heading', { level: 1, name: '초대 링크 확인' })).toBeVisible();
   await page.reload();

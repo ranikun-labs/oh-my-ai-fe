@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 
-import { buildBetaNoticePath } from '@/constants/routes';
+import { BETA_ROUTE_PATHS, buildBetaNoticePath } from '@/constants/routes';
 import {
   ANALYTICS_NOTICE_TEXT,
   AGE_CONFIRM_ITEM,
@@ -87,6 +87,31 @@ export function PublicNoticeSummary() {
         <Link className="beta-link" to={buildBetaNoticePath()}>
           개인정보 안내 보기
         </Link>
+      </div>
+    </footer>
+  );
+}
+
+// 홈의 바닥글. 요약 안내와 같은 고지·문의·링크를 h2 모양으로 한 번만 보인다. 문장은 고지 원본에서 읽는다.
+export function HomeFooter() {
+  return (
+    <footer className="home-footer">
+      <div className="home-wrap">
+        <ul>
+          <li>
+            <span>
+              문의 <span>{PRIVACY_NOTICE.generalContactChannel ?? PENDING_LABEL}</span>
+            </span>
+          </li>
+          <li>
+            <Link to={BETA_ROUTE_PATHS.privacy}>개인정보 처리방침(초안)</Link>
+          </li>
+          <li>
+            <Link to={buildBetaNoticePath()}>개인정보 안내 보기</Link>
+          </li>
+        </ul>
+        <p>{MARKETING_USE_TEXT}</p>
+        <p>{ANALYTICS_NOTICE_TEXT}</p>
       </div>
     </footer>
   );
