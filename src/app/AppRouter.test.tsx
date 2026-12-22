@@ -20,7 +20,7 @@ describe('product routing', () => {
 
   it.each([
     ['/invite', '초대 링크 확인'],
-    ['/beta', '신청'],
+    ['/beta', '계정 만들기'],
   ])('renders %s directly, as on a refresh', (path, text) => {
     renderAt(path);
     expect(screen.getByRole('heading', { level: 1, name: new RegExp(text) })).toBeVisible();

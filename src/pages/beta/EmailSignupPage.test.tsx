@@ -54,6 +54,9 @@ function fill(values: { id?: string; email?: string; pw?: string; confirm?: stri
   fireEvent.change(screen.getByLabelText('비밀번호 확인'), {
     target: { value: values.confirm ?? values.pw ?? PASSWORD },
   });
+  // 필수 확인 2개(RPL-626). 다시 부를 때 해제되지 않게 체크되지 않은 것만 누른다.
+  for (const box of screen.getAllByRole<HTMLInputElement>('checkbox'))
+    if (!box.checked) fireEvent.click(box);
 }
 
 beforeEach(() => {

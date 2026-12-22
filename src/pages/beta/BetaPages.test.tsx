@@ -36,12 +36,11 @@ describe('beta landing readiness states', () => {
     expect(screen.queryByRole('link', { name: '로그인' })).toBeNull();
   });
 
-  it('shows the closed notice instead of the apply form while the feature is off', () => {
+  it('sends the old apply address to the sign-up page while the feature is off', () => {
     renderAt('/beta');
-    expect(screen.getByRole('heading', { name: '무료 베타 신청' })).toBeVisible();
-    expect(screen.getByRole('status')).toHaveTextContent('신청 접수 준비 중');
-    expect(screen.getByRole('heading', { name: '접수 시작 시 안내해요' })).toBeVisible();
-    expect(screen.queryByLabelText('이메일')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: '계정 만들기' })).toBeVisible();
+    for (const button of screen.getAllByRole('button', { name: '가입 준비 중' }))
+      expect(button).toBeDisabled();
     expect(screen.queryByLabelText('이름')).toBeNull();
     expect(screen.queryByRole('button', { name: '신청 준비 중' })).toBeNull();
   });

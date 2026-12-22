@@ -225,7 +225,7 @@ export function BetaLandingPage() {
           </article>
           <article className="beta-card">
             <h3 className="beta-h3">개인정보 안내</h3>
-            <p>정보를 받기 전에 처리 기준을 신청 화면의 “신청 안내와 개인정보”에 공개해요.</p>
+            <p>자세한 내용은 개인정보 처리방침에서 볼 수 있어요.</p>
             <Link className="beta-link" to={buildBetaNoticePath()}>
               개인정보 안내 보기
             </Link>

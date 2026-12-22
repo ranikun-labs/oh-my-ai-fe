@@ -94,6 +94,6 @@ export const PRIVACY_PRE_PUBLISH_OPEN_ITEMS: readonly PrivacyOpenItem[] = [
   {
     item: '삭제 처리 기한 30일 표시',
     status: '확인 필요',
-    note: '해결됨. 삭제 요청 처리 기한은 Owner 기준 접수 후 30일 이내(RPL-464 11624)로 정합. deletionProcessingDays 상수는 제거됨.',
+    note: '해결됨. 처리방침에 맞춰 지체 없이 처리하고 10일 안에 결과를 알리는 문구로 바꿨다(RPL-626). deletionProcessingDays 상수는 제거됨.',
   },
 ];

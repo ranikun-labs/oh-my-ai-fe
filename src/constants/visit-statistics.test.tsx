@@ -1,0 +1,29 @@
+// 방문 통계 문구는 스위치 하나로 바닥글과 처리방침에서 함께 넣고 뺀다(RPL-626).
+import { renderToString } from 'react-dom/server';
+
+describe.each([true, false])('방문 통계 스위치가 %s일 때', (enabled) => {
+  it('바닥글과 처리방침의 표시가 스위치와 같다', async () => {
+    vi.resetModules();
+    vi.doMock('@/constants/legal-owner-fields', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('@/constants/legal-owner-fields')>()),
+      VISIT_STATISTICS_ENABLED: enabled,
+    }));
+    const { StaticRouter } = await import('react-router');
+    const { AppRouter } = await import('@/app/AppRouter');
+    const { PublicNotice } = await import('@/components/beta/PublicNotice');
+    const count = (html: string) => html.split('Cloudflare Web Analytics').length - 1;
+    const at = (path: string) =>
+      renderToString(
+        <StaticRouter location={path}>
+          <AppRouter />
+        </StaticRouter>,
+      );
+    // 처리방침 화면은 본문 9절과 바닥글에 한 번씩, 다른 화면은 바닥글에 한 번 나온다.
+    expect(count(at('/privacy'))).toBe(enabled ? 2 : 0);
+    expect(count(at('/connect'))).toBe(enabled ? 1 : 0);
+    const notice = renderToString(<PublicNotice />);
+    expect(count(notice)).toBe(enabled ? 1 : 0);
+    expect(notice.includes('방문 통계')).toBe(enabled);
+    vi.doUnmock('@/constants/legal-owner-fields');
+  });
+});

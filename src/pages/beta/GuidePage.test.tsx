@@ -145,7 +145,8 @@ describe('Dev AI guide (B+ structure)', () => {
   it('keeps the public-notice reference and the single support address without mailto', () => {
     const { container } = renderGuide();
     const privacy = container.querySelector<HTMLElement>('section#privacy')!;
-    expect(privacy).toHaveTextContent('신청 안내와 개인정보');
+    expect(privacy).toHaveTextContent('개인정보 처리방침에서 볼 수 있어요');
+    expect(privacy).not.toHaveTextContent('신청');
     expect(privacy).toHaveTextContent('support@ranikunlabs.com');
     expect(container.innerHTML).not.toMatch(/mailto:/);
   });

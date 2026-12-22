@@ -39,6 +39,8 @@ test('가입 → 이메일 인증 → 로그인 → 로그인 실패 안내 (API
   await page.getByLabel('이메일', { exact: true }).fill('synthetic01@example.test');
   await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
   await page.getByLabel('비밀번호 확인', { exact: true }).fill(PASSWORD);
+  await page.getByRole('checkbox', { name: /만 14세 이상/ }).check();
+  await page.getByRole('checkbox', { name: /이용약관/ }).check();
   await page.getByRole('button', { name: '가입하기' }).click();
 
   await expect(page).toHaveURL(/\/beta\/verify-email$/);

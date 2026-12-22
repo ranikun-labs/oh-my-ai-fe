@@ -55,9 +55,9 @@ describe('prerender output verifier', () => {
 
   it('fails when an approved page is missing', () => {
     const errors = run(({ dist }) => {
-      rmSyncFile(join(dist, 'beta', 'index.html'));
+      rmSyncFile(join(dist, 'connect', 'index.html'));
     });
-    expect(errors).toContain('missing approved page: beta/index.html');
+    expect(errors).toContain('missing approved page: connect/index.html');
   });
 
   it('fails on an extra HTML file, such as a leftover build', () => {
@@ -88,9 +88,9 @@ describe('prerender output verifier', () => {
 
   it('fails when a page records a different render path than its own (fallback shell case)', () => {
     const errors = run(({ dist }) => {
-      writeFileSync(join(dist, 'beta', 'index.html'), page({ path: '/' }));
+      writeFileSync(join(dist, 'connect', 'index.html'), page({ path: '/' }));
     });
-    expect(errors).toContain('render path does not match /beta in beta/index.html');
+    expect(errors).toContain('render path does not match /connect in connect/index.html');
   });
 
   it('passes when dist/_redirects is absent (SPA fallback is in wrangler.jsonc)', () => {

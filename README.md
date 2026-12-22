@@ -23,7 +23,7 @@ The current product routes are the Dev AI beta pages. They are defined in
 
 ```text
 /                   product landing (pre-rendered)
-/beta               application form (pre-rendered)
+/beta               redirect to /beta/signup while applications are closed (SPA only)
 /connect            connection status and disconnect (pre-rendered)
 /login              login (pre-rendered)
 /beta/result        application result (SPA only, not pre-rendered)
@@ -91,7 +91,7 @@ both typed message resources, public path generation, pre-render expectations, a
 
 ### Pre-rendering
 
-`pnpm build` produces static HTML for `/`, `/beta`, `/connect`, and `/login` (the approved list in
+`pnpm build` produces static HTML for `/`, `/connect`, `/guide`, and `/login` (the approved list in
 `src/prerender/manifest.ts`). Other routes stay SPA-only and use the unmarked `dist/index.html`
 shell as the host fallback. Update `src/prerender/manifest.ts` and
 `scripts/verify-prerender-output.mjs` together when public paths change.

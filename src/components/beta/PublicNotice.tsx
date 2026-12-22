@@ -35,8 +35,12 @@ export function PublicNotice() {
         <dd>{COLLECTED_USAGE_TEXT}</dd>
         <dt>마케팅</dt>
         <dd>{MARKETING_USE_TEXT}</dd>
-        <dt>방문 통계</dt>
-        <dd>{ANALYTICS_NOTICE_TEXT}</dd>
+        {ANALYTICS_NOTICE_TEXT ? (
+          <>
+            <dt>방문 통계</dt>
+            <dd>{ANALYTICS_NOTICE_TEXT}</dd>
+          </>
+        ) : null}
         <dt>보관 기간</dt>
         <dd>
           <ul>
@@ -78,7 +82,7 @@ export function PublicNoticeSummary() {
         개인정보와 고객 지원
       </h2>
       <p className="beta-note">{MARKETING_USE_TEXT}</p>
-      <p className="beta-note">{ANALYTICS_NOTICE_TEXT}</p>
+      {ANALYTICS_NOTICE_TEXT ? <p className="beta-note">{ANALYTICS_NOTICE_TEXT}</p> : null}
       <dl className="beta-kv">
         <dt>일반 문의</dt>
         <dd>{PRIVACY_NOTICE.generalContactChannel ?? PENDING_LABEL}</dd>
