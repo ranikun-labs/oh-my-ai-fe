@@ -207,8 +207,10 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
               이메일 인증을 아직 마치지 않았다면 먼저 인증해 주세요. 아래 링크에서 인증 화면으로 갈
               수 있어요.
             </p>
-            <p>이메일 인증을 마쳤다면 이용 권한이 아직 없을 수 있어요.</p>
-            <p>다음 행동: 운영자가 이용 권한을 준 뒤에 다시 로그인해 주세요.</p>
+            <p>
+              이메일 인증을 마쳤다면 이용 권한이 아직 없을 수 있어요. 이 경우 운영자가 이용 권한을
+              준 뒤에 다시 로그인해 주세요.
+            </p>
           </section>
         ) : null}
         {phase === 'failed' ? (

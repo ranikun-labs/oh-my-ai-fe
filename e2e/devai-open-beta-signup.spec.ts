@@ -52,6 +52,12 @@ test('가입 → 이메일 인증 → 로그인 → 로그인 불가 안내 (API
   await expect(
     page.getByText('이메일 인증을 아직 마치지 않았다면 먼저 인증해 주세요'),
   ).toBeVisible();
+  await expect(
+    page.getByText(
+      '이메일 인증을 마쳤다면 이용 권한이 아직 없을 수 있어요. 이 경우 운영자가 이용 권한을 준 뒤에 다시 로그인해 주세요.',
+      { exact: true },
+    ),
+  ).toBeVisible();
   await expect(page.getByText('승인 대기')).toHaveCount(0);
 
   expect(paths).toEqual([

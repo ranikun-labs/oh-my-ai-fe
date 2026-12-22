@@ -1,12 +1,17 @@
 // RPL-519: 공개 웹 가입 화면(DEC-176). 모든 값은 합성 데이터다. 실제 주소·계정·비밀번호를 쓰지 않는다.
-const mocks = vi.hoisted(() => ({ signup: vi.fn(), login: vi.fn(), requestVerification: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  signup: vi.fn(),
+  login: vi.fn(),
+  requestVerification: vi.fn(),
+  confirmVerification: vi.fn(),
+}));
 
 vi.mock('@/lib/devai-auth', () => ({
   devAiAuth: {
     isAvailable: () => true,
     signup: mocks.signup,
     login: mocks.login,
-    confirmEmailVerification: vi.fn(),
+    confirmEmailVerification: mocks.confirmVerification,
     requestEmailVerification: mocks.requestVerification,
   },
 }));
@@ -17,6 +22,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { EmailSignupPage } from '@/pages/beta/EmailSignupPage';
+import { EmailVerificationPage } from '@/pages/beta/EmailVerificationPage';
 
 const LOGIN_ID = 'synthetic01';
 const EMAIL = 'synthetic01@example.test';
@@ -53,6 +59,7 @@ function fill(values: { id?: string; email?: string; pw?: string; confirm?: stri
 beforeEach(() => {
   mocks.signup.mockReset();
   mocks.requestVerification.mockReset().mockResolvedValue({ kind: 'ok' });
+  mocks.confirmVerification.mockReset();
 });
 
 afterEach(() => {
@@ -269,5 +276,53 @@ describe('가입 화면: 첫 요청이 끝나기 전에 떠나도 인증 화면�
     });
     expect(seen.at(-1)).toBe(BETA_ROUTE_PATHS.login);
     expect(screen.queryByText('verify-screen')).toBeNull();
+  });
+});
+
+describe('가입 화면 → 인증 화면: 대문자 아이디를 그대로 이어 쓴다(RPL-603)', () => {
+  it('앞뒤 공백만 떼고 대소문자를 유지해 가입·첫 요청·state·확인·재발송에 같은 값을 쓴다', async () => {
+    mocks.signup.mockResolvedValue({ kind: 'ok' });
+    // 첫 요청을 실패로 두면 재발송 대기(60초) 없이 바로 재발송할 수 있다.
+    mocks.requestVerification.mockResolvedValueOnce({ kind: 'error', reason: 'network' });
+    mocks.confirmVerification.mockResolvedValue({ kind: 'error', reason: 'invalid_input' });
+    render(
+      <MemoryRouter initialEntries={['/beta/signup']}>
+        <Routes>
+          <Route path="/beta/signup" element={<EmailSignupPage />} />
+          <Route
+            path="/beta/verify-email"
+            element={
+              <>
+                <Probe />
+                <EmailVerificationPage />
+              </>
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fill({ id: ' Alice.Dev ' });
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    await waitFor(() => expect(screen.getByText('verify-screen')).toBeTruthy());
+    expect(mocks.signup).toHaveBeenCalledWith({
+      loginId: 'Alice.Dev',
+      email: EMAIL,
+      password: PASSWORD,
+    });
+    expect(mocks.requestVerification.mock.calls).toEqual([['Alice.Dev']]);
+    expect(locations.at(-1)?.state).toMatchObject({ loginId: 'Alice.Dev' });
+
+    fireEvent.change(screen.getByLabelText('인증번호 6자리'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: '인증하기' }));
+    // 확인 요청이 끝난 화면을 기다린 뒤 재발송한다(진행 중에는 재발송이 무시된다).
+    await waitFor(() => expect(screen.getByText(/맞지 않거나 만료됐을 수 있어요/)).toBeTruthy());
+    expect(mocks.confirmVerification.mock.calls).toEqual([
+      [{ loginId: 'Alice.Dev', code: '123456' }],
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: '인증번호 다시 받기' }));
+    await waitFor(() =>
+      expect(mocks.requestVerification.mock.calls).toEqual([['Alice.Dev'], ['Alice.Dev']]),
+    );
   });
 });

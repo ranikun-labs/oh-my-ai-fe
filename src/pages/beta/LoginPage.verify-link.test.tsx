@@ -68,8 +68,13 @@ describe('로그인: 403 DEV_AI_NOT_GRANTED는 미인증·권한 없음을 단�
     fireEvent.click(screen.getByRole('button', { name: '로그인' }));
     await waitFor(() => expect(screen.getByText('아직 로그인할 수 없어요')).toBeTruthy());
     expect(screen.getByText(/이메일 인증을 아직 마치지 않았다면 먼저 인증해 주세요/)).toBeTruthy();
-    expect(screen.getByText(/이메일 인증을 마쳤다면 이용 권한이 아직 없을 수 있어요/)).toBeTruthy();
-    expect(screen.getByText(/다음 행동: 운영자가 이용 권한을 준 뒤에/)).toBeTruthy();
+    // 운영자 대기 안내는 '인증을 마쳤다면' 조건과 같은 문단에 있어야 미인증 사용자가 기다리기만 하지 않는다.
+    expect(
+      screen.getByText(
+        '이메일 인증을 마쳤다면 이용 권한이 아직 없을 수 있어요. 이 경우 운영자가 이용 권한을 준 뒤에 다시 로그인해 주세요.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/다음 행동: 운영자가/)).toBeNull();
     expect(screen.queryByText(/승인 대기/)).toBeNull();
     expect(screen.queryByText('아직 이용 승인 전이에요')).toBeNull();
     expect(screen.getByRole('link', { name: '이메일 인증을 아직 마치지 않았나요?' })).toBeTruthy();
