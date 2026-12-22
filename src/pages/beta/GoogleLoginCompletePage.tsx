@@ -94,10 +94,10 @@ export function GoogleLoginCompletePage({
         {outcome === 'email_in_use' ? (
           <div className="beta-alert beta-alert-warn" role="alert">
             <p>
-              <strong>이미 이메일로 가입된 계정입니다</strong>
+              <strong>이미 가입된 계정이 있습니다</strong>
             </p>
             <p>
-              이메일로 로그인하세요.{' '}
+              기존 방법으로 로그인하세요.{' '}
               <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
                 로그인 화면으로
               </Link>

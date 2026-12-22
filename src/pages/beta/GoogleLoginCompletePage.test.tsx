@@ -52,10 +52,10 @@ describe('Google 로그인 완료 페이지', () => {
     });
   });
 
-  it('email_in_use면 이메일 로그인 안내와 로그인 링크를 보이고 복구 요청을 보내지 않는다', async () => {
+  it('email_in_use면 가입 방법을 단정하지 않는 안내와 로그인 링크를 보이고 복구 요청을 보내지 않는다', async () => {
     const restore = vi.fn(async () => true);
     renderComplete('/login/google/complete?error=email_in_use', restore);
-    expect(await screen.findByText('이미 이메일로 가입된 계정입니다')).toBeInTheDocument();
+    expect(await screen.findByText('이미 가입된 계정이 있습니다')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '로그인 화면으로' })).toHaveAttribute('href', '/login');
     expect(restore).not.toHaveBeenCalled();
   });
@@ -96,7 +96,7 @@ describe('Google 로그인 완료 페이지', () => {
     ['invalid_state', '요청을 처리하지 못했어요', '잠시 뒤 다시 시도해 주세요'],
     ['google_denied', '요청을 처리하지 못했어요', '잠시 뒤 다시 시도해 주세요'],
     ['general_error', '요청을 처리하지 못했어요', '잠시 뒤 다시 시도해 주세요'],
-    ['email_in_use', '이미 이메일로 가입된 계정입니다', '이메일로 로그인하세요'],
+    ['email_in_use', '이미 가입된 계정이 있습니다', '기존 방법으로 로그인하세요'],
     ['not_granted', '아직 이용할 수 없어요', '이메일 인증을 마쳤는지 먼저 확인해 주세요'],
   ])('오류 코드 %s는 제목과 다음 행동을 보이고 복구하지 않는다', (code, title, next) => {
     for (const query of [`error=${code}`, `${ENTRY_QUERY}&error=${code}`]) {
