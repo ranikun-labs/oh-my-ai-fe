@@ -1,5 +1,5 @@
 // RPL-519: 공개 웹 가입 화면(DEC-176). 모든 값은 합성 데이터다. 실제 주소·계정·비밀번호를 쓰지 않는다.
-const mocks = vi.hoisted(() => ({ signup: vi.fn(), login: vi.fn() }));
+const mocks = vi.hoisted(() => ({ signup: vi.fn(), login: vi.fn(), requestVerification: vi.fn() }));
 
 vi.mock('@/lib/devai-auth', () => ({
   devAiAuth: {
@@ -7,10 +7,11 @@ vi.mock('@/lib/devai-auth', () => ({
     signup: mocks.signup,
     login: mocks.login,
     confirmEmailVerification: vi.fn(),
-    requestEmailVerification: vi.fn(),
+    requestEmailVerification: mocks.requestVerification,
   },
 }));
 
+import { StrictMode } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 
@@ -27,15 +28,16 @@ function Probe() {
   return <p>verify-screen</p>;
 }
 
-function renderSignup() {
-  return render(
+function renderSignup(strict = false) {
+  const tree = (
     <MemoryRouter initialEntries={['/beta/signup']}>
       <Routes>
         <Route path="/beta/signup" element={<EmailSignupPage />} />
         <Route path="/beta/verify-email" element={<Probe />} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+  return render(strict ? <StrictMode>{tree}</StrictMode> : tree);
 }
 
 function fill(values: { id?: string; email?: string; pw?: string; confirm?: string }) {
@@ -46,6 +48,11 @@ function fill(values: { id?: string; email?: string; pw?: string; confirm?: stri
     target: { value: values.confirm ?? values.pw ?? PASSWORD },
   });
 }
+
+beforeEach(() => {
+  mocks.signup.mockReset();
+  mocks.requestVerification.mockReset().mockResolvedValue({ kind: 'ok' });
+});
 
 afterEach(() => {
   cleanup();
@@ -95,7 +102,10 @@ describe('가입 화면: 제출과 전환', () => {
       password: PASSWORD,
     });
     expect(locations.at(-1)?.pathname).toBe('/beta/verify-email');
-    expect(locations.at(-1)?.state).toEqual({ loginId: LOGIN_ID });
+    expect(locations.at(-1)?.state).toEqual({
+      loginId: LOGIN_ID,
+      initialSend: { outcome: 'accepted', at: expect.any(Number) },
+    });
     // 비밀번호·이메일은 URL·state에 없다.
     expect(JSON.stringify(locations.at(-1))).not.toContain(PASSWORD);
     expect(JSON.stringify(locations.at(-1))).not.toContain(EMAIL);
@@ -120,5 +130,84 @@ describe('가입 화면: 제출과 전환', () => {
     fill({});
     fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
     await waitFor(() => expect(screen.getByText('요청을 처리하지 못했어요')).toBeTruthy());
+  });
+});
+
+describe('가입 화면: 첫 인증번호 자동 요청', () => {
+  it('가입 성공 뒤 인증번호 요청을 loginId로 정확히 1번 보낸다', async () => {
+    mocks.signup.mockResolvedValue({ kind: 'ok' });
+    renderSignup();
+    fill({});
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    await waitFor(() => expect(screen.getByText('verify-screen')).toBeTruthy());
+    expect(mocks.requestVerification).toHaveBeenCalledTimes(1);
+    expect(mocks.requestVerification).toHaveBeenCalledWith(LOGIN_ID);
+    expect(locations.at(-1)?.state).toMatchObject({ initialSend: { outcome: 'accepted' } });
+  });
+
+  it('React StrictMode에서도 가입 1번에 인증번호 요청은 1번이다', async () => {
+    mocks.signup.mockResolvedValue({ kind: 'ok' });
+    renderSignup(true);
+    fill({});
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    await waitFor(() => expect(screen.getByText('verify-screen')).toBeTruthy());
+    expect(mocks.signup).toHaveBeenCalledTimes(1);
+    expect(mocks.requestVerification).toHaveBeenCalledTimes(1);
+  });
+
+  it('가입 제출이 진행 중에 연타해도 가입과 인증번호 요청은 각각 1번이다', async () => {
+    mocks.signup.mockResolvedValue({ kind: 'ok' });
+    renderSignup();
+    fill({});
+    const button = screen.getByRole('button', { name: '가입하기' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.getByText('verify-screen')).toBeTruthy());
+    expect(mocks.signup).toHaveBeenCalledTimes(1);
+    expect(mocks.requestVerification).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['network 응답', { kind: 'error', reason: 'network' }],
+    ['rate_limited 응답', { kind: 'error', reason: 'rate_limited' }],
+    ['서버 500 응답', { kind: 'error', reason: 'failed' }],
+    ['요청 자체가 던진 오류', new Error('boom')],
+  ])(
+    '인증번호 요청이 %s이면 가입은 성공이므로 인증 화면으로 가고 실패로 표시한다',
+    async (_name, outcome) => {
+      mocks.signup.mockResolvedValue({ kind: 'ok' });
+      if (outcome instanceof Error) mocks.requestVerification.mockRejectedValue(outcome);
+      else mocks.requestVerification.mockResolvedValue(outcome);
+      renderSignup();
+      fill({});
+      fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+      await waitFor(() => expect(screen.getByText('verify-screen')).toBeTruthy());
+      expect(mocks.requestVerification).toHaveBeenCalledTimes(1);
+      expect(locations.at(-1)?.state).toEqual({
+        loginId: LOGIN_ID,
+        initialSend: { outcome: 'failed', at: expect.any(Number) },
+      });
+    },
+  );
+
+  it('가입이 실패하면 인증번호 요청을 보내지 않는다', async () => {
+    mocks.signup.mockResolvedValueOnce({ kind: 'error', reason: 'invalid_input' });
+    renderSignup();
+    fill({});
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    await waitFor(() => expect(screen.getByText(/입력한 내용을 다시 확인해 주세요/)).toBeTruthy());
+    expect(mocks.requestVerification).not.toHaveBeenCalled();
+  });
+
+  it('인증번호 요청 값에는 비밀번호가 없고, 화면 이동 state에도 비밀번호·이메일이 없다', async () => {
+    mocks.signup.mockResolvedValue({ kind: 'ok' });
+    mocks.requestVerification.mockResolvedValue({ kind: 'error', reason: 'network' });
+    renderSignup();
+    fill({});
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    await waitFor(() => expect(screen.getByText('verify-screen')).toBeTruthy());
+    expect(mocks.requestVerification.mock.calls[0]).toEqual([LOGIN_ID]);
+    expect(JSON.stringify(locations.at(-1))).not.toContain(PASSWORD);
+    expect(JSON.stringify(locations.at(-1))).not.toContain(EMAIL);
   });
 });

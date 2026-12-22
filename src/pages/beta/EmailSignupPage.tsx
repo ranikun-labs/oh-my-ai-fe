@@ -9,15 +9,29 @@ import { DEVAI_LOGIN_ID_PATTERN, DEVAI_SIGNUP_RULES } from '@/constants/devai-au
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { devAiAuth } from '@/lib/devai-auth';
 import type { SignupInput } from '@/lib/devai-auth/client';
+import type { InitialVerificationSend } from '@/pages/beta/emailVerificationHandoff';
 
 // 공개 웹 가입 화면(`/beta/signup`, DEC-176). 입력은 loginId·이메일·비밀번호뿐이다.
 // 가입 성공(서버 201 verification_required)은 계정 생성일 뿐이다. 이용 권한은 운영자 부여 전까지 생기지 않는다.
-// 비밀번호·인증 코드는 URL·라우터 state·저장소·로그에 남기지 않는다. 다음 화면에는 loginId만 넘긴다.
+// 가입 성공 뒤 첫 인증번호 요청을 이 제출 흐름에서 정확히 1번 보낸다(effect로 보내지 않아 StrictMode·재렌더에서 중복되지 않는다).
+// 요청이 실패해도 가입은 성공이므로 인증 화면으로 가고, 결과(accepted·failed)만 넘겨 화면이 안내하게 한다.
+// 비밀번호·인증 코드는 URL·라우터 state·저장소·로그에 남기지 않는다. 다음 화면에는 loginId와 요청 결과만 넘긴다.
 // 초대 티켓(beta_signup_ticket) 경로는 이 화면이 읽지 않는다. 기존 초대 가입 화면은 SignupPage.tsx에 남겨 두었다.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SIGNUP_TARGET: string | null = devAiAuth.isAvailable() ? 'devai-auth:signup' : null;
 
 type SignupReason = 'invalid' | 'rate_limited' | 'network' | 'failed';
+
+// 가입 성공 뒤 첫 인증번호 요청. 응답이 실패하거나 예외가 나도 가입 결과는 바꾸지 않는다.
+async function requestFirstVerification(loginId: string): Promise<InitialVerificationSend> {
+  const at = Date.now();
+  try {
+    const result = await devAiAuth.requestEmailVerification(loginId);
+    return { outcome: result.kind === 'ok' ? 'accepted' : 'failed', at };
+  } catch {
+    return { outcome: 'failed', at };
+  }
+}
 
 export interface EmailSignupPageProps {
   submitTarget?: string | null;
@@ -31,13 +45,18 @@ export function EmailSignupPage({
   const navigate = useNavigate();
   const [reason, setReason] = useState<SignupReason | null>(null);
   const submittedLoginId = useRef('');
+  const firstSend = useRef<InitialVerificationSend | null>(null);
 
   const gatedSubmit: SubmitFn<SignupInput> = async (target, input) => {
     setReason(null);
     submittedLoginId.current = input.loginId;
+    firstSend.current = null;
     if (submit !== undefined) return submit(target, input);
     const result = await devAiAuth.signup(input);
-    if (result.kind === 'ok') return 'done';
+    if (result.kind === 'ok') {
+      firstSend.current = await requestFirstVerification(input.loginId);
+      return 'done';
+    }
     if (result.kind === 'unavailable') return 'failed';
     switch (result.reason) {
       case 'network':
@@ -70,11 +89,14 @@ export function EmailSignupPage({
     passwordBytes <= DEVAI_SIGNUP_RULES.passwordMaxBytes;
   const confirmOk = password !== '' && password === confirm;
 
-  // 가입 성공이면 인증 화면으로 간다. 넘기는 값은 loginId 하나다.
+  // 가입 성공이면 인증 화면으로 간다. 넘기는 값은 loginId와 첫 요청 결과(accepted·failed)뿐이다.
   useEffect(() => {
     if (phase !== 'done') return;
+    const send = firstSend.current;
     void navigate(BETA_ROUTE_PATHS.emailVerification, {
-      state: { loginId: submittedLoginId.current },
+      state: send
+        ? { loginId: submittedLoginId.current, initialSend: send }
+        : { loginId: submittedLoginId.current },
     });
   }, [phase, navigate]);
 
