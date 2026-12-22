@@ -5,7 +5,7 @@
 
 export interface InitialVerificationSend {
   outcome: 'accepted' | 'failed';
-  // 요청을 보낸 시각(ms). 재발송 대기 기준으로 쓴다.
+  // 응답을 받은 시각(ms). 재발송 대기 기준으로 쓴다.
   at: number;
 }
 

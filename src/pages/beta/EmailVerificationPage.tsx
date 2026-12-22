@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
@@ -126,12 +126,23 @@ export function EmailVerificationPage({
     void run({ loginId, code: trimmed });
   }
 
+  // 마운트 여부. StrictMode의 effect 재실행에서도 정리 뒤 다시 true가 되므로 안전하다.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   async function handleResend() {
     if (busy) return;
     setLoginIdAttempted(true);
     if (resendLocked) return;
     setResendPhase('sending');
     const outcome = await resend(loginId).catch((): SubmitOutcome => 'network');
+    // 응답 전에 이 화면을 떠났으면 늦은 응답으로 상태를 바꾸거나 인증 화면으로 되돌리지 않는다(d1).
+    if (!mounted.current) return;
     if (outcome === 'done') {
       // 202는 '접수'다. 발송을 단정하지 않는 문구를 쓴다.
       const at = now();
@@ -292,7 +303,9 @@ export function EmailVerificationPage({
               type="button"
               className="beta-btn"
               disabled={resendLocked}
-              aria-describedby="verify-resend-note"
+              aria-describedby={
+                cooldownLeft > 0 ? 'verify-resend-note verify-cooldown' : 'verify-resend-note'
+              }
               onClick={() => void handleResend()}
             >
               인증번호 다시 받기
