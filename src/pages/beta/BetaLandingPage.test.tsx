@@ -63,6 +63,9 @@ describe('Dev AI home (h2, sign-up off, connection unverified)', () => {
       '이럴 때 쓸 수 있게 준비하고 있습니다',
     );
     expect(section(container, 'faq-title')).toHaveTextContent('찾아 쓰도록 준비하고 있습니다');
+    expect(section(container, 'faq-title')).toHaveTextContent(
+      '직접 부를 수도 있게 준비하고 있습니다',
+    );
     expect(container.textContent).not.toMatch(/사용 가능|지금 사용할 수|현재 제공/);
     // 정해진 낱말이 있어야 이어지므로 아무 말이나 된다고 쓰지 않는다.
     expect(container.textContent).not.toMatch(/외울 명령어 없이|평소 말로/);
@@ -212,6 +215,14 @@ describe('Dev AI home (states that change the copy)', () => {
     },
   );
 
+  it('says only the Claude connection is being prepared when sign-up is already open', async () => {
+    const { container } = await renderReady();
+    const hero = section(container, 'hero-title');
+    expect(hero).toHaveTextContent('무료로 시작하기');
+    expect(hero).toHaveTextContent('무료 오픈 베타. Claude 웹 연결은 준비 중');
+    expect(hero).not.toHaveTextContent(/오픈 베타 준비 중|사용 가능/);
+  });
+
   it('mentions Google sign-up only in a build where Google login is on', async () => {
     const { container } = await renderReady({}, true);
     expect(container.textContent).toContain('초대 없이, 이메일이나 Google 계정으로');
@@ -220,8 +231,10 @@ describe('Dev AI home (states that change the copy)', () => {
 
   it('switches every connection claim with the single feature status', async () => {
     const { container } = await renderReady({ V01_FEATURE_AVAILABILITY: 'available' });
-    const { heroNote, momentsTitle, faqPlainAi } = HOME_CONNECTION_COPY.available;
-    for (const text of [heroNote.join(' '), momentsTitle, faqPlainAi.join(' ')]) {
+    const { heroNote, momentsTitle, faqPlainAi, faqWhenUsed } = HOME_CONNECTION_COPY.available;
+    for (const text of [heroNote.signupOpen, [momentsTitle], faqPlainAi, faqWhenUsed].map((parts) =>
+      parts.join(' '),
+    )) {
       expect(container.textContent).toContain(text);
     }
     expect(container.textContent).not.toMatch(/예정|준비하고/);
