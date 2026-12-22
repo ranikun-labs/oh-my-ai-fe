@@ -66,6 +66,5 @@ export const DEVAI_LOGIN_ID_PATTERN = /^(?=.{4,32}$)[A-Za-z0-9]+(?:[._-][A-Za-z0
 export const DEVAI_AUTH_REQUEST_TIMEOUT_MS = 10_000;
 export const DEVAI_AUTH_LOGOUT_REFRESH_WAIT_MS = 3_000;
 
-// 신청·초대 진입(내비게이션·CTA)은 인증 스위치와 무관하게 항상 보인다(2026-12-18 Owner 결정, RPL-446).
-// 로그인 입구는 별도로 BetaLayout이 DEVAI_LOGIN_TARGET이 있을 때 추가한다. 라우트·코드·데이터는 그대로 둔다.
-export const APPLY_INVITE_ENTRY_VISIBLE: boolean = true;
+// 메뉴·홈의 입구는 가입과 로그인이다(2026-12-22 Owner 결정: 신청·승인 없는 Open Beta, RPL-446). 가입 화면이 실제로 제출할 수 있을 때만 연결한다.
+// 신청·초대 화면은 메뉴에서 연결하지 않을 뿐, 라우트·코드·데이터는 그대로 둔다.

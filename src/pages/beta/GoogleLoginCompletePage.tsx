@@ -108,8 +108,8 @@ export function GoogleLoginCompletePage({
           <div>
             <AuthStatusGuidance kind="DEV_AI_NOT_GRANTED" />
             <p className="beta-note">
-              <Link className="beta-link" to={BETA_ROUTE_PATHS.beta}>
-                무료 베타 신청 안내
+              <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
+                이메일로 회원가입
               </Link>
             </p>
           </div>

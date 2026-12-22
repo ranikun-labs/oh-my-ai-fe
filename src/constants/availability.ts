@@ -73,7 +73,7 @@ export const DEV_AI_AVAILABILITY_ROWS: readonly DevAiAvailabilityRow[] = [
     note:
       BETA_APPLICATION_AVAILABILITY === 'available'
         ? '지금 신청을 받고 있어요.'
-        : '접수가 아직 열리지 않아서 신청 내용을 받지 않아요.',
+        : '접수가 아직 열리지 않아서 신청 내용을 받지 않아요. 가입에는 신청이 필요 없어요.',
   },
   {
     item: '가입·로그인',

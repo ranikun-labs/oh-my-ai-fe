@@ -218,8 +218,8 @@ export function ConnectPage() {
           <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.guide}>
             사용 가이드 보기
           </Link>
-          <Link className="beta-link" to={BETA_ROUTE_PATHS.beta}>
-            무료 베타 신청 안내
+          <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
+            회원가입 화면 보기
           </Link>
         </div>
       </section>

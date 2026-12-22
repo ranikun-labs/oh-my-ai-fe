@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { ClaudeConnectionInfo } from '@/components/beta/ClaudeConnectionInfo';
 
 import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
-import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
+import { BETA_ROUTE_PATHS, buildBetaNoticePath, buildConnectSectionPath } from '@/constants/routes';
 
 // `/guide` Dev AI 사용 가이드. 정적 콘텐츠만 쓴다(CMS·외부 문서 서버 없음).
 // 목차 앵커는 아래 section id와 1:1이다. 기능은 아직 검증 전이라 모두 'V0.1 출시 예정'으로 표시한다.
@@ -153,8 +153,8 @@ export function GuidePage() {
               AI에게 업무 방법을 물어보고 답을 참고해 일해요.
             </p>
             <p className="beta-scope">
-              누구나 신청이나 초대 없이 가입할 수 있어요. 가입한 뒤 이메일 인증을 마쳐야 로그인하고
-              연결할 수 있어요. Claude부터 지원하며 ChatGPT는 준비 중이에요.
+              신청이나 초대 없이 가입해요. 가입한 뒤 이메일 인증을 마쳐야 로그인하고 연결할 수
+              있어요. Claude부터 지원하며 ChatGPT는 준비 중이에요.
             </p>
             <div className="beta-table-wrap">
               <table className="beta-table">
@@ -185,7 +185,7 @@ export function GuidePage() {
               <li>
                 계정을 만들어요.{' '}
                 <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
-                  계정 만들기 화면 보기
+                  회원가입 화면 보기
                 </Link>
               </li>
               <li>이메일로 받은 인증번호를 입력해 인증을 마쳐요.</li>
@@ -408,8 +408,8 @@ export function GuidePage() {
             <p>문의 주소: {PRIVACY_NOTICE.generalContactChannel ?? PENDING_LABEL}</p>
             <p>{PRIVACY_NOTICE.deletionProcessingText}</p>
             <div className="beta-row">
-              <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.beta}>
-                베타 신청 안내
+              <Link className="beta-btn beta-btn-second" to={buildBetaNoticePath()}>
+                개인정보 안내 보기
               </Link>
             </div>
           </section>

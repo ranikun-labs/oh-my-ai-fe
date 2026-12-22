@@ -5,10 +5,10 @@
 
 | 경로 | 상수 | 화면 | 프리렌더 | 비고 |
 | --- | --- | --- | --- | --- |
-| `/` | `BETA_ROUTE_PATHS.landing` | Dev AI 랜딩 | 예 | 제품 소개, 신청·가이드 진입 |
+| `/` | `BETA_ROUTE_PATHS.landing` | Dev AI 랜딩 | 예 | 제품 소개, 가입·로그인·가이드 진입. 가입을 쓸 수 없으면 준비 중 표시 |
 | `/guide` | `BETA_ROUTE_PATHS.guide` | 사용 가이드 | 예 | 정적 콘텐츠, 토큰·개인정보 없음 |
 | `/connect` | `BETA_ROUTE_PATHS.connect` | Remote MCP 연결 안내 | 예 | 연결 기능은 준비 중 |
-| `/beta` | `BETA_ROUTE_PATHS.beta` | 무료 베타 신청 | 예 | 접수 플래그가 꺼져 있으면 제출 비활성 |
+| `/beta` | `BETA_ROUTE_PATHS.beta` | 무료 베타 신청 | 예 | 접수 플래그가 꺼져 있으면 제출 비활성. 메뉴·홈 버튼에서 연결하지 않음(가입에 필요 없음) |
 | `/login` | `BETA_ROUTE_PATHS.login` | 가입·로그인 입구 | 예 | 주소 미정이면 준비 중 |
 | `/login/google/complete` | `BETA_ROUTE_PATHS.googleLoginComplete` | Google 로그인 완료 복귀 | 아니오 | 서버가 302로 보냄. Google 스위치(`VITE_DEVAI_GOOGLE_LOGIN_ENABLED`)가 꺼져 있으면 복구 요청 없이 준비 중 안내(SPA 전용) |
 | `/beta/signup` | `BETA_ROUTE_PATHS.signup` | 이메일 가입(공개 웹 가입, DEC-176) | 아니오 | `EmailSignupPage`를 렌더링. 제출 경로 미정(null)이면 제출 안 함. 초대 티켓(beta_signup_ticket)은 읽지 않음(SPA 전용). 초대 가입 화면 `SignupPage.tsx`는 라우트에 없음(사용처는 테스트뿐) |

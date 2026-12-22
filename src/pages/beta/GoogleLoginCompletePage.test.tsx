@@ -60,13 +60,13 @@ describe('Google 로그인 완료 페이지', () => {
     expect(restore).not.toHaveBeenCalled();
   });
 
-  it('not_granted면 기존 자격 안내와 신청 안내 링크를 보인다', async () => {
+  it('not_granted면 자격 안내와 가입 링크를 보인다', async () => {
     const restore = vi.fn(async () => true);
     renderComplete('/login/google/complete?error=not_granted', restore);
     expect(await screen.findByText('아직 이용할 수 없어요')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '무료 베타 신청 안내' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '이메일로 회원가입' })).toHaveAttribute(
       'href',
-      '/beta',
+      '/beta/signup',
     );
     expect(restore).not.toHaveBeenCalled();
   });
