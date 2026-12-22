@@ -2,11 +2,12 @@ import { useEffect } from 'react';
 import { Link, matchPath, Outlet, useLocation } from 'react-router';
 
 import '@/styles/beta-landing.css';
+import '@/styles/dev-home.css';
 import { LOGIN_AVAILABILITY } from '@/constants/availability';
 
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
-import { PublicNotice, PublicNoticeSummary } from '@/components/beta/PublicNotice';
+import { HomeFooter, PublicNotice, PublicNoticeSummary } from '@/components/beta/PublicNotice';
 
 // Dev AI 공개 홈페이지 공통 셸. 외부 저장소·설치 안내로 가는 링크는 두지 않는다.
 export function BetaLayout() {
@@ -17,6 +18,8 @@ export function BetaLayout() {
   const { pathname, hash } = useLocation();
   // matchPath는 끝 슬래시(/beta/)와 대소문자를 같은 경로로 본다. Workers가 /beta를 /beta/로 리다이렉트하므로 둘 다 전문 고지여야 한다.
   const fullNotice = matchPath({ path: BETA_ROUTE_PATHS.beta, end: true }, pathname) !== null;
+  // 홈만 h2 모양의 머리글·폭·바닥글을 쓴다(styles/dev-home.css). 다른 화면은 기존 공용 틀 그대로다.
+  const home = matchPath({ path: BETA_ROUTE_PATHS.landing, end: true }, pathname) !== null;
 
   // 주소로 해시를 직접 열거나 해시 링크로 이동하면 대상 위치로 스크롤하고, 포커스를 받을 수 있는 대상(tabindex)에는 포커스를 옮긴다.
   useEffect(() => {
@@ -33,7 +36,7 @@ export function BetaLayout() {
     if (target.hasAttribute('tabindex')) target.focus({ preventScroll: true });
   }, [pathname, hash]);
   return (
-    <div className="beta-landing">
+    <div className={home ? 'beta-landing dev-home' : 'beta-landing'}>
       <a className="beta-sr-only" href="#beta-main">
         본문으로 건너뛰기
       </a>
@@ -66,8 +69,8 @@ export function BetaLayout() {
               로그인
             </Link>
           ) : null}
-          {/* 가입 입구. 가입할 수 없으면 신청을 대신 요구하지 않고 준비 중만 알린다. 좁은 화면에서는 숨고 홈의 버튼이 맡는다. */}
-          {devAiLoginReady ? (
+          {/* 가입 입구. 가입할 수 없으면 신청을 대신 요구하지 않고 준비 중만 알린다. 좁은 화면에서는 숨고 홈의 버튼이 맡는다. 홈은 본문의 첫 버튼이 맡는다. */}
+          {home ? null : devAiLoginReady ? (
             <Link className="beta-btn beta-btn-primary beta-nav-apply" to={BETA_ROUTE_PATHS.signup}>
               회원가입
             </Link>
@@ -78,10 +81,14 @@ export function BetaLayout() {
           )}
         </nav>
       </header>
-      <main id="beta-main" className="beta-wrap">
+      <main id="beta-main" className={home ? undefined : 'beta-wrap'}>
         <Outlet />
       </main>
-      <div className="beta-wrap">{fullNotice ? <PublicNotice /> : <PublicNoticeSummary />}</div>
+      {home ? (
+        <HomeFooter />
+      ) : (
+        <div className="beta-wrap">{fullNotice ? <PublicNotice /> : <PublicNoticeSummary />}</div>
+      )}
     </div>
   );
 }

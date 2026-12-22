@@ -1,0 +1,747 @@
+/*
+ * 공개 홈(`/`) 전용 스타일. Owner가 채택한 h2 디자인이다(RPL-519).
+ * 모든 규칙은 .dev-home 아래에만 둔다(홈에서만 붙는 클래스). 다른 화면으로 새지 않는다(dev-home-scope.test.ts).
+ * .beta-landing p·h1의 여백 초기화(0,1,1)를 이기도록 항상 .dev-home .home-* 두 단계로 쓴다.
+ * 폭 기준은 화면이 아니라 칸(@container)이다. 글자를 크게 키우면 한 칸으로 돌아간다.
+ */
+.dev-home {
+  /* 기존 제품 토큰과 값이 다른 것만 새로 둔다. */
+  --home-line: #d3dcd3;
+  --home-on-dark: #f1f7f2;
+  --home-on-dark-muted: #c6d9ce;
+  --home-accent: var(--product-green);
+  --home-deep: var(--product-dark);
+  --home-bubble-deep: var(--product-dark);
+  --home-gutter: 20px;
+
+  container-type: inline-size;
+  overflow-x: clip;
+  overflow-wrap: break-word;
+}
+
+/* 어두운 화면. 제품의 기존 방식(.dark)을 따른다. 지금은 아무 화면도 .dark를 켜지 않아 홈도 밝은 화면으로만 나온다. */
+.dark .dev-home {
+  --beta-bg: var(--product-dark);
+  --beta-strong: #f1f7f2;
+  --beta-body: #f1f7f2;
+  --beta-secondary: #c6d9ce;
+  --beta-tertiary: #c6d9ce;
+  --beta-accent: var(--product-lime);
+  --beta-accent-on: var(--product-ink);
+  --beta-card: #1f3b30;
+  --home-line: var(--product-dark-line);
+  --home-accent: var(--product-lime);
+  --home-deep: #1f3b30;
+  --home-bubble-deep: var(--product-dark-line);
+  color-scheme: dark;
+}
+
+.dev-home .home-phrase {
+  display: inline-block;
+}
+
+.dev-home .home-wrap,
+.dev-home .beta-nav {
+  width: 100%;
+  max-width: 1152px;
+  margin: 0 auto;
+  padding-left: var(--home-gutter);
+  padding-right: var(--home-gutter);
+}
+
+.dev-home .beta-nav {
+  flex-wrap: wrap;
+  gap: 0;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.dev-home .beta-nav-logo {
+  font-size: 1.0625rem;
+  font-weight: 750;
+}
+
+.dev-home .beta-nav .beta-link {
+  padding: 0 8px;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.dev-home .beta-nav .beta-link:last-child {
+  padding-right: 0;
+}
+
+.dev-home h1,
+.dev-home h2,
+.dev-home h3 {
+  text-wrap: balance;
+}
+
+.dev-home p,
+.dev-home dd {
+  text-wrap: pretty;
+}
+
+.dev-home .home-small {
+  font-size: 0.875rem;
+  color: var(--beta-secondary);
+}
+
+/* 1 첫 화면 */
+.dev-home .home-hero {
+  padding-top: 28px;
+}
+
+.dev-home .home-title {
+  font-size: 18cqw;
+  line-height: 0.98;
+  letter-spacing: -0.06em;
+  font-weight: 800;
+  color: var(--home-accent);
+}
+
+.dev-home .home-copy {
+  padding: 24px 20px 0;
+}
+
+.dev-home .home-sub {
+  font-size: 1.5rem;
+  line-height: 1.3;
+  letter-spacing: -0.035em;
+  font-weight: 720;
+}
+
+.dev-home .home-desc {
+  margin-top: 10px;
+  font-size: 1.0625rem;
+  color: var(--beta-secondary);
+}
+
+.dev-home .home-cta {
+  display: flex;
+  min-height: 54px;
+  margin-top: 24px;
+  padding: 10px 30px;
+  text-align: center;
+  white-space: normal;
+}
+
+.dev-home .home-hero-note {
+  margin-top: 12px;
+}
+
+.dev-home .home-bubbles {
+  margin-top: 44px;
+  padding-left: 20px;
+}
+
+.dev-home .home-bubble-3 {
+  padding-bottom: 28px;
+  border-radius: 0 0 0 40px;
+  background: var(--home-bubble-deep);
+  color: var(--home-on-dark);
+}
+
+.dev-home .home-bubble-2 {
+  margin-right: 24px;
+  padding-bottom: 20px;
+  border-radius: 0 0 36px 36px;
+  background: var(--product-green);
+  color: #ffffff;
+}
+
+.dev-home .home-bubble-1 {
+  margin-right: 32px;
+  padding: 24px 22px;
+  border-radius: 0 28px 28px 28px;
+  background: var(--product-lime);
+  color: var(--product-ink);
+  font-size: 1.1875rem;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+.dev-home .home-bubble-2-text {
+  padding: 22px 22px 0;
+  font-size: 1.625rem;
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+  font-weight: 720;
+}
+
+.dev-home .home-bubble-3-text {
+  padding: 26px 22px 0;
+  font-size: 2.125rem;
+  line-height: 1.2;
+  letter-spacing: -0.045em;
+  font-weight: 740;
+}
+
+.dev-home .home-bubbles-label {
+  margin-top: 14px;
+  padding-right: 20px;
+}
+
+/* 2 활용 사례, 3 더 깊게 */
+.dev-home .home-section {
+  padding-top: 112px;
+}
+
+.dev-home .home-h2 {
+  font-size: 1.875rem;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  font-weight: 740;
+}
+
+.dev-home .home-moments {
+  margin-top: 16px;
+}
+
+.dev-home .home-moments li {
+  padding: 28px 0;
+  border-bottom: 1px solid var(--home-line);
+}
+
+.dev-home .home-moments li:last-child {
+  border-bottom: 0;
+}
+
+.dev-home .home-moment-title {
+  font-size: 1.5rem;
+  line-height: 1.3;
+  letter-spacing: -0.035em;
+  font-weight: 720;
+}
+
+.dev-home .home-moment-request {
+  width: fit-content;
+  margin-top: 14px;
+  padding: 12px 18px;
+  border-radius: 4px 22px 22px 22px;
+  background: var(--product-lime);
+  color: var(--product-ink);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.dev-home .home-moment-gain {
+  margin-top: 8px;
+  color: var(--beta-secondary);
+}
+
+.dev-home .home-h2-big {
+  font-size: 2.5rem;
+  line-height: 1.14;
+  letter-spacing: -0.05em;
+  font-weight: 760;
+}
+
+.dev-home .home-lead {
+  margin-top: 14px;
+  font-size: 1.125rem;
+  color: var(--beta-secondary);
+}
+
+.dev-home .home-stair {
+  margin-top: 32px;
+}
+
+.dev-home .home-stair li {
+  padding: 26px 22px 54px;
+  border-radius: 28px 28px 0 0;
+}
+
+.dev-home .home-stair li + li {
+  margin-top: -30px;
+}
+
+.dev-home .home-stair li:nth-child(1) {
+  background: var(--product-lime);
+  color: var(--product-ink);
+}
+
+.dev-home .home-stair li:nth-child(2) {
+  background: var(--product-green);
+  color: #ffffff;
+}
+
+.dev-home .home-stair li:nth-child(3) {
+  padding-bottom: 30px;
+  border-radius: 28px;
+  background: var(--home-deep);
+  color: var(--home-on-dark);
+}
+
+.dev-home .home-stair-title {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.dev-home .home-stair-request {
+  margin-top: 6px;
+  font-size: 1.375rem;
+  line-height: 1.35;
+  letter-spacing: -0.03em;
+  font-weight: 720;
+}
+
+.dev-home .home-stair-result {
+  margin-top: 10px;
+}
+
+/* 4 시작 방법 */
+.dev-home .home-start {
+  padding-top: 96px;
+  padding-bottom: 96px;
+}
+
+.dev-home .home-start-title {
+  font-size: 1.25rem;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 740;
+}
+
+.dev-home .home-start-steps {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+  counter-reset: home-start;
+}
+
+.dev-home .home-start-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--beta-touch-min);
+  font-size: 1rem;
+  font-weight: 680;
+  counter-increment: home-start;
+}
+
+.dev-home .home-start-step::before {
+  content: counter(home-start);
+  color: var(--beta-secondary);
+  font-weight: 600;
+}
+
+.dev-home .home-start-step a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--beta-touch-min);
+  color: var(--home-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.dev-home .home-start-text {
+  color: var(--beta-secondary);
+  font-size: 0.9375rem;
+}
+
+/* 5 앞으로의 방향 */
+.dev-home .home-future {
+  background: var(--home-deep);
+  color: var(--home-on-dark);
+}
+
+.dev-home .home-future .home-wrap {
+  padding-top: 80px;
+  padding-bottom: 80px;
+}
+
+.dev-home .home-future-title {
+  font-size: 1.0625rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  font-weight: 740;
+  color: var(--product-lime);
+}
+
+.dev-home .home-vision {
+  max-width: 14.5em;
+  margin-top: 16px;
+  font-size: 1.875rem;
+  line-height: 1.32;
+  letter-spacing: -0.04em;
+  font-weight: 720;
+}
+
+.dev-home .home-future-note {
+  margin-top: 24px;
+  color: var(--home-on-dark-muted);
+}
+
+/* 6 궁금한 점 */
+.dev-home .home-faq {
+  display: grid;
+  gap: 20px;
+  padding-top: 88px;
+  padding-bottom: 88px;
+}
+
+.dev-home .home-faq-list {
+  margin: 0;
+}
+
+.dev-home .home-faq-list > div {
+  padding: 18px 0;
+  border-top: 1px solid var(--home-line);
+}
+
+.dev-home .home-faq-list > div:first-child {
+  border-top: 0;
+}
+
+.dev-home .home-faq-list dt {
+  font-size: 1.125rem;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+  font-weight: 680;
+}
+
+.dev-home .home-faq-list dd {
+  margin: 4px 0 0;
+  color: var(--beta-secondary);
+}
+
+/* 바닥글 */
+.dev-home .home-footer {
+  border-top: 1px solid var(--home-line);
+  font-size: 0.875rem;
+  color: var(--beta-secondary);
+}
+
+.dev-home .home-footer .home-wrap {
+  padding-top: 20px;
+  padding-bottom: 40px;
+}
+
+.dev-home .home-footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+
+.dev-home .home-footer li {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--beta-touch-min);
+  overflow-wrap: anywhere;
+}
+
+.dev-home .home-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--beta-touch-min);
+  color: inherit;
+  text-decoration: underline;
+}
+
+.dev-home .home-footer p + p {
+  margin-top: 4px;
+}
+
+/* 글자를 크게 키워 칸이 아주 좁아진 경우 */
+@container (max-width: 13rem) {
+  .dev-home .home-h2 {
+    font-size: 1.625rem;
+  }
+
+  .dev-home .home-h2-big {
+    font-size: 2rem;
+  }
+
+  .dev-home .home-bubble-3-text {
+    font-size: 1.75rem;
+  }
+
+  .dev-home .home-vision {
+    font-size: 1.625rem;
+  }
+
+  .dev-home .home-stair-request {
+    font-size: 1.25rem;
+  }
+}
+
+@container (min-width: 44rem) {
+  .dev-home .home-wrap,
+  .dev-home .beta-nav {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+
+  .dev-home .beta-nav {
+    padding-top: 20px;
+    padding-bottom: 16px;
+  }
+
+  .dev-home .beta-nav .beta-link {
+    padding: 0 12px;
+    font-size: 1rem;
+  }
+
+  .dev-home .home-title {
+    font-size: min(12.6cqw, 146px);
+  }
+
+  .dev-home .home-copy {
+    padding: 28px 32px 0;
+  }
+
+  .dev-home .home-sub {
+    font-size: 2rem;
+  }
+
+  .dev-home .home-desc {
+    font-size: 1.1875rem;
+  }
+
+  .dev-home .home-cta {
+    display: inline-flex;
+  }
+
+  .dev-home .home-bubbles {
+    padding-left: 32px;
+  }
+
+  .dev-home .home-bubble-1 {
+    margin-right: 18%;
+    padding: 32px;
+    font-size: 1.5rem;
+  }
+
+  .dev-home .home-bubble-2 {
+    margin-right: 14%;
+    padding-bottom: 32px;
+  }
+
+  .dev-home .home-bubble-3 {
+    padding-bottom: 44px;
+  }
+
+  .dev-home .home-bubble-2-text {
+    padding: 30px 32px 0;
+    font-size: 2.25rem;
+  }
+
+  .dev-home .home-bubble-3-text {
+    padding: 36px 32px 0;
+    font-size: 3rem;
+  }
+
+  .dev-home .home-h2 {
+    font-size: 2.75rem;
+  }
+
+  .dev-home .home-moments li {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 32px;
+    align-items: center;
+    padding: 36px 0;
+  }
+
+  .dev-home .home-moment-title {
+    font-size: 2rem;
+  }
+
+  .dev-home .home-moment-request {
+    margin-top: 0;
+    padding: 16px 24px;
+    font-size: 1.25rem;
+  }
+
+  .dev-home .home-moment-gain {
+    margin-top: 10px;
+    font-size: 1.0625rem;
+  }
+
+  .dev-home .home-h2-big {
+    font-size: 4.5rem;
+  }
+
+  .dev-home .home-lead {
+    font-size: 1.375rem;
+  }
+
+  .dev-home .home-start-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px;
+  }
+
+  .dev-home .home-vision {
+    font-size: 2.75rem;
+  }
+}
+
+@container (min-width: 64rem) {
+  .dev-home .home-hero {
+    padding-top: 36px;
+  }
+
+  .dev-home .home-stage {
+    display: grid;
+    grid-template-columns: 23rem minmax(0, 1fr);
+    gap: 72px;
+    align-items: start;
+    margin-top: 44px;
+    padding-left: max(32px, calc((100cqw - 1088px) / 2));
+  }
+
+  .dev-home .home-copy {
+    padding: 0;
+  }
+
+  .dev-home .home-sub {
+    font-size: 2.25rem;
+  }
+
+  .dev-home .home-desc {
+    margin-top: 16px;
+    margin-right: -2.5rem;
+  }
+
+  .dev-home .home-cta {
+    margin-top: 32px;
+  }
+
+  .dev-home .home-bubbles {
+    margin: 0;
+    padding: 0;
+  }
+
+  .dev-home .home-bubble-1 {
+    margin-right: 180px;
+    padding: 36px 34px;
+    font-size: 1.625rem;
+  }
+
+  .dev-home .home-bubble-2 {
+    margin-right: 160px;
+    padding-bottom: 40px;
+  }
+
+  .dev-home .home-bubble-3 {
+    padding-bottom: 56px;
+    border-bottom-left-radius: 56px;
+  }
+
+  .dev-home .home-bubble-2-text {
+    padding: 36px 34px 0;
+    font-size: 2.625rem;
+  }
+
+  .dev-home .home-bubble-3-text {
+    padding: 44px 34px 0;
+    font-size: 3.75rem;
+    letter-spacing: -0.05em;
+  }
+
+  .dev-home .home-section {
+    padding-top: 168px;
+  }
+
+  .dev-home .home-moments {
+    margin-top: 36px;
+  }
+
+  .dev-home .home-h2-big {
+    font-size: 5.5rem;
+  }
+
+  .dev-home .home-stair {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+    margin-top: 56px;
+  }
+
+  .dev-home .home-stair li:nth-child(n) {
+    display: flex;
+    flex-direction: column;
+    margin-top: 0;
+    padding: 32px 30px;
+  }
+
+  .dev-home .home-stair li:nth-child(1) {
+    min-height: 15.5rem;
+    border-radius: 4px 0 0 32px;
+  }
+
+  .dev-home .home-stair li:nth-child(2) {
+    min-height: 20rem;
+    border-radius: 0 0 0 32px;
+  }
+
+  .dev-home .home-stair li:nth-child(3) {
+    min-height: 25rem;
+    border-radius: 0 32px 32px 32px;
+  }
+
+  .dev-home .home-stair .home-stair-request {
+    margin-top: 12px;
+    font-size: 1.5rem;
+  }
+
+  .dev-home .home-stair li:nth-child(2) .home-stair-request {
+    font-size: 1.75rem;
+  }
+
+  .dev-home .home-stair li:nth-child(3) .home-stair-request {
+    font-size: 2.25rem;
+    line-height: 1.25;
+  }
+
+  .dev-home .home-stair-result {
+    margin-top: auto;
+    padding-top: 20px;
+    font-size: 1.0625rem;
+  }
+
+  .dev-home .home-start {
+    display: grid;
+    grid-template-columns: 1fr 3fr;
+    gap: 32px;
+    padding-top: 128px;
+    padding-bottom: 128px;
+  }
+
+  .dev-home .home-start-steps {
+    margin-top: 0;
+  }
+
+  .dev-home .home-start-step {
+    margin-top: -9px;
+  }
+
+  .dev-home .home-future .home-wrap {
+    padding-top: 136px;
+    padding-bottom: 136px;
+  }
+
+  .dev-home .home-vision {
+    margin-top: 24px;
+    font-size: 3.5rem;
+    line-height: 1.26;
+  }
+
+  .dev-home .home-future-note {
+    margin-top: 36px;
+    font-size: 1.0625rem;
+  }
+
+  .dev-home .home-faq {
+    grid-template-columns: 1fr 1.9fr;
+    gap: 64px;
+    padding-top: 128px;
+    padding-bottom: 128px;
+  }
+
+  .dev-home .home-faq-list > div:first-child {
+    padding-top: 4px;
+  }
+}

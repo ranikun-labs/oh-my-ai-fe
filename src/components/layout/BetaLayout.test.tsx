@@ -8,10 +8,10 @@ import betaCss from '@/styles/beta-landing.css?raw';
 describe('beta layout footer alignment', () => {
   it('renders the privacy notice inside the shared content width', () => {
     const { container } = render(
-      <MemoryRouter initialEntries={['/']}>
+      <MemoryRouter initialEntries={['/other']}>
         <Routes>
           <Route element={<BetaLayout />}>
-            <Route index element={<p>본문</p>} />
+            <Route path="/other" element={<p>본문</p>} />
           </Route>
         </Routes>
       </MemoryRouter>,

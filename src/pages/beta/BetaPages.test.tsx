@@ -140,14 +140,14 @@ describe('beta landing readiness states', () => {
     expect(screen.getByText(/다시 연결이 필요해요/)).toBeVisible();
   });
 
-  it('describes the home features in future wording, not present tense', () => {
+  it('describes the home use cases as being prepared until the connection is verified', () => {
     const { container } = renderAt('/');
-    const features = container.querySelector<HTMLElement>(
-      'section[aria-labelledby="features-title"]',
+    const moments = container.querySelector<HTMLElement>(
+      'section[aria-labelledby="moments-title"]',
     );
-    expect(features).not.toBeNull();
-    expect(features!.textContent).toMatch(/V0\.1 출시 예정/);
-    expect(features!.textContent).not.toMatch(/연결돼요|사용할 수 있어요|제공해요\./);
+    expect(moments).not.toBeNull();
+    expect(moments!.querySelector('h2')).toHaveTextContent('준비하고 있습니다');
+    expect(moments!.textContent).not.toMatch(/연결돼요|사용할 수 있어요|사용 가능|제공해요\./);
   });
 
   it('keeps the invite state unknown and the token in session storage after a hash link', () => {

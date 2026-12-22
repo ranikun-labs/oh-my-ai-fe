@@ -22,7 +22,8 @@ describe('ON copy follows the apply availability', () => {
       </MemoryRouter>,
     );
     const main = document.querySelector('main') as HTMLElement;
-    expect(main.textContent).toContain('신청 없이 가입하고');
+    expect(main.textContent).toContain('시작 방법');
+    expect(main.textContent).not.toContain('신청');
     expect(main.textContent).not.toMatch(/접수 준비 중|아직 열리지 않|접수가 시작되면/);
     expect(screen.queryByRole('link', { name: '무료 베타 신청' })).toBeNull();
   });

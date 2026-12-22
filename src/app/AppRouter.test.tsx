@@ -15,7 +15,7 @@ function renderAt(path: string) {
 describe('product routing', () => {
   it('renders the beta landing at root', () => {
     renderAt('/');
-    expect(screen.getByRole('heading', { level: 1, name: /AI와 일하는 방법/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Make more of AI.' })).toBeInTheDocument();
   });
 
   it.each([
