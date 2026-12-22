@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Badge, Button, Card } from '@ranikun-labs/react-ui';
 import { Link, useLocation } from 'react-router';
 
 import { DisconnectStartAction } from '@/components/beta/DisconnectStartAction';
@@ -13,6 +14,16 @@ import {
 } from '@/constants/availability';
 import { MCP_SERVER_URL } from '@/lib/beta-api';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import '@/styles/connect-page.css';
+
+// 가용성·지원 상태를 공통 Badge 의미 색으로 잇는다. 색만으로 전달하지 않도록 라벨 텍스트는 그대로 둔다.
+const STATUS_TONE: Record<string, 'neutral' | 'success' | 'warning' | 'danger' | 'info'> = {
+  documented: 'warning',
+  available: 'success',
+  unconfirmed: 'neutral',
+  blocked: 'danger',
+  preparing: 'info',
+};
 
 const AVAILABILITY_LABEL: Record<FeatureAvailability | 'unconfirmed', string> = {
   available: '사용 가능',
@@ -30,7 +41,7 @@ export function ConnectPage() {
   }, [hash]);
 
   return (
-    <div className="beta-section">
+    <div className="beta-section" data-product="devai" data-mode="light">
       <section aria-labelledby="connect-title" className="beta-panel">
         <p className="beta-state">
           <strong>현재 상태: 연결 준비 중</strong>
@@ -78,21 +89,27 @@ export function ConnectPage() {
         </h2>
         <ol className="connect-steps">
           <li>
-            서버 등록: Claude 설정에서 Dev AI 서버 주소를 등록해요.
-            <p className="beta-field">
+            <Card className="connect-card">
+              <p>서버 등록: Claude 설정에서 Dev AI 서버 주소를 등록해요.</p>
               <code className="beta-code">{MCP_SERVER_URL ?? '준비 중'}</code>
-            </p>
-            <button type="button" className="beta-btn beta-btn-second" disabled>
-              주소 복사 · 준비 중
-            </button>
+              <Button type="button" variant="secondary" disabled>
+                주소 복사 · 준비 중
+              </Button>
+            </Card>
           </li>
           <li>
-            권한 허용: 허용 범위를 확인하고 허용해요.{' '}
-            <Link className="beta-link" to={BETA_ROUTE_PATHS.oauthConsent}>
-              동의 안내 보기
-            </Link>
+            <Card className="connect-card">
+              <p>권한 허용: 허용 범위를 확인하고 허용해요.</p>
+              <Link className="beta-link connect-card-link" to={BETA_ROUTE_PATHS.oauthConsent}>
+                동의 안내 보기
+              </Link>
+            </Card>
           </li>
-          <li>첫 호출 확인: Claude 대화에서 도구가 한 번 호출되면 연결이 끝난 것으로 봐요.</li>
+          <li>
+            <Card className="connect-card">
+              <p>첫 호출 확인: Claude 대화에서 도구가 한 번 호출되면 연결이 끝난 것으로 봐요.</p>
+            </Card>
+          </li>
         </ol>
       </section>
 
@@ -114,9 +131,9 @@ export function ConnectPage() {
                 <tr key={row.client}>
                   <th scope="row">{row.client}</th>
                   <td>
-                    <span className={`beta-status beta-status-${row.status}`}>
+                    <Badge tone={STATUS_TONE[row.status] ?? 'neutral'} className="connect-badge">
                       {CLIENT_SUPPORT_LABEL[row.status]}
-                    </span>
+                    </Badge>
                   </td>
                 </tr>
               ))}
@@ -168,9 +185,9 @@ export function ConnectPage() {
                 <tr key={row.item}>
                   <th scope="row">{row.item}</th>
                   <td>
-                    <span className={`beta-status beta-status-${row.status}`}>
+                    <Badge tone={STATUS_TONE[row.status] ?? 'neutral'} className="connect-badge">
                       {AVAILABILITY_LABEL[row.status]}
-                    </span>
+                    </Badge>
                   </td>
                   <td>{row.note}</td>
                 </tr>

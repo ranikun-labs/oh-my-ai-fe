@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: pr-verify-${{ github.event.pull_request.number || github.ref }}
@@ -33,7 +34,10 @@ jobs:
         with:
           node-version: 22.23.1
           cache: pnpm
+          registry-url: https://npm.pkg.github.com
       - name: Install
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: pnpm install --frozen-lockfile
       - name: Verify (format, lint, typecheck, unit test, build, leakage)
         run: pnpm run verify
