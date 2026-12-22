@@ -13,15 +13,30 @@ export const BETA_APPLICATION_AVAILABILITY: FeatureAvailability = BETA_PUBLIC_AP
   ? 'available'
   : 'preparing';
 
-// V0.1 원격 기능 3개(V01_FEATURES)의 준비 상태. 홈 기능 목록이 이 값과 라벨을 쓴다.
-// 출시 검증 전이라 'preparing'이다. 'available'로 바꾸기 전에는 '사용 가능'을 화면에 쓰지 않는다.
+// V0.1 원격 기능 3개(V01_FEATURES)의 준비 상태. 홈(home-copy.ts)과 가이드(V01_FEATURE_COPY)의 문구가 이 값 하나로 함께 바뀐다.
+// 실제 Claude 웹 연결 시험 전이라 'preparing'이다. 'available'로 바꾸기 전에는 '사용 가능'을 화면에 쓰지 않는다.
 export const V01_FEATURE_AVAILABILITY: FeatureAvailability = 'preparing';
-export const V01_FEATURE_AVAILABILITY_LABEL: Record<FeatureAvailability, string> = {
-  preparing: 'V0.1 출시 예정',
-  available: '사용 가능',
+
+// 가이드에서 기능 상태를 말하는 문장. available 문장은 대체안이며 Owner 승인 전이다.
+export const V01_FEATURE_COPY: Record<
+  FeatureAvailability,
+  { badge: string; developerNote: string; listNote: string; troubleshooting: string }
+> = {
+  preparing: {
+    badge: 'V0.1 출시 예정',
+    developerNote: '세 기능은 V0.1 출시 예정이에요. 지금은 연결 방법을 미리 볼 수 있어요.',
+    listNote: '아래 기능은 아직 쓸 수 없어요. 예시는 출시 후 쓸 수 있는 요청 문장이에요.',
+    troubleshooting: '세 기능은 V0.1 출시 예정이라 아직 쓸 수 없어요.',
+  },
+  available: {
+    badge: '사용 가능',
+    developerNote: '세 기능은 Claude 웹에 연결하면 쓸 수 있어요.',
+    listNote: 'Claude 웹에 연결한 뒤 아래 예시처럼 요청해 보세요.',
+    troubleshooting: 'AI 설정에서 Dev AI 연결이 켜져 있는지 확인하고, 잠시 뒤 다시 요청해 주세요.',
+  },
 };
 
-// 실제 배포 묶음이 제공하는 도구 3개(2026-12-22 확인). 홈과 가이드가 같은 목록을 쓴다. 내부 도구명은 화면에 쓰지 않는다.
+// 실제 배포 묶음이 제공하는 도구 3개(2026-12-22 확인). 가이드가 이 목록을 쓴다. 내부 도구명은 화면에 쓰지 않는다.
 // example은 서버의 절차 연결 규칙에서 실제로 절차가 나오거나 검사가 되는 문장만 둔다.
 export const V01_FEATURES = [
   {
