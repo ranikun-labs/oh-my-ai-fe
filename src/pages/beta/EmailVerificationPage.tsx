@@ -12,8 +12,11 @@ import { DEVAI_EMAIL_VERIFICATION, DEVAI_LOGIN_ID_PATTERN } from '@/constants/de
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { devAiAuth } from '@/lib/devai-auth';
 import type { DevAiAuthResult } from '@/lib/devai-auth/client';
+import { readInitialVerificationSend } from '@/pages/beta/emailVerificationHandoff';
 
 // 이메일 인증 코드 입력 화면(`/beta/verify-email`). 계정 식별값 loginId는 라우터 state로 받고, state가 없으면 직접 입력받는다.
+// 가입 직후에는 가입 화면이 보낸 첫 인증번호 요청 결과(initialSend)를 함께 받는다. 이 화면은 요청을 스스로 보내지 않는다.
+// 결과가 없는 직접 진입(로그인 실패 뒤 등)은 '보냈다'고 말하지 않는다.
 // 인증 코드·비밀번호는 URL·저장소·로그에 남기지 않는다. 서버는 만료·횟수 초과·불일치를 구분하지 않으므로 안내 문구도 하나로 묶는다.
 const CODE_PATTERN = new RegExp(`^\\d{${DEVAI_EMAIL_VERIFICATION.codeDigits}}$`);
 const VERIFY_TARGET: string | null = devAiAuth.isAvailable()
@@ -65,6 +68,8 @@ export function EmailVerificationPage({
   const [loginIdAttempted, setLoginIdAttempted] = useState(false);
   const loginId = needsLoginIdInput ? typedLoginId.trim() : stateLoginId;
   const loginIdValid = DEVAI_LOGIN_ID_PATTERN.test(loginId);
+  // 가입 직후 첫 요청 결과. 없으면 null이고, 그때는 발송 여부를 말하지 않는다.
+  const initialSend = readInitialVerificationSend(location.state);
 
   const confirmSubmit: SubmitFn<ConfirmInput> =
     submit ??
@@ -78,9 +83,14 @@ export function EmailVerificationPage({
   );
   // 유효시간 안내의 기준 시각: 화면 진입 또는 마지막 재발송. 실제 발송 시각(가입 시점)과 다를 수 있어 안내용으로만 쓴다.
   // 진입 시각을 기준으로 하므로 만료 안내는 서버 만료보다 늦게 뜬다. 입력 자체를 막지 않는다.
-  const [sentAt, setSentAt] = useState(() => now());
-  // 재발송 대기 기준 시각: 이 화면에서 재발송을 보낸 때만 있다. 가입 직후 서버 대기는 서버가 202로 조용히 처리한다.
-  const [resentAt, setResentAt] = useState<number | null>(null);
+  const [sentAt, setSentAt] = useState(() =>
+    initialSend?.outcome === 'accepted' ? initialSend.at : now(),
+  );
+  // 재발송 대기 기준 시각: 접수된 첫 요청 또는 이 화면의 재발송 시각. 서버 재발송 대기(resendWaitSeconds)와 맞춘다.
+  // 서버는 대기 중 요청에 같은 202를 돌려주므로 대기 안에서 누르면 메일이 새로 나가지 않는다.
+  const [resentAt, setResentAt] = useState<number | null>(() =>
+    initialSend?.outcome === 'accepted' ? initialSend.at : null,
+  );
   const [tick, setTick] = useState(() => now());
 
   const cooldownLeft =
@@ -141,7 +151,8 @@ export function EmailVerificationPage({
           인증번호를 입력해 주세요
         </h1>
         <p className="beta-lead">
-          가입할 때 입력한 이메일로 6자리 인증번호를 보냈어요. 메일에 적힌 번호를 입력해 주세요.
+          메일로 받은 6자리 인증번호를 입력해 주세요. 메일이 오지 않았다면 아래에서 다시 받을 수
+          있어요.
         </p>
         <p className="beta-note" id="verify-validity">
           인증번호는 발송 후 {DEVAI_EMAIL_VERIFICATION.codeValidMinutes}분 동안 유효해요.{' '}
@@ -218,6 +229,17 @@ export function EmailVerificationPage({
           </form>
         ) : null}
 
+        {initialSend?.outcome === 'accepted' && resendPhase === 'idle' && phase !== 'done' ? (
+          <p className="beta-note" role="status">
+            인증번호 요청을 접수했어요. 계정 정보가 맞다면 가입할 때 입력한 이메일로 인증번호 메일이
+            발송돼요. 메일함(스팸함 포함)을 확인해 주세요.
+          </p>
+        ) : null}
+        {initialSend?.outcome === 'failed' && resendPhase === 'idle' && phase !== 'done' ? (
+          <p className="beta-alert beta-alert-warn" role="alert">
+            아직 인증번호를 보내지 못했어요. 아래 ‘인증번호 다시 받기’ 버튼으로 다시 받아 주세요.
+          </p>
+        ) : null}
         {expired && phase !== 'done' ? (
           <p className="beta-note" role="status">
             인증번호 유효시간이 지났을 수 있어요. 아래에서 새 인증번호를 받아 주세요.

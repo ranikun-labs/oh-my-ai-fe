@@ -13,9 +13,14 @@ function renderPage(
     submit?: SubmitFn<ConfirmInput>;
     resend?: (loginId: string) => Promise<SubmitOutcome>;
     loginId?: string | null;
+    initialSend?: { outcome: 'accepted' | 'failed'; at: number };
   } = {},
 ) {
-  const state = props.loginId === null ? null : { loginId: props.loginId ?? SYNTHETIC_LOGIN_ID };
+  const base = props.loginId === null ? null : { loginId: props.loginId ?? SYNTHETIC_LOGIN_ID };
+  const state =
+    base === null
+      ? null
+      : { ...base, ...(props.initialSend ? { initialSend: props.initialSend } : {}) };
   return render(
     <MemoryRouter initialEntries={[{ pathname: '/beta/verify-email', state }]}>
       <EmailVerificationPage
@@ -148,6 +153,49 @@ describe('이메일 인증 화면: 입력과 제출', () => {
       true,
     );
     expect(submit).not.toHaveBeenCalled();
+  });
+});
+
+describe('이메일 인증 화면: 가입 직후 첫 요청 결과', () => {
+  it('첫 요청이 접수됐으면 발송을 단정하지 않고, 재발송은 서버 대기 시간만큼 잠근다', () => {
+    const resend = vi.fn<(loginId: string) => Promise<SubmitOutcome>>().mockResolvedValue('done');
+    renderPage({ resend, initialSend: { outcome: 'accepted', at: Date.now() } });
+    expect(screen.getByText(/요청을 접수했어요/)).toBeTruthy();
+    expect(screen.queryByText(/보냈어요/)).toBeNull();
+    expect(screen.queryByText(/아직 인증번호를 보내지 못했어요/)).toBeNull();
+    expect(
+      (screen.getByRole('button', { name: '인증번호 다시 받기' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(screen.getByText(/초 뒤에 다시 받을 수 있어요/)).toBeTruthy();
+    // 화면 진입만으로는 재발송을 다시 보내지 않는다.
+    expect(resend).not.toHaveBeenCalled();
+  });
+
+  it('첫 요청이 실패했으면 다시 받기 안내를 보이고 버튼을 바로 누를 수 있다', async () => {
+    const resend = vi.fn<(loginId: string) => Promise<SubmitOutcome>>().mockResolvedValue('done');
+    renderPage({ resend, initialSend: { outcome: 'failed', at: Date.now() } });
+    expect(screen.getByText(/아직 인증번호를 보내지 못했어요/)).toBeTruthy();
+    expect(screen.queryByText(/보냈어요/)).toBeNull();
+    const button = screen.getByRole('button', { name: '인증번호 다시 받기' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    await waitFor(() => expect(resend).toHaveBeenCalledTimes(1));
+    expect(resend).toHaveBeenCalledWith(SYNTHETIC_LOGIN_ID);
+  });
+
+  it('직접 진입(state에 첫 요청 결과 없음)은 보냈다고 말하지 않고 자동으로 보내지 않는다', () => {
+    const resend = vi.fn<(loginId: string) => Promise<SubmitOutcome>>().mockResolvedValue('done');
+    renderPage({ resend });
+    expect(screen.queryByText(/보냈어요/)).toBeNull();
+    expect(screen.queryByText(/아직 인증번호를 보내지 못했어요/)).toBeNull();
+    expect(screen.queryByText(/요청을 접수했어요/)).toBeNull();
+    expect(resend).not.toHaveBeenCalled();
+  });
+
+  it('아이디 입력으로 들어온 직접 진입도 보냈다고 말하지 않는다', () => {
+    renderPage({ loginId: null });
+    expect(screen.queryByText(/보냈어요/)).toBeNull();
+    expect(screen.queryByText(/아직 인증번호를 보내지 못했어요/)).toBeNull();
   });
 });
 
