@@ -64,7 +64,9 @@ describe('Dev AI guide (B+ structure)', () => {
     fireEvent.click(other);
     expect(other).toHaveAttribute('aria-selected', 'true');
     expect(
-      screen.getByText('다른 AI는 연결 검증 예정이에요. 검증이 끝나면 이곳에 단계를 추가해요.'),
+      screen.getByText(
+        'Claude부터 지원하며 ChatGPT는 준비 중이에요. 준비되면 이곳에 단계를 추가해요.',
+      ),
     ).toBeVisible();
 
     fireEvent.keyDown(other, { key: 'ArrowLeft' });

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
 
+import { ClaudeConnectionInfo } from '@/components/beta/ClaudeConnectionInfo';
 import { DisconnectStartAction } from '@/components/beta/DisconnectStartAction';
 import { ServiceErrorGuidance } from '@/components/beta/ServiceErrorGuidance';
 import {
@@ -11,7 +12,7 @@ import {
   MCP_COLD_START_MINUTES,
   type FeatureAvailability,
 } from '@/constants/availability';
-import { MCP_SERVER_URL } from '@/lib/beta-api';
+import { MCP_CONNECTION_INFO } from '@/lib/beta-api/connection-info';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 
 const AVAILABILITY_LABEL: Record<FeatureAvailability | 'unconfirmed', string> = {
@@ -33,17 +34,19 @@ export function ConnectPage() {
     <div className="beta-section">
       <section aria-labelledby="connect-title" className="beta-panel">
         <p className="beta-state">
-          <strong>현재 상태: 연결 준비 중</strong>
-          다음 행동: 서버 주소와 권한 허용이 열리면 설정을 복사해 Claude에 등록해요.
+          <strong>
+            현재 상태: {MCP_CONNECTION_INFO ? '승인된 계정만 연결 가능' : '연결 준비 중'}
+          </strong>
+          다음 행동: 가입과 이메일 인증을 마치고, 운영자 승인을 받은 뒤 Claude에 등록해요.
         </p>
         <p className="beta-eyebrow">AI 연결</p>
         <h1 id="connect-title" className="beta-page-title">
           평소 쓰는 AI에 연결해요
         </h1>
         <p className="beta-lead">
-          가입한 계정에 Dev AI 도구를 Claude에서 연결해요. V0.1 출시 예정이에요.
+          운영자가 승인한 계정으로 Dev AI 도구를 Claude에서 연결해요. V0.1 출시 예정이에요.
         </p>
-        <p className="beta-scope">연결은 Claude를 먼저 검증해요. 다른 AI는 연결 검증 예정이에요.</p>
+        <p className="beta-scope">Claude부터 지원하며 ChatGPT는 준비 중이에요.</p>
         <p className="beta-note">
           이 화면은 연결 방법과 상태 설명만 보여줘요. 실제 연결 상태는 아직 확인할 수 없어요.
         </p>
@@ -63,8 +66,8 @@ export function ConnectPage() {
             않았어요.
           </li>
           <li>Codex: 연결이 되는지 아직 확인하지 않았어요.</li>
-          <li>ChatGPT 웹: 이 Beta에서는 차단돼 있어서 연결할 수 없어요.</li>
-          <li>서버 주소와 연결 승인은 가입·로그인 기능이 열린 뒤 안내해요.</li>
+          <li>ChatGPT 웹: 준비 중이에요. Claude부터 지원해요.</li>
+          <li>가입만으로는 연결할 수 없어요. 운영자 승인이 끝난 뒤 연결해요.</li>
         </ul>
         <p className="beta-note">
           서버가 쉬고 있다가 깨어나는 데 약 {MCP_COLD_START_MINUTES}분 걸릴 수 있어요. 그동안 서버
@@ -78,13 +81,9 @@ export function ConnectPage() {
         </h2>
         <ol className="connect-steps">
           <li>
-            서버 등록: Claude 설정에서 Dev AI 서버 주소를 등록해요.
-            <p className="beta-field">
-              <code className="beta-code">{MCP_SERVER_URL ?? '준비 중'}</code>
-            </p>
-            <button type="button" className="beta-btn beta-btn-second" disabled>
-              주소 복사 · 준비 중
-            </button>
+            서버 등록: Claude의 커스텀 커넥터 추가 화면에 서버 주소와 클라이언트 ID를 함께 넣어요.
+            클라이언트 ID 칸은 고급 설정 안에 있어요.
+            <ClaudeConnectionInfo />
           </li>
           <li>
             권한 허용: 허용 범위를 확인하고 허용해요.{' '}
@@ -198,6 +197,10 @@ export function ConnectPage() {
         </dl>
         <p className="beta-note">
           재연결: 연결이 끊기면 설정을 다시 등록해요. 재연결도 로그인 연결이 열린 뒤 가능해요.
+        </p>
+        <p className="beta-note">
+          버튼을 누른 뒤 오류가 나오면 해제가 끝난 것이 아니에요. 서버의 해제 기능이 열리기 전에는
+          허용한 권한이 그대로 남아 있어요.
         </p>
         <DisconnectStartAction />
         <ServiceErrorGuidance kind="unauthorized" />

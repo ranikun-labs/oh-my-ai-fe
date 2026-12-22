@@ -70,8 +70,8 @@ export function BetaLandingPage() {
             Dev AI는 평소 쓰는 AI에 업무 지식, 진행 절차, 확인 기준을 연결해요.
           </p>
           <p className="beta-scope">
-            Open Beta는 운영자 승인 없이 이메일 인증 후 이용하는 방식이에요. 가입·로그인은 열리는
-            대로 안내드릴게요. 연결은 Claude를 먼저 검증하고, 다른 AI는 연결 검증 예정이에요.
+            웹에서 가입하고 이메일 인증을 마친 뒤, 운영자가 승인하면 이용할 수 있어요. 가입만으로는
+            아직 쓸 수 없어요. 연결은 Claude부터 지원해요.
           </p>
           <p className="beta-note">
             Dev AI는 업무 방법을 확인하고 안내하며, 실제 작업은 연결한 AI가 수행한다.
@@ -170,23 +170,17 @@ export function BetaLandingPage() {
         <h2 id="how-title" className="beta-h2">
           이용 방법
         </h2>
-        <p className="beta-note">연결 기능 준비 중 · 지원 AI 환경: Claude (연결 검증 예정)</p>
+        <p className="beta-note">Claude부터 지원하며 ChatGPT는 준비 중이에요.</p>
         <ol className="beta-steps">
           <li>
             <span className="beta-step-num">01</span>
-            <h3 className="beta-h3">베타 신청</h3>
-            <p>
-              {applyOpen
-                ? '지금 신청을 받고 있어요. 가입·로그인은 열리는 대로 안내드릴게요.'
-                : '접수가 시작되면 신청할 수 있어요. 가입·로그인은 열리는 대로 안내드릴게요.'}
-            </p>
+            <h3 className="beta-h3">가입과 승인</h3>
+            <p>가입하고 이메일 인증을 마친 뒤 로그인해요. 그다음 운영자 승인을 기다려요.</p>
           </li>
           <li>
             <span className="beta-step-num">02</span>
-            <h3 className="beta-h3">AI 연결</h3>
-            <p>
-              평소 쓰는 AI에 Dev AI를 등록하고 허용해요. 연결 방법은 검증이 끝난 환경부터 안내해요.
-            </p>
+            <h3 className="beta-h3">Claude 연결</h3>
+            <p>승인된 뒤 Claude에 커스텀 커넥터로 Dev AI를 등록하고 허용해요.</p>
           </li>
           <li>
             <span className="beta-step-num">03</span>
@@ -211,10 +205,10 @@ export function BetaLandingPage() {
         <p className="beta-lead">
           무료로 외부 개발자와 함께 연결 기능을 검증하는 단계예요.{' '}
           {!entryVisible
-            ? '가입·로그인 기능은 열리는 대로 안내드릴게요.'
+            ? '가입한 뒤 운영자가 승인하면 Claude에 연결할 수 있어요.'
             : applyOpen
-              ? '지금 신청을 받고 있어요. 가입·로그인 기능은 열리는 대로 안내드릴게요.'
-              : '신청 접수가 열리면 안내드릴게요. 가입·로그인 기능도 열리는 대로 안내드릴게요.'}
+              ? '지금 신청을 받고 있어요. 가입한 뒤 운영자가 승인하면 Claude에 연결할 수 있어요.'
+              : '신청 접수가 열리면 안내드릴게요. 가입한 뒤 운영자가 승인하면 Claude에 연결할 수 있어요.'}
         </p>
         {entryVisible ? (
           <p className="beta-note">

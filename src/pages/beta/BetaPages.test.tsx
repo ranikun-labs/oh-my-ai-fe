@@ -56,8 +56,8 @@ describe('beta landing readiness states', () => {
       '접수가 닫혔다는 뜻이 아니라, 이 화면에서 결과를 보여 줄 수 없다는 뜻이에요',
     );
     expect(screen.queryByText(/잠시 후 다시 시도/)).toBeNull();
-    expect(screen.getByText(/운영자 승인 없이 이메일 인증/)).toBeVisible();
-    expect(screen.getByText(/가입·로그인 기능은 준비 중이에요/)).toBeVisible();
+    expect(screen.getByText(/이메일 인증을 마친 뒤 로그인해요/)).toBeVisible();
+    expect(screen.getByText(/가입만으로는 아직 쓸 수 없어요/)).toBeVisible();
   });
 
   it('keeps invite acceptance disabled and explains the single use and the sign-up step', () => {
@@ -198,7 +198,7 @@ describe('beta landing readiness states', () => {
       within(table).getByRole('row', { name: /Claude Code 문서상 가능 · 미검증/ }),
     ).toBeVisible();
     expect(within(table).getByRole('row', { name: /Codex 확인 안 됨/ })).toBeVisible();
-    expect(within(table).getByRole('row', { name: /ChatGPT 웹 차단/ })).toBeVisible();
+    expect(within(table).getByRole('row', { name: /ChatGPT 웹 준비 중/ })).toBeVisible();
     expect(screen.getAllByText(/약 2분/)[0]).toBeVisible();
     expect(screen.getByText('준비 중', { selector: 'code' })).toBeVisible();
     expect(screen.getByRole('button', { name: '주소 복사 · 준비 중' })).toBeDisabled();

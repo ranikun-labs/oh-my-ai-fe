@@ -166,7 +166,7 @@ export function BetaApplyPage() {
 
       <section aria-labelledby="start-title" className="beta-panel">
         <h2 id="start-title" className="beta-h3">
-          지금 바로 시작할 수 있어요
+          가이드부터 읽어 보세요
         </h2>
         <p>가입과 연결 절차를 사용 가이드에서 미리 확인할 수 있어요.</p>
         <div className="beta-row">

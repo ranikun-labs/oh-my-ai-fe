@@ -1,5 +1,7 @@
 import { BETA_PUBLIC_API_ENABLED, LOGIN_ENABLED } from '@/constants/beta-api';
 import { CONNECTION_STATE_FIRST_LINE } from '@/constants/devai-auth-copy';
+import { DEVAI_AUTH_ENABLED } from '@/constants/devai-auth-flag';
+import { parseApprovedApiOrigin } from '@/lib/beta-api/origin';
 
 // 무료 Beta 임시 홈페이지의 준비 상태 원본. 실제 API(신청·로그인·연결 상태)가 생기면 이 파일의 값만 교체한다.
 // 지금은 API가 없으므로 모든 값은 "준비 중"·"안내"다. 가짜 성공 상태를 만들지 않는다.
@@ -22,13 +24,21 @@ export const V01_FEATURE_AVAILABILITY_LABEL: Record<FeatureAvailability, string>
 // 로그인은 VITE_LOGIN_ENABLED='true'이고 LOGIN_URL이 승인 호스트 핀을 통과할 때만 열린다(RPL-519). 빌드 env가 비면 'preparing'.
 export const LOGIN_AVAILABILITY: FeatureAvailability = LOGIN_ENABLED ? 'available' : 'preparing';
 
+// 가용성 표의 가입·로그인 상태. 상단 메뉴의 로그인 링크와 같은 조건(Dev AI 인증 스위치 + 승인 Origin)도 함께 본다.
+const ACCOUNT_AVAILABILITY: FeatureAvailability =
+  LOGIN_ENABLED ||
+  (DEVAI_AUTH_ENABLED &&
+    parseApprovedApiOrigin(import.meta.env.VITE_BETA_API_ORIGIN ?? null) !== null)
+    ? 'available'
+    : 'preparing';
+
 // 초대 확인·수락 API와 OAuth 로그인은 현재 503을 돌려준다(연동 전).
 export const OAUTH_AVAILABILITY: FeatureAvailability = 'preparing';
 
 // 연결 상태 원격 서버는 유휴 후 깨어나는 데 약 2분이 걸리고, 준비 중에는 503을 돌려준다.
 export const MCP_COLD_START_MINUTES = 2;
 
-export type ClientSupportStatus = 'documented' | 'unconfirmed' | 'blocked';
+export type ClientSupportStatus = 'documented' | 'unconfirmed' | 'preparing';
 
 export interface ClientSupportRow {
   client: string;
@@ -40,13 +50,13 @@ export const CLIENT_SUPPORT_ROWS: readonly ClientSupportRow[] = [
   { client: 'Claude 웹', status: 'documented' },
   { client: 'Claude Code', status: 'documented' },
   { client: 'Codex', status: 'unconfirmed' },
-  { client: 'ChatGPT 웹', status: 'blocked' },
+  { client: 'ChatGPT 웹', status: 'preparing' },
 ];
 
 export const CLIENT_SUPPORT_LABEL: Record<ClientSupportStatus, string> = {
   documented: '문서상 가능 · 미검증',
   unconfirmed: '확인 안 됨',
-  blocked: '차단',
+  preparing: '준비 중',
 };
 
 // Dev AI 가용성 표. 실제 상태 API가 없으므로 값은 현재 확인된 사실만 적는다.
@@ -67,8 +77,11 @@ export const DEV_AI_AVAILABILITY_ROWS: readonly DevAiAvailabilityRow[] = [
   },
   {
     item: '가입·로그인',
-    status: LOGIN_AVAILABILITY,
-    note: '로그인 연결이 아직 준비되지 않았어요.',
+    status: ACCOUNT_AVAILABILITY,
+    note:
+      ACCOUNT_AVAILABILITY === 'available'
+        ? '가입과 로그인을 할 수 있어요. 연결은 운영자 승인 뒤에 할 수 있어요.'
+        : '로그인 연결이 아직 준비되지 않았어요.',
   },
   {
     item: 'Remote MCP 서버',
@@ -80,6 +93,7 @@ export const DEV_AI_AVAILABILITY_ROWS: readonly DevAiAvailabilityRow[] = [
 // 연결 상태 설명. 실제 연결 상태를 보여주는 것이 아니라 "이런 단계가 있다"는 안내다.
 export const CONNECTION_STATE_GUIDE: readonly string[] = [
   CONNECTION_STATE_FIRST_LINE,
+  '승인 대기: 가입은 끝났지만 운영자 승인 전이라 아직 연결할 수 없는 상태',
   '서버 준비 중: 연결 준비에 약 2분이 걸린다',
   '등록됨: 클라이언트에 주소가 등록됐지만 아직 호출이 확인되지 않은 상태',
   '첫 호출 확인됨: 실제로 도구가 호출되어 연결이 끝난 상태',
