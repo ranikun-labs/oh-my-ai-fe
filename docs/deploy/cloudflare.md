@@ -37,7 +37,12 @@
 ## 4. 빌드와 배포 절차
 
 - 빌드: `pnpm build`(client, SSR, prerender, prerender 검증). 출력은 `dist/`.
-- 빌드 시 `VITE_*`는 비워 둔다. Beta, OAuth, MCP 기능은 OFF다. 값은 번들에 공개되므로 Secret을 넣지 않는다.
+- 비공개 준비 중인 빌드는 `VITE_*`를 비워 둔다. 가입·로그인·동의와 연결 정보가 준비 중으로 남는다. 연결 해제 버튼은 코드 상수를 쓰므로 `VITE_*`와 무관하게 켜져 있다.
+- 출시 빌드에는 아래 세 변수를 모두 넣는다. 값은 빌드 환경에서 주입하고 번들에 공개되므로 Secret을 넣지 않는다.
+  - `VITE_BETA_API_ORIGIN`: 가입·이메일 인증·로그인·동의 API. 비면 모두 준비 중이다.
+  - `VITE_MCP_SERVER_URL`: 연결 화면의 서버 주소. 비면 서버 주소와 클라이언트 ID가 모두 준비 중이고 복사할 수 없다.
+  - `VITE_OAUTH_ISSUER_ORIGIN`: 동의 확정 뒤 Claude로 돌아가는 이동 주소(`OAuthPages.tsx`의 `finishWithNonce`). 비면 서버 확정까지 끝난 뒤 이동하지 못하고 실패하므로 실제 OAuth 시험 전에 반드시 넣는다.
+- 나머지는 출시 빌드에 필요 없다. `VITE_LOGIN_URL`, `VITE_LOGIN_ENABLED`, `VITE_CONSENT_TOKEN_URL`, `VITE_CONSENT_CONFIRM_URL`은 Dev AI 인증이 꺼진 이전 경로용이고, `VITE_APP_ORIGIN`은 아직 쓰는 화면이 없다. `VITE_DEVAI_GOOGLE_LOGIN_ENABLED`는 Google 로그인을 켤 때만 `true`로 넣는다.
 - Production 브랜치: `main` 유지. Preview Builds와 Version URL은 OFF다.
 - 배포 방식은 `versions upload`로 확정했다(Owner 결정). Git 연동 Deploy command는 `pnpm dlx wrangler@4.173.1 versions upload`다. `main` 병합은 Worker 버전을 등록만 하고 운영에 반영하지 않는다.
 - 사전 확인은 `pnpm dlx wrangler@4.173.1 deploy --dry-run`이다(인증 없이 설정만 확인).
@@ -150,6 +155,7 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 - 자산: JS·CSS·폰트 응답이 200이고 올바른 `Content-Type`(`text/javascript`, `text/css`, `font/*`)인지 확인한다.
 - 보안 헤더 4개가 모든 응답에 있는지 확인한다: `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`.
 - 기능 OFF 상태에서 브라우저 요청 0건(외부 API·OAuth·MCP 호출 없음).
+- 출시 빌드에서 화면의 클라이언트 ID가 서버 `OAUTH_CLIENT_ID`와 같은지 대조한다.
 - Starter 문구 0건, 페이지 오류 0건.
 - Preview URL과 workers.dev 주소가 공개되지 않는지 확인한다.
 
