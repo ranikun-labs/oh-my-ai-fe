@@ -2,8 +2,8 @@ import { useEffect } from 'react';
 import { Link, matchPath, Outlet, useLocation } from 'react-router';
 
 import '@/styles/beta-landing.css';
-import { BETA_APPLICATION_AVAILABILITY, LOGIN_AVAILABILITY } from '@/constants/availability';
-import { APPLY_INVITE_ENTRY_VISIBLE } from '@/constants/devai-auth';
+import { LOGIN_AVAILABILITY } from '@/constants/availability';
+
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
 import { PublicNotice, PublicNoticeSummary } from '@/components/beta/PublicNotice';
@@ -66,11 +66,16 @@ export function BetaLayout() {
               로그인
             </Link>
           ) : null}
-          {APPLY_INVITE_ENTRY_VISIBLE ? (
-            <Link className="beta-btn beta-btn-primary beta-nav-apply" to={BETA_ROUTE_PATHS.beta}>
-              {BETA_APPLICATION_AVAILABILITY === 'available' ? '무료 베타 신청' : '신청 안내 보기'}
+          {/* 가입 입구. 가입할 수 없으면 신청을 대신 요구하지 않고 준비 중만 알린다. 좁은 화면에서는 숨고 홈의 버튼이 맡는다. */}
+          {devAiLoginReady ? (
+            <Link className="beta-btn beta-btn-primary beta-nav-apply" to={BETA_ROUTE_PATHS.signup}>
+              회원가입
             </Link>
-          ) : null}
+          ) : (
+            <button type="button" className="beta-btn beta-btn-primary beta-nav-apply" disabled>
+              가입 준비 중
+            </button>
+          )}
         </nav>
       </header>
       <main id="beta-main" className="beta-wrap">

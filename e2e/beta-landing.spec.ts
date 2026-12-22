@@ -54,7 +54,7 @@ test('dark Open Beta band lead copy follows the open sign-up order without appro
   await page.goto('/');
   const lead = page.locator('section[aria-labelledby="beta-title"] .beta-lead');
   await expect(lead).toContainText(
-    '신청하지 않아도 가입할 수 있어요. 이메일 인증을 마치고 로그인한 뒤 Claude에 연결해요.',
+    '신청 없이 가입하고, 이메일 인증을 마친 뒤 로그인해 Claude에 연결해요.',
   );
   await expect(lead).not.toContainText('운영자');
   await expect(lead).not.toContainText('초대받은 개발자만 신청할 수 있어요');
@@ -187,3 +187,16 @@ test('/beta/ with a trailing slash shows the full notice, and its hash target ta
   await page.goto('/beta/#notice-title');
   await expect(page.locator('#notice-title')).toBeFocused();
 });
+
+// Open Beta는 신청이 필요 없다. 가입이 꺼진 빌드에서도 준비 중만 알리고 신청을 대신 요구하지 않는다.
+for (const path of ['/', '/guide', '/connect']) {
+  test(`${path} never offers the old application as an entry`, async ({ page }) => {
+    await page.goto(path);
+    const links = page.locator('header a, main a');
+    const hrefs = await links.evaluateAll((els) => els.map((el) => el.getAttribute('href')));
+    expect(hrefs).not.toContain('/beta');
+    await expect(
+      page.locator('header, main').getByText(/베타 신청 안내|신청 안내 보기|신청 접수/),
+    ).toHaveCount(0);
+  });
+}

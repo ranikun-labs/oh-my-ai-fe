@@ -15,16 +15,16 @@ describe('ON copy follows the apply availability', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('home says applications are open and does not say 접수 준비 중 or 열리지 않음', () => {
+  it('home does not present the open application as an entry and does not say 접수 준비 중 or 열리지 않음', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <AppRouter />
       </MemoryRouter>,
     );
     const main = document.querySelector('main') as HTMLElement;
-    expect(main.textContent).toContain('지금 신청을 받고 있어요');
+    expect(main.textContent).toContain('신청 없이 가입하고');
     expect(main.textContent).not.toMatch(/접수 준비 중|아직 열리지 않|접수가 시작되면/);
-    expect(screen.getAllByRole('link', { name: '무료 베타 신청' }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('link', { name: '무료 베타 신청' })).toBeNull();
   });
 
   it('the result page never says that acceptance is closed when the result cannot be shown', () => {

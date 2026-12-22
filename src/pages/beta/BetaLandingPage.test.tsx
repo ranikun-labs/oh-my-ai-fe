@@ -15,7 +15,7 @@ function renderLanding() {
 // 홈 CTA가 가리는 곳. 라우트 상수 또는 같은 페이지의 기존 id뿐이다(M-02).
 const ALLOWED_CTA_HREFS = new Set<string>([
   BETA_ROUTE_PATHS.guide,
-  BETA_ROUTE_PATHS.beta,
+
   BETA_ROUTE_PATHS.connect,
   buildGuideSectionPath('general'),
   buildGuideSectionPath('developer'),
@@ -69,7 +69,7 @@ describe('Dev AI home (C 구성, flags off)', () => {
   it('states the beta and AI connection scope next to the value statement', () => {
     const { container } = renderLanding();
     expect(container.textContent).toMatch(
-      /신청이나 초대 없이 웹에서 가입할 수 있어요\.\s*이메일 인증을 마치고 로그인한 뒤 Claude에 연결해요/,
+      /신청이나 초대 없이 웹에서 가입해요\.\s*이메일 인증을 마치고 로그인한 뒤 Claude에 연결해요/,
     );
     expect(container.textContent).toMatch(/Claude부터 지원하며 ChatGPT는\s*준비 중/);
   });
@@ -115,13 +115,13 @@ describe('Dev AI home (C 구성, flags off)', () => {
     });
   });
 
-  it('shows the application as not yet open with a link to the apply status page', () => {
-    renderLanding();
-    expect(screen.getAllByText('신청 접수 준비 중').length).toBeGreaterThan(0);
-    for (const link of screen.getAllByRole('link', { name: '베타 신청 안내' })) {
-      expect(link).toHaveAttribute('href', BETA_ROUTE_PATHS.beta);
-    }
-    expect(screen.queryByRole('link', { name: '무료 베타 신청' })).toBeNull();
+  it('shows sign-up as preparing and never asks for an application instead', () => {
+    const { container } = renderLanding();
+    expect(screen.getAllByText('가입 준비 중')).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: '회원가입' })).toBeNull();
+    const hrefs = Array.from(container.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    expect(hrefs).not.toContain(BETA_ROUTE_PATHS.beta);
+    expect(container.textContent).not.toMatch(/신청 접수|베타 신청/);
   });
 
   it('shows the support address as text with no mailto link', () => {
@@ -147,40 +147,52 @@ describe('Dev AI home (C 구성, flags off)', () => {
     expect(container.textContent).not.toMatch(/\d+\s*명/);
   });
 
-  it('makes the guide the primary hero action while the beta is off', () => {
+  it('makes the guide the primary hero action while sign-up is off', () => {
     const { container } = renderLanding();
     const hero = container.querySelector<HTMLElement>('section[aria-labelledby="hero-title"]')!;
     const primary = hero.querySelector('.beta-btn-primary');
-    const secondary = hero.querySelector('.beta-btn-second');
+
     expect(primary).toHaveTextContent('사용 가이드 보기');
     expect(primary).toHaveAttribute('href', BETA_ROUTE_PATHS.guide);
-    expect(secondary).toHaveTextContent('베타 신청 안내');
-    expect(secondary).toHaveAttribute('href', BETA_ROUTE_PATHS.beta);
+    expect(hero.querySelectorAll('.beta-ctas a')).toHaveLength(1);
   });
 });
 
-describe('Dev AI home (application flag on)', () => {
+describe('Dev AI home (sign-up on)', () => {
   afterEach(() => {
+    vi.doUnmock('@/lib/beta-api/auth-session');
     vi.doUnmock('@/constants/availability');
     vi.resetModules();
   });
 
-  it('shows the active apply CTA and open status when the flag is on', async () => {
-    vi.resetModules();
-    vi.doMock('@/constants/availability', async (importOriginal) => {
-      const actual = await importOriginal<typeof import('@/constants/availability')>();
-      return { ...actual, BETA_APPLICATION_AVAILABILITY: 'available' as const };
-    });
-    const { BetaLandingPage: OnLanding } = await import('@/pages/beta/BetaLandingPage');
-    render(
-      <MemoryRouter>
-        <OnLanding />
-      </MemoryRouter>,
-    );
-    for (const link of screen.getAllByRole('link', { name: '무료 베타 신청' })) {
-      expect(link).toHaveAttribute('href', BETA_ROUTE_PATHS.beta);
-    }
-    expect(screen.getAllByText('신청 접수 중').length).toBeGreaterThan(0);
-    expect(screen.queryByText('신청 접수 준비 중')).toBeNull();
-  });
+  // 신청 접수가 열려 있어도 가입의 필수 입구로 보이면 안 된다(Open Beta).
+  it.each(['preparing', 'available'] as const)(
+    'links to sign-up and login, not to the application (application %s)',
+    async (application) => {
+      vi.resetModules();
+      vi.doMock('@/lib/beta-api/auth-session', () => ({ DEVAI_LOGIN_TARGET: 'devai-auth:login' }));
+      vi.doMock('@/constants/availability', async (importOriginal) => {
+        const actual = await importOriginal<typeof import('@/constants/availability')>();
+        return { ...actual, BETA_APPLICATION_AVAILABILITY: application };
+      });
+      const { BetaLandingPage: OnLanding } = await import('@/pages/beta/BetaLandingPage');
+      const { container } = render(
+        <MemoryRouter>
+          <OnLanding />
+        </MemoryRouter>,
+      );
+      const signup = screen.getAllByRole('link', { name: '회원가입' });
+      expect(signup).toHaveLength(2);
+      for (const link of signup) expect(link).toHaveAttribute('href', BETA_ROUTE_PATHS.signup);
+      expect(signup[0]).toHaveClass('beta-btn-primary');
+      expect(screen.getByRole('link', { name: '로그인' })).toHaveAttribute(
+        'href',
+        BETA_ROUTE_PATHS.login,
+      );
+      expect(screen.getAllByText('가입할 수 있어요').length).toBeGreaterThan(0);
+      expect(container.textContent).not.toMatch(/가입 준비 중|신청 접수|베타 신청/);
+      const hrefs = Array.from(container.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+      expect(hrefs).not.toContain(BETA_ROUTE_PATHS.beta);
+    },
+  );
 });

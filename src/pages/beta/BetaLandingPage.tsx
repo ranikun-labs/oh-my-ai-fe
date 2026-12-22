@@ -1,13 +1,10 @@
 import { Link } from 'react-router';
 
-import {
-  BETA_APPLICATION_AVAILABILITY,
-  V01_FEATURE_AVAILABILITY,
-  V01_FEATURE_AVAILABILITY_LABEL,
-} from '@/constants/availability';
-import { APPLY_INVITE_ENTRY_VISIBLE } from '@/constants/devai-auth';
+import { V01_FEATURE_AVAILABILITY, V01_FEATURE_AVAILABILITY_LABEL } from '@/constants/availability';
+
 import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS, buildBetaNoticePath, buildGuideSectionPath } from '@/constants/routes';
+import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
 
 // Dev AI 공개 홈(`/`). 섹션 순서는 고정이다:
 // 1 핵심 가치 → 2 업무 활용 예시 → 3 일반 사용자·개발자 진입 → 4 기능 4개 → 5 이용 방법 → 6 무료 Open Beta → 7 고객 지원.
@@ -40,25 +37,9 @@ const EXAMPLES = [
 ] as const;
 
 export function BetaLandingPage() {
-  // 신청 API가 켜지기 전에는 신청 버튼을 가짜 성공으로 보여주지 않는다. 대신 상태와 안내 화면으로 보낸다.
-  const applyOpen = BETA_APPLICATION_AVAILABILITY === 'available';
-  const applyLabel = applyOpen ? '무료 베타 신청' : '베타 신청 안내';
-  // Dev AI 인증 연결이 켜진 경로에서는 신청·초대 진입을 기본 경로에서 뺀다(라우트는 유지). 꺼짐(기본)에서는 항상 보인다.
-  const entryVisible = APPLY_INVITE_ENTRY_VISIBLE;
-  const applyStatusLabel = !entryVisible
-    ? '가입 기능 준비 중'
-    : applyOpen
-      ? '신청 접수 중'
-      : '신청 접수 준비 중';
-  // 베타 OFF일 때 홈의 1차 행동은 가이드, 신청 안내는 2차다. ON이면 신청이 1차다.
-  // 신청 진입이 숨겨진 경로에서는 접수가 열려 있어도(applyOpen) 1차 버튼을 신청으로 쓰지 않는다.
-  const heroPrimary =
-    applyOpen && entryVisible
-      ? { label: applyLabel, to: BETA_ROUTE_PATHS.beta }
-      : { label: '사용 가이드 보기', to: BETA_ROUTE_PATHS.guide };
-  const heroSecondary = applyOpen
-    ? { label: '사용 가이드 보기', to: BETA_ROUTE_PATHS.guide }
-    : { label: applyLabel, to: BETA_ROUTE_PATHS.beta };
+  // 가입 입구. 가입 화면이 실제로 제출할 수 있을 때(인증 스위치 + 승인 Origin)만 연결하고, 아니면 준비 중만 알린다.
+  const signupReady = DEVAI_LOGIN_TARGET !== null;
+  const signupStatusLabel = signupReady ? '가입할 수 있어요' : '가입 준비 중';
 
   return (
     <>
@@ -70,26 +51,34 @@ export function BetaLandingPage() {
             Dev AI는 평소 쓰는 AI에 업무 지식, 진행 절차, 확인 기준을 연결해요.
           </p>
           <p className="beta-scope">
-            누구나 신청이나 초대 없이 웹에서 가입할 수 있어요. 이메일 인증을 마치고 로그인한 뒤
-            Claude에 연결해요. 연결은 Claude부터 지원해요.
+            신청이나 초대 없이 웹에서 가입해요. 이메일 인증을 마치고 로그인한 뒤 Claude에 연결해요.
+            연결은 Claude부터 지원해요.
           </p>
           <p className="beta-note">
             Dev AI는 업무 방법을 확인하고 안내하며, 실제 작업은 연결한 AI가 수행한다.
           </p>
           <div className="beta-ctas">
-            <Link className="beta-btn beta-btn-primary" to={heroPrimary.to}>
-              {heroPrimary.label}
-            </Link>
-            {entryVisible ? (
-              <Link className="beta-btn beta-btn-second" to={heroSecondary.to}>
-                {heroSecondary.label}
+            {signupReady ? (
+              <>
+                <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.signup}>
+                  회원가입
+                </Link>
+                <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.login}>
+                  로그인
+                </Link>
+              </>
+            ) : (
+              <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.guide}>
+                사용 가이드 보기
               </Link>
-            ) : null}
+            )}
           </div>
-          <p className="beta-status-line">
-            <span className="beta-dot" aria-hidden="true" />
-            <span>{applyStatusLabel}</span>
-          </p>
+          {signupReady ? null : (
+            <p className="beta-status-line">
+              <span className="beta-dot" aria-hidden="true" />
+              <span>{signupStatusLabel}</span>
+            </p>
+          )}
         </div>
         <figure className="beta-flow" aria-labelledby="flow-caption">
           <p className="beta-example-tag">예시 그림 · 실제 AI 응답 아님</p>
@@ -200,24 +189,20 @@ export function BetaLandingPage() {
           Open Beta는 개발자 중심이에요
         </h2>
         <div className="beta-row">
-          <span className="beta-status beta-status-preparing">{applyStatusLabel}</span>
+          <span
+            className={`beta-status ${signupReady ? 'beta-status-available' : 'beta-status-preparing'}`}
+          >
+            {signupStatusLabel}
+          </span>
         </div>
         <p className="beta-lead">
-          무료로 외부 개발자와 함께 연결 기능을 검증하는 단계예요.{' '}
-          {applyOpen && entryVisible ? '지금 신청을 받고 있어요. ' : ''}
-          신청하지 않아도 가입할 수 있어요. 이메일 인증을 마치고 로그인한 뒤 Claude에 연결해요.
+          무료로 외부 개발자와 함께 연결 기능을 검증하는 단계예요. 신청 없이 가입하고, 이메일 인증을
+          마친 뒤 로그인해 Claude에 연결해요.
         </p>
-        {entryVisible ? (
-          <p className="beta-note">
-            {applyOpen
-              ? '신청 화면에서 신청 내용을 확인하고 동의한 뒤 제출해요.'
-              : '신청 접수는 아직 열리지 않았어요. 신청 화면에서 상태를 안내해요.'}
-          </p>
-        ) : null}
-        {entryVisible ? (
+        {signupReady ? (
           <div className="beta-ctas">
-            <Link className="beta-btn beta-btn-lime" to={BETA_ROUTE_PATHS.beta}>
-              {applyLabel}
+            <Link className="beta-btn beta-btn-lime" to={BETA_ROUTE_PATHS.signup}>
+              회원가입
             </Link>
           </div>
         ) : null}
