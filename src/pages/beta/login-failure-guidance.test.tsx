@@ -136,8 +136,8 @@ describe.each(SCREENS)('%s: 로그인 실패 안내', (_name, path) => {
     expect(JSON.parse((await screen.findByTestId('state')).textContent!)).toEqual({
       loginId: LOGIN_ID,
     });
-    // 받은 아이디를 쓰므로 다시 묻지 않고, 화면 진입만으로 요청을 보내지 않는다.
-    expect(screen.queryByLabelText('아이디')).toBeNull();
+    // 받은 아이디를 미리 채워 보여 주고, 화면 진입만으로 요청을 보내지 않는다.
+    expect(screen.getByLabelText('아이디')).toHaveValue(LOGIN_ID);
     expect(screen.getByRole('button', { name: '인증번호 다시 받기' })).toBeEnabled();
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(window.location.pathname + window.location.search + window.location.hash).toBe(
@@ -157,11 +157,21 @@ describe.each(SCREENS)('%s: 로그인 실패 안내', (_name, path) => {
     expect(await screen.findByTestId('state')).toHaveTextContent('{"loginId":"synthetic02"}');
   });
 
-  it('아이디 형식이 아닌 값을 넘겨도 인증 화면에서 다시 입력할 수 있다', async () => {
+  it('아이디 형식이 아닌 입력은 state에 넣지 않고 인증 화면에서 새로 입력받는다', async () => {
     open(path, json(401));
     login('someone@example.test');
     fireEvent.click(await screen.findByRole('link', { name: LINK }));
-    expect(await screen.findByLabelText('아이디')).toHaveValue('');
+    expect(await screen.findByTestId('state')).toHaveTextContent('null');
+    expect(JSON.stringify(window.history.state)).not.toContain('someone');
+    expect(screen.getByLabelText('아이디')).toHaveValue('');
+  });
+
+  it('로그인 요청 본문은 입력한 아이디와 비밀번호를 각 필드에 그대로 담는다', async () => {
+    const { fetchSpy } = open(path, json(401));
+    login();
+    await screen.findByText(MESSAGE);
+    const [, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ loginId: LOGIN_ID, password: PASSWORD });
   });
 
   it('로그인 전에는 실패 안내와 인증 링크가 없다', () => {

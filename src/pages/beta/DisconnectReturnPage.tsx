@@ -23,6 +23,7 @@ import {
   type StartResult,
 } from '@/lib/beta-api/disconnect-handoff';
 import { WAKE_FLOW_ENABLED, createWakeTransport } from '@/lib/beta-api/wake';
+import { verifyLinkState } from '@/pages/beta/emailVerificationHandoff';
 
 // waking: 서버 준비 대기 중. wake_retry·wake_rate_limited: 대기가 끝나 다시 시도를 누를 수 있는 상태.
 type Phase =
@@ -313,7 +314,7 @@ export function DisconnectReturnPage() {
               <Link
                 className="beta-link"
                 to={BETA_ROUTE_PATHS.emailVerification}
-                state={{ loginId: loginId.trim() }}
+                state={verifyLinkState(loginId)}
               >
                 {LOGIN_FAILED_VERIFY_LINK}
               </Link>

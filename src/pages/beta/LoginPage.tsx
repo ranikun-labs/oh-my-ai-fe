@@ -14,6 +14,7 @@ import { isConsentEntry, parseConsentEntry } from '@/lib/beta-api/consent-entry'
 import { DEVAI_LOGIN_TARGET, loginViaDevAi } from '@/lib/beta-api/auth-session';
 import { createLoginApi, type LoginFailure } from '@/lib/beta-api/login';
 import { clearAccessToken, setAccessToken } from '@/lib/beta-api/session';
+import { verifyLinkState } from '@/pages/beta/emailVerificationHandoff';
 
 export interface LoginInput {
   userId: string;
@@ -207,12 +208,12 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
         {phase === 'expired' ? <AuthStatusGuidance kind="session_expired" /> : null}
         {phase === 'network' ? <AuthStatusGuidance kind="error" /> : null}
         {phase === 'failed' || phase === 'network' ? (
-          // 실패 종류와 관계없이 같은 링크를 보인다. 입력한 아이디는 라우터 state로만 넘긴다.
+          // 실패 종류와 관계없이 같은 링크를 보인다. 아이디 형식인 입력만 라우터 state로 넘긴다.
           <p className="beta-note">
             <Link
               className="beta-link"
               to={BETA_ROUTE_PATHS.emailVerification}
-              state={{ loginId: userId.trim() }}
+              state={verifyLinkState(userId)}
             >
               {LOGIN_FAILED_VERIFY_LINK}
             </Link>
