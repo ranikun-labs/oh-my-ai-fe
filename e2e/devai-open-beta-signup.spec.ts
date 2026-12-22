@@ -30,7 +30,11 @@ test('가입 → 이메일 인증 → 로그인 → 로그인 불가 안내 (API
     return json(404, '{"error":"NOT_FOUND"}');
   });
 
-  await page.goto('/beta/signup');
+  // 로그인 화면에서 가입으로 들어간다. 로그인이 켜진 빌드라 준비 중·신청 안내가 없어야 한다.
+  await page.goto('/login');
+  await expect(page.locator('main')).not.toContainText(/준비 중|신청/);
+  await page.getByRole('main').getByRole('link', { name: '회원가입' }).click();
+  await expect(page).toHaveURL(/\/beta\/signup$/);
   await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
   await page.getByLabel('이메일', { exact: true }).fill('synthetic01@example.test');
   await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);

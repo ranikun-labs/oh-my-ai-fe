@@ -85,3 +85,28 @@ describe('로그인: 403 DEV_AI_NOT_GRANTED는 미인증·권한 없음을 단�
     });
   });
 });
+
+describe('로그인 화면의 가입 입구와 준비 중 안내', () => {
+  it('로그인이 켜져 있으면 가입으로 연결하고 준비 중·신청 안내를 보이지 않는다', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: '회원가입' }).getAttribute('href')).toBe(
+      '/beta/signup',
+    );
+    expect(container.textContent).not.toMatch(/준비 중|신청/);
+  });
+
+  it('제출할 수 없으면 준비 중 안내를 유지한다', () => {
+    render(
+      <MemoryRouter>
+        <LoginPage submitTarget={null} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/아직 연결 준비 중이에요/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: '로그인 준비 중' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /신청/ })).toBeNull();
+  });
+});

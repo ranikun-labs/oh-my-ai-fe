@@ -288,8 +288,9 @@ describe('이메일 인증 화면: 첫 요청 상태 보정과 live 영역(RPL-4
     );
     fireEvent.click(screen.getByRole('button', { name: '인증번호 다시 받기' }));
     await waitFor(() => expect(screen.getByText(/요청을 접수했어요/)).toBeTruthy());
+    // 접수 문구가 먼저 그려지고 화면 이동(replace)은 그 뒤에 반영될 수 있다. 이동이 끝날 때까지 기다린다.
+    await waitFor(() => expect(seen.at(-1)?.type).toBe('REPLACE'));
     const last = seen.at(-1);
-    expect(last?.type).toBe('REPLACE');
     expect(last?.state).toMatchObject({
       loginId: SYNTHETIC_LOGIN_ID,
       initialSend: { outcome: 'accepted' },

@@ -31,6 +31,9 @@ interface LoginPageProps {
 const defaultSubmitTarget =
   DEVAI_LOGIN_TARGET ?? (LOGIN_AVAILABILITY === 'available' ? LOGIN_URL : null);
 
+// 가입 화면은 Dev AI 인증 클라이언트를 쓸 수 있을 때만 제출할 수 있다. 그때만 가입으로 연결한다.
+const SIGNUP_READY = DEVAI_LOGIN_TARGET !== null;
+
 const FAILURE_MESSAGE: Partial<Record<LoginFailure, string>> = {
   invalid_input: '아이디와 비밀번호 입력을 확인해 주세요.',
   bad_credentials: '아이디 또는 비밀번호가 맞지 않아요. 다시 입력해 주세요.',
@@ -108,7 +111,9 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
           로그인
         </h1>
         <p className="beta-lead">
-          계정 가입과 로그인은 공용 계정 서비스에서 처리해요. 이 화면은 그곳으로 가는 입구예요.
+          {ready
+            ? '가입할 때 정한 아이디와 비밀번호로 로그인해 주세요.'
+            : '계정 가입과 로그인은 공용 계정 서비스에서 처리해요. 이 화면은 그곳으로 가는 입구예요.'}
         </p>
 
         {entry.kind === 'invalid' ? (
@@ -121,7 +126,9 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
         ) : null}
         {entry.kind === 'ok' ? (
           <p className="beta-note" role="status">
-            AI 연결 요청을 받았어요. 로그인이 열리면 이어서 연결 허용 화면으로 안내해요.
+            {ready
+              ? 'AI 연결 요청을 받았어요. 로그인하면 이어서 연결 허용 화면으로 안내해요.'
+              : 'AI 연결 요청을 받았어요. 로그인이 열리면 이어서 연결 허용 화면으로 안내해요.'}
           </p>
         ) : null}
 
@@ -231,18 +238,24 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
         ) : null}
       </section>
 
-      <p className="beta-note" role="status">
-        아직 연결 준비 중이에요. 연결이 열리면 이 화면에서 로그인할 수 있어요.
-      </p>
+      {ready ? null : (
+        <p className="beta-note" role="status">
+          아직 연결 준비 중이에요. 연결이 열리면 이 화면에서 로그인할 수 있어요.
+        </p>
+      )}
 
       <section aria-labelledby="login-next-title" className="beta-panel">
         <h2 id="login-next-title" className="beta-h3">
-          로그인 전에 할 수 있는 일
+          {SIGNUP_READY ? '아직 계정이 없나요?' : '로그인 전에 할 수 있는 일'}
         </h2>
         <div className="beta-row">
-          <Link className="beta-link" to={BETA_ROUTE_PATHS.beta}>
-            무료 베타 신청 안내
-          </Link>
+          {SIGNUP_READY ? (
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
+              회원가입
+            </Link>
+          ) : (
+            <span className="beta-status beta-status-preparing">가입 준비 중</span>
+          )}
           <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
             AI 연결 안내
           </Link>
