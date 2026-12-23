@@ -73,7 +73,7 @@ export function findLegalGateError(input: LegalGateInput): string | null {
   );
   if (placeholders.length > 0)
     errors.push(
-      `[legal-placeholders] 가입이 열린 빌드인데 본문에 확정 전 임시 값이 ${placeholders.length}개 남아 있습니다. 값을 확정하고 src/constants/privacy-policy.ts와 terms.ts에서 대괄호를 뺀 뒤 다시 빌드하세요.\n${placeholders.join('\n')}`,
+      `[legal-placeholders] 가입이 열린 빌드인데 본문에 확정 전 임시 값이 ${placeholders.length}개 남아 있습니다. 법률 검토로 값을 확정한 기록을 남긴 뒤 src/constants/privacy-policy.ts와 terms.ts에서 대괄호를 빼고 다시 빌드하세요.\n${placeholders.join('\n')}`,
     );
   return errors.length === 0 ? null : errors.join('\n');
 }

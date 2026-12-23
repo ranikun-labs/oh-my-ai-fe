@@ -39,7 +39,7 @@
 - 빌드: `pnpm build`(client, SSR, prerender, prerender 검증). 출력은 `dist/`.
 - 비공개 준비 중인 빌드는 `VITE_*`를 비워 둔다. 가입·로그인·동의와 연결 정보가 준비 중으로 남는다. 연결 해제 버튼은 코드 상수를 쓰므로 `VITE_*`와 무관하게 켜져 있다.
 - 출시 빌드에는 아래 세 변수를 모두 넣는다. 값은 빌드 환경에서 주입하고 번들에 공개되므로 Secret을 넣지 않는다.
-  - `VITE_BETA_API_ORIGIN`: 가입·이메일 인증·로그인·동의 API. 비면 모두 준비 중이다. 이 값을 넣은 빌드는 `src/constants/legal-owner-fields.ts`에 빈칸이 있거나 처리방침·이용약관 본문에 `[130]` 같은 확정 전 임시 값이 남아 있으면 실패한다(`scripts/legal-fields-gate.ts`). 가입이 닫힌 빌드는 빈칸이 있어도 통과하지만, 빈칸이 남은 동안에는 닫힌 빌드도 운영에 올리지 않는다. 화면 시험만 할 때는 배포 폴더를 쓰지 않는 `pnpm build:e2e-mock`을 쓴다.
+  - `VITE_BETA_API_ORIGIN`: 가입·이메일 인증·로그인·동의 API. 비면 모두 준비 중이다. 이 값을 넣은 빌드는 `src/constants/legal-owner-fields.ts`에 빈칸이 있거나 처리방침·이용약관 본문에 대괄호로 표시한 임시 값(`[130]` 등)이 남아 있으면 실패한다(`scripts/legal-fields-gate.ts`). 가입이 닫힌 빌드는 빈칸이나 임시 값이 있어도 통과하지만, 남아 있는 동안에는 닫힌 빌드도 운영에 올리지 않는다. 화면 시험만 할 때는 배포 폴더를 쓰지 않는 `pnpm build:e2e-mock`을 쓴다.
   - `VITE_MCP_SERVER_URL`: 연결 화면의 서버 주소. 비면 서버 주소와 클라이언트 ID가 모두 준비 중이고 복사할 수 없다.
   - `VITE_OAUTH_ISSUER_ORIGIN`: 동의 확정 뒤 Claude로 돌아가는 이동 주소(`OAuthPages.tsx`의 `finishWithNonce`). 비면 서버 확정까지 끝난 뒤 이동하지 못하고 실패하므로 실제 OAuth 시험 전에 반드시 넣는다.
 - 나머지는 출시 빌드에 필요 없다. `VITE_LOGIN_URL`, `VITE_LOGIN_ENABLED`, `VITE_CONSENT_TOKEN_URL`, `VITE_CONSENT_CONFIRM_URL`은 Dev AI 인증이 꺼진 이전 경로용이고, `VITE_APP_ORIGIN`은 아직 쓰는 화면이 없다. `VITE_DEVAI_GOOGLE_LOGIN_ENABLED`는 Google 로그인을 켤 때만 `true`로 넣는다. 서버가 Google 신규 가입의 만 14세 확인과 약관 동의를 강제하기 전에는 `src/constants/google-server-check.ts`가 잠겨 있어 `true`를 넣은 운영 빌드가 실패한다.
