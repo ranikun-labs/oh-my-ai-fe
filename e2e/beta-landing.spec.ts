@@ -1,10 +1,17 @@
 import { expect, test } from '@playwright/test';
 
+const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+const SIGNUP_READY = env?.DEVAI_MOCK_E2E === '1';
+
 test('Dev AI home renders one h1 and the approved hero title', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('h1')).toHaveCount(1);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Make more of AI.');
-  await expect(page.getByRole('button', { name: /로그인/ })).toBeDisabled();
+  // 가입이 닫힌 빌드는 로그인 버튼을 막고, 열린 빌드는 로그인 화면으로 연결한다.
+  const header = page.locator('header');
+  if (SIGNUP_READY)
+    await expect(header.getByRole('link', { name: '로그인' })).toHaveAttribute('href', '/login');
+  else await expect(header.getByRole('button', { name: /로그인/ })).toBeDisabled();
 });
 
 test('home sections follow the approved order and nothing is shown as available yet', async ({
