@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
-import { BETA_ROUTE_PATHS, buildDocumentPath, DOCUMENT_HUB_PATHS } from '@/constants/routes';
+import {
+  BETA_ROUTE_PATHS,
+  buildDocumentEditPath,
+  buildDocumentPath,
+  DOCUMENT_HUB_PATHS,
+} from '@/constants/routes';
 import { safely } from '@/lib/document-hub/safely';
-import type {
-  DocumentHubErrorCode,
-  DocumentSummary,
-  HubDocument,
-  HubResult,
-} from '@/lib/document-hub/types';
+import { createDocumentSaver } from '@/lib/document-hub/saving';
+import type { DocumentHubErrorCode, HubDocument, HubResult } from '@/lib/document-hub/types';
 
 import { DEFAULT_CATEGORY_NAME, errorText } from './copy';
 import { useArrivalFocus, useHub } from './hub-context';
@@ -61,7 +62,8 @@ interface EditorProps {
 }
 
 function Editor({ current, first, onReload }: EditorProps) {
-  const { client, categories, search, refresh, endFirst, holdFirst, denied, resume } = useHub();
+  const { client, categories, search, refresh, endFirst, holdFirst, denied, resume, closeKept } =
+    useHub();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const wanted = categories.find((category) => category.id === params.get('category'));
@@ -118,13 +120,19 @@ function Editor({ current, first, onReload }: EditorProps) {
   const [resuming, setResuming] = useState(false);
   const [resumeNote, setResumeNote] = useState<string | null>(null);
   const sendOnce = useIdempotentSend();
+  const [saver] = useState(() => createDocumentSaver(client, current));
+  // 보낸 글이 저장됐는지 모르는 채 실패했는지.
+  const [unsure, setUnsure] = useState(false);
+  const kept = closeKept !== undefined;
 
   const titleMissing = attempted && title.trim() === '';
   const dirty =
     title !== (current?.document.title ?? '') ||
     content !== (current?.content ?? '') ||
     (current !== null && picked !== current.document.categoryId);
-  const leaveTo = `${current ? buildDocumentPath(current.document.id) : DOCUMENT_HUB_PATHS.home}${search}`;
+  const leaveTo = kept
+    ? DOCUMENT_HUB_PATHS.home
+    : `${current ? buildDocumentPath(current.document.id) : DOCUMENT_HUB_PATHS.home}${search}`;
 
   useEffect(() => {
     if (first && dirty) holdFirst();
@@ -134,8 +142,10 @@ function Editor({ current, first, onReload }: EditorProps) {
 
   function leave() {
     guard.leave();
+    // 저장됐을 수도 있는 글이 목록에 보이게 한다.
+    if (unsure && !kept) refresh();
     // 첫 글 화면은 목록과 주소가 같아 옮겨 가는 것만으로는 끝나지 않는다.
-    if (first) endFirst?.();
+    if (first) (closeKept ?? endFirst)?.();
   }
 
   // 카테고리가 하나도 없으면 '내 문서'를 만든다. 그사이 다른 곳에서 만들었으면 그것을 쓴다.
@@ -159,20 +169,8 @@ function Editor({ current, first, onReload }: EditorProps) {
     return { ok: true, value: same.id };
   }
 
-  async function send(asNew: boolean): Promise<HubResult<DocumentSummary>> {
-    const category = await ensureCategory();
-    if (!category.ok) return category;
-    const draft = { title: title.trim(), categoryId: category.value, content };
-    return current === null || asNew
-      ? sendOnce(draft, (key) => client.createDocument(draft, key))
-      : client.updateDocument(current.document.id, {
-          ...draft,
-          expectedVersion: current.document.version,
-        });
-  }
-
   async function save(asNew: boolean) {
-    if (busy) return;
+    if (busy || kept) return;
     setAttempted(true);
     if (title.trim() === '') {
       document.getElementById('dh-title')?.focus();
@@ -186,10 +184,13 @@ function Editor({ current, first, onReload }: EditorProps) {
     setError(null);
     setCopied(null);
     setResumeNote(null);
-    const saved = await safely(() => send(asNew));
+    const saved = await safely(() =>
+      saver.save({ title, categoryId, content }, { asNew, category: ensureCategory }),
+    );
     setBusy(false);
     if (!saved.ok) {
       setError(saved.error);
+      setUnsure(saver.unsure());
       // 묻는 창이 열린 사이 실패했으면 창을 닫고 까닭을 보인다.
       guard.stay();
       if (saved.error === 'CATEGORY_NOT_FOUND') {
@@ -206,6 +207,13 @@ function Editor({ current, first, onReload }: EditorProps) {
     });
   }
 
+  // 새 문서가 이미 만들어진 뒤의 충돌이면 그 문서를 열어 최신 글을 읽는다.
+  function openLatest() {
+    const id = saver.documentId();
+    if (id === undefined || id === current?.document.id) onReload();
+    else void navigate(`${buildDocumentEditPath(id)}${search}`, { replace: true });
+  }
+
   async function copyText() {
     try {
       await navigator.clipboard.writeText(`${title}\n\n${content}`);
@@ -220,6 +228,14 @@ function Editor({ current, first, onReload }: EditorProps) {
       내 글 복사하기
     </button>
   );
+
+  const copyNote = copied ? (
+    <p className="beta-note" role="status">
+      {copied === 'done'
+        ? '글을 복사했어요.'
+        : '복사하지 못했어요. 내용을 직접 선택해서 복사해 주세요.'}
+    </p>
+  ) : null;
 
   // 로그인은 탭마다 메모리에만 있다. 새 탭에서 로그인하면 쓰던 화면을 떠나지 않고 이어 갈 수 있다.
   async function continueSignedIn() {
@@ -245,7 +261,7 @@ function Editor({ current, first, onReload }: EditorProps) {
       <>
         <p>
           새 탭에서 같은 계정으로 로그인한 뒤 이어서 쓰기를 누르면 저장할 수 있어요. 다른 계정으로
-          로그인하면 이 글은 사라져요.
+          로그인하면 저장할 수 없어요.
         </p>
         <div className="dh-inline">
           <a className="dh-text-link" href={BETA_ROUTE_PATHS.login} target="_blank" rel="noopener">
@@ -263,7 +279,19 @@ function Editor({ current, first, onReload }: EditorProps) {
       </>
     );
 
-  const alerts = (
+  const alerts = kept ? (
+    <>
+      <div className="beta-alert beta-alert-danger" role="alert">
+        <strong>다른 계정으로 바뀌어 저장할 수 없어요.</strong>
+        <p>
+          쓰던 글은 이 화면에만 남아 있어요. 복사해 둔 뒤 닫아 주세요. 닫으면 글이 사라지고, 지금
+          로그인한 계정으로 새로 시작해요.
+        </p>
+        {copyButton}
+      </div>
+      {copyNote}
+    </>
+  ) : (
     <>
       {error ? (
         // 저장에 실패해도 입력칸은 그대로 있다. 쓴 글이 남았다는 것을 먼저 알리고 까닭과 할 일을 잇는다.
@@ -271,7 +299,10 @@ function Editor({ current, first, onReload }: EditorProps) {
           className={`beta-alert ${error === 'VERSION_CONFLICT' ? 'beta-alert-warn' : 'beta-alert-danger'}`}
           role="alert"
         >
-          <strong>저장하지 못했어요. 쓴 글은 이 화면에 그대로 있어요.</strong>
+          <strong>
+            {unsure ? '저장됐는지 확인하지 못했어요.' : '저장하지 못했어요.'} 쓴 글은 이 화면에
+            그대로 있어요.
+          </strong>
           {error === 'VERSION_CONFLICT' ? (
             <>
               <p>
@@ -289,7 +320,7 @@ function Editor({ current, first, onReload }: EditorProps) {
                   새 문서로 저장하기
                 </button>
                 {copyButton}
-                <button type="button" className="dh-text-btn" disabled={busy} onClick={onReload}>
+                <button type="button" className="dh-text-btn" disabled={busy} onClick={openLatest}>
                   최신 글 불러오기
                 </button>
               </div>
@@ -303,7 +334,10 @@ function Editor({ current, first, onReload }: EditorProps) {
             </>
           ) : (
             <>
-              <p>{errorText(error)}</p>
+              <p>
+                {errorText(error)}
+                {unsure ? ' 다시 저장해도 문서가 두 개 생기지 않아요.' : null}
+              </p>
               {/* 여기서 다시 저장할 수 없는 까닭이면 글을 챙겨 갈 길을 준다. */}
               {error === 'UNAUTHENTICATED' ? signInAgain : null}
               {NO_RETRY.includes(error) ? copyButton : null}
@@ -316,13 +350,7 @@ function Editor({ current, first, onReload }: EditorProps) {
           {resumeNote}
         </p>
       ) : null}
-      {copied ? (
-        <p className="beta-note" role="status">
-          {copied === 'done'
-            ? '글을 복사했어요.'
-            : '복사하지 못했어요. 내용을 직접 선택해서 복사해 주세요.'}
-        </p>
-      ) : null}
+      {copyNote}
       {denied !== null && error !== denied ? (
         <div className="beta-alert beta-alert-danger" role="alert">
           <strong>{errorText(denied)}</strong>
@@ -343,7 +371,7 @@ function Editor({ current, first, onReload }: EditorProps) {
       </button>
     </div>
   );
-  const saveButton = (
+  const saveButton = kept ? null : (
     <button type="submit" className="beta-btn beta-btn-primary" disabled={busy}>
       {busy ? '저장하고 있어요' : '저장하기'}
     </button>
@@ -359,11 +387,11 @@ function Editor({ current, first, onReload }: EditorProps) {
       className="dh-exit"
       onClick={() => {
         if (dirty) guard.ask(leaveTo);
-        else if (first) endFirst?.();
+        else if (first) (closeKept ?? endFirst)?.();
         else void navigate(leaveTo);
       }}
     >
-      {first ? '문서 목록' : '취소'}
+      {kept ? '닫기' : first ? '문서 목록' : '취소'}
     </button>
   );
 
@@ -380,7 +408,7 @@ function Editor({ current, first, onReload }: EditorProps) {
     >
       {/* 취소와 저장은 글을 넘겨도 늘 위에 있다. 첫 글은 칸 아래에 둔다. */}
       {first ? (
-        endFirst ? (
+        endFirst || kept ? (
           <div className="dh-bar">{exit}</div>
         ) : null
       ) : (
@@ -408,7 +436,7 @@ function Editor({ current, first, onReload }: EditorProps) {
           autoComplete="off"
           value={title}
           // 저장하는 동안 더 쓴 글은 저장되지 않으므로 끝날 때까지 잠근다.
-          readOnly={busy}
+          readOnly={busy || kept}
           aria-invalid={titleMissing || undefined}
           aria-describedby={titleMissing ? 'dh-title-error' : undefined}
           // 긴 제목이 접혀 보이게 여러 줄 칸을 쓰지만, 제목은 한 줄이다.
@@ -457,7 +485,7 @@ function Editor({ current, first, onReload }: EditorProps) {
               </p>
             ) : null}
           </>
-        ) : first ? null : (
+        ) : first || kept ? null : (
           willMakeCategory
         )}
 
@@ -486,7 +514,7 @@ function Editor({ current, first, onReload }: EditorProps) {
           aria-describedby="dh-private-help dh-marks-help dh-content-help"
           hidden={previewing}
           value={content}
-          readOnly={busy}
+          readOnly={busy || kept}
           onChange={(event) => setContent(event.target.value)}
         />
         <p id="dh-content-help" className="dh-note">
@@ -499,7 +527,7 @@ function Editor({ current, first, onReload }: EditorProps) {
               {modes}
               {saveButton}
             </div>
-            {categories.length === 0 ? willMakeCategory : null}
+            {categories.length === 0 && !kept ? willMakeCategory : null}
           </>
         ) : null}
       </div>

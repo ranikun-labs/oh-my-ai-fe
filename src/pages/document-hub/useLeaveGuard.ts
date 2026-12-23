@@ -12,6 +12,9 @@ export function askBeforeLeaving(to: string): boolean {
   return asker !== null;
 }
 
+// 저장하지 않은 글이 화면에 있는지.
+export const hasUnsavedText = () => asker !== null;
+
 // 찾기 말과 카테고리는 옆 목록만 바꾸므로 같은 화면으로 본다.
 function pageOf(url: { pathname: string; search: string }) {
   const rest = new URLSearchParams(url.search);

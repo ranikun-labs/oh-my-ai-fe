@@ -20,7 +20,7 @@
 | `/beta/result` | `BETA_ROUTE_PATHS.betaResult` | 신청 결과 | 아니오 | 처리 결과 화면(SPA 전용) |
 | `/invite` | `BETA_ROUTE_PATHS.inviteHome` | 초대 링크 확인 | 아니오 | 초대 토큰 화면(SPA 전용) |
 | `/oauth/consent` | `BETA_ROUTE_PATHS.oauthConsent` | OAuth 동의 | 아니오 | 검증된 요청 정보가 없으면 허용 비활성. 서버가 최근 로그인을 요구하면 다시 로그인을 한 번만 권하고, 그래도 안 되면 Claude에서 새로 시작하게 함. Google로 로그인한 경우에는 이메일 코드 확인 단계를 먼저 보이고, 확인한 뒤 허용을 따로 물음(SPA 전용) |
-| `/documents` | `DOCUMENT_HUB_PATHS.home` | 문서 허브(목록·카테고리) | 아니오 | 스위치(`VITE_DEVAI_DOCUMENT_HUB_ENABLED`)가 정확히 `true`인 빌드에만 주소가 있고, 메뉴는 그 빌드에서 로그인한 동안에만 보임. 로그인하지 않고 주소로 오면 로그인을 안내함. 아직 가짜 데이터라 개발 서버와 화면 시험용 빌드에서만 열리고, 운영 빌드에서 켜면 빌드가 실패함. 하위 주소는 `/documents/new`(작성), `/documents/:documentId`(읽기), `/documents/:documentId/edit`(수정). 하위 주소는 모두 목록을 감싼 한 화면(`HubLayout`) 안에서 바뀌며, 900px 미만은 한 칸, 900px부터 두 칸, 1200px부터 세 칸이다. `?category`와 `?q`는 화면을 오가도 이어진다 (SPA 전용) |
+| `/documents` | `DOCUMENT_HUB_PATHS.home` | 문서 허브(목록·카테고리) | 아니오 | 스위치(`VITE_DEVAI_DOCUMENT_HUB_ENABLED`)가 정확히 `true`인 빌드에만 주소가 있고, 메뉴는 그 빌드에서 로그인한 동안에만 보임. 로그인하지 않고 주소로 오면 로그인을 안내함. 아직 공개 전이라 개발 서버와 화면 시험용 빌드에서만 열리고, 운영 빌드에서 켜면 빌드가 실패함. 하위 주소는 `/documents/new`(작성), `/documents/:documentId`(읽기), `/documents/:documentId/edit`(수정). 하위 주소는 모두 목록을 감싼 한 화면(`HubLayout`) 안에서 바뀌며, 900px 미만은 한 칸, 900px부터 두 칸, 1200px부터 세 칸이다. `?category`와 `?q`는 화면을 오가도 이어진다 (SPA 전용) |
 | `/status` | `BETA_LEGACY_ROUTE_PATHS.status` | 예전 주소 | 아니오 | `/connect#availability`로 redirect |
 | `/oauth/disconnect` | `BETA_LEGACY_ROUTE_PATHS.oauthDisconnect` | 연결 해제 복귀 화면 | 아니오 | redirect가 아니라 `DisconnectReturnPage`를 SPA로 렌더링. 이메일 이용자는 다시 로그인하고, Google 이용자는 가린 이메일을 확인한 뒤 진행함(해제·Google 스위치를 모두 켠 빌드) |
 

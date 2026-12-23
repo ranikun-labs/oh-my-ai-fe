@@ -34,12 +34,14 @@ interface DocumentHubAppProps {
   client: DocumentHubClient;
   // 로그인이 풀렸을 때 쓰던 화면을 이어 가는 길. 가짜 자료에는 없다.
   onResume?: () => Promise<ResumeResult>;
+  // 다른 계정으로 바뀌어 쓰던 글만 남겨 둔 화면을 닫는 길. 값이 있으면 그런 화면이다.
+  onCloseKept?: () => void;
 }
 
-export function DocumentHubApp({ client, onResume }: DocumentHubAppProps) {
+export function DocumentHubApp(props: DocumentHubAppProps) {
   return (
     <Routes>
-      <Route element={<HubLayout client={client} onResume={onResume} />}>
+      <Route element={<HubLayout {...props} />}>
         <Route index element={<HomeRoute />} />
         <Route path={relative(DOCUMENT_HUB_PATHS.create)} element={<DocumentEditPage />} />
         <Route path={relative(DOCUMENT_HUB_PATHS.read)} element={<ReadRoute />} />

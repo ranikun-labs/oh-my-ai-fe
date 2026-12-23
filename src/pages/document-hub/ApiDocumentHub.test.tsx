@@ -45,6 +45,8 @@ function fakeServer() {
     // 서버가 지금 받아 주는 토큰. null이면 모두 401이다.
     valid: null as string | null,
     refreshOpen: true,
+    // 다음 쓰기는 반영하되 답을 잃는다.
+    loseNextWrite: false,
     calls: [] as string[],
   };
   let issued = 0;
@@ -64,6 +66,10 @@ function fakeServer() {
     if (state.valid === null || sent !== `Bearer ${state.valid}`)
       return json(401, { error: 'UNAUTHENTICATED' });
     const result = await ask(hubs[state.account], method, url, init);
+    if (state.loseNextWrite && method !== 'GET') {
+      state.loseNextWrite = false;
+      throw new TypeError('connection lost');
+    }
     return result.ok
       ? json(method === 'POST' ? 201 : 200, result.value)
       : json(statusOf(result.error), { error: result.error });
@@ -145,22 +151,95 @@ describe('document hub screens on the api', () => {
     expect(await hubs.a.getUsage()).toMatchObject({ value: { documentCount: 2 } });
   });
 
-  it('starts over for another account and never saves the old text there', async () => {
+  // 다른 탭에서 b로 로그인했다. 이 탭의 토큰은 이제 거절되고, 갱신하면 b의 토큰이 온다.
+  function switchElsewhere(state: Awaited<ReturnType<typeof open>>['state']) {
+    state.account = 'b';
+    state.valid = null;
+  }
+
+  it('keeps only my text when a save finds another account, until I close it', async () => {
     const { state, hubs } = await open('/documents/new', 1);
     await screen.findByLabelText('제목');
     type('제목', '앞 계정의 글');
-    state.valid = null;
-    state.refreshOpen = false;
+    type('내용', '잃으면 안 되는 글');
+    switchElsewhere(state);
     press('저장하기');
-    await screen.findByRole('link', { name: '새 탭에서 로그인하기' });
-    state.account = 'b';
-    state.refreshOpen = true;
-    press('이어서 쓰기');
+    expect(await screen.findByText('다른 계정으로 바뀌어 저장할 수 없어요.')).toBeVisible();
+    expect(screen.getByLabelText('내용')).toHaveValue('잃으면 안 되는 글');
+    expect(screen.getByRole('button', { name: '내 글 복사하기' })).toBeVisible();
+    // 저장할 길도, 앞 계정의 목록과 카테고리도 남지 않는다.
+    expect(screen.queryByRole('button', { name: /저장/ })).toBeNull();
+    fireEvent.submit(screen.getByLabelText('내용').closest('form')!);
+    expect(screen.queryByText(/글 1/)).toBeNull();
+    expect(screen.queryByText('업무')).toBeNull();
+    expect(await hubs.b.getUsage()).toMatchObject({ value: { documentCount: 0 } });
+
+    press('닫기');
+    press('버리고 나가기');
     expect(
       await screen.findByRole('heading', { level: 1, name: 'AI가 써 준 글, 여기에 모아 두세요' }),
     ).toBeVisible();
     expect(screen.getByLabelText('제목')).toHaveValue('');
-    expect(await hubs.b.getUsage()).toMatchObject({ value: { documentCount: 0 } });
+    expect(await hubs.b.getUsage()).toMatchObject({
+      value: { documentCount: 0, categoryCount: 0 },
+    });
+  });
+
+  it('keeps the first text too when making a category finds another account', async () => {
+    const { state, hubs } = await open('/documents', 0);
+    await screen.findByLabelText('제목');
+    type('내용', '첫 글');
+    press('카테고리 관리');
+    type('새 카테고리', '여행');
+    switchElsewhere(state);
+    press('만들기');
+    expect(await screen.findByText('다른 계정으로 바뀌어 저장할 수 없어요.')).toBeVisible();
+    expect(screen.queryByLabelText('새 카테고리')).toBeNull();
+    expect(screen.getByLabelText('내용')).toHaveValue('첫 글');
+    press('닫기');
+    press('버리고 나가기');
+    await waitFor(() => expect(screen.getByLabelText('내용')).toHaveValue(''));
+    expect(screen.getByRole('button', { name: '저장하기' })).toBeEnabled();
+    expect(await hubs.b.getUsage()).toMatchObject({ value: { categoryCount: 0 } });
+  });
+
+  it('says so and starts over when nothing was being written', async () => {
+    const { state } = await open('/documents/:last', 2);
+    await screen.findByRole('heading', { level: 1, name: '글 2' });
+    switchElsewhere(state);
+    fireEvent.click(screen.getByRole('link', { name: '← 문서 목록' }));
+    expect(
+      await screen.findByText('다른 계정으로 로그인되어 문서 허브를 새로 시작했어요.'),
+    ).toBeVisible();
+    expect(screen.queryByText(/글 [12]/)).toBeNull();
+  });
+
+  it('continues the same new document when only the answer was lost', async () => {
+    const { state, hubs } = await open('/documents/new', 1);
+    await screen.findByLabelText('제목');
+    type('제목', '하나여야 하는 글');
+    type('내용', '첫 글');
+    state.loseNextWrite = true;
+    press('저장하기');
+    expect(await screen.findByRole('alert')).toHaveTextContent('저장됐는지 확인하지 못했어요.');
+    type('내용', '고친 글');
+    press('저장하기');
+    expect(await screen.findByText('저장했어요.')).toBeVisible();
+    expect(screen.getByText('고친 글', { selector: '.dh-body p' })).toBeVisible();
+    expect(await hubs.a.getUsage()).toMatchObject({ value: { documentCount: 2 } });
+  });
+
+  it('does not call my own lost save a conflict', async () => {
+    const { state } = await open('/documents/:last/edit', 1);
+    await screen.findByLabelText('내용');
+    type('내용', '둘째 글');
+    state.loseNextWrite = true;
+    press('저장하기');
+    expect(await screen.findByRole('alert')).toHaveTextContent('저장됐는지 확인하지 못했어요.');
+    type('내용', '셋째 글');
+    press('저장하기');
+    expect(await screen.findByText('저장했어요.')).toBeVisible();
+    expect(screen.getByText('셋째 글', { selector: '.dh-body p' })).toBeVisible();
   });
 
   it('clears the documents when I sign out or switch accounts', async () => {

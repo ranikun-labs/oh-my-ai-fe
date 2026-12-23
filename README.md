@@ -160,8 +160,8 @@ unset VITE_DEVAI_GOOGLE_BUTTON_ENABLED
 corepack pnpm build:e2e-mock && DEVAI_GOOGLE_SCREENS_E2E=1 corepack pnpm test:e2e
 ```
 
-The Document Hub screens (`/documents`) run on in-memory sample data only; there is no real API yet. They are off by
-default, and a production build with the switch on fails. The menu item shows only while
+The Document Hub screens (`/documents`) run on in-memory sample data unless the build sets
+`VITE_DEVAI_DOCUMENT_HUB_API=true`. They are off by default, and a production build with the switch on fails. The menu item shows only while
 signed in. Add `?mock=normal` to preview without signing in, or `?mock=empty`, `full`, `conflict`, `offline`,
 `signed-out`, `forbidden`, `near-limit` or `loading` to the address to see a state.
 
