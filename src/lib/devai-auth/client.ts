@@ -9,6 +9,7 @@
 // - 서버가 인증을 거부한 refresh만 Access를 버리고 로그아웃 상태로 돌린다. 요청 과다·서버 장애·응답 유실은 로그인 상태를 그대로 두고 저절로 다시 보내지 않는다. 성공하지 않은 가입·로그인을 성공으로 돌려주지 않는다.
 // - 서버 message·본문 원문은 읽지 않는다. 비밀번호·토큰은 로그에 남기지 않는다.
 // - 응답 본문 필드명(accessToken 위치, 가입·인증 요청 필드)은 계약에 확정되지 않았다(UNKNOWN). 아래 값은 작성자 가정이며 서버 확정 뒤 맞춘다.
+import { maskLoginId, readMaskedEmail } from '@/lib/devai-auth/account-label';
 import {
   DEVAI_AUTH_LOGOUT_REFRESH_WAIT_MS,
   DEVAI_AUTH_REQUEST_TIMEOUT_MS,
@@ -231,6 +232,8 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
 
   // Access 토큰의 유일한 보관 위치.
   let accessToken: string | null = null;
+  // accessToken이 가리키는 계정의 가린 표시. 토큰과 항상 함께 바뀐다. 같은 응답이나 방금 성공한 로그인으로 확인되지 않으면 null이다.
+  let accountLabel: string | null = null;
   let refreshing: Promise<boolean> | null = null;
   // 마지막으로 성공한 refresh 응답의 가린 이메일(Google 로그인에만 있다). 같은 계정인지 견줄 때만 쓴다.
   let restoredEmail: unknown = null;
@@ -244,9 +247,10 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
     return accessToken === null ? 'signed_out' : 'signed_in';
   }
 
-  function setAccess(value: string | null): void {
+  function setAccess(value: string | null, label: string | null = null): void {
     const before = status();
     accessToken = value;
+    accountLabel = label;
     // 로그인·로그아웃이 정해졌으면 예전 갱신 실패를 남기지 않는다.
     refreshIssue = null;
     if (before !== status()) listeners.forEach((listener) => listener(status()));
@@ -320,7 +324,8 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
       if (epoch !== startedEpoch) return false;
       if (token !== null) {
         restoredEmail = (body as { maskedEmail?: unknown }).maskedEmail;
-        setAccess(token);
+        // refresh 쿠키는 다른 탭의 로그인으로 바뀔 수 있다. 예전 표시를 이어 쓰지 않고 이 응답에 있는 값만 쓴다.
+        setAccess(token, readMaskedEmail(restoredEmail));
         return true;
       }
       // 4xx는 서버의 인증 거부다. 429와 5xx, 응답 유실은 로그인이 끝났다는 뜻이 아니다.
@@ -421,6 +426,9 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
     getStatus: status,
     // 보호된 요청의 Bearer 공급 지점. consent 흐름이 이 값을 읽는다. 로그아웃 상태면 null이다.
     getAccessToken: (): string | null => accessToken,
+    // 이 토큰이 가리키는 계정의 가린 표시. 토큰이 그 사이 바뀌었거나 계정을 확인할 수 없으면 null이다.
+    getAccountLabel: (token: string): string | null =>
+      token === accessToken ? accountLabel : null,
     // 상태 변화(로그인·로그아웃·refresh 실패)를 알린다. 해제 함수를 돌려준다.
     subscribe(listener: (status: DevAiAuthStatus) => void): () => void {
       listeners.add(listener);
@@ -504,7 +512,7 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
       const token = readAccessToken(await readJson(res));
       if (token === null) return { kind: 'error', reason: 'malformed' };
       epoch += 1;
-      setAccess(token);
+      setAccess(token, maskLoginId(input.loginId));
       return { kind: 'ok' };
     },
 

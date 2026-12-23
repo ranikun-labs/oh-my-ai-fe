@@ -577,6 +577,29 @@ describe('devai auth client: Google 가입 확인', () => {
     }
   });
 
+  it('계정 표시는 그 계정을 확인한 토큰에만 붙는다', async () => {
+    const { client } = google([
+      json(200, { accessToken: TOKEN_A }),
+      json(200, { accessToken: TOKEN_B, maskedEmail: 'b***@example.test' }),
+      json(200, { accessToken: TOKEN_A }),
+      json(200, { accessToken: TOKEN_B }),
+      json(200, {}),
+    ]);
+    await client.login({ loginId: 'Synthetic01', password: 'synthetic-pw' });
+    expect(client.getAccountLabel(TOKEN_A)).toBe('synt****');
+    expect(client.getAccountLabel(TOKEN_B)).toBeNull();
+    await client.refreshSession();
+    expect(client.getAccountLabel(TOKEN_A)).toBeNull();
+    expect(client.getAccountLabel(TOKEN_B)).toBe('b***@example.test');
+    // 이메일이 없는 갱신과 Google 가입 확정은 어느 계정인지 알려 주지 않는다.
+    await client.refreshSession();
+    expect(client.getAccountLabel(TOKEN_A)).toBeNull();
+    await client.confirmGoogleSignup(INPUT);
+    expect(client.getAccountLabel(TOKEN_B)).toBeNull();
+    await client.logout();
+    expect(client.getAccountLabel(TOKEN_B)).toBeNull();
+  });
+
   it('해제 전용 토큰은 로그인 상태로 저장하지 않는다', async () => {
     const { client, call } = google([json(200, { accessToken: TOKEN_A })]);
     expect(await client.getGoogleDisconnectAccess()).toEqual({ kind: 'ok', accessToken: TOKEN_A });

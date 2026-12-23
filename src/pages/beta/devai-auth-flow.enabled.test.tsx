@@ -157,6 +157,7 @@ function expectOnlyLoading() {
   expect(screen.getByRole('status')).toHaveTextContent(LOADING);
   expect(screen.queryByRole('alert')).toBeNull();
   expect(document.body.textContent).not.toMatch(CONSENT_WARNING);
+  expect(document.body.textContent).not.toMatch(/30일|90일|로그인한 계정/);
   expect(screen.getByRole('button', { name: '허용하기' })).toBeDisabled();
 }
 
@@ -166,6 +167,7 @@ async function login() {
   fireEvent.click(screen.getByRole('button', { name: /로그인/ }));
 }
 
+const shownAccount = () => document.querySelectorAll('.consent-app dd')[1]?.textContent ?? null;
 const tokenCalls = (s: ReturnType<typeof makeServer>) =>
   s.calls.filter((c) => c.path === '/consent/token');
 const confirmCalls = (s: ReturnType<typeof makeServer>) =>
@@ -216,6 +218,54 @@ describe('플래그 켜짐: 동의 화면 진입 -> G4 -> 버튼 활성 -> G2', 
       consentToken: 'ct',
       scope: SCOPE,
     });
+  });
+
+  it('로그인한 계정을 가려서 보이고 원래 아이디는 화면에 남기지 않는다', async () => {
+    const server = makeServer({ refreshOk: true, validBearer: () => 'tok-1' });
+    await setup(server);
+    await login();
+    expect(await screen.findByText('로그인한 계정')).toBeVisible();
+    expect(shownAccount()).toBe('synt****');
+    expect(document.body.innerHTML).not.toContain('synthetic-user');
+  });
+
+  it('로그인 정보를 갱신하면 다른 계정일 수 있어 예전 표시를 이어 쓰지 않는다', async () => {
+    const server = makeServer({ refreshOk: true, validBearer: () => 'tok-2' });
+    await setup(server);
+    await login();
+    const allow = await screen.findByRole('button', { name: '허용하기' });
+    await waitFor(() => expect(allow).toBeEnabled());
+    expect(shownAccount()).toBeNull();
+    expect(screen.queryByText('로그인한 계정')).toBeNull();
+  });
+
+  it('갱신한 응답에 가린 이메일이 있으면 그 계정을 보인다', async () => {
+    const server = makeServer({
+      refreshOk: true,
+      refresh: () => json(200, { accessToken: 'tok-2', maskedEmail: 's***@example.test' }),
+      validBearer: () => 'tok-2',
+    });
+    await setup(server, '/login/google/complete');
+    await waitFor(() => expect(shownAccount()).toBe('s***@example.test'));
+  });
+
+  it('화면을 연 뒤 계정이 바뀌면 허용하지 않고 새 계정을 보여 준 뒤 다시 묻는다', async () => {
+    let valid = 'tok-1';
+    const server = makeServer({
+      refreshOk: true,
+      validBearer: () => valid,
+      loginTokens: ['tok-1', 'tok-9'],
+    });
+    await setup(server);
+    await login();
+    await waitFor(() => expect(screen.getByRole('button', { name: '허용하기' })).toBeEnabled());
+    expect(shownAccount()).toBe('synt****');
+    const { devAiAuth } = await import('@/lib/devai-auth');
+    valid = 'tok-9';
+    await devAiAuth.login({ loginId: 'other-user', password: 'synthetic-pw' });
+    fireEvent.click(screen.getByRole('button', { name: '허용하기' }));
+    await waitFor(() => expect(shownAccount()).toBe('othe****'));
+    expect(confirmCalls(server)).toHaveLength(0);
   });
 
   it('G4가 401이면 refresh 1회 뒤 새 토큰으로 G4를 1회만 다시 받아 버튼이 활성화된다', async () => {
@@ -402,6 +452,7 @@ describe('동의 화면: 요청 정보를 기다리는 동안', () => {
     await screen.findByText(LOADING);
     release(reply());
     expect(await screen.findByText('요청 정보를 확인할 수 없어요')).toBeVisible();
+    expect(screen.queryByText(/30일|90일/)).toBeNull();
     expect(screen.getByText('허용 요청을 끝내지 못했어요')).toBeVisible();
     expect(screen.queryByText(LOADING)).toBeNull();
     expect(screen.getByRole('button', { name: '허용하기' })).toBeDisabled();
