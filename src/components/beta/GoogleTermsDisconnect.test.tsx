@@ -4,7 +4,10 @@ const mocks = vi.hoisted(() => ({ view: vi.fn(), access: vi.fn(), available: tru
 vi.mock('@/lib/devai-auth', () => ({
   devAiAuth: { getGoogleSignup: mocks.view, getGoogleDisconnectAccess: mocks.access },
 }));
-vi.mock('@/lib/beta-api/google-login', () => ({ googleLoginAvailable: () => mocks.available }));
+vi.mock('@/lib/beta-api/google-login', () => ({
+  googleLoginAvailable: () => mocks.available,
+  googleButtonVisible: () => false,
+}));
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
@@ -57,7 +60,9 @@ describe('약관 화면에서 온 연결 끊기', () => {
     ]) {
       mocks.view.mockResolvedValue(reply);
       await press('Google 계정 확인하기');
-      expect(screen.getByRole('alert')).toHaveTextContent(/Google 확인 시간이 지났어요/);
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /Google 확인 시간이 지났어요\. Google로 다시 로그인하고, 약관 화면에서/,
+      );
     }
     expect(mocks.access).not.toHaveBeenCalled();
   });

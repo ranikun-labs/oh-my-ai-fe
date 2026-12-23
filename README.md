@@ -152,8 +152,12 @@ export DEVAI_E2E_OUT_DIR=node_modules/.cache/devai-e2e-mock DEVAI_MOCK_E2E=1
 corepack pnpm build:e2e-mock && corepack pnpm test:e2e
 
 # with "Continue with Google" turned on
-export VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true DEVAI_GOOGLE_MOCK_E2E=1
-corepack pnpm build:e2e-mock && corepack pnpm test:e2e
+export VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true VITE_DEVAI_GOOGLE_BUTTON_ENABLED=true
+corepack pnpm build:e2e-mock && DEVAI_GOOGLE_MOCK_E2E=1 corepack pnpm test:e2e
+
+# with the Google screens on but the button hidden
+unset VITE_DEVAI_GOOGLE_BUTTON_ENABLED
+corepack pnpm build:e2e-mock && DEVAI_GOOGLE_SCREENS_E2E=1 corepack pnpm test:e2e
 ```
 
 ## Provenance

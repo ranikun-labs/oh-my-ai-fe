@@ -195,7 +195,7 @@ describe('Dev AI home (states that change the copy)', () => {
     vi.resetModules();
     vi.doMock('@/lib/beta-api/auth-session', () => ({ DEVAI_LOGIN_TARGET: 'devai-auth:login' }));
     vi.doMock('@/constants/signup-open', () => ({ SIGNUP_OPEN: true }));
-    vi.doMock('@/lib/beta-api/google-login', () => ({ googleLoginAvailable: () => google }));
+    vi.doMock('@/lib/beta-api/google-login', () => ({ googleButtonVisible: () => google }));
     vi.doMock('@/constants/availability', async (importOriginal) => {
       const actual = await importOriginal<typeof import('@/constants/availability')>();
       return { ...actual, ...overrides };
@@ -231,7 +231,7 @@ describe('Dev AI home (states that change the copy)', () => {
     expect(hero).not.toHaveTextContent(/오픈 베타 준비 중|사용 가능/);
   });
 
-  it('mentions Google sign-up only in a build where Google login is on', async () => {
+  it('mentions Google sign-up only in a build where the Google button is shown', async () => {
     const { container } = await renderReady({}, true);
     expect(container.textContent).toContain('초대 없이, 이메일이나 Google 계정으로');
     expect(container.textContent).not.toContain('이메일 인증만으로');

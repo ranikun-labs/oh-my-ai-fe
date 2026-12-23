@@ -78,12 +78,15 @@ export function findGoogleGateError(input: GoogleGateInput): string | null {
 export function findSwitchGateError(input: {
   signupFlag: unknown;
   googleFlag: unknown;
+  googleButtonFlag: unknown;
   disconnectFlag: unknown;
   apiOrigin: string | null;
 }): string | null {
   const open = resolveSignupOpen(input.signupFlag, input.apiOrigin);
   if (isSignupRequested(input.signupFlag) && !open)
     return '[signup-gate] VITE_DEVAI_SIGNUP_OPEN=true인데 승인된 VITE_BETA_API_ORIGIN이 없어 가입을 받을 수 없습니다. API 주소를 넣거나 가입 스위치를 빼세요.';
+  if (input.googleButtonFlag === 'true' && input.googleFlag !== 'true')
+    return '[google-gate] Google 화면이 꺼져 있어 버튼을 눌러도 로그인을 마칠 수 없습니다. VITE_DEVAI_GOOGLE_BUTTON_ENABLED=true를 쓰려면 VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true도 넣으세요.';
   if (input.googleFlag === 'true' && !open)
     return '[signup-gate] Google 로그인은 새 가입으로 이어질 수 있어, 가입이 닫힌 빌드에서는 VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true를 쓸 수 없습니다.';
   if (input.googleFlag === 'true' && input.disconnectFlag !== 'true')
@@ -133,6 +136,7 @@ export function legalFieldsGate(): Plugin {
       const switchError = findSwitchGateError({
         signupFlag,
         googleFlag: env.VITE_DEVAI_GOOGLE_LOGIN_ENABLED,
+        googleButtonFlag: env.VITE_DEVAI_GOOGLE_BUTTON_ENABLED,
         disconnectFlag: env.VITE_DEVAI_DISCONNECT_ENABLED,
         apiOrigin,
       });

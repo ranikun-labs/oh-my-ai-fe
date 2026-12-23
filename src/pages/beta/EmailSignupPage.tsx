@@ -16,7 +16,7 @@ import { SIGNUP_LEAD } from '@/constants/signup-notice';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { TERMS_VERSION } from '@/constants/terms-version';
 import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
-import { googleLoginAvailable } from '@/lib/beta-api/google-login';
+import { googleButtonVisible } from '@/lib/beta-api/google-login';
 import { rateLimitedText } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
 import type { SignupInput } from '@/lib/devai-auth/client';
@@ -229,7 +229,7 @@ function SignupForm({
         </p>
       }
     >
-      {googleLoginAvailable() ? (
+      {googleButtonVisible() ? (
         <>
           <GoogleLoginButton />
           <p className="auth-center">
