@@ -831,14 +831,6 @@ textarea.beta-input {
   line-height: 1.6;
 }
 
-/* 복사할 수 있는 요청 예시. 글 길이와 상관없이 폭이 같다. */
-.request-example {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--beta-space-8);
-  align-items: center;
-}
-
 .beta-callout {
   color: var(--beta-strong);
   border-left: 4px solid var(--product-green);

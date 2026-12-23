@@ -6,12 +6,18 @@ import { MCP_CONNECTION_INFO } from '@/lib/beta-api/connection-info';
 // 복사할 값은 그 값을 넣는 단계 안에 둔다. 값이 아직 없는 빌드에서는 ConnectionPending이 준비 중임을 알린다.
 // 근거: Anthropic 도움말 11175166(2026-12-22 확인). 한국어 메뉴의 실제 표기는 확인하지 못해 영어 이름을 함께 적는다.
 
-export function ClaudeConnectorSteps() {
+// button을 켜면 설정 열기 링크를 버튼 모양으로 보인다.
+export function ClaudeConnectorSteps({ button = false }: { button?: boolean }) {
   return (
     <>
       <li>
         Claude의 커넥터 설정에서 추가(Add)를 누르고 커스텀 커넥터(Custom connector)를 골라요.{' '}
-        <a className="beta-link" href={CLAUDE_CONNECTORS_URL} target="_blank" rel="noreferrer">
+        <a
+          className={button ? 'beta-btn beta-btn-primary look-go' : 'beta-link'}
+          href={CLAUDE_CONNECTORS_URL}
+          target="_blank"
+          rel="noreferrer"
+        >
           Claude 커넥터 설정 열기(새 탭)
         </a>
       </li>
@@ -36,7 +42,7 @@ export function ConnectionPending() {
 export function ClaudeConnectorNotes() {
   return (
     <>
-      <p className="beta-note">
+      <p className="look-warn">
         서버 주소와 클라이언트 ID를 둘 다 넣어야 연결돼요. 화면 표기는 다를 수 있어요.
       </p>
       <p className="beta-note">

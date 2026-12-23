@@ -25,15 +25,16 @@ describe('Dev AI guide (B+ structure)', () => {
     }
   });
 
-  it('shows the start order and the first request before the table', () => {
+  it('shows the first request on top, then the start order before the table', () => {
     const { container } = renderGuide();
     const start = container.querySelector('section#start')!;
-    const [steps, request, table] = ['ol', '.beta-req', 'table'].map((name) =>
-      start.querySelector(name)!,
-    );
+    const request = container.querySelector('.beta-req')!;
+    const [steps, table] = ['ol', 'table'].map((name) => start.querySelector(name)!);
     const follows = Node.DOCUMENT_POSITION_FOLLOWING;
-    expect(steps.compareDocumentPosition(request) & follows).toBeTruthy();
-    expect(request.compareDocumentPosition(table) & follows).toBeTruthy();
+    expect(request.compareDocumentPosition(steps) & follows).toBeTruthy();
+    expect(steps.compareDocumentPosition(table) & follows).toBeTruthy();
+    // 연결하기 전에 복사만 하면 된다고 읽히지 않게 한다.
+    expect(screen.getByText('연결을 마친 뒤 보낼 첫 요청')).toBeVisible();
     // 연결에 쓰이지 않는 로그인을 순서에 넣지 않는다.
     expect(start.querySelector('a[href="/login"]')).toBeNull();
     expect(screen.getByRole('link', { name: '연결 방법 보기' })).toHaveAttribute(
