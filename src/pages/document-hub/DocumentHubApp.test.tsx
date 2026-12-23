@@ -338,6 +338,139 @@ describe('document hub screens', () => {
     expect(screen.getByLabelText('내용')).toHaveValue('고치던 글');
   });
 
+  it('keeps the first text when documents appear elsewhere, until I leave', async () => {
+    const { client } = start('empty');
+    await screen.findByLabelText('제목');
+    type('내용', '첫 글이에요');
+    const made = await client.createCategory('업무', 'k1');
+    if (!made.ok) throw new Error('not created');
+    await client.createDocument(
+      { title: 'AI가 저장한 글', categoryId: made.value.id, content: '' },
+      'k2',
+    );
+    press('카테고리 만들기');
+    type('새 카테고리', '공부');
+    press('만들기');
+    await screen.findByRole('button', { name: '공부 삭제' });
+    press('닫기');
+    expect(screen.getByLabelText('내용')).toHaveValue('첫 글이에요');
+    // 이제 볼 목록이 있으므로 나갈 길이 생기고, 쓰던 글이 있으면 묻는다.
+    press('문서 목록');
+    press('계속 쓰기');
+    expect(screen.getByLabelText('내용')).toHaveValue('첫 글이에요');
+    press('문서 목록');
+    press('버리고 나가기');
+    expect(await screen.findByRole('link', { name: /AI가 저장한 글/ })).toBeVisible();
+  });
+
+  it('selects the first category made while writing without one', async () => {
+    const { client } = start('empty');
+    await screen.findByLabelText('제목');
+    press('카테고리 만들기');
+    type('새 카테고리', '업무');
+    press('만들기');
+    await screen.findByRole('button', { name: '업무 삭제' });
+    press('닫기');
+    expect(screen.queryByText(/고른 카테고리가 삭제됐어요/)).toBeNull();
+    expect(screen.getByLabelText<HTMLSelectElement>('카테고리').selectedOptions[0].text).toBe(
+      '업무',
+    );
+    type('제목', '첫 글');
+    press('저장하기');
+    await screen.findByRole('heading', { level: 1, name: '첫 글' });
+    expect(await client.getUsage()).toMatchObject({ value: { categoryCount: 1 } });
+  });
+
+  it.each(['삭제', '이동'])('does not move me when a late %s ends after I left', async (kind) => {
+    const real = createMockDocumentHub('normal');
+    let finish = () => {};
+    const hold = () => new Promise<void>((resolve) => (finish = resolve));
+    const client: DocumentHubClient = {
+      ...real,
+      deleteDocument: async (...args) => {
+        await hold();
+        return real.deleteDocument(...args);
+      },
+      updateDocument: async (...args) => {
+        await hold();
+        return real.updateDocument(...args);
+      },
+    };
+    const listDocuments = vi.spyOn(client, 'listDocuments');
+    open(client);
+    await follow(/주간 회의 메모/);
+    await screen.findByRole('heading', { level: 1, name: '주간 회의 메모' });
+    manage(kind);
+    if (kind === '이동') fireEvent.click(screen.getByLabelText('여행'));
+    press(kind === '이동' ? '옮기기' : '삭제하기');
+    // 창이 열린 채로도 뒤로 가기나 주소로 다른 화면에 갈 수 있다. 시험에서는 링크로 대신한다.
+    await follow('수정');
+    await screen.findByLabelText('내용');
+    type('내용', '쓰던 글');
+    const before = listDocuments.mock.calls.length;
+    await act(async () => finish());
+    await waitFor(() => expect(listDocuments.mock.calls.length).toBeGreaterThan(before));
+    expect(screen.getByLabelText('내용')).toHaveValue('쓰던 글');
+  });
+
+  it('does not take focus from the text when more documents arrive late', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      const real = createMockDocumentHub('normal');
+      let finish = () => {};
+      const listDocuments: DocumentHubClient['listDocuments'] = async (query) => {
+        if (query.cursor) await new Promise<void>((resolve) => (finish = resolve));
+        return real.listDocuments({ ...query, limit: 4 });
+      };
+      open({ ...real, listDocuments });
+      await screen.findByRole('button', { name: '더 보기' });
+      press('더 보기');
+      await follow('새 문서');
+      const text = await screen.findByLabelText('내용');
+      text.focus();
+      await act(async () => finish());
+      expect(await screen.findByRole('link', { name: /이사 전에/ })).toBeVisible();
+      expect(text).toHaveFocus();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    ['UNAUTHENTICATED', '로그인하면 볼 수 있어요'],
+    ['DEV_AI_NOT_GRANTED', '아직 쓸 수 없는 계정이에요'],
+    ['DOCUMENT_HUB_CLOSED', '문서 허브를 잠시 닫았어요'],
+  ] as const)('replaces the list on %s, but keeps the text being written', async (error, title) => {
+    const real = createMockDocumentHub('normal');
+    const getUsage = vi.fn(real.getUsage);
+    const createDocument = vi.fn(real.createDocument).mockResolvedValue({
+      ok: false,
+      error: 'CATEGORY_NOT_FOUND',
+    });
+    open({ ...real, getUsage, createDocument });
+    await follow('새 문서');
+    await screen.findByLabelText('제목');
+    type('제목', '쓰던 제목');
+    getUsage.mockResolvedValue({ ok: false, error });
+    press('저장하기');
+    await waitFor(() => expect(getUsage).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole('button', { name: '내 글 복사하기' })).toBeVisible();
+    expect(screen.getByLabelText('제목')).toHaveValue('쓰던 제목');
+    // 그 뒤에 연결이 끊겨도 예전 목록을 되살리지 않는다.
+    getUsage.mockResolvedValue({ ok: false, error: 'TEMPORARILY_UNAVAILABLE' });
+    press('취소');
+    press('버리고 나가기');
+    expect(await screen.findByRole('heading', { name: title })).toBeVisible();
+    expect(screen.queryByText('1월 고객 설문 정리')).toBeNull();
+    await waitFor(() => expect(getUsage).toHaveBeenCalledTimes(3));
+    expect(await screen.findByRole('heading', { name: title })).toBeVisible();
+    expect(screen.queryByText('1월 고객 설문 정리')).toBeNull();
+  });
+
   it('previews the text and keeps what was written', async () => {
     open(createMockDocumentHub('normal'), '/documents/new');
     const text = await screen.findByLabelText('내용');
@@ -345,13 +478,13 @@ describe('document hub screens', () => {
     expect(screen.getByRole('region', { name: '미리보기' })).toHaveTextContent(
       '아직 내용이 없어요',
     );
-    press('이어서 쓰기');
+    press('쓰기');
     type('내용', '## 큰 제목\n\n- [ ] 할 일');
     press('미리보기');
     expect(await screen.findByRole('heading', { level: 3, name: '큰 제목' })).toBeVisible();
     expect(screen.getByRole('checkbox')).toBeDisabled();
     expect(text).not.toBeVisible();
-    press('이어서 쓰기');
+    press('쓰기');
     expect(screen.getByLabelText('내용')).toBe(text);
     expect(text).toBeVisible();
     expect(text).toHaveValue('## 큰 제목\n\n- [ ] 할 일');

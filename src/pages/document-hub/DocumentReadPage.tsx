@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { buildDocumentEditPath, DOCUMENT_HUB_PATHS } from '@/constants/routes';
@@ -31,6 +31,15 @@ export function DocumentReadPage({ documentId, preview = false }: DocumentReadPa
     (state as { notice?: string } | null)?.notice ?? null,
   );
 
+  // 응답이 늦는 사이 이 글을 떠났는지.
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+
   const load = useCallback(() => client.getDocument(documentId), [client, documentId]);
   const { result, last, reload } = useLoad(load);
 
@@ -59,6 +68,8 @@ export function DocumentReadPage({ documentId, preview = false }: DocumentReadPa
     setBusy(true);
     setError(null);
     const outcome = await safely(work);
+    // 이미 다른 화면에 있으면 데려오지 않고 목록만 새로 읽는다.
+    if (!here.current) return refresh();
     setBusy(false);
     if (outcome.ok) return done();
     setError(outcome.error);

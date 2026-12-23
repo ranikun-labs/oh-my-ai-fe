@@ -5,6 +5,7 @@ import { buildDocumentPath } from '@/constants/routes';
 import type { Category, DocumentHubClient, DocumentSummary } from '@/lib/document-hub/types';
 
 import { dayGroup, errorText, formatDay } from './copy';
+import { isTyping } from './hub-context';
 import { LatestDocument } from './LatestDocument';
 import { HubFailure, HubLoading } from './parts';
 import type { DocumentPages } from './useDocumentPages';
@@ -50,12 +51,13 @@ export function DocumentList(props: DocumentListProps) {
     return () => clearTimeout(timer);
   }, [text, q, onSearch]);
 
-  // 더 보기를 누르면 새로 나온 첫 문서로 초점을 옮긴다.
+  // 더 보기를 누르면 새로 나온 첫 문서로 초점을 옮긴다. 그사이 다른 칸으로 갔으면 그대로 둔다.
   const focused = useRef<string>(undefined);
   useEffect(() => {
     if (fresh === undefined || focused.current === fresh) return;
     focused.current = fresh;
-    document.getElementById(`dh-item-${fresh}`)?.focus();
+    const elsewhere = document.getElementById('dh-detail')?.contains(document.activeElement);
+    if (!elsewhere && !isTyping()) document.getElementById(`dh-item-${fresh}`)?.focus();
   }, [fresh]);
 
   const names = new Map(categories.map((category) => [category.id, category.name]));

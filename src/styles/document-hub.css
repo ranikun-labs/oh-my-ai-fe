@@ -8,7 +8,7 @@
   --dh-lead-title-size: 1.625rem;
   --dh-text-size: 1.0625rem;
   --dh-small-size: 0.875rem;
-  --dh-write-height: 40dvh;
+  --dh-write-height: 50dvh;
   --dh-column-end: 140px;
   --dh-band: var(--beta-violet-soft);
   --dh-on: var(--beta-bg);
@@ -377,8 +377,16 @@
   border-top: 1px solid var(--beta-line);
 }
 
-.document-hub .dh-body .dh-table {
+.document-hub .dh-table-box {
   overflow-x: auto;
+}
+
+.document-hub .dh-table .dh-note {
+  margin-bottom: 4px;
+}
+
+.document-hub .dh-table[data-edge='more'] .dh-table-box:not(:focus-visible) {
+  mask-image: linear-gradient(90deg, black calc(100% - 44px), transparent);
 }
 
 .document-hub .dh-body table {
@@ -481,22 +489,176 @@
 }
 
 .document-hub .dh-editor {
-  gap: var(--beta-space-20);
+  gap: var(--beta-space-12);
 }
 
-.document-hub .beta-label {
+.document-hub .dh-note {
+  font-size: var(--dh-small-size);
+  line-height: 1.6;
+  color: var(--beta-secondary);
+}
+
+.document-hub .dh-field-error {
+  font-size: var(--dh-small-size);
+  font-weight: 600;
+  color: var(--beta-danger-fg);
+}
+
+/* 초점을 받아도 화면에 나타나지 않는 제목. 화면 낭독기만 읽는다. */
+.document-hub .dh-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 
-.document-hub .dh-content-head {
+.document-hub .dh-exit {
+  min-width: var(--beta-touch-min);
+  min-height: var(--beta-touch-min);
+  margin-right: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--beta-secondary);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.document-hub .dh-modes {
   display: flex;
+  margin-right: auto;
+  padding: 4px;
+  border-radius: var(--beta-radius-full);
+  background: var(--dh-band);
+}
+
+.document-hub .dh-modes button {
+  min-height: var(--beta-touch-min);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--beta-radius-full);
+  background: none;
+  color: var(--beta-secondary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.document-hub .dh-modes button[aria-pressed='true'] {
+  background: var(--beta-card);
+  color: var(--beta-strong);
+}
+
+.document-hub .dh-bar-alerts {
+  flex: 0 0 100%;
+  max-height: 50dvh;
+  overflow-y: auto;
+}
+
+.document-hub .dh-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--beta-space-12);
+}
+
+.document-hub .dh-editor[data-first] .dh-sheet {
+  --dh-title-size: 1.375rem;
+  --dh-write-height: 200px;
+  --dh-on: var(--beta-card);
+
+  padding: var(--beta-space-24);
+  border-radius: var(--beta-radius-sheet);
+  background: var(--beta-card);
+}
+
+.document-hub .dh-sheet-end {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: var(--beta-space-12);
+}
+
+.document-hub .dh-category {
+  display: flex;
+  align-items: center;
+  gap: var(--beta-space-8);
+  font-size: 0.9375rem;
+  color: var(--beta-secondary);
+}
+
+.document-hub .dh-category label {
+  flex: none;
+  white-space: nowrap;
+}
+
+.document-hub .dh-category select {
+  min-width: 0;
+}
+
+/* 칸 테두리가 없는 대신 글 길이만큼 늘어난다. 늘리지 못하는 브라우저에서는 칸 안에서 넘긴다. */
+.document-hub .dh-title-box,
+.document-hub .dh-content {
+  display: block;
+  field-sizing: content;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--beta-strong);
+  font: inherit;
+  resize: none;
+}
+
+.document-hub .dh-title-box {
+  min-height: var(--beta-touch-min);
+  padding-bottom: var(--beta-space-8);
+  border-bottom: 1px solid var(--beta-secondary);
+  font-size: var(--dh-title-size);
+  font-weight: 720;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
 }
 
 .document-hub .dh-content {
   min-height: var(--dh-write-height);
-  line-height: 1.7;
+  color: var(--beta-body);
+  font-size: var(--dh-text-size);
+  line-height: 1.75;
+}
+
+.document-hub .dh-title-box::placeholder,
+.document-hub .dh-content::placeholder {
+  color: var(--beta-secondary);
+  opacity: 1;
+}
+
+.document-hub .dh-title-box:focus-visible {
+  outline: none;
+  border-bottom-color: var(--beta-accent);
+  box-shadow: 0 2px 0 var(--beta-accent);
+}
+
+.document-hub .dh-content:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--beta-accent);
+  outline-offset: 8px;
+}
+
+@supports not (field-sizing: content) {
+  .document-hub .dh-title-box {
+    height: calc(2.6em + var(--beta-space-8));
+  }
+
+  .document-hub .dh-content {
+    height: 60dvh;
+    resize: vertical;
+  }
 }
 
 .document-hub .dh-actions {
@@ -652,12 +814,37 @@
   background: var(--beta-card);
 }
 
-.document-hub:not([data-columns='1']) .dh-editor {
-  padding-top: var(--beta-space-16);
-}
-
 .document-hub:not([data-columns='1']) .dh-back {
   display: none;
+}
+
+/* 한 칸에서 쓸 때는 화면 전체가 쓰는 종이다. */
+.document-hub[data-columns='1'] .dh-editor:not([data-first]) {
+  --dh-on: var(--beta-card);
+}
+
+.beta-landing:has(.document-hub[data-columns='1'] .dh-editor:not([data-first])) {
+  background: var(--beta-card);
+}
+
+/* 가장 좁은 화면에서 저장하는 동안에는 막대가 두 줄이 되지 않게 한다. */
+@media (max-width: 23.37em) {
+  .document-hub .dh-editor[data-busy] .dh-bar .dh-modes {
+    display: none;
+  }
+}
+
+/* 낮은 화면에서는 막대가 글을 가리지 않게 함께 넘긴다. */
+@media (max-height: 420px) {
+  .document-hub .dh-bar {
+    position: static;
+  }
+}
+
+.document-hub .dh-bar .beta-btn-second {
+  background: var(--dh-band);
+  color: var(--beta-accent);
+  box-shadow: none;
 }
 
 .document-hub [hidden] {

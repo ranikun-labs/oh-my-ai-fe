@@ -2,6 +2,7 @@ import MarkdownIt, { type Token } from 'markdown-it';
 import { createElement, useMemo, type ReactNode } from 'react';
 
 import { SourceText } from './SourceText';
+import { WideTable } from './WideTable';
 
 // 저장된 글을 안전하게 보인다. 글은 이용자나 AI가 쓴 것이라 믿지 않는다.
 // markdown-it은 글을 토큰으로 나누는 데만 쓴다. HTML 문자열을 만들지 않고, 아래에서 허용한 토큰만 React 요소로 바꾼다.
@@ -106,12 +107,7 @@ function open(token: Token, key: number, children: ReactNode[], task: boolean | 
         </li>
       );
     case 'table_open':
-      return (
-        // 좁은 화면에서는 표만 옆으로 넘긴다. 키보드로도 넘길 수 있게 초점을 받는다.
-        <div key={key} className="dh-table" role="region" aria-label="표" tabIndex={0}>
-          {createElement('table', null, ...children)}
-        </div>
-      );
+      return <WideTable key={key}>{createElement('table', null, ...children)}</WideTable>;
     case 'th_open':
     case 'td_open': {
       const align = /^text-align:(left|center|right)$/.exec(attr(token, 'style'))?.[1];

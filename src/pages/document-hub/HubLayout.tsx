@@ -75,7 +75,19 @@ export function HubLayout({ client }: { client: DocumentHubClient }) {
 
   const usage = overview.good?.usage;
   const categories = overview.good?.categories ?? [];
-  const empty = usage?.documentCount === 0;
+  const denied = overview.denied;
+  // 첫 글을 쓰는 사이 다른 곳에서 문서가 생겨도 쓰던 화면을 바꾸지 않는다. 저장하거나 나가면 끝난다.
+  const [firstOpen, setFirstOpen] = useState(false);
+  const startsFirst = atHome && usage?.documentCount === 0;
+  if (startsFirst && !firstOpen) setFirstOpen(true);
+  if (!atHome && firstOpen) setFirstOpen(false);
+  const empty = usage?.documentCount === 0 || (atHome && firstOpen);
+  // 쓰는 칸이 있는 화면. 볼 수 없게 되어도 이 칸은 치우지 않는다.
+  const writing =
+    empty ||
+    [DOCUMENT_HUB_PATHS.create, DOCUMENT_HUB_PATHS.edit].some(
+      (path) => matchPath(path, pathname) !== null,
+    );
   // 나란히 둘 것이 없으면 넓은 화면에서도 칸을 늘리지 않는다.
   const columns = empty ? 1 : categories.length < 2 ? Math.min(fits, 2) : fits;
 
@@ -116,8 +128,11 @@ export function HubLayout({ client }: { client: DocumentHubClient }) {
     (link ?? document.getElementById('dh-home-title'))?.focus({ preventScroll: true });
   }, [atHome, openId, refresh]);
 
-  if (usage === undefined) {
-    const failed = overview.result ?? overview.last;
+  if (usage === undefined || (denied !== null && !writing)) {
+    const failed =
+      denied === null
+        ? (overview.result ?? overview.last)
+        : ({ ok: false, error: denied } as const);
     if (failed === null || failed.ok)
       return (
         <div className="document-hub" data-columns={1}>
@@ -143,6 +158,14 @@ export function HubLayout({ client }: { client: DocumentHubClient }) {
     client,
     categories,
     empty,
+    endFirst:
+      usage.documentCount > 0
+        ? () => {
+            setFirstOpen(false);
+            refresh();
+          }
+        : undefined,
+    denied,
     previewId,
     search,
     refresh,
@@ -175,7 +198,7 @@ export function HubLayout({ client }: { client: DocumentHubClient }) {
           열린 글로 건너뛰기
         </button>
       ) : null}
-      {columns === 3 ? (
+      {columns === 3 && denied === null ? (
         <aside className="dh-side" aria-label="카테고리와 저장 공간">
           <CategoryNav {...picker} pathOf={categoryPath} replace={atHome} />
           {usageLine}
@@ -196,7 +219,7 @@ export function HubLayout({ client }: { client: DocumentHubClient }) {
             >
               새 문서
             </button>
-          ) : empty ? null : (
+          ) : empty || denied !== null ? null : (
             <Link
               className="beta-btn beta-btn-primary"
               to={`${DOCUMENT_HUB_PATHS.create}${search}`}
@@ -205,7 +228,7 @@ export function HubLayout({ client }: { client: DocumentHubClient }) {
             </Link>
           )}
         </div>
-        {columns < 3 ? usageLine : null}
+        {columns < 3 && denied === null ? usageLine : null}
         {notice ? (
           <p className="beta-alert" role="status">
             {notice}
@@ -221,7 +244,9 @@ export function HubLayout({ client }: { client: DocumentHubClient }) {
             저장 공간이 얼마 남지 않았어요. 안 쓰는 문서를 정리해 주세요.
           </div>
         ) : null}
-        {empty ? null : (
+        {denied !== null ? (
+          <HubFailure code={denied} onRetry={refresh} />
+        ) : empty ? null : (
           <DocumentList
             client={client}
             pages={pages}

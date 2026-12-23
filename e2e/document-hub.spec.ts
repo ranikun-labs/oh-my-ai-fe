@@ -164,7 +164,7 @@ test.describe('켠 시험용 빌드', () => {
     await page.getByRole('button', { name: '미리보기' }).click();
     await expect(page.getByText('(그림: 그림, https://example.com/a.png)')).toBeVisible();
     await expect(text).toBeHidden();
-    await page.getByRole('button', { name: '이어서 쓰기' }).click();
+    await page.getByRole('button', { name: '쓰기', exact: true }).click();
     await expect(text).toHaveValue(/a\.png/);
     expect(await pageOverflow()).toBeLessThanOrEqual(0);
     expect(outside).toEqual([]);
@@ -390,6 +390,48 @@ test.describe('켠 시험용 빌드', () => {
       await page.getByRole('link', { name: '수정', exact: true }).click();
       await expect(page.getByLabel('내용')).toBeVisible();
       expect(await small()).toEqual([]);
+    }
+  });
+
+  test('쓰는 동안 취소와 저장이 늘 위에 보이고, 표는 잘릴 때만 안내한다', async ({
+    page,
+  }, info) => {
+    oneProject(info.project.name);
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/documents?mock=normal');
+      await page.getByRole('link', { name: /전기 요금/ }).click();
+      const cue = page.getByText('옆으로 밀면 나머지 칸이 보여요.');
+      const table = page.getByRole('region', { name: '표' });
+      await expect(table).toBeVisible();
+      await expect(cue).toHaveCount(width < 900 ? 1 : 0);
+      if (width < 900) {
+        await expect(page.locator('.dh-table')).toHaveAttribute('data-edge', 'more');
+        await table.evaluate((box) => box.scrollTo(box.scrollWidth, 0));
+        await expect(page.locator('.dh-table')).toHaveAttribute('data-edge', 'end');
+      }
+      await page.getByRole('link', { name: '수정', exact: true }).click();
+      const text = page.getByLabel('내용');
+      await text.fill('줄\n'.repeat(80));
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+      const bar = await boxOf(page, '.dh-bar');
+      expect(bar.y).toBeGreaterThanOrEqual(-1);
+      for (const name of ['취소', '저장하기'])
+        await expect(page.getByRole('button', { name, exact: true })).toBeInViewport();
+      // 테두리가 없어도 초점은 보인다.
+      await text.focus();
+      await expect(text).toHaveCSS('outline-style', 'solid');
+      await page.getByLabel('제목', { exact: true }).focus();
+      expect(
+        await page
+          .getByLabel('제목', { exact: true })
+          .evaluate((box) => getComputedStyle(box).boxShadow),
+      ).not.toBe('none');
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.getByRole('button', { name: '취소', exact: true }).click();
+      await page.getByRole('button', { name: '버리고 나가기' }).click();
     }
   });
 
