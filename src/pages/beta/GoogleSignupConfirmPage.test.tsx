@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   issue: vi.fn(),
   start: vi.fn(),
   available: true,
+  button: true,
   disconnectReady: false,
 }));
 
@@ -19,6 +20,7 @@ vi.mock('@/lib/devai-auth', () => ({
 }));
 vi.mock('@/lib/beta-api/google-login', () => ({
   googleLoginAvailable: () => mocks.available,
+  googleButtonVisible: () => mocks.available && mocks.button,
   buildGoogleStartHref: () => 'https://api.example.test/google/start',
 }));
 vi.mock('@/lib/beta-api/disconnect-handoff', () => ({
@@ -27,7 +29,7 @@ vi.mock('@/lib/beta-api/disconnect-handoff', () => ({
   startDisconnect: mocks.start,
 }));
 
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 
@@ -83,6 +85,7 @@ async function agreeAndPress() {
 describe('Google 가입 확인', () => {
   beforeEach(() => {
     mocks.available = true;
+    mocks.button = true;
     mocks.disconnectReady = false;
     for (const mock of [mocks.view, mocks.confirm, mocks.restore, mocks.start]) mock.mockReset();
     mocks.view.mockResolvedValue(ok());
@@ -197,6 +200,20 @@ describe('Google 가입 확인', () => {
     expect(screen.getByText('Google로 다시 시작해 주세요')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Google로 계속하기' })).toBeVisible();
     expect(mocks.restore).not.toHaveBeenCalled();
+  });
+
+  it('버튼을 숨긴 빌드는 보이지 않는 버튼을 누르라고 하지 않고, 가입 확인은 그대로 된다', async () => {
+    mocks.button = false;
+    mocks.view.mockResolvedValueOnce(error('expired'));
+    await open();
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Google로 계속하기');
+    expect(screen.queryByRole('link', { name: 'Google로 계속하기' })).toBeNull();
+    expect(screen.getByRole('link', { name: '로그인 화면으로' })).toBeVisible();
+    cleanup();
+    mocks.view.mockResolvedValue(ok());
+    await open();
+    await agreeAndPress();
+    expect(mocks.confirm).toHaveBeenCalledTimes(1);
   });
 
   it('조회가 잠시 안 되면 누를 때만 다시 조회한다', async () => {

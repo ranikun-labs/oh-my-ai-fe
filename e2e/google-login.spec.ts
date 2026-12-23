@@ -1,10 +1,12 @@
 // RPL-557: Google 로그인 스위치를 켠 빌드와 끈 빌드를 실제 브라우저에서 확인한다.
-// 켠 빌드(VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true + 승인 Origin 3개)는 DEVAI_GOOGLE_MOCK_E2E=1일 때만 돈다. 그 밖에는 끈 빌드 검사만 돈다.
+// 화면과 버튼을 모두 켠 빌드(VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true, VITE_DEVAI_GOOGLE_BUTTON_ENABLED=true, 승인 Origin)는 DEVAI_GOOGLE_MOCK_E2E=1로,
+// 화면만 켜고 버튼을 숨긴 빌드는 DEVAI_GOOGLE_SCREENS_E2E=1로 돌린다. 둘 다 없으면 끈 빌드 검사만 돈다.
 // 서버와 Google은 모두 page.route 모의다. 모의를 벗어난 요청은 이름 해석 단계에서 막아 실제 서버로 나가지 않는다.
 import { expect, test, type Page } from '@playwright/test';
 
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
 const GOOGLE_ON = env?.DEVAI_GOOGLE_MOCK_E2E === '1';
+const SCREENS_ONLY = env?.DEVAI_GOOGLE_SCREENS_E2E === '1';
 const API = 'https://api.devai.ranikunlabs.com';
 const START = `${API}/api/v1/auth/dev-ai/google/start`;
 const SIGNUP = '/api/v1/auth/dev-ai/google/signup';
@@ -75,9 +77,28 @@ async function mockRoundTrip(page: Page, origin: string, completeQuery: string) 
 }
 
 test.describe('Google 스위치를 켠 빌드', () => {
-  test.skip(!GOOGLE_ON, 'DEVAI_GOOGLE_MOCK_E2E=1과 Google을 켠 빌드가 있을 때만 돈다.');
+  test.skip(!GOOGLE_ON && !SCREENS_ONLY, 'Google 화면을 켠 빌드가 있을 때만 돈다.');
+
+  test('버튼을 숨긴 빌드: 입구에는 Google이 없고, 시작 주소를 직접 열면 로그인을 마친다', async ({
+    page,
+    baseURL,
+  }) => {
+    test.skip(!SCREENS_ONLY, '버튼을 숨긴 빌드에서만 돈다.');
+    for (const path of ['/', '/login/', `/login/?${ENTRY}`, '/beta/signup']) {
+      await page.goto(path);
+      await expect(page.locator('main')).toBeVisible();
+      if (path !== '/') await expect(page.getByLabel('아이디', { exact: true })).toBeVisible();
+      await expect(page.locator('main')).not.toContainText('Google');
+      expect(await page.content()).not.toContain('google/start');
+    }
+    const seen = await mockRoundTrip(page, baseURL ?? '', '');
+    await page.goto(START);
+    await expect(page.getByText(/로그인했어요/)).toBeVisible();
+    expect(seen.api.map(({ path }) => path)).toEqual([REFRESH]);
+  });
 
   test('로그인·가입 화면에 누르기 쉬운 버튼이 있고 가로로 넘치지 않는다', async ({ page }) => {
+    test.skip(!GOOGLE_ON, '버튼을 켠 빌드에서만 돈다.');
     for (const path of ['/login', '/beta/signup']) {
       await page.goto(path);
       const button = page.getByRole('link', { name: BUTTON });
@@ -94,6 +115,7 @@ test.describe('Google 스위치를 켠 빌드', () => {
   // 운영(auto-trailing-slash)은 /login을 /login/으로 보내 dist/login/index.html을 준다. vite preview는 /login에 루트 HTML을 주므로
   // 처음부터 /login/로 연다. 미리 만든 HTML은 진입값을 모르므로 버튼을 두지 않는다. 화면이 뜬 뒤에는 진입값 4개가 붙은 버튼이 있어야 한다.
   test('Claude 연결 중이면 진입값 4개가 시작 주소에 그대로 붙는다', async ({ page }) => {
+    test.skip(!GOOGLE_ON, '버튼을 켠 빌드에서만 돈다.');
     const response = await page.goto(`/login/?${ENTRY}`);
     const html = (await response?.text()) ?? '';
     expect(html).toContain('data-render-path="/login"');
@@ -116,6 +138,7 @@ test.describe('Google 스위치를 켠 빌드', () => {
     page,
     baseURL,
   }) => {
+    test.skip(!GOOGLE_ON, '버튼을 켠 빌드에서만 돈다.');
     await applyDeployHeaders(page);
     const seen = await mockRoundTrip(page, baseURL ?? '', '');
     await page.goto('/login');
@@ -129,6 +152,7 @@ test.describe('Google 스위치를 켠 빌드', () => {
     page,
     baseURL,
   }) => {
+    test.skip(!GOOGLE_ON, '버튼을 켠 빌드에서만 돈다.');
     await applyDeployHeaders(page);
     const seen = await mockRoundTrip(page, baseURL ?? '', ENTRY);
     await page.goto(`/login/?${ENTRY}`);
@@ -214,6 +238,7 @@ test.describe('Google 스위치를 켠 빌드', () => {
   });
 
   test('오류로 돌아오면 안내만 보이고 서버를 다시 부르지 않는다', async ({ page, baseURL }) => {
+    test.skip(!GOOGLE_ON, '버튼을 켠 빌드에서만 돈다.');
     const seen = await mockRoundTrip(page, baseURL ?? '', `${ENTRY}&error=general_error`);
     await page.goto(`/login/?${ENTRY}`);
     await page.getByRole('link', { name: BUTTON }).click();
@@ -281,6 +306,7 @@ test.describe('Google 스위치를 켠 빌드', () => {
 
   // 화면만 켜고 서버는 끈 상태. 앱 밖의 빈 404로 나가므로 서버를 먼저 켜야 한다. 뒤로 가면 로그인 화면이 다시 쓸 수 있어야 한다.
   test('서버가 꺼져 있으면 앱을 벗어나고, 뒤로 가면 로그인 화면으로 돌아온다', async ({ page }) => {
+    test.skip(!GOOGLE_ON, '버튼을 켠 빌드에서만 돈다.');
     await page.route(`${API}/**`, (route) =>
       route.fulfill({ status: 404, contentType: 'application/json', body: '{"status":404}' }),
     );
@@ -297,7 +323,7 @@ test.describe('Google 스위치를 켠 빌드', () => {
 const SIGNUP_READY = env?.DEVAI_MOCK_E2E === '1';
 
 test.describe('Google 스위치를 끈 빌드', () => {
-  test.skip(GOOGLE_ON, 'Google을 끈 빌드에서만 돈다.');
+  test.skip(GOOGLE_ON || SCREENS_ONLY, 'Google을 끈 빌드에서만 돈다.');
 
   test('버튼과 시작 주소가 없고, 완료 주소로 들어와도 요청하지 않는다', async ({ page }) => {
     const external: string[] = [];

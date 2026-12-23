@@ -37,24 +37,61 @@
 ## 4. 빌드와 배포 절차
 
 - 빌드: `pnpm build`(client, SSR, prerender, prerender 검증). 출력은 `dist/`.
-- 빌드는 세 종류다. 값은 빌드 환경에서 주입하고 번들에 공개되므로 Secret을 넣지 않는다.
+- 빌드는 네 종류다. 값은 빌드 환경에서 주입하고 번들에 공개되므로 Secret을 넣지 않는다.
 
 | 종류          | 넣는 변수                                                                 | 화면에서 되는 일                                                                                | 빌드 결과                                          |
 | ------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------- |
 | 준비 중       | 없음                                                                      | 안내만 본다. 가입·로그인·연결 정보는 준비 중이다                                                | 통과                                               |
-| 로그인·연결만 | `VITE_BETA_API_ORIGIN`, `VITE_MCP_SERVER_URL`, `VITE_OAUTH_ISSUER_ORIGIN` | 이미 가입한 사람의 로그인·이메일 인증·Claude 연결. 가입은 준비 중이고 가입 요청을 보내지 않는다 | 통과. 처리방침·이용약관은 초안 표시로 나온다       |
-| 가입 공개     | 위 3개 + `VITE_DEVAI_SIGNUP_OPEN=true`                                    | 위 전부 + 새 가입                                                                               | 처리방침·이용약관에 빈칸이나 임시 값이 있으면 실패 |
+| 로그인·연결만 | `VITE_BETA_API_ORIGIN`, `VITE_MCP_SERVER_URL`, `VITE_OAUTH_ISSUER_ORIGIN` | 이미 가입한 사람의 로그인·이메일 인증·Claude 연결. 가입은 준비 중이고 가입 요청을 보내지 않는다 | 통과                                               |
+| 가입 공개     | 위 3개 + `VITE_DEVAI_SIGNUP_OPEN=true`                                    | 위 전부 + 새 이메일 가입                                                                        | 처리방침·이용약관에 빈칸이나 임시 값이 있으면 실패 |
+| 전체 공개     | 아래 '전체 공개 빌드 변수' 8개                                            | 위 전부 + Google 가입·로그인, 연결 해제, 비밀번호 재설정                                        | 위 조건과 Google 조건을 모두 지켜야 통과           |
+
+### 전체 공개 빌드 변수
+
+모두 번들에 공개되는 값이며 비밀값이 아니다. 이름과 값을 그대로 넣는다. `true`는 소문자이고 앞뒤 공백이 없어야 한다.
+
+| 변수                                | 값                                      | 없으면                                                 |
+| ----------------------------------- | --------------------------------------- | ------------------------------------------------------ |
+| `VITE_BETA_API_ORIGIN`              | `https://api.devai.ranikunlabs.com`     | 가입 스위치와 함께 쓰면 빌드 실패                      |
+| `VITE_MCP_SERVER_URL`               | `https://mcp.devai.ranikunlabs.com/mcp` | 빌드는 되지만 연결 화면에서 서버 주소를 복사할 수 없다 |
+| `VITE_OAUTH_ISSUER_ORIGIN`          | `https://oauth.devai.ranikunlabs.com`   | 빌드는 되지만 허용한 뒤 Claude로 돌아가지 못한다       |
+| `VITE_DEVAI_SIGNUP_OPEN`            | `true`                                  | Google과 함께 쓰면 빌드 실패                           |
+| `VITE_DEVAI_DISCONNECT_ENABLED`     | `true`                                  | Google과 함께 쓰면 빌드 실패                           |
+| `VITE_DEVAI_PASSWORD_RESET_ENABLED` | `true`                                  | 재설정 화면이 준비 중으로 나온다                       |
+| `VITE_DEVAI_GOOGLE_LOGIN_ENABLED`   | `true`                                  | 버튼 스위치와 함께 쓰면 빌드 실패                      |
+| `VITE_DEVAI_GOOGLE_BUTTON_ENABLED`  | `true`                                  | Google 화면은 동작하고 버튼만 숨는다                   |
+
+먼저 주소 변수 3개만 넣은 빌드를 승격해 시행일을 공개하고 `/privacy`와 `/terms`를 확인한다. Owner가 공개를 승인하면 서버의 가입, Google, 연결 해제, 비밀번호 재설정을 켜고 확인한다. 그 뒤에만 나머지 변수 5개를 넣고 같은 커밋을 다시 빌드해 승격한다. `main` 병합과 주소 변수 3개만 넣은 빌드의 승격은 Claude 연결 시험을 기다리지 않는다. 이 빌드는 Claude 연결을 준비 중으로 안내한다. 서버 주소와 `VITE_DEVAI_SIGNUP_OPEN=true`를 함께 넣은 빌드는 홈·가이드·가입·연결 화면에서 Claude 웹을 '사용 가능'으로 안내한다. 그래서 가입을 여는 빌드는 지정 계정으로 실제 Claude 웹 연결 시험을 통과하고 서버를 켜서 확인한 뒤에만 승격한다. 서버 약관 목록의 버전과 시행일은 `src/constants/terms-version.ts`, `src/constants/legal-owner-fields.ts`의 `effectiveDate`와 같아야 하고, 서버 개인정보 고지의 버전은 처리방침에 적힌 버전과 같아야 한다. 시행일 전(한국 시각 0시 기준)에는 서버가 가입을 받지 않는다.
+
+되돌리거나 일부만 닫을 때:
+
+- 전체를 되돌린다: 바로 앞에 승격한, 주소 변수 3개만 넣은 Version을 다시 배포한다(6장). 새 빌드가 필요 없어 가장 빠르다. 이미 만든 계정은 지워지지 않는다. Google로 가입한 사람은 이전 화면에서 로그인할 수 없다.
+- Google 버튼만 숨긴다: `VITE_DEVAI_GOOGLE_BUTTON_ENABLED`를 지우고 다시 빌드해 새 Version을 승격한다. Google 화면이 남아 있어 이미 가입한 사람이 연결을 끊을 수 있다.
+- Google 화면까지 끈다: `VITE_DEVAI_GOOGLE_LOGIN_ENABLED`와 `VITE_DEVAI_GOOGLE_BUTTON_ENABLED`를 함께 지우고 다시 빌드한다. 이때는 Google로 가입한 사람이 스스로 연결을 끊을 화면도 없어진다.
+- 화면만 바꿔서는 서버가 닫히지 않는다. 사고로 막아야 하면 서버의 해당 기능을 먼저 끈다.
+
+### 빌드별 주의
 
 - 로그인·연결만 여는 빌드는 승격 전에 `DEVAI_LOGIN_ONLY_E2E=1 pnpm test:e2e`로 확인한다(가짜 API, 실제 서버를 부르지 않는다). 이 값을 빼면 이 빌드 전용 시험을 건너뛴다. 전체 명령은 README의 Verification에 있다.
 - 막는 조합: `VITE_DEVAI_SIGNUP_OPEN=true`인데 승인된 API 주소가 없으면 실패한다. 가입이 닫힌 채 `VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true`여도 실패한다(Google 로그인이 새 가입으로 이어질 수 있다). Google을 켰는데 `VITE_DEVAI_DISCONNECT_ENABLED`가 `true`가 아니어도 실패한다(스스로 연결을 끊을 화면이 없다).
+- Google 로그인은 스위치가 두 개다. 기본은 둘 다 꺼짐이고, 값이 정확히 `true`일 때만 켜진다.
+
+| `VITE_DEVAI_GOOGLE_LOGIN_ENABLED` | `VITE_DEVAI_GOOGLE_BUTTON_ENABLED` | 화면에서 되는 일                                                                                                                                         | 빌드 결과                                     |
+| --------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| 비움                              | 비움                               | Google 화면과 버튼이 없다                                                                                                                                | 통과                                          |
+| `true`                            | 비움                               | 로그인 완료·가입 확인·연결 해제 화면이 동작한다. 홈·로그인·가입 화면에는 Google 버튼과 안내가 없다. 연결 화면의 'Google로 로그인하고 연결 끊기'는 보인다 | '전체 공개 빌드 변수' 표의 조건을 지켜야 통과 |
+| `true`                            | `true`                             | 위 전부 + 'Google로 계속하기' 버튼과 Google 가입 안내                                                                                                    | 위와 같음                                     |
+| 비움                              | `true`                             | 없음(눌러도 로그인을 마칠 수 없다)                                                                                                                       | 실패                                          |
+
+- 버튼을 숨기는 것은 화면 표시만 바꾼다. 서버의 Google 시작 주소를 막지 않으므로 접근 제한으로 쓰지 않는다.
 - 비밀번호 재설정 화면과 로그인 화면의 링크는 `VITE_DEVAI_PASSWORD_RESET_ENABLED=true`일 때만 나온다. 서버의 재설정 기능이 열린 뒤에만 넣는다. 끄면 준비 중 안내만 보인다.
 - 연결 해제 시작 버튼은 `VITE_DEVAI_DISCONNECT_ENABLED=true`일 때만 나온다. 서버의 해제 기능이 열린 뒤에만 넣는다. 끄면 Claude에서 커넥터를 제거하는 방법과 문의 주소를 안내한다.
 - 로그인·연결에 쓰는 세 변수의 뜻은 아래와 같다.
   - `VITE_BETA_API_ORIGIN`: 이메일 인증·로그인·동의 API. 비면 모두 준비 중이다.
   - `VITE_MCP_SERVER_URL`: 연결 화면의 서버 주소. 비면 서버 주소와 클라이언트 ID가 모두 준비 중이고 복사할 수 없다.
   - `VITE_OAUTH_ISSUER_ORIGIN`: 동의 확정 뒤 Claude로 돌아가는 이동 주소(`OAuthPages.tsx`의 `finishWithNonce`). 비면 서버 확정까지 끝난 뒤 이동하지 못하고 실패하므로 실제 OAuth 시험 전에 반드시 넣는다.
-- 가입을 여는 빌드는 `src/constants/legal-owner-fields.ts`에 빈칸이 있거나 처리방침·이용약관 본문에 대괄호로 표시한 임시 값(`[130]` 등)이 남아 있으면 실패한다(`scripts/legal-fields-gate.ts`). 가입이 닫힌 빌드는 통과한다. 이때 처리방침·이용약관은 초안 표시로 나온다. 지정 계정 시험용 닫힌 빌드는 Owner가 승격 때 승인하면 올릴 수 있다. 화면 시험만 할 때는 배포 폴더를 쓰지 않는 `pnpm build:e2e-mock`을 쓴다.
-- 나머지는 출시 빌드에 필요 없다. `VITE_LOGIN_URL`, `VITE_LOGIN_ENABLED`, `VITE_CONSENT_TOKEN_URL`, `VITE_CONSENT_CONFIRM_URL`은 Dev AI 인증이 꺼진 이전 경로용이고, `VITE_APP_ORIGIN`은 아직 쓰는 화면이 없다. `VITE_DEVAI_GOOGLE_LOGIN_ENABLED`는 Google 로그인을 켤 때만 `true`로 넣는다. 서버가 Google 신규 가입의 만 14세 확인과 약관 동의를 강제하기 전에는 `src/constants/google-server-check.ts`가 잠겨 있어 `true`를 넣은 운영 빌드가 실패한다.
+- 가입을 여는 빌드는 `src/constants/legal-owner-fields.ts`에 빈칸이 있거나 처리방침·이용약관 본문에 대괄호로 표시한 임시 값(`[130]` 등)이 남아 있으면 실패한다(`scripts/legal-fields-gate.ts`). 가입이 닫힌 빌드는 통과한다. 빈칸이나 임시 값이 있으면 처리방침·이용약관이 초안 표시로 나온다. 지정 계정 시험용 닫힌 빌드는 Owner가 승격 때 승인하면 올릴 수 있다. 화면 시험만 할 때는 배포 폴더를 쓰지 않는 `pnpm build:e2e-mock`을 쓴다.
+- 나머지는 출시 빌드에 필요 없다. `VITE_LOGIN_URL`, `VITE_LOGIN_ENABLED`, `VITE_CONSENT_TOKEN_URL`, `VITE_CONSENT_CONFIRM_URL`은 Dev AI 인증이 꺼진 이전 경로용이고, `VITE_APP_ORIGIN`은 아직 쓰는 화면이 없다. 두 Google 스위치는 위 표대로 Google 로그인을 켤 때만 `true`로 넣는다. `src/constants/google-server-check.ts`가 `false`면 `true`를 넣은 운영 빌드가 실패한다. 지금은 `true`이므로, 서버가 Google 신규 가입의 만 14세 확인과 약관 동의를 강제하는 것을 실제로 확인한 뒤에만 두 Google 스위치를 넣는다.
 - Cloudflare Web Analytics는 꺼진 상태를 기준으로 한다. 켜려면 `VISIT_STATISTICS_ENABLED`를 `true`로 바꿔 안내 문구를 먼저 내보낸다.
 - Production 브랜치: `main` 유지. Preview Builds와 Version URL은 OFF다.
 - 배포 방식은 `versions upload`로 확정했다(Owner 결정). Git 연동 Deploy command는 `pnpm dlx wrangler@4.173.1 versions upload`다. `main` 병합은 Worker 버전을 등록만 하고 운영에 반영하지 않는다.
@@ -71,7 +108,7 @@
 2. 이어서 바로 웹 버전을 승격한다. 서버 배포와 새 웹 승격 사이에는 새 Claude 연결이 거부되므로 두 작업 사이를 비우지 않는다. 승격할 Version과 되돌릴 Version(6장)을 서버 배포 전에 준비해 둔다. 이때 `VITE_DEVAI_PASSWORD_RESET_ENABLED`는 비워 둔다.
 3. 서버의 비밀번호 재설정 기능이 열린 것을 확인한 뒤 스위치를 `true`로 넣어 다시 빌드하고 승격한다.
 
-Google 로그인(`VITE_DEVAI_GOOGLE_LOGIN_ENABLED`)은 위 순서와 별개이며 아래가 모두 끝나기 전에는 켜지 않는다. 지금은 운영 빌드가 실패하도록 잠겨 있다.
+Google 로그인(`VITE_DEVAI_GOOGLE_LOGIN_ENABLED`, `VITE_DEVAI_GOOGLE_BUTTON_ENABLED`)은 위 순서와 별개이며 아래가 모두 끝나기 전에는 켜지 않는다. `src/constants/google-server-check.ts`가 `true`이므로 빌드 검사는 이 순서를 대신 막아 주지 않는다.
 
 - 서버가 Google 신규 가입의 연령 확인과 약관 동의를 강제하고, `/login/google/confirm`으로 돌려보내는 것을 확인한다.
 - 개인정보 처리방침의 Google 항목이 실제 서버와 같은지 다시 확인하고 법률 확인을 받는다.

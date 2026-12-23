@@ -16,6 +16,7 @@ import {
   LEGAL_OWNER_FIELD_LABELS,
   legalFieldText,
   listBlankLegalFields,
+  VISIT_STATISTICS_ENABLED,
   type LegalOwnerFieldKey,
   type LegalOwnerFields,
 } from '@/constants/legal-owner-fields';
@@ -176,7 +177,8 @@ describe('가입 스위치와 빌드 검사', () => {
     googleFlag: unknown,
     apiOrigin: string | null,
     disconnectFlag?: unknown,
-  ) => findSwitchGateError({ signupFlag, googleFlag, disconnectFlag, apiOrigin });
+    googleButtonFlag?: unknown,
+  ) => findSwitchGateError({ signupFlag, googleFlag, googleButtonFlag, disconnectFlag, apiOrigin });
 
   it('가입이 닫힌 빌드는 빈칸과 임시 값이 있어도 통과하고, 열면 막는다', () => {
     const blank = {
@@ -221,6 +223,18 @@ describe('가입 스위치와 빌드 검사', () => {
     expect(run(undefined, undefined, null)).toBeNull();
   });
 
+  it('Google 화면이 꺼졌는데 버튼만 켜면 막고, 화면만 켜거나 둘 다 켜면 통과한다', () => {
+    for (const off of [undefined, '', 'false', 'TRUE', '1'])
+      expect(run('true', off, origin, 'true', 'true')).toContain(
+        'VITE_DEVAI_GOOGLE_BUTTON_ENABLED',
+      );
+    for (const button of [undefined, '', 'false', 'TRUE', 'true'])
+      expect(run('true', 'true', origin, 'true', button)).toBeNull();
+    // 버튼 스위치가 정확히 true가 아니면 꺼진 것이라 막을 조합이 아니다.
+    for (const button of [undefined, '', 'false', 'TRUE', '1'])
+      expect(run('true', undefined, origin, undefined, button)).toBeNull();
+  });
+
   it('Google을 켰는데 연결 해제가 정확히 true가 아니면 막는다', () => {
     for (const off of [undefined, '', 'false', 'TRUE', 'true ', '1', true])
       expect(run('true', 'true', origin, off)).toContain('VITE_DEVAI_DISCONNECT_ENABLED');
@@ -247,8 +261,7 @@ describe('Google을 켠 운영 빌드의 서버 강제 검사', () => {
   const run = (googleFlag: unknown, mode = 'production', outDir = 'dist', serverEnforced = false) =>
     findGoogleGateError({ googleFlag, mode, outDir, serverEnforced, root: '/r' });
 
-  it('기본값은 잠김이고, 켠 운영 빌드를 막는다', () => {
-    expect(GOOGLE_SIGNUP_ENFORCED_BY_SERVER).toBe(false);
+  it('서버 강제를 확인하지 않은 값이면 켠 운영 빌드를 막는다', () => {
     expect(run('true')).toContain('VITE_DEVAI_GOOGLE_LOGIN_ENABLED');
     expect(run('true', 'production', 'dist', true)).toBeNull();
   });
@@ -300,8 +313,36 @@ describe('Cloudflare 칸', () => {
     for (const key of keys) expect(cells).toContain(`합성 값 ${key}`);
   });
 
-  it('아직 확정하지 않은 칸만 비어 있어 가입을 여는 빌드를 막는다', () => {
-    expect(listBlankLegalFields(LEGAL_OWNER_FIELDS)).toEqual(['effectiveDate']);
+  it('저장소의 실제 값으로 가입과 Google을 모두 연 운영 빌드가 세 검사를 통과한다', () => {
+    const production = { mode: 'production', root: '/r', outDir: 'dist' };
+    const flags = { signupFlag: 'true', googleFlag: 'true', apiOrigin: APPROVED_BETA_API_ORIGIN };
+    expect(
+      findSwitchGateError({ ...flags, googleButtonFlag: 'true', disconnectFlag: 'true' }),
+    ).toBeNull();
+    expect(
+      findGoogleGateError({
+        ...production,
+        googleFlag: 'true',
+        serverEnforced: GOOGLE_SIGNUP_ENFORCED_BY_SERVER,
+      }),
+    ).toBeNull();
+    expect(
+      findLegalGateError({
+        ...production,
+        ...flags,
+        fields: LEGAL_OWNER_FIELDS,
+        visitStatistics: VISIT_STATISTICS_ENABLED,
+        documents: [
+          buildPrivacyPolicy(LEGAL_OWNER_FIELDS),
+          buildTerms(LEGAL_OWNER_FIELDS),
+          SIGNUP_NOTICE_DOCUMENT,
+        ],
+      }),
+    ).toBeNull();
+  });
+
+  it('처리방침과 약관에 빈칸과 임시 값이 없다', () => {
+    expect(listBlankLegalFields(LEGAL_OWNER_FIELDS)).toEqual([]);
     expect(listDocumentPlaceholders(buildPrivacyPolicy(LEGAL_OWNER_FIELDS))).toEqual([]);
     expect(listDocumentPlaceholders(buildTerms(LEGAL_OWNER_FIELDS))).toEqual([]);
   });

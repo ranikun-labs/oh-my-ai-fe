@@ -3,6 +3,7 @@ vi.mock('@/constants/signup-open', () => ({ SIGNUP_OPEN: true }));
 vi.mock('@/constants/password-reset-open', () => ({ PASSWORD_RESET_OPEN: true }));
 vi.mock('@/lib/beta-api/google-login', () => ({
   googleLoginAvailable: () => true,
+  googleButtonVisible: () => true,
   buildGoogleStartHref: () => 'https://api.example.test/google/start',
 }));
 vi.mock('@/lib/devai-auth', async () => {

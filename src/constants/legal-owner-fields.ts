@@ -19,7 +19,8 @@ export type LegalOwnerFieldKey = keyof typeof LEGAL_OWNER_FIELD_LABELS;
 export type LegalOwnerFields = Record<LegalOwnerFieldKey, string | null>;
 
 export const LEGAL_OWNER_FIELDS: LegalOwnerFields = {
-  effectiveDate: null,
+  // 가입을 여는 날과 같아야 한다. 여는 날이 바뀌면 이 값과 서버 약관 목록의 날짜를 함께 바꾼다.
+  effectiveDate: '2026-12-24',
   awsContractEntity: 'Amazon Web Services Korea LLC',
   cloudflareContractName: 'Cloudflare, Inc.',
   mailboxProvider: 'Ranikun Labs 업무 전용 Gmail 계정',

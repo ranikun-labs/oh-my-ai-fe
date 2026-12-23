@@ -14,7 +14,7 @@ test('Dev AI home renders one h1 and the approved hero title', async ({ page }) 
   else await expect(header.getByRole('button', { name: /로그인/ })).toBeDisabled();
 });
 
-test('home sections follow the approved order and nothing is shown as available yet', async ({
+test('home sections follow the approved order and only Claude web is shown as available', async ({
   page,
 }) => {
   await page.goto('/');
@@ -29,7 +29,12 @@ test('home sections follow the approved order and nothing is shown as available 
     'future-title',
     'faq-title',
   ]);
-  await expect(page.locator('body')).not.toContainText(/사용 가능|현재 제공/);
+  // 가입이 열린 빌드의 첫 화면에서만 Claude 웹을 쓸 수 있다고 말한다. 다른 곳과 다른 AI에는 쓰지 않는다.
+  const open = env?.DEVAI_MOCK_E2E === '1';
+  await expect(page.getByText(/사용 가능/)).toHaveCount(open ? 1 : 0);
+  if (open)
+    await expect(page.locator('main')).toContainText('Claude 웹에서 사용 가능, ChatGPT는 준비 중');
+  await expect(page.locator('body')).not.toContainText('현재 제공');
 });
 
 test('home links to no external repository, README, or install guide', async ({ page }) => {

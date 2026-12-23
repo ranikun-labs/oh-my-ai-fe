@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
 
-import { googleLoginAvailable } from '@/lib/beta-api/google-login';
+import { googleButtonVisible, googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
 
-const EXPIRED =
-  'Google 확인 시간이 지났어요. 로그인 화면에서 Google로 계속하기를 누르고, 약관 화면에서 AI 연결 끊기를 다시 눌러 주세요.';
+// 버튼을 숨긴 빌드에서는 보이지 않는 버튼을 누르라고 하지 않는다.
+const EXPIRED = `Google 확인 시간이 지났어요. ${
+  googleButtonVisible() ? '로그인 화면에서 Google로 계속하기를 누르고' : 'Google로 다시 로그인하고'
+}, 약관 화면에서 AI 연결 끊기를 다시 눌러 주세요.`;
 const LATER = '지금은 처리할 수 없어요. 연결은 아직 끊기지 않았어요. 잠시 뒤 다시 시도해 주세요.';
 
 interface GoogleTermsDisconnectProps {

@@ -2,6 +2,7 @@ import { BETA_PUBLIC_API_ENABLED, LOGIN_ENABLED } from '@/constants/beta-api';
 import { CONNECTION_STATE_FIRST_LINE } from '@/constants/devai-auth-copy';
 import { DEVAI_AUTH_ENABLED } from '@/constants/devai-auth-flag';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
+import { MCP_CONNECTION_INFO } from '@/lib/beta-api/connection-info';
 import { parseApprovedApiOrigin } from '@/lib/beta-api/origin';
 
 // 무료 Beta 임시 홈페이지의 준비 상태 원본. 실제 API(신청·로그인·연결 상태)가 생기면 이 파일의 값만 교체한다.
@@ -14,9 +15,11 @@ export const BETA_APPLICATION_AVAILABILITY: FeatureAvailability = BETA_PUBLIC_AP
   ? 'available'
   : 'preparing';
 
-// V0.1 원격 기능 3개(V01_FEATURES)의 준비 상태. 홈(home-copy.ts)과 가이드(V01_FEATURE_COPY)의 문구가 이 값 하나로 함께 바뀐다.
-// 실제 Claude 웹 연결 시험 전이라 'preparing'이다. 'available'로 바꾸기 전에는 '사용 가능'을 화면에 쓰지 않는다.
-export const V01_FEATURE_AVAILABILITY: FeatureAvailability = 'preparing';
+// V0.1 원격 기능 3개(V01_FEATURES)의 준비 상태. 홈(home-copy.ts), 가이드(V01_FEATURE_COPY), 가입(SIGNUP_LEAD), 연결 화면의 문구가 이 값 하나로 함께 바뀐다.
+// 서버 주소가 있고 가입도 연 빌드에서만 'available'이다. 주소만 넣은 빌드는 준비 중으로 안내한다.
+// 'available'은 실제 Claude 웹 연결 시험을 통과했다는 뜻이다. 그래서 가입을 연 빌드는 시험을 통과한 뒤에만 승격한다(docs/deploy/cloudflare.md 4장).
+export const V01_FEATURE_AVAILABILITY: FeatureAvailability =
+  MCP_CONNECTION_INFO !== null && SIGNUP_OPEN ? 'available' : 'preparing';
 
 // 가이드에서 기능 상태를 말하는 문장. available 문장은 대체안이며 Owner 승인 전이다.
 export const V01_FEATURE_COPY: Record<
@@ -75,22 +78,26 @@ const ACCOUNT_AVAILABILITY: FeatureAvailability =
 // 초대 확인·수락 API와 OAuth 로그인은 현재 503을 돌려준다(연동 전).
 export const OAUTH_AVAILABILITY: FeatureAvailability = 'preparing';
 
-export type ClientSupportStatus = 'documented' | 'preparing';
+export type ClientSupportStatus = 'available' | 'documented' | 'preparing';
 
 export interface ClientSupportRow {
   client: string;
   status: ClientSupportStatus;
 }
 
-// 서버에 등록된 클라이언트는 Claude 웹 커스텀 커넥터뿐이다. 실제 연결 시험 전이라 Claude 웹도 '미검증'으로 둔다.
+// 서버에 등록된 클라이언트는 Claude 웹 커스텀 커넥터뿐이다. 나머지는 시험하지 않았으므로 준비 중으로 둔다.
 export const CLIENT_SUPPORT_ROWS: readonly ClientSupportRow[] = [
-  { client: 'Claude 웹', status: 'documented' },
+  {
+    client: 'Claude 웹',
+    status: V01_FEATURE_AVAILABILITY === 'available' ? 'available' : 'documented',
+  },
   { client: 'Claude Code', status: 'preparing' },
   { client: 'Codex', status: 'preparing' },
   { client: 'ChatGPT 웹', status: 'preparing' },
 ];
 
 export const CLIENT_SUPPORT_LABEL: Record<ClientSupportStatus, string> = {
+  available: '사용 가능',
   documented: '문서상 가능 · 미검증',
   preparing: '준비 중',
 };
@@ -136,11 +143,17 @@ export const DEV_AI_AVAILABILITY_ROWS: readonly DevAiAvailabilityRow[] = [
       ]
     : []),
   ...ACCOUNT_ROWS,
-  {
-    item: 'Claude 연결',
-    status: 'unconfirmed',
-    note: 'Claude에서 실제로 연결되는지 아직 확인하지 않았어요.',
-  },
+  V01_FEATURE_AVAILABILITY === 'available'
+    ? {
+        item: 'Claude 연결',
+        status: 'available',
+        note: 'Claude 웹에 연결해 쓸 수 있어요.',
+      }
+    : {
+        item: 'Claude 연결',
+        status: 'unconfirmed',
+        note: 'Claude에서 실제로 연결되는지 아직 확인하지 않았어요.',
+      },
 ];
 
 // 연결 상태 설명. 실제 연결 상태를 보여주는 것이 아니라 "이런 단계가 있다"는 안내다.
