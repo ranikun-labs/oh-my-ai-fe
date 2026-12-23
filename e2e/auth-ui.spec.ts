@@ -1,0 +1,471 @@
+// RPL-519: 인증 화면 전체가 같은 폭·중앙축·여백을 쓰는지 실제 브라우저에서 잰다.
+// 가입이 열린 화면은 시험용 빌드(pnpm build:e2e-mock)에서 DEVAI_MOCK_E2E=1일 때 돈다. Google을 켠 빌드는 DEVAI_GOOGLE_MOCK_E2E=1도 넣는다.
+// 모든 API는 가짜 응답이다. 실제 서버와 Google은 부르지 않는다.
+import { expect, test, type Page } from '@playwright/test';
+
+const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+const OPEN = env?.DEVAI_MOCK_E2E === '1';
+const GOOGLE = OPEN && env?.DEVAI_GOOGLE_MOCK_E2E === '1';
+const SHOTS = env?.DEVAI_AUTH_SHOTS_DIR;
+const API = 'https://api.devai.ranikunlabs.com';
+const WIDTHS = [320, 360, 390, 430, 1440];
+const SHOT_WIDTHS = [390, 1440];
+const MAX_WIDTH = 440;
+const PASSWORD = 'synthetic-pw-123';
+const HASH = 'b'.repeat(64);
+const ENTRY = `?clientId=devai-claude&interactionUid=uid-1&bindingHash=${HASH}&scope=dev-ai.read`;
+const RETURN_HASH = `#interactionUid=synthetic-uid&bindingHash=${HASH}`;
+
+test.use({
+  deviceScaleFactor: 2,
+  launchOptions: {
+    args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'],
+  },
+});
+
+type Reply = [status: number, body: string] | 'hang';
+
+const DEFAULT_REPLIES: Record<string, Reply> = {
+  '/dev-ai/signup': [201, '{"status":"verification_required"}'],
+  '/email-verification/request': [202, '{"status":"accepted"}'],
+  '/email-verification/confirm': [200, '{"status":"verified"}'],
+  '/session/login': [200, '{"accessToken":"synthetic-access"}'],
+  '/session/refresh': [200, '{"accessToken":"synthetic-access"}'],
+  '/consent/token': [
+    200,
+    '{"consentToken":"synthetic-consent","expiresIn":300,"client":{"name":"Claude","scopes":"dev-ai.read"}}',
+  ],
+};
+
+async function mockApi(page: Page, replies: Record<string, Reply> = {}) {
+  const table = Object.entries({ ...DEFAULT_REPLIES, ...replies });
+  await page.route(`${API}/**`, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const reply = table.find(([suffix]) => path.endsWith(suffix))?.[1];
+    if (reply === 'hang') return;
+    const [status, body] = reply ?? [404, '{"error":"NOT_FOUND"}'];
+    await route.fulfill({ status, contentType: 'application/json', body });
+  });
+}
+
+async function submitLogin(page: Page) {
+  await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
+  await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
+}
+
+async function openConsent(page: Page, replies: Record<string, Reply> = {}) {
+  await mockApi(page, replies);
+  await page.goto(`/login${ENTRY}`);
+  await submitLogin(page);
+  await expect(page.getByText('요청 앱', { exact: true })).toBeVisible();
+}
+
+async function signUp(page: Page) {
+  await mockApi(page);
+  await page.goto('/beta/signup');
+  await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
+  await page.getByLabel('이메일', { exact: true }).fill('synthetic01@example.test');
+  await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
+  await page.getByLabel('비밀번호 확인', { exact: true }).fill(PASSWORD);
+  await page.getByRole('checkbox', { name: /만 14세 이상/ }).check();
+  await page.getByRole('checkbox', { name: /이용약관/ }).check();
+  await page.getByRole('button', { name: '가입하기' }).click();
+  await expect(page).toHaveURL(/verify-email$/);
+}
+
+async function openDisconnect(page: Page, hash: string) {
+  await page.goto('/privacy');
+  await page.evaluate(() =>
+    sessionStorage.setItem(
+      'omai.disconnect.session',
+      JSON.stringify({ disconnectKey: 'synthetic', startedAt: Math.floor(Date.now() / 1000) }),
+    ),
+  );
+  await page.goto(`/oauth/disconnect${hash}`);
+}
+
+interface Screen {
+  name: string;
+  open: (page: Page) => Promise<unknown>;
+  see: string | RegExp;
+  when?: 'closed' | 'open' | 'google';
+}
+
+const SCREENS: Screen[] = [
+  { name: 'login-start', see: '비밀번호', open: (page) => page.goto('/login') },
+  {
+    name: 'login-failed',
+    when: 'open',
+    see: /이메일 인증이 완료되지 않았습니다/,
+    open: async (page) => {
+      await mockApi(page, { '/session/login': [401, '{}'] });
+      await page.goto('/login');
+      await submitLogin(page);
+    },
+  },
+  {
+    name: 'login-missing',
+    when: 'open',
+    see: '아이디를 입력해 주세요.',
+    open: async (page) => {
+      await page.goto('/login');
+      await page.getByRole('button', { name: '로그인', exact: true }).click();
+    },
+  },
+  {
+    name: 'login-from-claude',
+    when: 'open',
+    see: /AI 연결 요청을 받았어요/,
+    open: (page) => page.goto(`/login${ENTRY}`),
+  },
+  { name: 'signup-start', see: '아이디', open: (page) => page.goto('/beta/signup') },
+  {
+    name: 'signup-errors',
+    when: 'open',
+    see: '이용약관을 확인하고 동의해 주세요.',
+    open: async (page) => {
+      await page.goto('/beta/signup');
+      await page.getByRole('button', { name: '가입하기' }).click();
+    },
+  },
+  { name: 'verify-start', see: '인증번호 6자리', open: (page) => page.goto('/beta/verify-email') },
+  {
+    name: 'verify-errors',
+    when: 'open',
+    see: '인증번호 6자리 숫자를 입력해 주세요.',
+    open: async (page) => {
+      await page.goto('/beta/verify-email');
+      await page.getByRole('button', { name: '인증하기' }).click();
+    },
+  },
+  {
+    name: 'verify-after-signup',
+    when: 'open',
+    see: /초 뒤에 다시 받을 수 있어요/,
+    open: signUp,
+  },
+  {
+    name: 'verify-resend-ready',
+    when: 'open',
+    see: '인증번호 다시 받기',
+    open: async (page) => {
+      await page.clock.install();
+      await signUp(page);
+      await page.clock.runFor(61_000);
+      await expect(page.getByRole('button', { name: '인증번호 다시 받기' })).toBeEnabled();
+    },
+  },
+  {
+    name: 'verify-done',
+    when: 'open',
+    see: '이메일 인증이 끝났어요',
+    open: async (page) => {
+      await signUp(page);
+      await page.getByLabel('인증번호 6자리').fill('123456');
+      await page.getByRole('button', { name: '인증하기' }).click();
+    },
+  },
+  {
+    name: 'google-unavailable',
+    when: 'closed',
+    see: /아직 열리지 않았어요/,
+    open: (page) => page.goto('/login/google/complete'),
+  },
+  {
+    name: 'google-checking',
+    when: 'google',
+    see: /로그인을 확인하고 있어요/,
+    open: async (page) => {
+      await mockApi(page, { '/session/refresh': 'hang' });
+      await page.goto('/login/google/complete');
+    },
+  },
+  {
+    name: 'google-signed-in',
+    when: 'google',
+    see: /로그인했어요/,
+    open: async (page) => {
+      await mockApi(page);
+      await page.goto('/login/google/complete');
+    },
+  },
+  {
+    name: 'google-email-in-use',
+    when: 'google',
+    see: '이미 가입된 계정이 있습니다',
+    open: (page) => page.goto('/login/google/complete?error=email_in_use'),
+  },
+  {
+    name: 'google-not-granted',
+    when: 'google',
+    see: '아직 이용할 수 없어요',
+    open: (page) => page.goto('/login/google/complete?error=not_granted'),
+  },
+  {
+    name: 'google-error',
+    when: 'google',
+    see: 'Google 로그인을 마치지 못했어요',
+    open: (page) => page.goto('/login/google/complete?error=general_error'),
+  },
+  { name: 'consent-invalid', see: '연결 허용 요청', open: (page) => page.goto('/oauth/consent') },
+  { name: 'consent-request', when: 'open', see: '요청 앱', open: (page) => openConsent(page) },
+  {
+    name: 'consent-denied',
+    when: 'open',
+    see: /허용하지 않기로 했어요/,
+    open: async (page) => {
+      await openConsent(page);
+      await page.getByRole('button', { name: '거부하기' }).click();
+    },
+  },
+  {
+    name: 'consent-failed',
+    when: 'open',
+    see: '허용 요청을 끝내지 못했어요',
+    open: async (page) => {
+      await openConsent(page, { '/consent/confirm': [500, '{"error":"GENERAL_FAILURE"}'] });
+      await page.getByRole('button', { name: '허용하기' }).click();
+    },
+  },
+  {
+    name: 'consent-approved',
+    when: 'open',
+    see: /허용 확인을 마쳤어요/,
+    open: async (page) => {
+      // 실제로는 OAuth 서버로 이동한다. 204로 답해 이동 직전 화면을 남긴다.
+      await page.route('https://oauth.devai.ranikunlabs.com/**', (route) =>
+        route.fulfill({ status: 204 }),
+      );
+      const confirmed = `{"nonce":"${'n'.repeat(43)}","expiresAt":4102444800}`;
+      await openConsent(page, { '/consent/confirm': [200, confirmed] });
+      await page.getByRole('button', { name: '허용하기' }).click();
+    },
+  },
+  {
+    name: 'disconnect-login',
+    see: '연결 해제를 계속하려면 로그인해 주세요.',
+    open: (page) => openDisconnect(page, RETURN_HASH),
+  },
+  {
+    name: 'disconnect-failed',
+    see: /이메일 인증이 완료되지 않았습니다/,
+    open: async (page) => {
+      await mockApi(page, { '/session/login': [401, '{}'] });
+      await openDisconnect(page, RETURN_HASH);
+      await submitLogin(page);
+    },
+  },
+  {
+    name: 'disconnect-retry',
+    see: /다시 시도할까요/,
+    open: (page) => openDisconnect(page, '#retry'),
+  },
+  { name: 'invite', see: '초대 링크 확인', open: (page) => page.goto('/invite') },
+  { name: 'invite-result', see: '다음에 할 일', open: (page) => page.goto('/beta/result') },
+];
+
+function shouldRun(when: Screen['when']) {
+  if (when === 'closed') return !OPEN;
+  if (when === 'google') return GOOGLE;
+  return when === undefined || OPEN;
+}
+
+// 제목·폼·주 버튼의 중심, 잘림, 누르는 크기, 글자와 입력칸 테두리 대비를 잰다.
+function measure() {
+  const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  const rgb = (css: string) => {
+    canvas.clearRect(0, 0, 1, 1);
+    canvas.fillStyle = css;
+    canvas.fillRect(0, 0, 1, 1);
+    return Array.from(canvas.getImageData(0, 0, 1, 1).data);
+  };
+  const luminance = (color: number[]) => {
+    const [r, g, b] = color.slice(0, 3).map((value) => {
+      const x = value / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: number[], b: number[]) => {
+    const [x, y] = [luminance(a), luminance(b)];
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  };
+  const backgroundOf = (from: Element | null) => {
+    let color = [0, 0, 0, 0];
+    for (let up = from; up && color[3] === 0; up = up.parentElement)
+      color = rgb(getComputedStyle(up).backgroundColor);
+    return color;
+  };
+  const width = document.documentElement.clientWidth;
+  const frame = document.querySelector('.auth-frame')!;
+  const heading = frame.querySelector('h1')!;
+  const boxOf = (el: Element) => {
+    const box = el.getBoundingClientRect();
+    return { center: box.left + box.width / 2, width: box.width };
+  };
+  // 제목은 상자가 아니라 실제 글자의 가운데를 잰다.
+  const range = document.createRange();
+  range.selectNodeContents(heading);
+  const title = range.getBoundingClientRect();
+  const column = Array.from(
+    frame.querySelectorAll('form, .beta-btn, .google-button, .beta-password, input.beta-input'),
+  )
+    .filter((el) => !el.closest('.beta-alert'))
+    .map((el) => ({ what: el.className || el.tagName, ...boxOf(el) }));
+
+  const clipped: string[] = [];
+  const low: string[] = [];
+  const small: string[] = [];
+  const area = Array.from(document.querySelectorAll<HTMLElement>('main *, footer *'));
+  for (const el of area) {
+    if (el.closest('.beta-sr-only, [hidden]')) continue;
+    const own = Array.from(el.childNodes).some(
+      (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== '',
+    );
+    if (!own) continue;
+    const label = el.textContent!.trim().slice(0, 40);
+    const box = el.getBoundingClientRect();
+    const inline = getComputedStyle(el).display === 'inline';
+    if (box.left < -0.5 || box.right > width + 0.5) clipped.push(label);
+    else if (!inline && el.scrollWidth > el.clientWidth + 1) clipped.push(label);
+    // 누를 수 없는 버튼은 대비 기준의 예외다.
+    if (el.closest(':disabled')) continue;
+    const ratio = contrast(rgb(getComputedStyle(el).color), backgroundOf(el));
+    if (ratio < 4.5) low.push(`${ratio.toFixed(2)} ${label}`);
+  }
+  for (const el of frame.querySelectorAll<HTMLElement>('input.beta-input:enabled')) {
+    const border = rgb(getComputedStyle(el).borderTopColor);
+    const ratio = contrast(border, backgroundOf(el.parentElement));
+    if (ratio < 3) low.push(`${ratio.toFixed(2)} border ${el.id}`);
+  }
+  for (const el of area) {
+    if (!el.matches('a, button, input') || el.closest('.beta-sr-only')) continue;
+    // 확인란은 문장 전체(label)가 누르는 곳이다. 문장 속 글자 링크는 크기 기준의 예외다.
+    const target = el.matches('[type=checkbox]') ? el.closest('label')! : el;
+    if (getComputedStyle(target).display === 'inline') continue;
+    const box = target.getBoundingClientRect();
+    if (box.height < 43.5 || box.width < 43.5)
+      small.push(`${Math.round(box.width)}x${Math.round(box.height)} ${el.textContent || el.id}`);
+  }
+  return {
+    overflow: document.documentElement.scrollWidth - width,
+    pageCenter: width / 2,
+    frame: boxOf(frame),
+    titleCenter: title.left + title.width / 2,
+    titleSize: getComputedStyle(heading).fontSize,
+    column,
+    clipped,
+    low,
+    small,
+  };
+}
+
+for (const screen of SCREENS) {
+  test(`${screen.name}: 폭·중앙축·대비·누르는 크기가 맞다`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop-1024', '폭은 시험 안에서 바꾼다. 한 번만 돈다.');
+    test.skip(!shouldRun(screen.when), '이 빌드에는 없는 화면이다.');
+    await screen.open(page);
+    await expect(page.locator('main').getByText(screen.see).first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      const shots = screen.name.startsWith('signup') ? [360, 430, ...SHOT_WIDTHS] : SHOT_WIDTHS;
+      if (SHOTS && shots.includes(width)) {
+        const path = `${SHOTS}/${GOOGLE ? 'google-on-' : ''}${screen.name}-${width}.png`;
+        await page.screenshot({ path, fullPage: true });
+      }
+      const result = await page.evaluate(measure);
+      const at = `${screen.name} ${width}px`;
+      expect.soft(result.overflow, at).toBe(0);
+      expect.soft(result.clipped, at).toEqual([]);
+      expect.soft(result.low, at).toEqual([]);
+      expect.soft(result.small, at).toEqual([]);
+      expect.soft(result.titleSize, at).toBe(width <= 720 ? '27px' : '34px');
+      expect.soft(result.frame.width, at).toBe(Math.min(MAX_WIDTH, width - 40));
+      const off = (value: number, target: number) => Math.abs(value - target) > 1;
+      expect.soft(off(result.frame.center, result.pageCenter), `${at} 틀`).toBe(false);
+      expect.soft(off(result.titleCenter, result.pageCenter), `${at} 제목`).toBe(false);
+      const crooked = result.column.filter(
+        (item) => off(item.center, result.pageCenter) || off(item.width, result.frame.width),
+      );
+      expect.soft(crooked, at).toEqual([]);
+    }
+  });
+}
+
+test('첫 제출 전에는 어떤 입력 화면에도 오류가 없다', async ({ page }) => {
+  for (const path of ['/login', '/beta/signup', '/beta/verify-email']) {
+    await page.goto(path);
+    await expect(page.locator('main form input').first()).toBeEnabled();
+    // 칸을 지나가기만 해도(입력 없이 초점 이동) 오류가 생기지 않는다.
+    for (const input of await page.locator('main form input').all()) await input.focus();
+    await expect(page.locator('main [role="alert"], main [aria-invalid="true"]')).toHaveCount(0);
+  }
+});
+
+test('회원가입은 화면 순서대로 초점이 이동한다', async ({ page }) => {
+  test.skip(!OPEN, '가입이 열린 빌드에서만 돈다.');
+  await page.goto('/beta/signup');
+  const controls = page.locator('main a, main button, main input');
+  await expect(page.locator('#signup-login-id')).toBeVisible();
+  const order = await controls.evaluateAll((els) =>
+    els.map((el) => el.id || el.getAttribute('aria-label') || el.textContent!.trim()),
+  );
+  expect(order).toEqual([
+    ...(GOOGLE ? ['Google로 계속하기'] : []),
+    'signup-login-id',
+    'signup-email',
+    'signup-password',
+    '비밀번호 표시',
+    'signup-password-confirm',
+    '비밀번호 표시',
+    '개인정보 처리방침 자세히 보기',
+    'signup-age',
+    'signup-terms',
+    '이용약관',
+    '가입하기',
+    '로그인',
+  ]);
+  await controls.first().focus();
+  for (let i = 1; i < order.length; i += 1) {
+    await page.keyboard.press('Tab');
+    await expect(controls.nth(i)).toBeFocused();
+  }
+});
+
+// 브라우저 글자 크기를 2배로 키운 경우. 바닥글의 긴 메일 주소가 화면 밖으로 나가지 않아야 한다.
+test('글자를 200%로 키워도 바닥글이 넘치지 않는다', async ({ page }) => {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ['/', '/login', '/beta/signup', '/connect']) {
+      await page.goto(path);
+      await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      const outside = await page.locator('footer *').evaluateAll(
+        (els) =>
+          els.filter((el) => {
+            const box = el.getBoundingClientRect();
+            return box.left < -0.5 || box.right > document.documentElement.clientWidth + 0.5;
+          }).length,
+      );
+      expect(outside, `${path} ${width}px`).toBe(0);
+    }
+  }
+});
+
+test('Google 버튼과 구분선은 켠 빌드에서만 함께 보인다', async ({ page }) => {
+  for (const path of ['/login', '/beta/signup']) {
+    await page.goto(path);
+    await expect(page.locator('main form input').first()).toBeEnabled();
+    const google = page.getByRole('link', { name: 'Google로 계속하기' });
+    await expect(google).toHaveCount(GOOGLE ? 1 : 0);
+    await expect(page.locator('main .auth-or')).toHaveCount(GOOGLE ? 1 : 0);
+    if (!GOOGLE) continue;
+    await expect(google).toHaveAttribute('href', `${API}/api/v1/auth/dev-ai/google/start`);
+    // 로고가 실제로 뜨고 비율이 늘어나지 않는다.
+    const logo = await google
+      .locator('img')
+      .evaluate((el: HTMLImageElement) => [el.naturalWidth, el.width, el.height]);
+    expect(logo).toEqual([80, 20, 20]);
+  }
+});

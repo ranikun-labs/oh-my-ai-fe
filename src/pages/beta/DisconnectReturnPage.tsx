@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router';
 
+import { AuthFrame } from '@/components/beta/AuthFrame';
+import { PasswordInput } from '@/components/beta/PasswordInput';
+import { Input } from '@/components/ui/input';
 import { LOGIN_FAILED_NOTICE, LOGIN_FAILED_VERIFY_LINK } from '@/constants/devai-auth-copy';
 import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
 import { useServerWait } from '@/components/beta/useServerWait';
@@ -267,17 +270,17 @@ export function DisconnectReturnPage() {
   }
   if (phase === 'login') {
     return (
-      <section className="beta-section" aria-labelledby="disconnect-return-title">
-        <h1 id="disconnect-return-title" className="beta-h2">
-          연결 해제
-        </h1>
-        <p className="beta-lead">연결 해제를 계속하려면 로그인해 주세요.</p>
+      <AuthFrame
+        titleId="disconnect-return-title"
+        title="연결 해제"
+        lead="연결 해제를 계속하려면 로그인해 주세요."
+      >
         <form className="beta-form" aria-label="연결 해제 로그인" onSubmit={onSubmit}>
           <div className="beta-field">
             <label className="beta-label" htmlFor="disconnect-login-id">
               아이디
             </label>
-            <input
+            <Input
               id="disconnect-login-id"
               name="userId"
               className="beta-input"
@@ -291,10 +294,9 @@ export function DisconnectReturnPage() {
             <label className="beta-label" htmlFor="disconnect-login-password">
               비밀번호
             </label>
-            <input
+            <PasswordInput
               id="disconnect-login-password"
               name="password"
-              type="password"
               className="beta-input"
               autoComplete="current-password"
               required
@@ -305,7 +307,12 @@ export function DisconnectReturnPage() {
             로그인
           </button>
           {message !== null ? (
-            <p className="beta-note" role="status">
+            <p
+              className={
+                message === WAKE_READY_MESSAGE ? 'beta-alert' : 'beta-alert beta-alert-danger'
+              }
+              role="status"
+            >
               {message}
             </p>
           ) : null}
@@ -321,76 +328,70 @@ export function DisconnectReturnPage() {
             </p>
           ) : null}
         </form>
-      </section>
+      </AuthFrame>
     );
   }
   if (phase === 'waking') {
     return (
-      <section className="beta-section" aria-labelledby="disconnect-return-title">
-        <h1 id="disconnect-return-title" className="beta-h2">
-          연결 해제
-        </h1>
-        <p className="beta-lead" role="status">
-          서버를 깨우는 중입니다. 최대 약 10분 걸릴 수 있어요. 준비되면 다시 로그인하도록 안내해요.
-        </p>
-      </section>
+      <AuthFrame
+        titleId="disconnect-return-title"
+        title="연결 해제"
+        leadRole="status"
+        lead="서버를 깨우는 중입니다. 최대 약 10분 걸릴 수 있어요. 준비되면 다시 로그인하도록 안내해요."
+      />
     );
   }
   if (phase === 'wake_retry' || phase === 'wake_delayed' || phase === 'wake_rate_limited') {
     return (
-      <section className="beta-section" aria-labelledby="disconnect-return-title">
-        <h1 id="disconnect-return-title" className="beta-h2">
-          연결 해제
-        </h1>
-        <p className="beta-lead" role="status">
-          {
-            WAKE_RETRY_COPY[
-              phase === 'wake_rate_limited' ? 'rate' : phase === 'wake_delayed' ? 'delay' : 'fail'
-            ]
-          }
-        </p>
+      <AuthFrame
+        titleId="disconnect-return-title"
+        title="연결 해제"
+        leadRole="status"
+        lead={
+          WAKE_RETRY_COPY[
+            phase === 'wake_rate_limited' ? 'rate' : phase === 'wake_delayed' ? 'delay' : 'fail'
+          ]
+        }
+      >
         <button type="button" className="beta-btn beta-btn-primary" onClick={retryWake}>
           다시 시도
         </button>
-      </section>
+      </AuthFrame>
     );
   }
   if (phase === 'busy_retry') {
     return (
-      <section className="beta-section" aria-labelledby="disconnect-return-title">
-        <h1 id="disconnect-return-title" className="beta-h2">
-          연결 해제
-        </h1>
-        <p className="beta-lead" role="status">
-          진행 중이에요. 버튼을 누르면 처음부터 다시 시작해요.
-        </p>
+      <AuthFrame
+        titleId="disconnect-return-title"
+        title="연결 해제"
+        leadRole="status"
+        lead="진행 중이에요. 버튼을 누르면 처음부터 다시 시작해요."
+      >
         <button type="button" className="beta-btn beta-btn-primary" onClick={confirmNow}>
           다시 시작
         </button>
-      </section>
+      </AuthFrame>
     );
   }
   if (phase === 'retry_confirm') {
     return (
-      <section className="beta-section" aria-labelledby="disconnect-return-title">
-        <h1 id="disconnect-return-title" className="beta-h2">
-          연결 해제
-        </h1>
-        <p className="beta-lead">이전 연결 해제를 다시 시도할까요? 버튼을 누르면 시작해요.</p>
+      <AuthFrame
+        titleId="disconnect-return-title"
+        title="연결 해제"
+        lead="이전 연결 해제를 다시 시도할까요? 버튼을 누르면 시작해요."
+      >
         <button type="button" className="beta-btn beta-btn-primary" onClick={confirmNow}>
           다시 시도
         </button>
-      </section>
+      </AuthFrame>
     );
   }
   return (
-    <section className="beta-section" aria-labelledby="disconnect-return-title">
-      <h1 id="disconnect-return-title" className="beta-h2">
-        연결 해제
-      </h1>
-      <p className="beta-lead" role="status">
-        {DISCONNECT_SCREEN_COPY[phase]}
-      </p>
-    </section>
+    <AuthFrame
+      titleId="disconnect-return-title"
+      title="연결 해제"
+      leadRole="status"
+      lead={DISCONNECT_SCREEN_COPY[phase]}
+    />
   );
 }

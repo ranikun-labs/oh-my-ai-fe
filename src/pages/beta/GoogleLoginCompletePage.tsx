@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
+import { AuthFrame } from '@/components/beta/AuthFrame';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { parseConsentEntry } from '@/lib/beta-api/consent-entry';
@@ -74,84 +75,77 @@ export function GoogleLoginCompletePage({
   }, []);
 
   return (
-    <div className="beta-section">
-      <section aria-labelledby="google-complete-title" className="beta-panel">
-        <span className="beta-pill">계정</span>
-        <h1 id="google-complete-title" className="beta-page-title">
-          Google 로그인
-        </h1>
-
-        {outcome === 'checking' ? (
-          <p className="beta-note" role="status">
-            로그인을 확인하고 있어요. 잠시만 기다려 주세요.
+    <AuthFrame titleId="google-complete-title" title="Google 로그인">
+      {outcome === 'checking' ? (
+        <p className="auth-center" role="status">
+          로그인을 확인하고 있어요. 잠시만 기다려 주세요.
+        </p>
+      ) : null}
+      {outcome === 'signed_in' ? (
+        <p className="auth-center" role="status">
+          로그인했어요. 연결을 이어가려면 AI 앱에서 연결을 처음부터 다시 시작해 주세요.
+        </p>
+      ) : null}
+      {outcome === 'email_in_use' ? (
+        <div className="beta-alert beta-alert-warn" role="alert">
+          <p>
+            <strong>이미 가입된 계정이 있습니다</strong>
           </p>
-        ) : null}
-        {outcome === 'signed_in' ? (
-          <p className="beta-note" role="status">
-            로그인했어요. 연결을 이어가려면 AI 앱에서 연결을 처음부터 다시 시작해 주세요.
-          </p>
-        ) : null}
-        {outcome === 'email_in_use' ? (
-          <div className="beta-alert beta-alert-warn" role="alert">
-            <p>
-              <strong>이미 가입된 계정이 있습니다</strong>
-            </p>
-            <p>
-              기존 방법으로 로그인하세요.{' '}
-              <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
-                로그인 화면으로
-              </Link>
-            </p>
-          </div>
-        ) : null}
-        {outcome === 'not_granted' ? (
-          <div>
-            <AuthStatusGuidance kind="DEV_AI_NOT_GRANTED" />
-            <p className="beta-note">
-              <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
-                이메일로 회원가입
-              </Link>
-            </p>
-          </div>
-        ) : null}
-        {outcome === 'error' ? (
-          // 취소·만료·가입 닫힘·지원하지 않는 이메일·서버 장애가 모두 여기로 온다. 원인을 단정하지 않는다.
-          <div className="beta-alert beta-alert-danger" role="alert">
-            <p>
-              <strong>Google 로그인을 마치지 못했어요</strong>
-            </p>
-            <p>
-              로그인 화면에서 다시 시도해 주세요. 계속 안 되면 지금 새 가입을 받지 않거나, 지원하지
-              않는 이메일이거나, 일시적인 문제일 수 있어요.
-            </p>
-            <p>AI 앱에서 연결하던 중이었다면 AI 앱에서 연결을 처음부터 다시 시작해 주세요.</p>
-            <div className="beta-row">
-              <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
-                로그인 화면으로
-              </Link>
-              <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
-                이메일로 회원가입
-              </Link>
-            </div>
-          </div>
-        ) : null}
-        {outcome === 'invalid' ? (
-          <div className="beta-alert beta-alert-warn" role="alert">
-            <p>
-              <strong>연결 요청 정보가 올바르지 않아요</strong>
-            </p>
-            <p>AI 앱에서 연결을 처음부터 다시 시작해 주세요.</p>
-          </div>
-        ) : null}
-        {outcome === 'unavailable' ? (
-          <p className="beta-note" role="status">
-            Google 로그인은 아직 열리지 않았어요.{' '}
+          <p>
+            기존 방법으로 로그인하세요.{' '}
             <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
               로그인 화면으로
             </Link>
           </p>
-        ) : null}
-      </section>
-    </div>
+        </div>
+      ) : null}
+      {outcome === 'not_granted' ? (
+        <>
+          <AuthStatusGuidance kind="DEV_AI_NOT_GRANTED" />
+          <p className="auth-center">
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
+              이메일로 회원가입
+            </Link>
+          </p>
+        </>
+      ) : null}
+      {outcome === 'error' ? (
+        // 취소·만료·가입 닫힘·지원하지 않는 이메일·서버 장애가 모두 여기로 온다. 원인을 단정하지 않는다.
+        <div className="beta-alert beta-alert-danger" role="alert">
+          <p>
+            <strong>Google 로그인을 마치지 못했어요</strong>
+          </p>
+          <p>
+            로그인 화면에서 다시 시도해 주세요. 계속 안 되면 지금 새 가입을 받지 않거나, 지원하지
+            않는 이메일이거나, 일시적인 문제일 수 있어요.
+          </p>
+          <p>AI 앱에서 연결하던 중이었다면 AI 앱에서 연결을 처음부터 다시 시작해 주세요.</p>
+          <div className="beta-row">
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
+              로그인 화면으로
+            </Link>
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
+              이메일로 회원가입
+            </Link>
+          </div>
+        </div>
+      ) : null}
+      {outcome === 'invalid' ? (
+        <div className="beta-alert beta-alert-warn" role="alert">
+          <p>
+            <strong>연결 요청 정보가 올바르지 않아요</strong>
+          </p>
+          <p>AI 앱에서 연결을 처음부터 다시 시작해 주세요.</p>
+        </div>
+      ) : null}
+      {outcome === 'unavailable' ? (
+        <p className="auth-center" role="status">
+          Google 로그인은 아직 열리지 않았어요.{' '}
+          <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
+            로그인 화면으로
+          </Link>
+        </p>
+      ) : null}
+    </AuthFrame>
   );
 }
