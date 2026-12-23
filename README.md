@@ -128,6 +128,16 @@ corepack pnpm verify:full
 
 Playwright covers 375 px, 480 px, and a centered 480 px app frame in a 1024 px viewport.
 
+To test the production build that opens log-in and the Claude connection but keeps sign-up closed, set the three public
+addresses and leave the other switches empty. The API is mocked.
+
+```sh
+export VITE_BETA_API_ORIGIN=https://api.devai.ranikunlabs.com
+export VITE_MCP_SERVER_URL=https://mcp.devai.ranikunlabs.com/mcp
+export VITE_OAUTH_ISSUER_ORIGIN=https://oauth.devai.ranikunlabs.com
+corepack pnpm build && DEVAI_LOGIN_ONLY_E2E=1 corepack pnpm test:e2e
+```
+
 To test the screens with sign-up open, build into the temporary folder and point Playwright at it. The API is mocked,
 and the build cannot be written to `dist/`. The default `pnpm test:e2e` still covers the closed build.
 

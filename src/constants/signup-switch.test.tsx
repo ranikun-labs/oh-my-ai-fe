@@ -129,8 +129,12 @@ describe('연결 해제 스위치', () => {
     ).not.toBeNull();
     expect(section).toHaveTextContent('support@ranikunlabs.com');
     expect(section).toHaveTextContent('권한이 바로 없어지지는 않아요');
-    expect(section).toHaveTextContent('이 화면에서는 아직 할 수 없어요(준비 중)');
-    expect(section.textContent).not.toMatch(/즉시|버튼/);
+    expect(section).toHaveTextContent(
+      'Dev AI 권한을 직접 끊는 기능은 준비 중이에요. 궁금한 점은 문의해 주세요.',
+    );
+    // 문의하면 운영자가 끊어 준다고 약속하지 않는다.
+    expect(section.textContent).not.toMatch(/즉시|버튼|요청해 주세요|이용 자격/);
+    expect(section).toHaveTextContent('재연결: Claude에서 지운 뒤 다시 쓰려면');
   });
 
   it.each([
