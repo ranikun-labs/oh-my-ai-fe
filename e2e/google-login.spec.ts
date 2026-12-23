@@ -61,6 +61,9 @@ async function mockRoundTrip(page: Page, origin: string, completeQuery: string) 
       bearer: (await request.headerValue('authorization')) ?? null,
     });
     if (url.pathname === REFRESH)
+      // Google을 다녀오기 전에는 로그인이 없다. 로그인 화면은 이때 입력칸을 그대로 둔다.
+      if (seen.starts.length === 0) return route.fulfill({ status: 400, body: '{}' });
+    if (url.pathname === REFRESH)
       return route.fulfill({
         contentType: 'application/json',
         body: '{"accessToken":"synthetic-access","tokenType":"Bearer","expiresIn":900}',
@@ -93,7 +96,7 @@ test.describe('Google 스위치를 켠 빌드', () => {
     }
     const seen = await mockRoundTrip(page, baseURL ?? '', '');
     await page.goto(START);
-    await expect(page.getByText(/로그인했어요/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: '로그인했어요' })).toBeVisible();
     expect(seen.api.map(({ path }) => path)).toEqual([REFRESH]);
   });
 
@@ -143,9 +146,10 @@ test.describe('Google 스위치를 켠 빌드', () => {
     const seen = await mockRoundTrip(page, baseURL ?? '', '');
     await page.goto('/login');
     await page.getByRole('link', { name: BUTTON }).click();
-    await expect(page.getByText(/로그인했어요/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: '로그인했어요' })).toBeVisible();
     expect(seen.starts).toEqual([START]);
-    expect(seen.api.map(({ path }) => path)).toEqual([REFRESH]);
+    // 로그인 화면을 열 때 한 번, Google에서 돌아와 한 번.
+    expect(seen.api.map(({ path }) => path)).toEqual([REFRESH, REFRESH]);
   });
 
   test('Claude 연결: 왕복 뒤 동의 화면으로 가고 주소에 진입값·토큰이 남지 않는다', async ({
@@ -344,6 +348,8 @@ test.describe('Google 스위치를 끈 빌드', () => {
       await page.goto(path);
       await expect(page.getByText(/Google 로그인은 아직 열리지 않았어요/)).toBeVisible();
     }
-    expect(external).toEqual([]);
+    // 로그인이 되는 빌드는 로그인 화면을 열 때 남은 로그인을 한 번 확인한다. 그 밖의 요청은 없다.
+    const loginReady = SIGNUP_READY || env?.DEVAI_LOGIN_ONLY_E2E === '1';
+    expect(external).toEqual(loginReady ? [`${API}${REFRESH}`] : []);
   });
 });

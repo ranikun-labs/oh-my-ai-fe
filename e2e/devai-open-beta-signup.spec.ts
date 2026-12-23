@@ -15,6 +15,9 @@ test('가입 → 이메일 인증 → 로그인 → 로그인 실패 안내 (API
   const bodies: string[] = [];
   await page.route(`${API}/api/v1/auth/dev-ai/**`, async (route) => {
     const url = new URL(route.request().url());
+    // 로그인 화면을 열 때의 남은 로그인 확인. 이 시험의 이용자는 로그인한 적이 없다.
+    if (url.pathname.endsWith('/session/refresh'))
+      return route.fulfill({ status: 400, contentType: 'application/json', body: '{}' });
     paths.push(url.pathname);
     bodies.push(route.request().postData() ?? '');
     const json = (status: number, body: string) =>

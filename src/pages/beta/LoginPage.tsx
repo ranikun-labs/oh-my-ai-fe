@@ -1,10 +1,11 @@
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { AuthFrame } from '@/components/beta/AuthFrame';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { ConnectMark } from '@/components/beta/ConnectMark';
 import { GoogleLoginButton } from '@/components/beta/GoogleLoginButton';
+import { SignedInPanel } from '@/components/beta/SignedInPanel';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
 import { PasswordInput } from '@/components/beta/PasswordInput';
 import { Input } from '@/components/ui/input';
@@ -25,6 +26,7 @@ import { googleButtonVisible } from '@/lib/beta-api/google-login';
 import { createLoginApi, type LoginFailure } from '@/lib/beta-api/login';
 import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { clearAccessToken, setAccessToken } from '@/lib/beta-api/session';
+import { pendingRestore, restoreQuietly, useSignedIn } from '@/lib/beta-api/signed-in';
 import { verifyLinkState } from '@/pages/beta/emailVerificationHandoff';
 
 export interface LoginInput {
@@ -62,7 +64,12 @@ const FAILURE_MESSAGE: Partial<Record<LoginFailure, string>> = {
 
 // `/login` 가입·로그인 입구. 제출 경로가 정해지기 전에는 입력은 받되 제출은 '준비 중'으로 막는다.
 // 로그인 성공 시 access token은 메모리(session.ts)에만 두고, 유효한 G3 진입값이 있으면 동의 화면으로 넘긴다.
-export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginPageProps = {}) {
+export function LoginPage(props: LoginPageProps = {}) {
+  // 메뉴나 '다시 로그인'으로 같은 주소를 다시 열면 처음부터 시작한다. 로그인 여부를 다시 확인할 수 있게 한다.
+  return <LoginScreen key={useLocation().key} {...props} />;
+}
+
+function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPageProps) {
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
   const [missing, setMissing] = useState<'userId' | 'password' | null>(null);
@@ -73,9 +80,26 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
   // G3 진입 쿼리 검사. 값은 화면에 보이지 않고, 통과한 값만 라우터 state로 동의 화면에 넘긴다.
   // 미리 만든 HTML은 쿼리를 모른다. 준비 전에 쿼리대로 그리면 불일치로 화면을 새로 그리면서 이미 친 입력이 지워진다(RPL-547).
   const entry = parseConsentEntry(pageReady ? search : '');
+  const signedIn = useSignedIn();
+  // 직접 친 입력이 있으면 복구가 끝나도 입력칸을 치우지 않는다. 비밀번호 관리자가 채운 값은 친 것으로 보지 않는다.
+  const [typed, setTyped] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const restoreStarted = useRef(false);
+  const plain = pageReady && entry.kind === 'none';
+  const usesDevAi = DEVAI_LOGIN_TARGET !== null && submitTarget === DEVAI_LOGIN_TARGET;
+
+  // 연결 요청 없이 열었을 때만 남아 있는 로그인을 한 번 확인한다. 실패하면 아무 말 없이 입력칸을 그대로 둔다.
+  useEffect(() => {
+    if (!plain || !usesDevAi || restoreStarted.current) return;
+    restoreStarted.current = true;
+    void restoreQuietly();
+  }, [plain, usesDevAi]);
+
   const gatedSubmit: SubmitFn<LoginInput> = async (target, input) => {
     setFailure(null);
     setLimited(null);
+    const pending = pendingRestore();
+    if (pending !== null) await pending;
     // 새 로그인을 시작하면 이전 토큰을 먼저 버린다. 실패·유실 뒤에 옛 Bearer가 남아 쓰이지 않게 한다.
     clearAccessToken();
     if (submit !== undefined) {
@@ -116,6 +140,12 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
+  // 한 번 보인 로그인된 화면은 로그아웃 결과까지 이어서 보인다. 연결 요청이 있으면 허용 화면으로 가므로 보이지 않는다.
+  const showPanel =
+    entry.kind !== 'ok' &&
+    (phase === 'done' || (plain && usesDevAi && signedIn && !typed && phase === 'idle'));
+  if (showPanel && !panelOpen) setPanelOpen(true);
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -140,6 +170,8 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
     : ready
       ? '가입할 때 정한 아이디와 비밀번호로 로그인해 주세요.'
       : '계정 가입과 로그인은 공용 계정 서비스에서 처리해요. 이 화면은 그곳으로 가는 입구예요.';
+
+  if (showPanel || panelOpen) return <SignedInPanel />;
 
   return (
     <AuthFrame
@@ -184,6 +216,20 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
         </div>
       ) : null}
 
+      {/* 입력하는 동안 로그인된 것이 확인되면 친 값을 지우지 않고 알리기만 한다. */}
+      {plain && usesDevAi && signedIn && !busy ? (
+        <div className="beta-alert" role="status">
+          <p>이미 로그인돼 있어요. 다른 계정을 쓰려면 이어서 입력해 주세요.</p>
+          <button
+            type="button"
+            className="beta-btn beta-btn-second"
+            onClick={() => setPanelOpen(true)}
+          >
+            지금 계정으로 계속하기
+          </button>
+        </div>
+      ) : null}
+
       {/* 준비 전 주소에는 진입값이 없다. 그때 누르면 AI 연결이 끊기므로 준비 뒤에만 그린다. */}
       {pageReady && entry.kind !== 'invalid' && googleButtonVisible() ? (
         <>
@@ -198,6 +244,10 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
         aria-labelledby="login-title"
         noValidate
         onSubmit={handleSubmit}
+        onInput={(event) => {
+          const { inputType } = event.nativeEvent as InputEvent;
+          if (inputType && inputType !== 'insertReplacementText') setTyped(true);
+        }}
       >
         <div className="beta-field">
           <label htmlFor="login-user-id" className="beta-label">
@@ -266,11 +316,6 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
           {limited ??
             (failure !== null ? FAILURE_MESSAGE[failure] : undefined) ??
             LOGIN_FAILED_NOTICE}
-        </p>
-      ) : null}
-      {phase === 'done' && entry.kind !== 'ok' ? (
-        <p className="beta-note" role="status">
-          로그인했어요. 연결을 이어가려면 AI 앱에서 연결을 처음부터 다시 시작해 주세요.
         </p>
       ) : null}
       {phase === 'expired' ? <AuthStatusGuidance kind="session_expired" /> : null}

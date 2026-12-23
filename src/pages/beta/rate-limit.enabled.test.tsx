@@ -86,7 +86,13 @@ const GOOGLE = {
   path: '/login/google/confirm?result=signup_confirm',
 };
 const CASES: Record<string, Case> = {
-  로그인: { page: <LoginPage />, path: '/login', act: login },
+  로그인: {
+    page: <LoginPage />,
+    path: '/login',
+    // 화면을 열 때 남은 로그인을 한 번 확인한다.
+    before: () => [new Response('{}', { status: 400 })],
+    act: login,
+  },
   '연결 해제 로그인': { page: <DisconnectReturnPage />, path: '/oauth/disconnect', act: login },
   가입: {
     page: <EmailSignupPage />,

@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { AuthFrame } from '@/components/beta/AuthFrame';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { GoogleLoginButton } from '@/components/beta/GoogleLoginButton';
+import { SignedInPanel } from '@/components/beta/SignedInPanel';
 import { SIGNUP_AGE_ID, SIGNUP_TERMS_ID, SignupNotice } from '@/components/beta/SignupNotice';
 import { TermsChangedNotice } from '@/components/beta/TermsChangedNotice';
 import { CLAUDE_CONNECTORS_URL } from '@/constants/claude-links';
@@ -172,17 +173,17 @@ export function GoogleSignupConfirmPage() {
   }
 
   const isTerms = view !== null && view.kind === 'terms';
+  if (stage === 'signed_in') return <SignedInPanel account={view?.maskedEmail} />;
+
   return (
     <AuthFrame
       titleId="google-confirm-title"
       title={
-        stage === 'signed_in'
-          ? '로그인했어요'
-          : stage !== 'form'
-            ? 'Google 로그인'
-            : isTerms
-              ? '이용약관에 다시 동의해 주세요'
-              : 'Google로 계정 만들기'
+        stage !== 'form'
+          ? 'Google 로그인'
+          : isTerms
+            ? '이용약관에 다시 동의해 주세요'
+            : 'Google로 계정 만들기'
       }
     >
       {stage === 'checking' ? (
@@ -241,13 +242,6 @@ export function GoogleSignupConfirmPage() {
           ) : null}
           {isTerms ? <DeclineTerms /> : <RestartLinks lead="본인 계정이 아니면" />}
         </>
-      ) : null}
-
-      {stage === 'signed_in' ? (
-        <p className="auth-center" role="status">
-          {view?.maskedEmail} 계정으로 로그인했어요. 연결을 이어가려면 Claude에서 연결을 처음부터
-          다시 시작해 주세요.
-        </p>
       ) : null}
 
       {stage === 'restart' ? (

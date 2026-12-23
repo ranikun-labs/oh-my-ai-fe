@@ -164,7 +164,7 @@ const SCREENS: Screen[] = [
     when: 'login',
     see: /이메일 인증이 완료되지 않았습니다/,
     open: async (page) => {
-      await mockApi(page, { '/session/login': [401, '{}'] });
+      await mockApi(page, { '/session/login': [401, '{}'], '/session/refresh': [400, '{}'] });
       await page.goto('/login');
       await submitLogin(page);
     },
@@ -300,10 +300,20 @@ const SCREENS: Screen[] = [
   {
     name: 'google-signed-in',
     when: 'google',
-    see: /로그인했어요/,
+    see: '로그인했어요',
     open: async (page) => {
       await mockApi(page);
       await page.goto('/login/google/complete');
+    },
+  },
+  {
+    name: 'signed-out',
+    when: 'google',
+    see: '로그아웃했어요',
+    open: async (page) => {
+      await mockApi(page, { '/session/logout': [200, '{"status":"refresh_session_closed"}'] });
+      await page.goto('/login/google/complete');
+      await page.getByRole('button', { name: '로그아웃' }).click();
     },
   },
   {
@@ -455,7 +465,7 @@ const SCREENS: Screen[] = [
     when: 'open',
     see: /이메일 인증이 완료되지 않았습니다/,
     open: async (page) => {
-      await mockApi(page, { '/session/login': [401, '{}'] });
+      await mockApi(page, { '/session/login': [401, '{}'], '/session/refresh': [400, '{}'] });
       await openDisconnect(page, RETURN_HASH);
       await submitLogin(page);
     },
