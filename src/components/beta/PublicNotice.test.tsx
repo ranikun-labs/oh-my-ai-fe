@@ -163,9 +163,13 @@ describe('public notice', () => {
     expect(within(footer).queryByText('삭제 요청')).toBeNull();
     expect(within(footer).queryByText('수집 항목')).toBeNull();
     expect(within(footer).getByText('support@ranikunlabs.com')).toBeVisible();
-    expect(within(footer).getByRole('link', { name: '개인정보 안내 보기' })).toHaveAttribute(
+    expect(within(footer).getByRole('link', { name: '개인정보 처리방침' })).toHaveAttribute(
       'href',
       '/privacy',
+    );
+    expect(within(footer).getByRole('link', { name: '이용약관' })).toHaveAttribute(
+      'href',
+      '/terms',
     );
     expect(footer).toHaveTextContent(STATISTICS_TEXT);
     expect(footer.innerHTML).not.toMatch(/mailto:/);
