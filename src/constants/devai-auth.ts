@@ -38,7 +38,7 @@ export const DEVAI_CONSENT_PATHS = {
 // refresh 쿠키 이름은 서버가 설정하는 HttpOnly 쿠키라 FE는 읽지 않는다. 문서화용 값이다(DEC-165, 확정).
 export const DEVAI_REFRESH_COOKIE_NAME = '__Secure-devai_refresh';
 
-// Access JWT 기대값(작성자 확정안). FE는 토큰을 해석·검증하지 않고 서버 판단만 따른다. 서버·문서와 대조할 때 쓰는 기록이다.
+// Access JWT 기대값(작성자 확정안). FE는 토큰을 검증하지 않고 서버 판단만 따른다. 계정 식별값(sub)은 화면의 계정 표시를 이어 쓸 때만 견준다(account-label.ts). 서버·문서와 대조할 때 쓰는 기록이다.
 // Owner 확인 전 활성화 금지. Access 수명은 30분(확정, DEC-164)이다.
 export const DEVAI_ACCESS_TOKEN_EXPECTATION = {
   iss: 'urn:ranikunlabs:identity:devai',

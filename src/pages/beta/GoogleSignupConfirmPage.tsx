@@ -123,6 +123,8 @@ export function GoogleSignupConfirmPage() {
     });
     if (result.kind === 'ok') {
       if (result.entry === undefined) return setStage('signed_in');
+      // 허용 화면에 어느 계정인지 보이도록 한 번만 채운다. 실패해도 그대로 넘어간다.
+      await devAiAuth.loadGoogleAccount();
       void navigate(BETA_ROUTE_PATHS.oauthConsent, {
         replace: true,
         // 방금 Google로 로그인했다. 그래도 거절되면 다시 로그인을 또 권하지 않는다.

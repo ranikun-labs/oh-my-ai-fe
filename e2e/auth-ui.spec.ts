@@ -15,7 +15,7 @@ const SHOT_WIDTHS = [390, 1440];
 const MAX_WIDTH = 440;
 const PASSWORD = 'synthetic-pw-123';
 const HASH = 'b'.repeat(64);
-const ENTRY = `?clientId=devai-claude&interactionUid=uid-1&bindingHash=${HASH}&scope=dev-ai.read`;
+const ENTRY = `?clientId=devai-claude&interactionUid=uid-1&bindingHash=${HASH}&scope=mcp:read`;
 const RETURN_HASH = `#interactionUid=synthetic-uid&bindingHash=${HASH}`;
 
 test.use({
@@ -37,7 +37,7 @@ const DEFAULT_REPLIES: Record<string, Reply> = {
   '/password-reset/confirm': [200, '{"status":"password_changed","loginAvailableAfter":11}'],
   '/consent/token': [
     200,
-    '{"consentToken":"synthetic-consent","expiresIn":300,"client":{"name":"Claude","scopes":"dev-ai.read"}}',
+    '{"consentToken":"synthetic-consent","expiresIn":300,"client":{"name":"Claude (claude.ai)","scopes":"mcp:read"}}',
   ],
 };
 
@@ -181,7 +181,7 @@ const SCREENS: Screen[] = [
   {
     name: 'login-from-claude',
     when: 'login',
-    see: /AI 연결 요청을 받았어요/,
+    see: '로그인하면 연결을 허용할지 물어봐요.',
     open: (page) => page.goto(`/login${ENTRY}`),
   },
   {
@@ -406,7 +406,12 @@ const SCREENS: Screen[] = [
     see: 'Claude에서 연결을 다시 시작해 주세요',
     open: (page) => openRefusedConsent(page, [409, '{"error":"CONNECT_RESTART_REQUIRED"}']),
   },
-  { name: 'consent-request', when: 'login', see: '요청 앱', open: (page) => openConsent(page) },
+  {
+    name: 'consent-request',
+    when: 'login',
+    see: '답변 절차와 점검표 가져오기',
+    open: (page) => openConsent(page),
+  },
   {
     name: 'consent-denied',
     when: 'login',

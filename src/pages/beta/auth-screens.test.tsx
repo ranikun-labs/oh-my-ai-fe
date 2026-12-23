@@ -2,6 +2,13 @@
 // 꺼짐으로 고정한다. 켜짐 경로는 devai-auth-flow.enabled.test.tsx·consent-entry.scope.test.ts가 따로 시험한다.
 vi.mock('@/constants/devai-auth-flag', () => ({ DEVAI_AUTH_ENABLED: false }));
 
+// 허용 화면의 "직접 끊을 수 있어요"는 해제 기능을 켠 빌드에서만 나온다. 두 빌드를 시험마다 고른다.
+const disconnect = vi.hoisted(() => ({ ready: false }));
+vi.mock('@/lib/beta-api/disconnect-handoff', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/beta-api/disconnect-handoff')>()),
+  isDisconnectReady: () => disconnect.ready,
+}));
+
 import type { ReactElement } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -300,6 +307,98 @@ describe('/oauth/consent', () => {
     expect(allow).toBeDisabled();
     fireEvent.click(allow);
     expect(submit).not.toHaveBeenCalled();
+  });
+
+  // 확인된 요청에서만 앱 이름과 연결 표시가 나온다. 확인 전과 실패 화면은 앱을 말하지 않는다.
+  const mark = () => document.querySelector('.connect-mark');
+  const scopeItems = () =>
+    Array.from(document.querySelectorAll('.consent-list li')).map((el) => el.textContent);
+  const show = (request: VerifiedConsentRequest) =>
+    renderWithRouter(<OAuthConsentPage request={request} submitTarget={null} />, '/oauth/consent');
+
+  it('asks in one sentence and explains the known permission in plain words', () => {
+    show({ appName: 'Claude (claude.ai)', permissions: ['mcp:read'] });
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: /^Claude에서 Dev\sAI를 사용하도록 허용할까요\?$/,
+      }),
+    ).toBeVisible();
+    expect(mark()).toHaveAttribute('aria-hidden', 'true');
+    expect(mark()).toHaveTextContent('ClaudeDev AI');
+    expect(screen.getByText('Claude (claude.ai)')).toBeVisible();
+    expect(scopeItems()).toEqual([
+      '답변 절차와 점검표 가져오기',
+      '요청에 맞는 절차 찾기',
+      '보고서 형식 검사하기',
+    ]);
+    expect(screen.getByText('권한 이름: mcp:read')).toBeVisible();
+    expect(
+      screen.getByText(/파일이나 코드를 바꾸지 못하고, 수정과 실행은 연결한 AI가/),
+    ).toBeVisible();
+    expect(screen.getByText(/보낸 글은 Dev AI 서버로 전달돼요/)).toBeVisible();
+    expect(screen.queryByText(/권한 허용$/)).toBeNull();
+    const allow = screen.getByRole('button', { name: /^허용하기/ });
+    expect(allow).toHaveAccessibleDescription(
+      '한 번 허용하면 최대 90일 동안 이어지고, 30일 동안 쓰지 않으면 끊겨요. 허용하면 이 요청 앱이 위 권한만 쓰게 돼요.',
+    );
+  });
+
+  it.each([
+    [true, ' 언제든 직접 끊을 수 있어요.'],
+    [false, ''],
+  ])('says how long the connection lasts (direct disconnect on: %s)', (ready, ending) => {
+    disconnect.ready = ready;
+    try {
+      show({ appName: 'Claude (claude.ai)', permissions: ['mcp:read'] });
+    } finally {
+      disconnect.ready = false;
+    }
+    const period = document.getElementById('consent-period')!;
+    expect(period).toBeVisible();
+    expect(period.textContent).toBe(
+      `한 번 허용하면 최대 90일 동안 이어지고, 30일 동안 쓰지 않으면 끊겨요.${ending}`,
+    );
+  });
+
+  it.each(['Claude (claude.ai.example.test)', 'claude', 'Claude '])(
+    'shows a name that is not exactly Claude as it was given: %s',
+    (appName) => {
+      show({ appName, permissions: ['mcp:read'] });
+      expect(document.getElementById('consent-title')!.textContent).toBe(
+        `${appName}에서 Dev\u00a0AI를 사용하도록 허용할까요?`,
+      );
+      expect(document.querySelector('.consent-app dd')!.textContent).toBe(appName);
+      expect(mark()).toHaveTextContent('AI 앱Dev AI');
+    },
+  );
+
+  it('shows unknown permissions by name, without guessing or hiding them', () => {
+    show({ appName: 'Claude', permissions: ['mcp:read', 'mcp:write', 'constructor'] });
+    expect(scopeItems()).toHaveLength(5);
+    expect(scopeItems().slice(3)).toEqual(['mcp:write', 'constructor']);
+    expect(screen.getByText('권한 이름: mcp:read')).toBeVisible();
+  });
+
+  it('explains nothing when only an unknown permission is requested', () => {
+    show({ appName: 'Claude', permissions: ['mcp:write'] });
+    expect(scopeItems()).toEqual(['mcp:write']);
+    expect(screen.queryByText(/권한 이름:|절차 찾기|서버로 전달돼요/)).toBeNull();
+  });
+
+  it('says so when no permission is requested', () => {
+    show({ appName: 'Claude', permissions: [] });
+    expect(scopeItems()).toEqual([]);
+    expect(screen.getByText('요청된 권한이 없어요.')).toBeVisible();
+  });
+
+  it('names no app and shows no mark while the request is not verified', () => {
+    renderWithRouter(<OAuthConsentPage request={null} submitTarget={null} />, '/oauth/consent');
+    expect(screen.getByRole('heading', { level: 1, name: '연결 허용 요청' })).toBeVisible();
+    expect(mark()).toBeNull();
+    expect(scopeItems()).toEqual([]);
+    expect(screen.queryByText('요청 앱')).toBeNull();
+    expect(screen.queryByText(/30일|90일/)).toBeNull();
   });
 
   it('submits one allow decision once when the request is verified, the entry is valid and the target exists', () => {
@@ -815,7 +914,9 @@ describe('LoginPage consent entry query (G3)', () => {
   it('shows no notice for a plain login entry', () => {
     renderWithRouter(<LoginPage submitTarget={null} />, '/login');
     expect(screen.queryByText('연결 요청 정보가 올바르지 않아요')).toBeNull();
-    expect(screen.queryByText(/AI 연결 요청을 받았어요/)).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: '로그인' })).toBeVisible();
+    expect(screen.queryByText(/Claude에 Dev\sAI 연결하기|연결을 허용할지/)).toBeNull();
+    expect(document.querySelector('.connect-mark')).toBeNull();
   });
 
   it.each([
@@ -825,15 +926,38 @@ describe('LoginPage consent entry query (G3)', () => {
   ])('rejects %s without a way into the consent flow', (_n, query) => {
     renderWithRouter(<LoginPage submitTarget={null} />, `/login${query}`);
     expect(screen.getByText('연결 요청 정보가 올바르지 않아요')).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: '로그인' })).toBeVisible();
+    expect(document.querySelector('.connect-mark')).toBeNull();
     expect(screen.queryByRole('link', { name: '허용 화면으로 이동' })).toBeNull();
   });
 
   it('accepts a valid query, never echoes its values, and keeps submit gated', () => {
     const { container } = renderWithRouter(<LoginPage submitTarget={null} />, `/login${okQuery}`);
-    expect(screen.getByText(/AI 연결 요청을 받았어요/)).toBeVisible();
+    expect(
+      screen.getByRole('heading', { level: 1, name: /^Claude에 Dev\sAI 연결하기$/ }),
+    ).toBeVisible();
+    // 두 이름을 잇는 표시는 장식이라 읽어 주지 않는다.
+    const mark = container.querySelector('.connect-mark');
+    expect(mark).toHaveAttribute('aria-hidden', 'true');
+    expect(mark).toHaveTextContent('ClaudeDev AI');
+    // 준비 중이라는 안내는 한 번만 나온다.
+    expect(screen.getAllByText(/준비 중이에요/)).toHaveLength(1);
     expect(screen.queryByRole('link', { name: '허용 화면으로 이동' })).toBeNull();
     expect(container.innerHTML).not.toContain(H);
     expect(container.innerHTML).not.toContain('u1');
     expect(screen.getByRole('button', { name: '로그인 준비 중' })).toBeDisabled();
+  });
+
+  it('says once what happens after login when the request came from Claude', () => {
+    renderWithRouter(
+      <LoginPage submitTarget="https://login.example.test/session" />,
+      `/login${okQuery}`,
+    );
+    expect(
+      screen.getByRole('heading', { level: 1, name: /^Claude에 Dev\sAI 연결하기$/ }),
+    ).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('로그인하면 연결을 허용할지 물어봐요.');
+    expect(screen.queryByText(/가입할 때 정한|AI 연결 요청을 받았어요/)).toBeNull();
+    expect(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
   });
 });

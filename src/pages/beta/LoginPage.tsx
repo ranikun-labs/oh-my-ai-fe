@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 
 import { AuthFrame } from '@/components/beta/AuthFrame';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
+import { ConnectMark } from '@/components/beta/ConnectMark';
 import { GoogleLoginButton } from '@/components/beta/GoogleLoginButton';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
 import { PasswordInput } from '@/components/beta/PasswordInput';
@@ -130,18 +131,28 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
     void run({ userId: userId.trim(), password });
   }
 
+  // Claude에서 연결하려고 넘어온 화면이면 무엇을 어디에 연결하는지 먼저 보인다. 연결을 받는 앱은 Claude뿐이다.
+  const connecting = entry.kind === 'ok';
+  const lead = connecting
+    ? ready
+      ? '로그인하면 연결을 허용할지 물어봐요.'
+      : '아직 준비 중이에요. 로그인이 열리면 이 화면에서 연결할 수 있어요.'
+    : ready
+      ? '가입할 때 정한 아이디와 비밀번호로 로그인해 주세요.'
+      : '계정 가입과 로그인은 공용 계정 서비스에서 처리해요. 이 화면은 그곳으로 가는 입구예요.';
+
   return (
     <AuthFrame
       titleId="login-title"
-      title="로그인"
-      lead={
-        ready
-          ? '가입할 때 정한 아이디와 비밀번호로 로그인해 주세요.'
-          : '계정 가입과 로그인은 공용 계정 서비스에서 처리해요. 이 화면은 그곳으로 가는 입구예요.'
-      }
+      // 좁은 화면에서 'Dev AI'가 두 줄로 갈라지지 않게 붙임 공백을 쓴다.
+      title={connecting ? 'Claude에 Dev\u00a0AI 연결하기' : '로그인'}
+      step={connecting ? <ConnectMark app="Claude" /> : null}
+      lead={lead}
+      // 화면이 준비된 뒤 연결 안내로 바뀌는 것을 읽어 주도록 처음부터 알림 구역으로 둔다.
+      leadRole="status"
       below={
         <>
-          {ready ? null : (
+          {ready || connecting ? null : (
             <p className="auth-center" role="status">
               아직 연결 준비 중이에요. 연결이 열리면 이 화면에서 로그인할 수 있어요.
             </p>
@@ -171,13 +182,6 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
           </p>
           <p>AI 앱에서 연결을 처음부터 다시 시작해 주세요.</p>
         </div>
-      ) : null}
-      {entry.kind === 'ok' ? (
-        <p className="auth-center" role="status">
-          {ready
-            ? 'AI 연결 요청을 받았어요. 로그인하면 이어서 연결 허용 화면으로 안내해요.'
-            : 'AI 연결 요청을 받았어요. 로그인이 열리면 이어서 연결 허용 화면으로 안내해요.'}
-        </p>
       ) : null}
 
       {/* 준비 전 주소에는 진입값이 없다. 그때 누르면 AI 연결이 끊기므로 준비 뒤에만 그린다. */}
