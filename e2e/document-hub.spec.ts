@@ -503,6 +503,89 @@ test.describe('켠 시험용 빌드', () => {
     await expect(page.getByRole('link', { name: '수정', exact: true })).toBeFocused();
   });
 
+  test('저장하는 동안에도 막대가 한 줄이고 글이 밀리지 않는다', async ({ page }, info) => {
+    oneProject(info.project.name);
+    for (const width of [320, 360, 375, 390, 430]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/documents?mock=normal');
+      await page.getByRole('link', { name: /전기 요금/ }).click();
+      await page.getByRole('link', { name: '수정', exact: true }).click();
+      await page.getByLabel('내용').fill('고친 글');
+      expect((await boxOf(page, '.dh-bar')).height).toBeLessThan(70);
+      const [before, during] = await page.evaluate(async () => {
+        // 넘긴 자리가 함께 바뀌어도 놓치지 않게 문서 안의 위치로 잰다.
+        const top = () =>
+          document.getElementById('dh-title')!.getBoundingClientRect().top + window.scrollY;
+        const idle = top();
+        document.querySelector<HTMLButtonElement>('.dh-bar [type=submit]')!.click();
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const busy = document.querySelector('.dh-editor')!.hasAttribute('data-busy');
+        return [idle, busy ? top() : Number.NaN];
+      });
+      expect(during).toBe(before);
+      await expect(page.getByText('저장했어요.')).toBeVisible();
+    }
+  });
+
+  test('미리보기를 보고 오면 쓰던 자리로 돌아온다', async ({ page }) => {
+    await page.goto('/documents/new?mock=normal');
+    await page.getByLabel('내용').fill('줄\n'.repeat(120));
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(1500);
+    await page.getByRole('button', { name: '미리보기' }).click();
+    await expect(page.getByLabel('내용')).toBeHidden();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByRole('button', { name: '쓰기', exact: true }).click();
+    expect(await page.evaluate(() => window.scrollY)).toBe(1500);
+  });
+
+  test('PC에서 처음부터 폭에 맞는 칸으로 불러온다', async ({ page }, info) => {
+    oneProject(info.project.name);
+    await page.addInitScript(() => {
+      const seen: (string | null)[] = [];
+      Object.assign(window, { seen });
+      new MutationObserver(() => {
+        const now = document.querySelector('.document-hub')?.getAttribute('data-columns');
+        if (now && seen.at(-1) !== now) seen.push(now);
+      }).observe(document, { childList: true, subtree: true, attributes: true });
+    });
+    for (const [width, columns] of [
+      [1000, '2'],
+      [1280, '3'],
+    ] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/documents?mock=normal');
+      await expect(page.locator('.dh-list').first()).toBeVisible();
+      expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual([
+        columns,
+      ]);
+    }
+  });
+
+  test('끝난 일과 남은 일이 다르게 보이고, 쓰기 안내는 좁고 큰 글자에서도 넘치지 않는다', async ({
+    page,
+  }, info) => {
+    oneProject(info.project.name);
+    await page.goto('/documents?mock=normal');
+    await page.getByRole('link', { name: /전기 요금/ }).click();
+    const paint = (name: string) =>
+      page
+        .getByRole('checkbox', { name })
+        .first()
+        .evaluate((box) => getComputedStyle(box).backgroundColor);
+    expect(await paint('끝낸 일')).not.toBe(await paint('남은 일'));
+    await expect(page.getByRole('checkbox', { name: '끝낸 일' }).first()).toBeDisabled();
+    for (const width of [375, 320])
+      for (const state of ['normal', 'empty']) {
+        await page.setViewportSize({ width, height: 700 });
+        await page.goto(`/documents${state === 'normal' ? '/new' : ''}?mock=${state}`);
+        await expect(page.getByText(/주민등록번호/)).toBeVisible();
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        await page.addStyleTag({ content: 'html{font-size:200%}' });
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+      }
+  });
+
   test('글자를 두 배로 키우거나 200%로 확대해도 넘치지 않는다', async ({ page }, info) => {
     oneProject(info.project.name);
     // 1280px 창을 200%로 확대하면 화면은 640px 폭으로 놓인다.

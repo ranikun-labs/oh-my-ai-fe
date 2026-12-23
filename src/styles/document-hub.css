@@ -33,8 +33,10 @@
   color: var(--beta-secondary);
 }
 
+/* 묶음 이름은 앞 묶음에서 떨어지고 제 목록에 붙는다. */
 .document-hub .dh-order {
-  font-size: 13px;
+  margin: var(--beta-space-12) 0 calc(var(--beta-space-8) * -1);
+  font-size: var(--dh-small-size);
 }
 
 .document-hub .dh-detail,
@@ -89,7 +91,7 @@
 
 .document-hub .dh-categories a span,
 .document-hub .dh-manage-name span {
-  font-size: 13px;
+  font-size: var(--dh-small-size);
   font-weight: 400;
   color: var(--beta-secondary);
 }
@@ -446,9 +448,29 @@
   flex: none;
   width: 22px;
   height: 22px;
-  margin-top: calc((1.75em - 22px) / 2);
+  margin: calc((1.75em - 22px) / 2) 0 0;
+  border: 2px solid var(--beta-secondary);
+  border-radius: 6px;
   font-size: inherit;
-  accent-color: var(--beta-accent);
+  /* 누를 수 없는 네모는 브라우저가 모두 옅은 회색으로 칠한다. 끝난 일과 남은 일이 갈리게 직접 그린다. */
+  appearance: none;
+  opacity: 1;
+}
+
+.document-hub .dh-body .dh-task input:checked {
+  border-color: var(--beta-accent);
+  background: var(--beta-accent);
+}
+
+.document-hub .dh-body .dh-task input:checked::before {
+  content: '';
+  display: block;
+  width: 6px;
+  height: 11px;
+  margin: 1px auto 0;
+  border: solid var(--beta-accent-on);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 
 .document-hub .dh-body ul,
@@ -505,6 +527,16 @@
   font-size: var(--dh-small-size);
   line-height: 1.6;
   color: var(--beta-secondary);
+}
+
+/* 글 칸 위의 두 줄. 적지 말아야 할 것을 먼저, 더 진하게 알린다. */
+.document-hub .dh-help {
+  display: grid;
+  gap: 4px;
+}
+
+.document-hub .dh-help .dh-note:first-child {
+  color: var(--beta-body);
 }
 
 .document-hub .dh-field-error {
@@ -741,6 +773,10 @@
   outline: none;
 }
 
+.document-hub .dh-doc > .dh-sub {
+  margin-bottom: var(--beta-space-12);
+}
+
 .document-hub .dh-doc > .beta-h2,
 .document-hub .dh-editor > .beta-h2 {
   font-size: var(--dh-title-size);
@@ -827,6 +863,11 @@
   display: none;
 }
 
+/* 묶음 이름의 왼쪽을 글 제목에 맞춘다. */
+.document-hub:not([data-columns='1']) .dh-order {
+  padding-left: var(--beta-space-12);
+}
+
 /* 한 칸에서 쓸 때는 화면 전체가 쓰는 종이다. */
 .document-hub[data-columns='1'] .dh-editor:not([data-first]) {
   --dh-on: var(--beta-card);
@@ -836,10 +877,26 @@
   background: var(--beta-card);
 }
 
+/* 휴대폰에서는 저장하는 동안에도 막대가 한 줄이라 글이 밀리지 않는다. */
+@media (max-width: 30em) {
+  .document-hub .dh-bar .beta-btn-primary {
+    padding-inline: var(--beta-space-12);
+  }
+
+  .document-hub .dh-bar .dh-modes button {
+    padding-inline: 10px;
+  }
+}
+
 /* 가장 좁은 화면에서 저장하는 동안에는 막대가 두 줄이 되지 않게 한다. */
 @media (max-width: 23.37em) {
   .document-hub .dh-editor[data-busy] .dh-bar .dh-modes {
     display: none;
+  }
+
+  /* 숨긴 묶음의 높이(단추 44px과 위아래 4px)를 남겨 글이 위로 올라가지 않게 한다. */
+  .document-hub .dh-editor[data-busy] .dh-exit {
+    min-height: calc(var(--beta-touch-min) + 8px);
   }
 }
 

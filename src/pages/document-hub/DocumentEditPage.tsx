@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import { BETA_ROUTE_PATHS, buildDocumentPath, DOCUMENT_HUB_PATHS } from '@/constants/routes';
@@ -95,6 +95,22 @@ function Editor({ current, first, onReload }: EditorProps) {
   const textBox = useRef<HTMLTextAreaElement>(null);
   useArrivalFocus(current ? heading : titleBox, !first);
   const [previewing, setPreviewing] = useState(false);
+  // 미리보기를 다녀와도 쓰던 자리로 돌아온다. 글 칸이 스스로 넘기는 브라우저도 있어 두 위치를 모두 기억한다.
+  const place = useRef<{ page: number; box: number } | null>(null);
+  useLayoutEffect(() => {
+    if (previewing || place.current === null) return;
+    if (textBox.current) textBox.current.scrollTop = place.current.box;
+    document.documentElement.scrollTop = place.current.page;
+    place.current = null;
+  }, [previewing]);
+  function showPreview() {
+    if (previewing) return;
+    place.current = {
+      page: document.documentElement.scrollTop,
+      box: textBox.current?.scrollTop ?? 0,
+    };
+    setPreviewing(true);
+  }
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DocumentHubErrorCode | null>(null);
@@ -322,7 +338,7 @@ function Editor({ current, first, onReload }: EditorProps) {
       <button type="button" aria-pressed={!previewing} onClick={() => setPreviewing(false)}>
         쓰기
       </button>
-      <button type="button" aria-pressed={previewing} onClick={() => setPreviewing(true)}>
+      <button type="button" aria-pressed={previewing} onClick={showPreview}>
         미리보기
       </button>
     </div>
@@ -445,11 +461,18 @@ function Editor({ current, first, onReload }: EditorProps) {
           willMakeCategory
         )}
 
-        <p id="dh-marks-help" className="dh-note">
-          {previewing
-            ? '저장하면 이렇게 보여요.'
-            : '#이나 * 같은 기호가 있어도 그대로 두세요. 저장하면 읽기 좋은 모양으로 보여요.'}
-        </p>
+        {previewing ? (
+          <p className="dh-note">저장하면 이렇게 보여요.</p>
+        ) : (
+          <div className="dh-help">
+            <p id="dh-private-help" className="dh-note">
+              비밀번호나 주민등록번호 같은 정보는 적지 마세요.
+            </p>
+            <p id="dh-marks-help" className="dh-note">
+              #이나 * 같은 기호가 있어도 그대로 두세요. 저장하면 읽기 좋은 모양으로 보여요.
+            </p>
+          </div>
+        )}
         <div id="dh-preview" role="region" aria-label="미리보기" hidden={!previewing}>
           {previewing ? <MarkdownView source={content} /> : null}
         </div>
@@ -460,7 +483,7 @@ function Editor({ current, first, onReload }: EditorProps) {
           className="dh-content"
           aria-label="내용"
           placeholder="AI가 써 준 답변을 그대로 붙여 넣어도 돼요."
-          aria-describedby="dh-marks-help dh-content-help"
+          aria-describedby="dh-private-help dh-marks-help dh-content-help"
           hidden={previewing}
           value={content}
           readOnly={busy}

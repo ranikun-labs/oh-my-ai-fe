@@ -9,7 +9,7 @@ import { CategoryDialog } from './CategoryDialog';
 import { CategoryNav, CategorySelect, UsageLine } from './CategoryPicker';
 import { DocumentList } from './DocumentList';
 import type { HubContext } from './hub-context';
-import { HubFailure, HubLoading } from './parts';
+import { HubFailure, HubFrame, HubLoading } from './parts';
 import { useColumns } from './useColumns';
 import { useDocumentPages } from './useDocumentPages';
 import { askBeforeLeaving } from './useLeaveGuard';
@@ -139,12 +139,7 @@ export function HubLayout({ client, onResume }: HubLayoutProps) {
       denied === null
         ? (overview.result ?? overview.last)
         : ({ ok: false, error: denied } as const);
-    if (failed === null || failed.ok)
-      return (
-        <div className="document-hub" data-columns={1}>
-          <HubLoading label="문서 허브를 불러오고 있어요" />
-        </div>
-      );
+    if (failed === null || failed.ok) return <HubFrame columns={fits} />;
     return (
       <div className="document-hub" data-columns={1}>
         <h1 className="beta-h2">문서 허브</h1>
@@ -183,7 +178,9 @@ export function HubLayout({ client, onResume }: HubLayoutProps) {
   // 문서를 연 동안의 h1은 그 문서의 제목이다.
   const HomeTitle = atHome && !empty ? 'h1' : 'h2';
   const picker = { categories, usage, categoryId };
-  const usageLine = (
+  // 아직 아무것도 없으면 알릴 사용량도 정리할 카테고리도 없다. 첫 글에만 집중하게 한다.
+  const untouched = usage.documentCount === 0 && categories.length === 0;
+  const usageLine = untouched ? null : (
     <UsageLine
       usage={usage}
       hasCategory={categories.length > 0}

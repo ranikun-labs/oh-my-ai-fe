@@ -339,16 +339,17 @@ describe('document hub screens', () => {
   });
 
   it('keeps the first text when documents appear elsewhere, until I leave', async () => {
-    const { client } = start('empty');
-    await screen.findByLabelText('제목');
-    type('내용', '첫 글이에요');
+    const client = createMockDocumentHub('empty');
     const made = await client.createCategory('업무', 'k1');
     if (!made.ok) throw new Error('not created');
+    open(client);
+    await screen.findByLabelText('제목');
+    type('내용', '첫 글이에요');
     await client.createDocument(
       { title: 'AI가 저장한 글', categoryId: made.value.id, content: '' },
       'k2',
     );
-    press('카테고리 만들기');
+    press('카테고리 관리');
     type('새 카테고리', '공부');
     press('만들기');
     await screen.findByRole('button', { name: '공부 삭제' });
@@ -385,19 +386,34 @@ describe('document hub screens', () => {
     expect(screen.queryByLabelText('제목')).toBeNull();
   });
 
-  it('selects the first category made while writing without one', async () => {
-    const { client } = start('empty');
+  it.each(['/documents/new', '/documents'])('tells me what not to write at %s', async (path) => {
+    open(createMockDocumentHub(path === '/documents' ? 'empty' : 'normal'), path);
+    const text = await screen.findByLabelText('내용');
+    const warning = '비밀번호나 주민등록번호 같은 정보는 적지 마세요.';
+    expect(screen.getByText(warning)).toBeVisible();
+    expect(text).toHaveAccessibleDescription(new RegExp(`^${warning} #이나`));
+    press('미리보기');
+    expect(screen.queryByText(warning)).toBeNull();
+    expect(screen.queryByText(/#이나/)).toBeNull();
+    press('쓰기');
+    expect(screen.getByText(warning)).toBeVisible();
+  });
+
+  it('selects the first category that appears while writing without one', async () => {
+    const client = createMockDocumentHub('empty');
+    const createDocument = vi
+      .fn(client.createDocument)
+      .mockResolvedValueOnce({ ok: false, error: 'CATEGORY_NOT_FOUND' });
+    open({ ...client, createDocument });
     await screen.findByLabelText('제목');
-    press('카테고리 만들기');
-    type('새 카테고리', '업무');
-    press('만들기');
-    await screen.findByRole('button', { name: '업무 삭제' });
-    press('닫기');
-    expect(screen.queryByText(/고른 카테고리가 삭제됐어요/)).toBeNull();
-    expect(screen.getByLabelText<HTMLSelectElement>('카테고리').selectedOptions[0].text).toBe(
-      '업무',
-    );
+    // 아직 아무것도 없으면 사용량과 카테고리 단추를 보이지 않는다.
+    expect(screen.queryByText(/저장 공간/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /카테고리/ })).toBeNull();
     type('제목', '첫 글');
+    press('저장하기');
+    const select = await screen.findByLabelText<HTMLSelectElement>('카테고리');
+    expect(screen.queryByText(/고른 카테고리가 삭제됐어요/)).toBeNull();
+    expect(select.selectedOptions[0].text).toBe('내 문서');
     press('저장하기');
     await screen.findByRole('heading', { level: 1, name: '첫 글' });
     expect(await client.getUsage()).toMatchObject({ value: { categoryCount: 1 } });

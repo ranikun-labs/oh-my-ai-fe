@@ -10,9 +10,27 @@ export function HubLoading({ label }: { label: string }) {
   return (
     <div className="dh-loading" role="status">
       <span className="beta-sr-only">{label}</span>
-      {[0, 1, 2].map((row) => (
-        <span key={row} className="dh-loading-row" aria-hidden="true" />
-      ))}
+      <LoadingRows />
+    </div>
+  );
+}
+
+function LoadingRows() {
+  return [0, 1, 2].map((row) => <span key={row} className="dh-loading-row" aria-hidden="true" />);
+}
+
+// 처음 불러오는 화면. 창 폭에 맞는 칸을 먼저 그려서 자료가 와도 칸이 옮겨 가지 않게 한다.
+export function HubFrame({ columns }: { columns: 1 | 2 | 3 }) {
+  const loading = <HubLoading label="문서 허브를 불러오고 있어요" />;
+  return (
+    <div className="document-hub" data-columns={columns}>
+      {columns === 3 ? (
+        <div className="dh-side">
+          <LoadingRows />
+        </div>
+      ) : null}
+      {columns === 1 ? loading : <div className="dh-main">{loading}</div>}
+      {columns === 1 ? null : <div className="dh-detail" />}
     </div>
   );
 }
