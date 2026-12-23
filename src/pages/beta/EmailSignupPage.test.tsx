@@ -257,7 +257,7 @@ describe('가입 화면: 첫 인증번호 자동 요청', () => {
       fill({});
       fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        `가입은 됐지만 인증번호를 아직 보내지 못했어요. 요청이 많아 잠시 제한됐어요. ${when} 다시 시도해 주세요.`,
+        `가입 요청은 접수됐지만 인증번호를 아직 보내지 못했어요. 요청이 많아 잠시 제한됐어요. ${when} 다시 시도해 주세요.`,
       );
       expect(mocks.requestVerification).toHaveBeenCalledTimes(1);
     },
