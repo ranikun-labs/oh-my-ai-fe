@@ -69,11 +69,6 @@
   list-style: disc;
 }
 
-/* 가입 양식의 오류. 도움말(회색)과 구분되게 기존 위험 색을 쓴다. 입력칸과 확인란 오류가 같은 모양이다. */
-.beta-form[aria-labelledby='signup-title'] .beta-field > .beta-note[role='alert'] {
-  color: var(--beta-danger-fg);
-}
-
 /* 외곽선은 공통 초점 표시가 쓰므로 오류 테두리는 그림자로 그린다. */
 .signup-check input[aria-invalid='true'] {
   box-shadow: 0 0 0 2px var(--beta-danger-fg);

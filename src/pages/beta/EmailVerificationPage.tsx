@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
+import { AuthFrame } from '@/components/beta/AuthFrame';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import {
   useGatedSubmit,
@@ -166,171 +167,170 @@ export function EmailVerificationPage({
   }
 
   return (
-    <div className="beta-section">
-      <section aria-labelledby="verify-title" className="beta-panel">
-        <span className="beta-pill">이메일 인증</span>
-        <h1 id="verify-title" className="beta-page-title">
-          인증번호를 입력해 주세요
-        </h1>
-        <p className="beta-lead">
-          메일로 받은 6자리 인증번호를 입력해 주세요. 메일이 오지 않았다면 아래에서 다시 받을 수
-          있어요.
-        </p>
-        <p className="beta-note" id="verify-validity">
+    <AuthFrame
+      titleId="verify-title"
+      title={phase === 'done' ? '이메일 인증 완료' : '인증번호를 입력해 주세요'}
+      lead={
+        phase === 'done'
+          ? null
+          : '메일로 받은 6자리 인증번호를 입력해 주세요. 메일이 오지 않았다면 아래에서 다시 받을 수 있어요.'
+      }
+    >
+      {phase !== 'done' ? (
+        <p className="auth-center" id="verify-validity">
           인증번호는 발송 후 {DEVAI_EMAIL_VERIFICATION.codeValidMinutes}분 동안 유효해요.{' '}
           {DEVAI_EMAIL_VERIFICATION.maxAttempts}번 틀리면{' '}
           {DEVAI_EMAIL_VERIFICATION.attemptLockoutMinutes}분 동안 새 인증번호를 받을 수 없어요.
         </p>
+      ) : null}
 
-        {phase !== 'done' ? (
-          <form
-            method="post"
-            className="beta-form"
-            aria-labelledby="verify-title"
-            noValidate
-            onSubmit={handleSubmit}
-          >
-            {needsLoginIdInput ? (
-              <div className="beta-field">
-                <label htmlFor="verify-login-id" className="beta-label">
-                  아이디
-                </label>
-                <Input
-                  id="verify-login-id"
-                  name="loginId"
-                  type="text"
-                  autoComplete="username"
-                  className="beta-input"
-                  value={typedLoginId}
-                  onChange={(event) => setTypedLoginId(event.target.value)}
-                  aria-invalid={loginIdError ? true : undefined}
-                  aria-describedby={loginIdError ? 'verify-login-id-error' : 'verify-login-id-hint'}
-                />
+      {phase !== 'done' ? (
+        <form
+          method="post"
+          className="beta-form"
+          aria-labelledby="verify-title"
+          noValidate
+          onSubmit={handleSubmit}
+        >
+          {needsLoginIdInput ? (
+            <div className="beta-field">
+              <label htmlFor="verify-login-id" className="beta-label">
+                아이디
+              </label>
+              <Input
+                id="verify-login-id"
+                name="loginId"
+                type="text"
+                autoComplete="username"
+                className="beta-input"
+                value={typedLoginId}
+                onChange={(event) => setTypedLoginId(event.target.value)}
+                aria-invalid={loginIdError ? true : undefined}
+                aria-describedby={loginIdError ? 'verify-login-id-error' : 'verify-login-id-hint'}
+              />
+              {loginIdError ? (
+                <p id="verify-login-id-error" className="beta-note" role="alert">
+                  아이디는 영문·숫자·점(.)·밑줄(_)·하이픈(-)을 써서 4~32자로 입력해 주세요.
+                  점·밑줄·하이픈은 연달아 쓸 수 없고, 맨 앞과 맨 끝은 영문이나 숫자여야 해요.
+                </p>
+              ) : (
                 <p id="verify-login-id-hint" className="beta-note">
                   가입할 때 정한 아이디를 입력해 주세요. 영문·숫자·점(.)·밑줄(_)·하이픈(-)을 써서
                   4~32자예요.
                 </p>
-                {loginIdError ? (
-                  <p id="verify-login-id-error" className="beta-note" role="alert">
-                    아이디는 영문·숫자·점(.)·밑줄(_)·하이픈(-)을 써서 4~32자로 입력해 주세요.
-                    점·밑줄·하이픈은 연달아 쓸 수 없고, 맨 앞과 맨 끝은 영문이나 숫자여야 해요.
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
-            <div className="beta-field">
-              <label htmlFor="verify-code" className="beta-label">
-                인증번호 6자리
-              </label>
-              <Input
-                id="verify-code"
-                name="code"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={DEVAI_EMAIL_VERIFICATION.codeDigits}
-                className="beta-input"
-                value={code}
-                onChange={(event) => setCode(event.target.value)}
-                aria-invalid={codeError ? true : undefined}
-                aria-describedby={codeError ? 'verify-code-error' : 'verify-validity'}
-              />
-              {codeError ? (
-                <p id="verify-code-error" className="beta-note" role="alert">
-                  인증번호 6자리 숫자를 입력해 주세요.
-                </p>
-              ) : null}
+              )}
             </div>
-            <button
-              type="submit"
-              className="beta-btn beta-btn-primary"
-              disabled={!ready || busy}
-              aria-busy={busy || undefined}
-            >
-              {!ready ? '인증 준비 중' : busy ? '확인 중' : '인증하기'}
-            </button>
-          </form>
-        ) : null}
-
-        {initialSend?.outcome === 'accepted' && resendPhase === 'idle' && phase !== 'done' ? (
-          <p className="beta-note" role="status">
-            인증번호 요청을 접수했어요. 계정 정보가 맞다면 가입할 때 입력한 이메일로 인증번호 메일이
-            발송돼요. 메일함(스팸함 포함)을 확인해 주세요.
-          </p>
-        ) : null}
-        {initialSend?.outcome === 'failed' && resendPhase === 'idle' && phase !== 'done' ? (
-          <p className="beta-alert beta-alert-warn" role="alert">
-            요청 결과를 확인하지 못했어요. 메일이 오지 않으면 아래 ‘인증번호 다시 받기’ 버튼으로
-            다시 받아 주세요.
-          </p>
-        ) : null}
-        {expired && phase !== 'done' ? (
-          <p className="beta-note" role="status">
-            인증번호 유효시간이 지났을 수 있어요. 아래에서 새 인증번호를 받아 주세요.
-          </p>
-        ) : null}
-        {phase === 'submitting' ? (
-          <p className="beta-note" role="status">
-            확인 중이에요. 잠시만 기다려 주세요.
-          </p>
-        ) : null}
-        {phase === 'failed' ? (
-          <p className="beta-alert beta-alert-danger" role="alert">
-            인증번호가 맞지 않거나 만료됐을 수 있어요. 메일의 가장 최근 인증번호를 다시 확인해
-            주세요. 계속 안 되면 새 인증번호를 받아 주세요.
-          </p>
-        ) : null}
-        {phase === 'network' ? <AuthStatusGuidance kind="error" /> : null}
-        {phase === 'preparing' ? (
-          <p className="beta-note" role="status">
-            인증 연결 주소가 아직 정해지지 않아서 지금은 확인할 수 없어요.
-          </p>
-        ) : null}
-        {phase === 'done' ? (
-          <section className="beta-alert" role="status" aria-label="인증 완료">
-            <p>
-              <strong>이메일 인증이 끝났어요</strong>
-            </p>
-            <p>
-              이제 로그인해 주세요. 로그인한 뒤에는 연결 안내에 따라 Claude에 Dev AI를 등록해요.
-            </p>
-            <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.login}>
-              로그인 화면으로
-            </Link>
-          </section>
-        ) : null}
-
-        {phase !== 'done' ? (
-          <div className="beta-row">
-            <button
-              type="button"
-              className="beta-btn"
-              disabled={resendLocked}
-              aria-describedby={
-                cooldownLeft > 0 ? 'verify-resend-note verify-cooldown' : 'verify-resend-note'
-              }
-              onClick={() => void handleResend()}
-            >
-              인증번호 다시 받기
-            </button>
-            {/* 상태 문구만 live 영역에 둔다. 매초 바뀌는 카운트다운은 밖에 둬서 스크린리더가 초마다 읽지 않게 한다. */}
-            <p id="verify-resend-note" className="beta-note" role="status">
-              {resendPhase === 'sending'
-                ? '요청을 보내고 있어요.'
-                : resendPhase === 'accepted'
-                  ? '요청을 접수했어요. 계정 정보가 맞다면 인증번호 메일이 발송돼요. 메일함(스팸함 포함)을 확인해 주세요.'
-                  : resendPhase === 'network' || resendPhase === 'failed'
-                    ? '새 인증번호 요청을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.'
-                    : ''}
-            </p>
-            {cooldownLeft > 0 ? (
-              <p id="verify-cooldown" className="beta-note">
-                {cooldownLeft}초 뒤에 다시 받을 수 있어요.
+          ) : null}
+          <div className="beta-field">
+            <label htmlFor="verify-code" className="beta-label">
+              인증번호 6자리
+            </label>
+            <Input
+              id="verify-code"
+              name="code"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={DEVAI_EMAIL_VERIFICATION.codeDigits}
+              className="beta-input"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              aria-invalid={codeError ? true : undefined}
+              aria-describedby={codeError ? 'verify-code-error' : 'verify-validity'}
+            />
+            {codeError ? (
+              <p id="verify-code-error" className="beta-note" role="alert">
+                인증번호 6자리 숫자를 입력해 주세요.
               </p>
             ) : null}
           </div>
-        ) : null}
-      </section>
-    </div>
+          <button
+            type="submit"
+            className="beta-btn beta-btn-primary"
+            disabled={!ready || busy}
+            aria-busy={busy || undefined}
+          >
+            {!ready ? '인증 준비 중' : busy ? '확인 중' : '인증하기'}
+          </button>
+        </form>
+      ) : null}
+
+      {initialSend?.outcome === 'accepted' && resendPhase === 'idle' && phase !== 'done' ? (
+        <p className="beta-note" role="status">
+          인증번호 요청을 접수했어요. 계정 정보가 맞다면 가입할 때 입력한 이메일로 인증번호 메일이
+          발송돼요. 메일함(스팸함 포함)을 확인해 주세요.
+        </p>
+      ) : null}
+      {initialSend?.outcome === 'failed' && resendPhase === 'idle' && phase !== 'done' ? (
+        <p className="beta-alert beta-alert-warn" role="alert">
+          요청 결과를 확인하지 못했어요. 메일이 오지 않으면 아래 ‘인증번호 다시 받기’ 버튼으로 다시
+          받아 주세요.
+        </p>
+      ) : null}
+      {expired && phase !== 'done' ? (
+        <p className="beta-note" role="status">
+          인증번호 유효시간이 지났을 수 있어요. 아래에서 새 인증번호를 받아 주세요.
+        </p>
+      ) : null}
+      {phase === 'submitting' ? (
+        <p className="beta-note" role="status">
+          확인 중이에요. 잠시만 기다려 주세요.
+        </p>
+      ) : null}
+      {phase === 'failed' ? (
+        <p className="beta-alert beta-alert-danger" role="alert">
+          인증번호가 맞지 않거나 만료됐을 수 있어요. 메일의 가장 최근 인증번호를 다시 확인해 주세요.
+          계속 안 되면 새 인증번호를 받아 주세요.
+        </p>
+      ) : null}
+      {phase === 'network' ? <AuthStatusGuidance kind="error" /> : null}
+      {phase === 'preparing' ? (
+        <p className="beta-note" role="status">
+          인증 연결 주소가 아직 정해지지 않아서 지금은 확인할 수 없어요.
+        </p>
+      ) : null}
+      {phase === 'done' ? (
+        <section className="beta-alert" role="status" aria-label="인증 완료">
+          <p>
+            <strong>이메일 인증이 끝났어요</strong>
+          </p>
+          <p>이제 로그인해 주세요. 로그인한 뒤에는 연결 안내에 따라 Claude에 Dev AI를 등록해요.</p>
+          <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.login}>
+            로그인 화면으로
+          </Link>
+        </section>
+      ) : null}
+
+      {phase !== 'done' ? (
+        <div className="beta-row">
+          <button
+            type="button"
+            className="beta-btn beta-btn-second"
+            disabled={resendLocked}
+            aria-describedby={
+              cooldownLeft > 0 ? 'verify-resend-note verify-cooldown' : 'verify-resend-note'
+            }
+            onClick={() => void handleResend()}
+          >
+            인증번호 다시 받기
+          </button>
+          {/* 상태 문구만 live 영역에 둔다. 매초 바뀌는 카운트다운은 밖에 둬서 스크린리더가 초마다 읽지 않게 한다. */}
+          <p id="verify-resend-note" className="beta-note" role="status">
+            {resendPhase === 'sending'
+              ? '요청을 보내고 있어요.'
+              : resendPhase === 'accepted'
+                ? '요청을 접수했어요. 계정 정보가 맞다면 인증번호 메일이 발송돼요. 메일함(스팸함 포함)을 확인해 주세요.'
+                : resendPhase === 'network' || resendPhase === 'failed'
+                  ? '새 인증번호 요청을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.'
+                  : ''}
+          </p>
+          {cooldownLeft > 0 ? (
+            <p id="verify-cooldown" className="beta-note">
+              {cooldownLeft}초 뒤에 다시 받을 수 있어요.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </AuthFrame>
   );
 }

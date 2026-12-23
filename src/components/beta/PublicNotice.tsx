@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 
-import { BETA_ROUTE_PATHS, buildBetaNoticePath } from '@/constants/routes';
+import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import {
   ANALYTICS_NOTICE_TEXT,
   AGE_CONFIRM_ITEM,
@@ -13,7 +13,7 @@ import {
   PRIVACY_NOTICE,
 } from '@/constants/public-notice';
 
-// 모든 바닥글에 두는 처리방침·이용약관 링크.
+// 신청 화면 바닥글의 처리방침·이용약관 링크.
 function LegalLinks() {
   return (
     <p className="beta-note">
@@ -89,31 +89,7 @@ export function PublicNotice() {
   );
 }
 
-// 소개·가이드·연결·로그인·결과 화면의 요약 안내. 수집 항목 전문과 보관 기간은 신청 화면에서 먼저 확인하게 한다.
-// 문의 채널은 전문과 같은 원본(PRIVACY_NOTICE)에서 읽는다.
-export function PublicNoticeSummary() {
-  return (
-    <footer className="beta-section" aria-labelledby="notice-summary-title">
-      <h2 id="notice-summary-title" className="beta-h3">
-        개인정보와 고객 지원
-      </h2>
-      <p className="beta-note">{MARKETING_USE_TEXT}</p>
-      {ANALYTICS_NOTICE_TEXT ? <p className="beta-note">{ANALYTICS_NOTICE_TEXT}</p> : null}
-      <dl className="beta-kv">
-        <dt>일반 문의</dt>
-        <dd>{PRIVACY_NOTICE.generalContactChannel ?? PENDING_LABEL}</dd>
-      </dl>
-      <div className="beta-row">
-        <Link className="beta-link" to={buildBetaNoticePath()}>
-          개인정보 안내 보기
-        </Link>
-      </div>
-      <LegalLinks />
-    </footer>
-  );
-}
-
-// 홈의 바닥글. 요약 안내와 같은 고지·문의·링크를 h2 모양으로 한 번만 보인다. 문장은 고지 원본에서 읽는다.
+// 홈과 나머지 화면의 바닥글. 고지·문의·처리방침·이용약관을 한 번만 보인다. 문장은 고지 원본에서 읽는다.
 export function HomeFooter() {
   return (
     <footer className="home-footer">

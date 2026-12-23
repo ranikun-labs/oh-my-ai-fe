@@ -272,7 +272,7 @@ describe('가입 화면: 첫 요청이 끝나기 전에 떠나도 인증 화면�
     fill({});
     fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
     await waitFor(() => expect(mocks.requestVerification).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole('link', { name: '로그인 화면으로 이동' }));
+    fireEvent.click(screen.getByRole('link', { name: '로그인' }));
     await waitFor(() => expect(screen.getByText('login-screen')).toBeTruthy());
     await act(async () => {
       resolveRequest({ kind: 'ok' });

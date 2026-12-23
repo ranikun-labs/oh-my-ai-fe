@@ -91,12 +91,12 @@ test.describe('Google 스위치를 켠 빌드', () => {
   });
 
   // 운영(auto-trailing-slash)은 /login을 /login/으로 보내 dist/login/index.html을 준다. vite preview는 /login에 루트 HTML을 주므로
-  // 처음부터 /login/로 연다. 미리 만든 HTML의 버튼 주소에는 진입값이 없다. 화면이 뜬 뒤에는 진입값 4개가 붙어 있어야 한다.
+  // 처음부터 /login/로 연다. 미리 만든 HTML은 진입값을 모르므로 버튼을 두지 않는다. 화면이 뜬 뒤에는 진입값 4개가 붙은 버튼이 있어야 한다.
   test('Claude 연결 중이면 진입값 4개가 시작 주소에 그대로 붙는다', async ({ page }) => {
     const response = await page.goto(`/login/?${ENTRY}`);
     const html = (await response?.text()) ?? '';
     expect(html).toContain('data-render-path="/login"');
-    expect(html).toContain(`href="${START}"`);
+    expect(html).not.toContain('google/start');
     await expect(page.getByRole('link', { name: BUTTON })).toHaveCount(1);
     await expect(page.getByRole('link', { name: BUTTON })).toHaveAttribute(
       'href',

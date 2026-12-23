@@ -408,42 +408,6 @@
 }
 
 /* 바닥글 */
-.dev-home .home-footer {
-  border-top: 1px solid var(--home-line);
-  font-size: 0.875rem;
-  color: var(--beta-secondary);
-}
-
-.dev-home .home-footer .home-wrap {
-  padding-top: 20px;
-  padding-bottom: 40px;
-}
-
-.dev-home .home-footer ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 24px;
-}
-
-.dev-home .home-footer li {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--beta-touch-min);
-  overflow-wrap: anywhere;
-}
-
-.dev-home .home-footer a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--beta-touch-min);
-  color: inherit;
-  text-decoration: underline;
-}
-
-.dev-home .home-footer p + p {
-  margin-top: 4px;
-}
-
 /* 글자를 크게 키워 칸이 아주 좁아진 경우 */
 @container (max-width: 13rem) {
   .dev-home .home-h2 {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { BETA_PUBLIC_API_ENABLED } from '@/constants/beta-api';
+import { AuthFrame } from '@/components/beta/AuthFrame';
 import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { setReferrerPolicy } from '@/lib/referrer-policy';
@@ -172,119 +173,121 @@ export function InvitePage() {
   }
 
   return (
-    <div className="beta-section">
-      <JourneyStepper current={2} />
-      <section aria-labelledby="invite-title" className="beta-panel">
-        <p className="beta-state">
-          <strong>현재 상태: {status.label}</strong>
-          다음 행동: {status.next}
-        </p>
-        <span className="beta-pill">초대 확인</span>
-        <h1 id="invite-title" className="beta-h2">
-          초대 링크 확인
-        </h1>
-        <p className="beta-lead">
-          이 화면을 여는 것만으로는 초대가 사용되지 않아요. 초대 상태를 확인하기만 해요.
-        </p>
-        {outcome !== null ? (
-          <p className="beta-alert" role="status">
-            수락 결과는 아래에 있어요.
+    <AuthFrame
+      titleId="invite-title"
+      title="초대 링크 확인"
+      lead="이 화면을 여는 것만으로는 초대가 사용되지 않아요. 초대 상태를 확인하기만 해요."
+      above={
+        <>
+          <JourneyStepper current={2} />
+          <p className="beta-state">
+            <strong>현재 상태: {status.label}</strong>
+            다음 행동: {status.next}
           </p>
-        ) : entry.unknown ? (
-          <div className="beta-alert beta-alert-danger" role="status">
+        </>
+      }
+      below={
+        <>
+          <section aria-labelledby="accept-title" className="auth-subpanel">
+            <h2 id="accept-title" className="beta-h3">
+              수락
+            </h2>
             <p>
-              <strong>처리 상태를 확인할 수 없어요.</strong>
+              수락 버튼을 누르면 초대가 1회 사용돼요. 그 뒤 가입·로그인 화면으로 이어져요. 한 번
+              수락하면 같은 링크로는 다시 들어갈 수 없어요.
             </p>
-            <p>이 링크로는 다시 요청하지 않아요. 문의 채널로 알려 주세요.</p>
-          </div>
-        ) : entry.blocked ? (
-          <div className="beta-alert beta-alert-danger" role="status">
-            <p>
-              <strong>이 링크는 이 탭에서 열 수 없어요.</strong>
-            </p>
-            <p>새 탭에서 다시 열어 주세요.</p>
-          </div>
-        ) : acceptPhase === 'exhausted' ? (
-          <div className="beta-alert beta-alert-danger" role="status">
-            <p>지금은 수락 결과를 확인할 수 없어요. 문의 채널로 알려 주세요.</p>
-          </div>
-        ) : acceptPhase === 'done' ? (
-          <p className="beta-alert beta-alert-warn" role="status">
-            이전 수락 요청이 끝났어요. 로그인해 보시고, 안 되면 문의해 주세요.
-          </p>
-        ) : state === 'invalid' ? (
-          <div className="beta-alert beta-alert-danger" role="status">
-            <p>
-              <strong>링크를 쓸 수 없습니다.</strong>
-            </p>
-            <p>링크가 잘렸거나 이미 사용됐거나 기간이 지났을 수 있어요. 문의 채널로 알려 주세요.</p>
-          </div>
-        ) : acceptReady ? (
-          <p className="beta-alert" role="status">
-            유효한 초대예요. 아래에서 수락할 수 있어요.
-          </p>
-        ) : confirmView === 'blocked' ? (
-          <div className="beta-alert beta-alert-danger" role="status">
-            <p>이 링크는 이 탭에서 처리할 수 없어요. 새 탭에서 다시 열어 주세요.</p>
-          </div>
-        ) : confirmView === 'retry' ? (
-          <p className="beta-alert beta-alert-warn" role="status">
-            초대 확인 연결이 불안정했어요. 잠시 후 페이지를 다시 열어 주세요.
-          </p>
-        ) : confirmView === 'retry_exhausted' ? (
-          <div className="beta-alert beta-alert-danger" role="status">
-            <p>지금은 확인 결과를 알 수 없어요. 문의 채널로 알려 주세요.</p>
-          </div>
-        ) : (
-          <p className="beta-alert beta-alert-warn" role="status">
-            초대 확인이 아직 열리지 않아서 이 초대가 유효한지 지금은 알 수 없어요.
-          </p>
-        )}
-      </section>
+            <button
+              type="button"
+              className="beta-btn beta-btn-primary"
+              disabled={!acceptReady || busy}
+              aria-describedby="accept-note"
+              onClick={handleAccept}
+            >
+              {acceptReady ? '초대 수락' : '초대 수락 · 준비 중'}
+            </button>
+            {outcome ? <AcceptOutcomeNote view={outcome.view} /> : null}
 
-      <section aria-labelledby="accept-title" className="beta-panel">
-        <h2 id="accept-title" className="beta-h3">
-          수락
-        </h2>
-        <p>
-          수락 버튼을 누르면 초대가 1회 사용돼요. 그 뒤 가입·로그인 화면으로 이어져요. 한 번
-          수락하면 같은 링크로는 다시 들어갈 수 없어요.
+            {next?.kind === 'go' ? (
+              <a className="beta-btn beta-btn-primary" href={next.href}>
+                가입 화면으로 이동
+              </a>
+            ) : next?.kind === 'preparing' ? (
+              <p className="beta-note" role="status">
+                가입 화면 주소는 준비 중이에요.
+              </p>
+            ) : null}
+            <p id="accept-note" className="beta-note">
+              {acceptNote(acceptReady, apiReady, acceptClosed, state)}
+            </p>
+          </section>
+
+          <section aria-labelledby="existing-title" className="auth-subpanel">
+            <h2 id="existing-title" className="beta-h3">
+              이미 가입하셨나요?
+            </h2>
+            <p>이미 가입한 계정이 있다면 초대 없이 로그인 화면에서 로그인하세요.</p>
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
+              로그인 화면으로 이동
+            </Link>
+          </section>
+        </>
+      }
+    >
+      {outcome !== null ? (
+        <p className="beta-alert" role="status">
+          수락 결과는 아래에 있어요.
         </p>
-        <button
-          type="button"
-          className="beta-btn beta-btn-primary"
-          disabled={!acceptReady || busy}
-          aria-describedby="accept-note"
-          onClick={handleAccept}
-        >
-          {acceptReady ? '초대 수락' : '초대 수락 · 준비 중'}
-        </button>
-        {outcome ? <AcceptOutcomeNote view={outcome.view} /> : null}
-
-        {next?.kind === 'go' ? (
-          <a className="beta-btn beta-btn-primary" href={next.href}>
-            가입 화면으로 이동
-          </a>
-        ) : next?.kind === 'preparing' ? (
-          <p className="beta-note" role="status">
-            가입 화면 주소는 준비 중이에요.
+      ) : entry.unknown ? (
+        <div className="beta-alert beta-alert-danger" role="status">
+          <p>
+            <strong>처리 상태를 확인할 수 없어요.</strong>
           </p>
-        ) : null}
-        <p id="accept-note" className="beta-note">
-          {acceptNote(acceptReady, apiReady, acceptClosed, state)}
+          <p>이 링크로는 다시 요청하지 않아요. 문의 채널로 알려 주세요.</p>
+        </div>
+      ) : entry.blocked ? (
+        <div className="beta-alert beta-alert-danger" role="status">
+          <p>
+            <strong>이 링크는 이 탭에서 열 수 없어요.</strong>
+          </p>
+          <p>새 탭에서 다시 열어 주세요.</p>
+        </div>
+      ) : acceptPhase === 'exhausted' ? (
+        <div className="beta-alert beta-alert-danger" role="status">
+          <p>지금은 수락 결과를 확인할 수 없어요. 문의 채널로 알려 주세요.</p>
+        </div>
+      ) : acceptPhase === 'done' ? (
+        <p className="beta-alert beta-alert-warn" role="status">
+          이전 수락 요청이 끝났어요. 로그인해 보시고, 안 되면 문의해 주세요.
         </p>
-      </section>
-
-      <section aria-labelledby="existing-title" className="beta-panel">
-        <h2 id="existing-title" className="beta-h3">
-          이미 가입하셨나요?
-        </h2>
-        <p>이미 가입한 계정이 있다면 초대 없이 로그인 화면에서 로그인하세요.</p>
-        <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
-          로그인 화면으로 이동
-        </Link>
-      </section>
-    </div>
+      ) : state === 'invalid' ? (
+        <div className="beta-alert beta-alert-danger" role="status">
+          <p>
+            <strong>링크를 쓸 수 없습니다.</strong>
+          </p>
+          <p>링크가 잘렸거나 이미 사용됐거나 기간이 지났을 수 있어요. 문의 채널로 알려 주세요.</p>
+        </div>
+      ) : acceptReady ? (
+        <p className="beta-alert" role="status">
+          유효한 초대예요. 아래에서 수락할 수 있어요.
+        </p>
+      ) : confirmView === 'blocked' ? (
+        <div className="beta-alert beta-alert-danger" role="status">
+          <p>이 링크는 이 탭에서 처리할 수 없어요. 새 탭에서 다시 열어 주세요.</p>
+        </div>
+      ) : confirmView === 'retry' ? (
+        <p className="beta-alert beta-alert-warn" role="status">
+          초대 확인 연결이 불안정했어요. 잠시 후 페이지를 다시 열어 주세요.
+        </p>
+      ) : confirmView === 'retry_exhausted' ? (
+        <div className="beta-alert beta-alert-danger" role="status">
+          <p>지금은 확인 결과를 알 수 없어요. 문의 채널로 알려 주세요.</p>
+        </div>
+      ) : (
+        <p className="beta-alert beta-alert-warn" role="status">
+          초대 확인이 아직 열리지 않아서 이 초대가 유효한지 지금은 알 수 없어요.
+        </p>
+      )}
+    </AuthFrame>
   );
 }
 

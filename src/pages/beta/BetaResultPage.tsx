@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 
+import { AuthFrame } from '@/components/beta/AuthFrame';
 import { BETA_PUBLIC_API_ENABLED } from '@/constants/beta-api';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import {
@@ -21,46 +22,45 @@ export function BetaResultPage({
   view?: ApplyResultView;
 }) {
   return (
-    <div className="beta-section">
-      <section aria-labelledby="result-title" className="beta-panel">
-        <span className="beta-pill">신청 결과</span>
-        <h1 id="result-title" className="beta-page-title">
-          {applyResultTitle(view)}
-        </h1>
-        <p className="beta-lead" role="status">
-          {applyResultMessage(view)}
-        </p>
-        {view === 'received' ? <p className="beta-note">{INVITE_CONFIRM_MAIL_NOTICE}</p> : null}
-      </section>
+    <AuthFrame
+      titleId="result-title"
+      title={applyResultTitle(view)}
+      lead={applyResultMessage(view)}
+      leadRole="status"
+      below={
+        <>
+          <section aria-labelledby="flow-title" className="auth-subpanel">
+            <h2 id="flow-title" className="beta-h3">
+              이용까지의 흐름
+            </h2>
+            <ol className="beta-list">
+              <li>가입: 웹에서 계정을 만들고 이메일 인증을 마친 뒤 로그인해요.</li>
 
-      <section aria-labelledby="flow-title" className="beta-panel">
-        <h2 id="flow-title" className="beta-h3">
-          이용까지의 흐름
-        </h2>
-        <ol className="beta-list">
-          <li>가입: 웹에서 계정을 만들고 이메일 인증을 마친 뒤 로그인해요.</li>
+              <li>연결: 로그인한 계정으로 Claude에 커스텀 커넥터를 등록하고 허용해요.</li>
+            </ol>
+          </section>
 
-          <li>연결: 로그인한 계정으로 Claude에 커스텀 커넥터를 등록하고 허용해요.</li>
-        </ol>
-      </section>
-
-      <section aria-labelledby="next-title" className="beta-panel">
-        <h2 id="next-title" className="beta-h3">
-          다음에 할 일
-        </h2>
-        <p className="beta-note">사용 가이드에서 가입과 연결 절차를 미리 볼 수 있어요.</p>
-        <div className="beta-ctas">
-          <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.guide}>
-            사용 가이드 보기
-          </Link>
-          <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.connect}>
-            AI 연결 보기
-          </Link>
-          <Link className="beta-link" to={BETA_ROUTE_PATHS.landing}>
-            홈으로
-          </Link>
-        </div>
-      </section>
-    </div>
+          <section aria-labelledby="next-title" className="auth-subpanel">
+            <h2 id="next-title" className="beta-h3">
+              다음에 할 일
+            </h2>
+            <p className="beta-note">사용 가이드에서 가입과 연결 절차를 미리 볼 수 있어요.</p>
+            <div className="beta-ctas">
+              <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.guide}>
+                사용 가이드 보기
+              </Link>
+              <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.connect}>
+                AI 연결 보기
+              </Link>
+              <Link className="beta-link" to={BETA_ROUTE_PATHS.landing}>
+                홈으로
+              </Link>
+            </div>
+          </section>
+        </>
+      }
+    >
+      {view === 'received' ? <p className="beta-note">{INVITE_CONFIRM_MAIL_NOTICE}</p> : null}
+    </AuthFrame>
   );
 }

@@ -113,6 +113,21 @@ describe('가입 화면: 안내와 필수 확인', () => {
     expect(screen.getByLabelText('비밀번호 확인')).toHaveFocus();
   });
 
+  it('첫 제출 전에는 오류가 없고, 제출 뒤에는 도움말 자리에 오류 하나만 보인다', () => {
+    setup();
+    for (const label of ['아이디', '이메일', '비밀번호', '비밀번호 확인'])
+      fireEvent.blur(screen.getByLabelText(label));
+    fireEvent.change(screen.getByLabelText('아이디'), { target: { value: 'a' } });
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
+    expect(document.querySelector('[aria-invalid]')).toBeNull();
+    submit();
+    for (const id of ['login-id', 'email', 'password']) {
+      expect(document.getElementById(`signup-${id}-hint`)).toBeNull();
+      expect(document.getElementById(`signup-${id}-error`)).toBeVisible();
+    }
+    expect(screen.getAllByText(/4~32자로 입력해 주세요/)).toHaveLength(1);
+  });
+
   it('둘 다 체크하면 기존 3개 값만 보내고, 확인 값과 입력값을 저장소·주소에 남기지 않는다', async () => {
     localStorage.clear();
     sessionStorage.clear();
