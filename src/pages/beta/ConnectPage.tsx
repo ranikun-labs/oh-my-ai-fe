@@ -27,6 +27,7 @@ import { DISCONNECT_CONFIG, isDisconnectReady } from '@/lib/beta-api/disconnect-
 import { googleButtonVisible } from '@/lib/beta-api/google-login';
 import { useSignedIn } from '@/lib/beta-api/signed-in';
 import '@/styles/guide-look.css';
+import '@/styles/guide-look-dark.css';
 
 const TOC = [
   { id: 'add', label: '1. Claude에 등록' },
