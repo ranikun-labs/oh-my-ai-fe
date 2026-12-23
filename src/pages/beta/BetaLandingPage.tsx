@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { V01_FEATURE_AVAILABILITY } from '@/constants/availability';
 import { HOME_CONNECTION_COPY, homeSignupMethod } from '@/constants/home-copy';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
-import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
+import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 
 // Dev AI 공개 홈(`/`). Owner가 채택한 h2 디자인이다(RPL-519). 섹션 순서는 고정이다:
@@ -59,8 +59,8 @@ function Phrases({ parts }: { parts: readonly string[] }) {
 }
 
 export function BetaLandingPage() {
-  // 가입 화면이 실제로 제출할 수 있을 때(인증 스위치 + 승인 Origin)만 가입으로 연결하고, 아니면 준비 중만 알린다.
-  const signupReady = DEVAI_LOGIN_TARGET !== null;
+  // 가입이 열린 빌드에서만 가입으로 연결하고, 아니면 준비 중만 알린다.
+  const signupReady = SIGNUP_OPEN;
   const copy = HOME_CONNECTION_COPY[V01_FEATURE_AVAILABILITY];
 
   return (

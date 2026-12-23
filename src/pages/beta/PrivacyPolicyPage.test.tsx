@@ -3,7 +3,11 @@ import { MemoryRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';
 import { LegalDocumentView } from '@/components/beta/LegalDocumentView';
-import { legalDocumentTexts, listDocumentPlaceholders } from '@/constants/legal-document';
+import {
+  legalDisplayText,
+  legalDocumentTexts,
+  listDocumentPlaceholders,
+} from '@/constants/legal-document';
 import {
   LEGAL_OWNER_FIELDS,
   VISIT_STATISTICS_ENABLED,
@@ -41,12 +45,15 @@ describe('개인정보 처리방침과 이용약관 화면', () => {
     expect(screen.getByRole('heading', { level: 1, name: doc.title })).toBeVisible();
     expect(within(main()).getAllByRole('heading', { level: 2 })).toHaveLength(sectionCount);
     const text = mainText();
-    for (const part of legalDocumentTexts(doc)) expect(text).toContain(part);
+    for (const part of legalDocumentTexts(doc)) expect(text).toContain(legalDisplayText(part));
+    // 원문의 대괄호는 빌드 검사용이다. 이용자에게는 '(예정)'으로 보인다.
+    expect(text).not.toMatch(/[[\]]/);
+    if (listDocumentPlaceholders(doc).length > 0) expect(text).toMatch(/\d+일\(예정\)/);
   });
 
   it.each(PAGES)('%s는 채우지 않은 칸이나 임시 값이 있으면 초안 표시를 유지한다', (path, doc) => {
     renderAt(path);
-    const draft = within(main()).queryByText('초안 — 확정 전 정책이 아니에요');
+    const draft = within(main()).queryByText('초안이에요. 아직 확정된 정책이 아니에요.');
     const blanks = listBlankLegalFields(LEGAL_OWNER_FIELDS);
     const expected =
       listDocumentPlaceholders(doc).length > 0 ||
@@ -66,7 +73,7 @@ describe('개인정보 처리방침과 이용약관 화면', () => {
     const text = mainText();
     expect(text).toContain('Ranikun Labs(개인 운영)');
     expect(text).toContain('만 14세 미만의 가입을 받지 않습니다.');
-    expect(text).toMatch(/최대 \[?35\]?일/);
+    expect(text).toMatch(/최대 35일/);
     expect(text).toContain(PRIVACY_NOTICE.deletionRequestChannel ?? '__none__');
   });
 

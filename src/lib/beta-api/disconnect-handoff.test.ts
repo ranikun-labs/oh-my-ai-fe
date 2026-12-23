@@ -27,6 +27,9 @@ import {
   type ReturnLocation,
 } from '@/lib/beta-api/disconnect-handoff';
 
+// 서버의 해제 기능이 열린 빌드를 시험한다. 기본(꺼짐)은 constants/signup-switch.test.tsx에 있다.
+vi.hoisted(() => vi.stubEnv('VITE_DEVAI_DISCONNECT_ENABLED', 'true'));
+
 // 테스트 전용 가짜 값이다. 실제 호스트·경로가 아니다. 운영 상수는 건드리지 않는다.
 const BETA_ORIGIN = 'https://api.devai.ranikunlabs.com';
 // 계약 f3e470c §10.2.b:1101: Core 호스트 = APPROVED_BETA_API_ORIGIN. 테스트도 이 값을 쓴다.

@@ -16,6 +16,11 @@ export interface LegalDocument {
   sections: LegalSection[];
 }
 
+// 화면에 보일 때만 잠정 기간을 읽기 쉽게 바꾼다(`[130]일` -> `130일(예정)`). 원문의 대괄호는 남겨 빌드 검사가 계속 막게 한다.
+export function legalDisplayText(text: string): string {
+  return text.replace(/\[(\d+)\]일/g, '$1일(예정)');
+}
+
 // 확정 전 임시 값은 대괄호로 표시한다(`[130]`, `[확인: 값]`). 본문에는 다른 용도로 대괄호를 쓰지 않으므로 하나라도 있으면 확정본이 아니다.
 const PLACEHOLDER = /[[【〔][^\]】〕]*[\]】〕]?|[\]】〕]/g;
 const INVISIBLE = /[\s\p{C}\p{Default_Ignorable_Code_Point}]/gu;

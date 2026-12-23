@@ -12,6 +12,8 @@ import { DEVAI_LOGIN_ID_PATTERN, DEVAI_SIGNUP_RULES } from '@/constants/devai-au
 import { V01_FEATURE_AVAILABILITY } from '@/constants/availability';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { SIGNUP_LEAD } from '@/constants/signup-notice';
+import { SIGNUP_OPEN } from '@/constants/signup-open';
+import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { devAiAuth } from '@/lib/devai-auth';
 import type { SignupInput } from '@/lib/devai-auth/client';
@@ -24,7 +26,8 @@ import type { InitialVerificationSend } from '@/pages/beta/emailVerificationHand
 // 비밀번호·인증 코드는 URL·라우터 state·저장소·로그에 남기지 않는다. 다음 화면에는 loginId와 요청 결과만 넘긴다.
 // 초대 티켓(beta_signup_ticket) 경로는 이 화면이 읽지 않는다. 기존 초대 가입 화면은 SignupPage.tsx에 남겨 두었다.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const SIGNUP_TARGET: string | null = devAiAuth.isAvailable() ? 'devai-auth:signup' : null;
+const SIGNUP_TARGET: string | null =
+  SIGNUP_OPEN && devAiAuth.isAvailable() ? 'devai-auth:signup' : null;
 
 type SignupReason = 'invalid' | 'rate_limited' | 'network' | 'failed';
 
@@ -44,10 +47,57 @@ export interface EmailSignupPageProps {
   submit?: SubmitFn<SignupInput>;
 }
 
+// 가입이 닫힌 빌드에서는 입력칸 없이 준비 중만 알린다. 보낼 수 없는 개인정보를 적게 하지 않는다.
 export function EmailSignupPage({
   submitTarget = SIGNUP_TARGET,
   submit,
 }: EmailSignupPageProps = {}) {
+  return submitTarget === null ? (
+    <SignupClosed />
+  ) : (
+    <SignupForm submitTarget={submitTarget} submit={submit} />
+  );
+}
+
+function SignupClosed() {
+  return (
+    <AuthFrame
+      titleId="signup-title"
+      title="계정 만들기"
+      lead="가입은 준비 중이에요. 지금은 새 계정을 만들 수 없어요."
+      below={
+        DEVAI_LOGIN_TARGET === null ? null : (
+          <>
+            <p className="auth-center">
+              이미 계정이 있으신가요?
+              <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
+                로그인
+              </Link>
+            </p>
+            <p className="auth-center">
+              이메일 인증을 마치지 않으셨나요?
+              <Link className="beta-link" to={BETA_ROUTE_PATHS.emailVerification}>
+                이메일 인증하기
+              </Link>
+            </p>
+          </>
+        )
+      }
+    >
+      <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.guide}>
+        사용 가이드 보기
+      </Link>
+    </AuthFrame>
+  );
+}
+
+function SignupForm({
+  submitTarget,
+  submit,
+}: {
+  submitTarget: string;
+  submit?: SubmitFn<SignupInput>;
+}) {
   const navigate = useNavigate();
   const [reason, setReason] = useState<SignupReason | null>(null);
   const submittedLoginId = useRef('');
@@ -79,7 +129,7 @@ export function EmailSignupPage({
         return 'failed';
     }
   };
-  const { phase, run, ready, busy } = useGatedSubmit<SignupInput>(submitTarget, gatedSubmit);
+  const { phase, run, busy } = useGatedSubmit<SignupInput>(submitTarget, gatedSubmit);
 
   const [loginId, setLoginId] = useState('');
   const [email, setEmail] = useState('');
@@ -281,10 +331,10 @@ export function EmailSignupPage({
         <button
           type="submit"
           className="beta-btn beta-btn-primary"
-          disabled={!ready || busy}
+          disabled={busy}
           aria-busy={busy || undefined}
         >
-          {!ready ? '가입 준비 중' : busy ? '확인 중' : '가입하기'}
+          {busy ? '확인 중' : '가입하기'}
         </button>
       </form>
 
@@ -309,11 +359,6 @@ export function EmailSignupPage({
         </p>
       ) : null}
       {phase === 'network' ? <AuthStatusGuidance kind="error" /> : null}
-      {phase === 'preparing' ? (
-        <p className="beta-note" role="status">
-          가입 연결 주소가 아직 정해지지 않아서 지금은 가입할 수 없어요.
-        </p>
-      ) : null}
     </AuthFrame>
   );
 }

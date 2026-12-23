@@ -1,4 +1,7 @@
 // RPL-519: 로그인 실패 뒤 이메일 인증 링크와 가입 입구. 실패 안내 문구는 login-failure-guidance.test.tsx가 시험한다. 모든 값은 합성 데이터다.
+// 가입이 열린 빌드를 시험한다. 닫힌 빌드는 constants/signup-switch.test.tsx에 있다.
+vi.mock('@/constants/signup-open', () => ({ SIGNUP_OPEN: true }));
+
 vi.mock('@/lib/devai-auth', () => ({
   devAiAuth: {
     isAvailable: () => true,

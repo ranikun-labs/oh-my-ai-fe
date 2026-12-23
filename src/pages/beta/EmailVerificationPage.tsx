@@ -11,6 +11,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { DEVAI_EMAIL_VERIFICATION, DEVAI_LOGIN_ID_PATTERN } from '@/constants/devai-auth';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { PRIVACY_NOTICE } from '@/constants/public-notice';
+import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { devAiAuth } from '@/lib/devai-auth';
 import type { DevAiAuthResult } from '@/lib/devai-auth/client';
 import { readInitialVerificationSend } from '@/pages/beta/emailVerificationHandoff';
@@ -23,6 +25,11 @@ const CODE_PATTERN = new RegExp(`^\\d{${DEVAI_EMAIL_VERIFICATION.codeDigits}}$`)
 const VERIFY_TARGET: string | null = devAiAuth.isAvailable()
   ? 'devai-auth:email-verification'
   : null;
+
+// 가입이 닫힌 동안에는 새 인증번호를 받지 못할 수 있다. 다시 시도하면 된다고 말하지 않고, 이미 받은 번호와 문의를 안내한다.
+const RESEND_FAILED = SIGNUP_OPEN
+  ? '새 인증번호 요청을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.'
+  : `지금은 인증번호를 새로 보낼 수 없어요. 이미 받은 인증번호가 있으면 위에 입력해 주세요. 없거나 만료됐으면 ${PRIVACY_NOTICE.generalContactChannel}으로 문의해 주세요.`;
 
 export interface ConfirmInput {
   loginId: string;
@@ -321,7 +328,7 @@ export function EmailVerificationPage({
               : resendPhase === 'accepted'
                 ? '요청을 접수했어요. 계정 정보가 맞다면 인증번호 메일이 발송돼요. 메일함(스팸함 포함)을 확인해 주세요.'
                 : resendPhase === 'network' || resendPhase === 'failed'
-                  ? '새 인증번호 요청을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.'
+                  ? RESEND_FAILED
                   : ''}
           </p>
           {cooldownLeft > 0 ? (

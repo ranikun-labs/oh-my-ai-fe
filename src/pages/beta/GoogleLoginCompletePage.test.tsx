@@ -1,4 +1,7 @@
 // Google 로그인 완료 페이지 분기(RPL-557). 성공·동의 복귀·email_in_use·not_granted·잘못된 쿼리·스위치 꺼짐을 합성 값으로 시험한다.
+// 가입이 열린 빌드를 시험한다. 닫힌 빌드는 constants/signup-switch.test.tsx에 있다.
+vi.mock('@/constants/signup-open', () => ({ SIGNUP_OPEN: true }));
+
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';

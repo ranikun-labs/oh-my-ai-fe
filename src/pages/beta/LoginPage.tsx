@@ -11,6 +11,7 @@ import { LOGIN_AVAILABILITY } from '@/constants/availability';
 import { LOGIN_URL } from '@/constants/beta-api';
 import { LOGIN_FAILED_NOTICE, LOGIN_FAILED_VERIFY_LINK } from '@/constants/devai-auth-copy';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { isConsentEntry, parseConsentEntry } from '@/lib/beta-api/consent-entry';
 import { DEVAI_LOGIN_TARGET, loginViaDevAi } from '@/lib/beta-api/auth-session';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
@@ -33,9 +34,6 @@ interface LoginPageProps {
 // Dev AI 인증 연결이 켜져 있고 호출 가능하면 새 클라이언트 경로를 쓴다. 꺼짐(기본)에서는 DEVAI_LOGIN_TARGET이 null이라 기존 동작 그대로다.
 const defaultSubmitTarget =
   DEVAI_LOGIN_TARGET ?? (LOGIN_AVAILABILITY === 'available' ? LOGIN_URL : null);
-
-// 가입 화면은 Dev AI 인증 클라이언트를 쓸 수 있을 때만 제출할 수 있다. 그때만 가입으로 연결한다.
-const SIGNUP_READY = DEVAI_LOGIN_TARGET !== null;
 
 // 화면 준비 여부. 미리 만든 HTML과 그것을 이어받는 첫 그리기는 false, 그 뒤와 앱 안에서 이동해 온 경우는 true다.
 const noSubscription = () => () => {};
@@ -134,7 +132,7 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
               아직 연결 준비 중이에요. 연결이 열리면 이 화면에서 로그인할 수 있어요.
             </p>
           )}
-          {SIGNUP_READY ? (
+          {SIGNUP_OPEN ? (
             <p className="auth-center">
               아직 계정이 없으신가요?
               <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>

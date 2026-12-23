@@ -9,6 +9,7 @@ describe('header sign-up CTA', () => {
   afterEach(() => {
     vi.doUnmock('@/constants/availability');
     vi.doUnmock('@/lib/beta-api/auth-session');
+    vi.doUnmock('@/constants/signup-open');
     vi.resetModules();
   });
 
@@ -38,6 +39,7 @@ describe('header sign-up CTA', () => {
     async (application) => {
       vi.resetModules();
       vi.doMock('@/lib/beta-api/auth-session', () => ({ DEVAI_LOGIN_TARGET: 'devai-auth:login' }));
+      vi.doMock('@/constants/signup-open', () => ({ SIGNUP_OPEN: true }));
       vi.doMock('@/constants/availability', async (importOriginal) => {
         const actual = await importOriginal<typeof import('@/constants/availability')>();
         return { ...actual, BETA_APPLICATION_AVAILABILITY: application };

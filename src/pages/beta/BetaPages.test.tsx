@@ -1,4 +1,7 @@
 // RPL-446: 인증 스위치가 켜졌으므로(2026-12-18) 이 파일의 기존 계약 시험(꺼짐 경로: 3개 값 진입·기존 보관소·준비 중 문구)을
+// 서버의 해제 기능이 열린 빌드를 시험한다. 기본(꺼짐)은 constants/signup-switch.test.tsx에 있다.
+vi.hoisted(() => vi.stubEnv('VITE_DEVAI_DISCONNECT_ENABLED', 'true'));
+
 // 꺼짐으로 고정한다. 켜짐 경로는 devai-auth-flow.enabled.test.tsx·consent-entry.scope.test.ts가 따로 시험한다.
 vi.mock('@/constants/devai-auth-flag', () => ({ DEVAI_AUTH_ENABLED: false }));
 
@@ -230,7 +233,7 @@ describe('beta landing readiness states', () => {
     expect(section).not.toBeNull();
     const terms = Array.from(section!.querySelectorAll('dt')).map((dt) => dt.textContent);
     expect(terms).toEqual(['Claude에서 제거', 'Dev AI 권한 폐기']);
-    expect(section!.textContent).toMatch(/지금은 실행할 수 없어요\(준비 중\)/);
+    expect(section!.textContent).toMatch(/아래 버튼으로 시작해요/);
     expect(section!.textContent).not.toMatch(/문서 찾기/);
   });
 

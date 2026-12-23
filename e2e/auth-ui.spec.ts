@@ -5,6 +5,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
 const OPEN = env?.DEVAI_MOCK_E2E === '1';
+// 로그인·연결만 연 운영 빌드(가입 닫힘).
+const LOGIN_ONLY = env?.DEVAI_LOGIN_ONLY_E2E === '1';
 const GOOGLE = OPEN && env?.DEVAI_GOOGLE_MOCK_E2E === '1';
 const SHOTS = env?.DEVAI_AUTH_SHOTS_DIR;
 const API = 'https://api.devai.ranikunlabs.com';
@@ -89,14 +91,15 @@ interface Screen {
   name: string;
   open: (page: Page) => Promise<unknown>;
   see: string | RegExp;
-  when?: 'closed' | 'open' | 'google';
+  // login은 로그인이 되는 빌드 모두, open은 가입과 연결 해제까지 켠 시험용 빌드다.
+  when?: 'closed' | 'login' | 'open' | 'google';
 }
 
 const SCREENS: Screen[] = [
   { name: 'login-start', see: '비밀번호', open: (page) => page.goto('/login') },
   {
     name: 'login-failed',
-    when: 'open',
+    when: 'login',
     see: /이메일 인증이 완료되지 않았습니다/,
     open: async (page) => {
       await mockApi(page, { '/session/login': [401, '{}'] });
@@ -106,7 +109,7 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'login-missing',
-    when: 'open',
+    when: 'login',
     see: '아이디를 입력해 주세요.',
     open: async (page) => {
       await page.goto('/login');
@@ -115,11 +118,22 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'login-from-claude',
-    when: 'open',
+    when: 'login',
     see: /AI 연결 요청을 받았어요/,
     open: (page) => page.goto(`/login${ENTRY}`),
   },
-  { name: 'signup-start', see: '아이디', open: (page) => page.goto('/beta/signup') },
+  {
+    name: 'signup-start',
+    when: 'open',
+    see: '아이디',
+    open: (page) => page.goto('/beta/signup'),
+  },
+  {
+    name: 'signup-closed',
+    when: 'closed',
+    see: /가입은 준비 중이에요/,
+    open: (page) => page.goto('/beta/signup'),
+  },
   {
     name: 'signup-errors',
     when: 'open',
@@ -132,7 +146,7 @@ const SCREENS: Screen[] = [
   { name: 'verify-start', see: '인증번호 6자리', open: (page) => page.goto('/beta/verify-email') },
   {
     name: 'verify-errors',
-    when: 'open',
+    when: 'login',
     see: '인증번호 6자리 숫자를 입력해 주세요.',
     open: async (page) => {
       await page.goto('/beta/verify-email');
@@ -211,7 +225,7 @@ const SCREENS: Screen[] = [
   { name: 'consent-invalid', see: '연결 허용 요청', open: (page) => page.goto('/oauth/consent') },
   {
     name: 'consent-loading',
-    when: 'open',
+    when: 'login',
     see: /요청 정보를 불러오고 있어요/,
     open: async (page) => {
       await mockApi(page, { '/consent/token': 'hang' });
@@ -220,10 +234,10 @@ const SCREENS: Screen[] = [
       await expect(page).toHaveURL(/\/oauth\/consent$/);
     },
   },
-  { name: 'consent-request', when: 'open', see: '요청 앱', open: (page) => openConsent(page) },
+  { name: 'consent-request', when: 'login', see: '요청 앱', open: (page) => openConsent(page) },
   {
     name: 'consent-denied',
-    when: 'open',
+    when: 'login',
     see: /허용하지 않기로 했어요/,
     open: async (page) => {
       await openConsent(page);
@@ -232,7 +246,7 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'consent-failed',
-    when: 'open',
+    when: 'login',
     see: '허용 요청을 끝내지 못했어요',
     open: async (page) => {
       await openConsent(page, { '/consent/confirm': [500, '{"error":"GENERAL_FAILURE"}'] });
@@ -241,7 +255,7 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'consent-approved',
-    when: 'open',
+    when: 'login',
     see: /허용 확인을 마쳤어요/,
     open: async (page) => {
       // 실제로는 OAuth 서버로 이동한다. 204로 답해 이동 직전 화면을 남긴다.
@@ -255,11 +269,13 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'disconnect-login',
+    when: 'open',
     see: '연결 해제를 계속하려면 로그인해 주세요.',
     open: (page) => openDisconnect(page, RETURN_HASH),
   },
   {
     name: 'disconnect-failed',
+    when: 'open',
     see: /이메일 인증이 완료되지 않았습니다/,
     open: async (page) => {
       await mockApi(page, { '/session/login': [401, '{}'] });
@@ -269,6 +285,7 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'disconnect-retry',
+    when: 'open',
     see: /다시 시도할까요/,
     open: (page) => openDisconnect(page, '#retry'),
   },
@@ -279,6 +296,7 @@ const SCREENS: Screen[] = [
 function shouldRun(when: Screen['when']) {
   if (when === 'closed') return !OPEN;
   if (when === 'google') return GOOGLE;
+  if (when === 'login') return OPEN || LOGIN_ONLY;
   return when === undefined || OPEN;
 }
 
@@ -414,7 +432,8 @@ for (const screen of SCREENS) {
 }
 
 test('첫 제출 전에는 어떤 입력 화면에도 오류가 없다', async ({ page }) => {
-  for (const path of ['/login', '/beta/signup', '/beta/verify-email']) {
+  // 가입이 닫힌 빌드의 가입 화면에는 입력칸이 없다.
+  for (const path of ['/login', ...(OPEN ? ['/beta/signup'] : []), '/beta/verify-email']) {
     await page.goto(path);
     await expect(page.locator('main form input').first()).toBeEnabled();
     // 칸을 지나가기만 해도(입력 없이 초점 이동) 오류가 생기지 않는다.
@@ -536,6 +555,7 @@ for (const mode of ['none', 'browser', 'text'] as const) {
 test('가입 전 안내는 확인란 문구와 같은 크기의 본문 글자이고, 크게 키워도 잘리지 않는다', async ({
   page,
 }) => {
+  test.skip(!OPEN, '가입이 열린 빌드에서만 돈다.');
   for (const mode of ['none', 'browser', 'text'] as const) {
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 900 });
@@ -579,6 +599,7 @@ test('가입 화면과 바닥글의 처리방침·이용약관 링크가 실제 
   page,
   context,
 }) => {
+  test.skip(!OPEN, '가입이 열린 빌드에서만 돈다.');
   const documents = [
     ['개인정보 처리방침 자세히 보기', '개인정보 처리방침', '개인정보 처리방침'],
     ['이용약관', '이용약관', '이용약관'],
@@ -598,7 +619,10 @@ test('가입 화면과 바닥글의 처리방침·이용약관 링크가 실제 
 test('Google 버튼과 구분선은 켠 빌드에서만 함께 보인다', async ({ page }) => {
   for (const path of ['/login', '/beta/signup']) {
     await page.goto(path);
-    await expect(page.locator('main form input').first()).toBeEnabled();
+    // 가입이 닫힌 빌드의 가입 화면은 입력칸 없이 준비 중만 알린다.
+    if (path === '/beta/signup' && !OPEN)
+      await expect(page.getByText(/가입은 준비 중이에요/)).toBeVisible();
+    else await expect(page.locator('main form input').first()).toBeEnabled();
     const google = page.getByRole('link', { name: 'Google로 계속하기' });
     await expect(google).toHaveCount(GOOGLE ? 1 : 0);
     await expect(page.locator('main .auth-or')).toHaveCount(GOOGLE ? 1 : 0);

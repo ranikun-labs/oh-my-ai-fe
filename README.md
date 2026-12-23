@@ -134,6 +134,7 @@ and the build cannot be written to `dist/`. The default `pnpm test:e2e` still co
 ```sh
 export VITE_BETA_API_ORIGIN=https://api.devai.ranikunlabs.com
 export VITE_OAUTH_ISSUER_ORIGIN=https://oauth.devai.ranikunlabs.com
+export VITE_DEVAI_SIGNUP_OPEN=true VITE_DEVAI_DISCONNECT_ENABLED=true
 export DEVAI_E2E_OUT_DIR=node_modules/.cache/devai-e2e-mock DEVAI_MOCK_E2E=1
 corepack pnpm build:e2e-mock && corepack pnpm test:e2e
 

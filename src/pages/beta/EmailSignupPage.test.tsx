@@ -1,4 +1,7 @@
 // RPL-519: 공개 웹 가입 화면(DEC-176). 모든 값은 합성 데이터다. 실제 주소·계정·비밀번호를 쓰지 않는다.
+// 가입이 열린 빌드를 시험한다. 닫힌 빌드는 constants/signup-switch.test.tsx에 있다.
+vi.mock('@/constants/signup-open', () => ({ SIGNUP_OPEN: true }));
+
 const mocks = vi.hoisted(() => ({
   signup: vi.fn(),
   login: vi.fn(),

@@ -1,4 +1,7 @@
 // RPL-519: 이메일 인증 코드 입력 화면. 모든 값은 합성 데이터다. 실제 주소·계정·코드를 쓰지 않는다.
+// 가입이 열린 빌드를 시험한다. 닫힌 빌드의 재발송 안내는 constants/signup-switch.test.tsx에 있다.
+vi.mock('@/constants/signup-open', () => ({ SIGNUP_OPEN: true }));
+
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
   BrowserRouter,

@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
 const SIGNUP_READY = env?.DEVAI_MOCK_E2E === '1';
+const LOGIN_ONLY = env?.DEVAI_LOGIN_ONLY_E2E === '1';
 
 test.use({
   launchOptions: {
@@ -155,7 +156,10 @@ test('every home link opens a real page without a page error', async ({ page }) 
     ['main', '무료로 시작하기', /\/beta\/signup$/],
     ['main', '가입하기', /\/beta\/signup$/],
   ];
-  const whenClosed: [string, string, RegExp][] = [['main', '사용 가이드 보기', /\/guide$/]];
+  const whenClosed: [string, string, RegExp][] = [
+    ['main', '사용 가이드 보기', /\/guide$/],
+    ...(LOGIN_ONLY ? [['header', '로그인', /\/login$/] as [string, string, RegExp]] : []),
+  ];
   const targets = [...common, ...(SIGNUP_READY ? whenReady : whenClosed)];
 
   await page.goto('/');
