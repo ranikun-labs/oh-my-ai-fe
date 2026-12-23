@@ -3,6 +3,7 @@ const mocks = vi.hoisted(() => ({
   view: vi.fn(),
   confirm: vi.fn(),
   restore: vi.fn(),
+  loadAccount: vi.fn(),
   issue: vi.fn(),
   start: vi.fn(),
   available: true,
@@ -15,6 +16,7 @@ vi.mock('@/lib/devai-auth', () => ({
     getGoogleSignup: mocks.view,
     confirmGoogleSignup: mocks.confirm,
     restoreSessionFor: mocks.restore,
+    loadGoogleAccount: mocks.loadAccount,
     getRefreshIssue: mocks.issue,
   },
 }));
@@ -91,6 +93,7 @@ describe('Google 가입 확인', () => {
     mocks.view.mockResolvedValue(ok());
     mocks.confirm.mockResolvedValue({ kind: 'ok' });
     mocks.restore.mockResolvedValue(false);
+    mocks.loadAccount.mockReset().mockResolvedValue(undefined);
     mocks.issue.mockReset().mockReturnValue(null);
   });
 
@@ -151,6 +154,14 @@ describe('Google 가입 확인', () => {
       search: '',
       state: { consentEntry: ENTRY, reauthFor: 'u1' },
     });
+    expect(mocks.loadAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it('이어 갈 연결이 없으면 계정을 따로 조회하지 않는다', async () => {
+    await open();
+    await agreeAndPress();
+    expect(mocks.confirm).toHaveBeenCalledTimes(1);
+    expect(mocks.loadAccount).not.toHaveBeenCalled();
   });
 
   it.each([

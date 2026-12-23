@@ -14,3 +14,22 @@ export function maskLoginId(loginId: string): string | null {
 export function readMaskedEmail(value: unknown): string | null {
   return typeof value === 'string' && MASKED_EMAIL.test(value) ? value : null;
 }
+
+// 두 Access 토큰이 같은 계정의 것인지 본다. 화면의 계정 표시를 이어 쓸지 정할 때만 쓴다. 서명을 확인하지 않으므로 권한 판단에 쓰지 않는다.
+// 읽은 식별값은 견준 뒤 버린다. 읽지 못하면 다른 계정으로 본다.
+export function isSameAccount(before: string, after: string): boolean {
+  const subject = readSubject(before);
+  return subject !== null && subject === readSubject(after);
+}
+
+function readSubject(token: string): string | null {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const payload: unknown = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    const sub = (payload as { sub?: unknown } | null)?.sub;
+    return typeof sub === 'string' && sub !== '' ? sub : null;
+  } catch {
+    return null;
+  }
+}

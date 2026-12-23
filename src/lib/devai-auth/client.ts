@@ -9,7 +9,7 @@
 // - 서버가 인증을 거부한 refresh만 Access를 버리고 로그아웃 상태로 돌린다. 요청 과다·서버 장애·응답 유실은 로그인 상태를 그대로 두고 저절로 다시 보내지 않는다. 성공하지 않은 가입·로그인을 성공으로 돌려주지 않는다.
 // - 서버 message·본문 원문은 읽지 않는다. 비밀번호·토큰은 로그에 남기지 않는다.
 // - 응답 본문 필드명(accessToken 위치, 가입·인증 요청 필드)은 계약에 확정되지 않았다(UNKNOWN). 아래 값은 작성자 가정이며 서버 확정 뒤 맞춘다.
-import { maskLoginId, readMaskedEmail } from '@/lib/devai-auth/account-label';
+import { isSameAccount, maskLoginId, readMaskedEmail } from '@/lib/devai-auth/account-label';
 import {
   DEVAI_AUTH_LOGOUT_REFRESH_WAIT_MS,
   DEVAI_AUTH_REQUEST_TIMEOUT_MS,
@@ -232,7 +232,7 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
 
   // Access 토큰의 유일한 보관 위치.
   let accessToken: string | null = null;
-  // accessToken이 가리키는 계정의 가린 표시. 토큰과 항상 함께 바뀐다. 같은 응답이나 방금 성공한 로그인으로 확인되지 않으면 null이다.
+  // accessToken이 가리키는 계정의 가린 표시. 토큰과 항상 함께 바뀐다. 로그인, 응답의 가린 이메일, 앞 토큰과 같은 계정 가운데 하나로 확인되지 않으면 null이다.
   let accountLabel: string | null = null;
   let refreshing: Promise<boolean> | null = null;
   // 마지막으로 성공한 refresh 응답의 가린 이메일(Google 로그인에만 있다). 같은 계정인지 견줄 때만 쓴다.
@@ -324,8 +324,10 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
       if (epoch !== startedEpoch) return false;
       if (token !== null) {
         restoredEmail = (body as { maskedEmail?: unknown }).maskedEmail;
-        // refresh 쿠키는 다른 탭의 로그인으로 바뀔 수 있다. 예전 표시를 이어 쓰지 않고 이 응답에 있는 값만 쓴다.
-        setAccess(token, readMaskedEmail(restoredEmail));
+        // refresh 쿠키는 다른 탭의 로그인으로 바뀔 수 있다. 앞 토큰과 같은 계정일 때만 예전 표시를 이어 쓴다.
+        const kept =
+          accessToken !== null && isSameAccount(accessToken, token) ? accountLabel : null;
+        setAccess(token, readMaskedEmail(restoredEmail) ?? kept);
         return true;
       }
       // 4xx는 서버의 인증 거부다. 429와 5xx, 응답 유실은 로그인이 끝났다는 뜻이 아니다.
@@ -337,6 +339,28 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
     })().finally(() => {
       if (refreshing === promise) refreshing = null;
     });
+    refreshing = promise;
+    return promise;
+  }
+
+  // Google 가입 확정 응답에는 계정 정보가 없어 refresh를 한 번 해 가린 이메일을 얻는다. 표시할 값이 없을 때만 부른다.
+  // 실패하거나 다른 계정의 응답이면 지금 로그인을 그대로 두고 표시만 비워 둔다. 다시 시도하지 않는다.
+  // refreshing에 올려 다른 갱신과 겹치지 않게 하고, 로그아웃이 이 응답을 기다린 뒤 최신 쿠키로 나가게 한다.
+  function loadLabelOnce(current: string): Promise<boolean> {
+    const startedEpoch = epoch;
+    const promise: Promise<boolean> = (async () => {
+      const res = await requestRefresh();
+      const body = res === null ? null : await readJson(res);
+      const token =
+        res !== null && res.status >= 200 && res.status < 300 ? readAccessToken(body) : null;
+      if (epoch !== startedEpoch || token === null || !isSameAccount(current, token)) return false;
+      setAccess(token, readMaskedEmail((body as { maskedEmail?: unknown }).maskedEmail));
+      return true;
+    })()
+      .catch(() => false)
+      .finally(() => {
+        if (refreshing === promise) refreshing = null;
+      });
     refreshing = promise;
     return promise;
   }
@@ -409,6 +433,13 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
       epoch += 1;
       setAccess(token);
       return { kind: 'ok', ...readEntry(body) };
+    },
+
+    // Google 가입 확정 직후, 허용 화면에 보일 계정을 채운다. 결과와 관계없이 로그인은 유지된다.
+    async loadGoogleAccount(): Promise<void> {
+      if (!base || config.googleOpen !== true) return;
+      if (accessToken === null || accountLabel !== null || refreshing) return;
+      await loadLabelOnce(accessToken);
     },
 
     // 약관에 다시 동의하지 않아도 연결을 끊을 수 있게 하는 해제 전용 토큰. 호출한 곳에서 한 번 쓰고 버린다.
