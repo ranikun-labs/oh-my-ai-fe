@@ -60,12 +60,13 @@ describe('beta notice: trailing slash, hash target, and links', () => {
     },
   );
 
-  it.each(['/', '/guide', '/connect'])('notice links on %s open the privacy policy', (path) => {
+  it.each(['/', '/guide', '/connect'])('the footer on %s opens the privacy policy', (path) => {
     renderAt(path);
-    const links = screen.getAllByRole('link', { name: '개인정보 안내 보기' });
-    expect(links.length).toBeGreaterThan(0);
-    for (const link of links) expect(link).toHaveAttribute('href', '/privacy');
-    fireEvent.click(links[0]);
+    const link = within(screen.getByRole('contentinfo')).getByRole('link', {
+      name: '개인정보 처리방침',
+    });
+    expect(link).toHaveAttribute('href', '/privacy');
+    fireEvent.click(link);
     expect(screen.getByRole('heading', { level: 1, name: '개인정보 처리방침' })).toBeVisible();
   });
 });

@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { BetaLayout } from '@/components/layout/BetaLayout';
 import { HOME_CONNECTION_COPY, homeSignupMethod } from '@/constants/home-copy';
 import { ANALYTICS_NOTICE_TEXT, MARKETING_USE_TEXT } from '@/constants/public-notice';
-import { BETA_ROUTE_PATHS, buildBetaNoticePath } from '@/constants/routes';
+import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { BetaLandingPage } from '@/pages/beta/BetaLandingPage';
 
 function renderLanding() {
@@ -158,17 +158,21 @@ describe('Dev AI home footer', () => {
     );
     expect(container.querySelector('.beta-landing')).toHaveClass('dev-home');
     const footer = screen.getByRole('contentinfo');
-    for (const text of [MARKETING_USE_TEXT, ANALYTICS_NOTICE_TEXT, 'support@ranikunlabs.com']) {
+    for (const text of [
+      MARKETING_USE_TEXT,
+      ANALYTICS_NOTICE_TEXT as string,
+      'support@ranikunlabs.com',
+    ]) {
       expect(footer).toHaveTextContent(text);
       expect(container.textContent!.split(text)).toHaveLength(2);
     }
-    expect(within(footer).getByRole('link', { name: '개인정보 처리방침(초안)' })).toHaveAttribute(
+    expect(within(footer).getByRole('link', { name: '개인정보 처리방침' })).toHaveAttribute(
       'href',
       BETA_ROUTE_PATHS.privacy,
     );
-    expect(within(footer).getByRole('link', { name: '개인정보 안내 보기' })).toHaveAttribute(
+    expect(within(footer).getByRole('link', { name: '이용약관' })).toHaveAttribute(
       'href',
-      buildBetaNoticePath(),
+      BETA_ROUTE_PATHS.terms,
     );
     expect(container.innerHTML).not.toMatch(/mailto:/);
     const addresses = container.innerHTML.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) ?? [];

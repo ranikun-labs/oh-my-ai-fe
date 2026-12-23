@@ -147,8 +147,8 @@ test('every home link opens a real page without a page error', async ({ page }) 
     ['header', 'AI 연결', /\/connect$/],
     ['main', 'Claude에 연결하기', /\/connect$/],
     ['main', '말 걸기', /\/guide$/],
-    ['footer', '개인정보 처리방침(초안)', /\/privacy$/],
-    ['footer', '개인정보 안내 보기', /\/beta#notice-title$/],
+    ['footer', '개인정보 처리방침', /\/privacy$/],
+    ['footer', '이용약관', /\/terms$/],
   ];
   const whenReady: [string, string, RegExp][] = [
     ['header', '로그인', /\/login$/],
