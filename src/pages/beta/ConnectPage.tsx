@@ -1,23 +1,30 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
 
-import { ClaudeConnectionInfo } from '@/components/beta/ClaudeConnectionInfo';
-import { ClaudeConnectorNotes, ClaudeConnectorSteps } from '@/components/beta/ClaudeConnectorSteps';
+import {
+  ClaudeConnectorNotes,
+  ClaudeConnectorSteps,
+  ConnectionPending,
+} from '@/components/beta/ClaudeConnectorSteps';
 import { DisconnectStartAction } from '@/components/beta/DisconnectStartAction';
+import { RequestExamples } from '@/components/beta/RequestExamples';
 import { ServiceErrorGuidance } from '@/components/beta/ServiceErrorGuidance';
 import {
   CLIENT_SCOPE_TEXT,
   CLIENT_SUPPORT_LABEL,
   CLIENT_SUPPORT_ROWS,
-  CONNECTION_STATE_GUIDE,
   DEV_AI_AVAILABILITY_ROWS,
+  FIRST_REQUESTS,
   V01_FEATURE_AVAILABILITY,
+  V01_FEATURE_COPY,
   type FeatureAvailability,
 } from '@/constants/availability';
 import { MCP_CONNECTION_INFO } from '@/lib/beta-api/connection-info';
-import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { BETA_ROUTE_PATHS, buildGuideSectionPath } from '@/constants/routes';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { DISCONNECT_CONFIG, isDisconnectReady } from '@/lib/beta-api/disconnect-handoff';
+import { googleButtonVisible } from '@/lib/beta-api/google-login';
+import { useSignedIn } from '@/lib/beta-api/signed-in';
 
 const DISCONNECT_READY = isDisconnectReady(DISCONNECT_CONFIG);
 const CLAUDE_READY = V01_FEATURE_AVAILABILITY === 'available';
@@ -38,10 +45,11 @@ const AVAILABILITY_LABEL: Record<FeatureAvailability | 'unconfirmed', string> = 
   unconfirmed: '확인 안 됨',
 };
 
-// `/connect` MCP 연결 안내. 실제 연결 상태 API가 없으므로 모든 상태 설명은 "안내"다. 후보, 미승인.
+// `/connect` 등록 → 허용 → 첫 질문이 한 화면에서 이어지는 MCP 연결 안내. 실제 연결 상태 API가 없으므로 모든 상태 설명은 "안내"다. 후보, 미승인.
 export function ConnectPage() {
   // 예전 경로(/status, /oauth/disconnect)에서 넘어오면 해당 섹션으로 스크롤한다.
   const { hash } = useLocation();
+  const signedIn = useSignedIn();
   useEffect(() => {
     if (!hash) return;
     document.getElementById(hash.slice(1))?.scrollIntoView?.();
@@ -54,8 +62,8 @@ export function ConnectPage() {
           <strong>현재 상태: {CONNECTION_STATUS}</strong>
           다음 행동:{' '}
           {SIGNUP_OPEN
-            ? '가입하고 이메일 인증을 마친 뒤 로그인하고, Claude에 등록해요.'
-            : '가입은 준비 중이에요. 이메일 인증을 마친 계정이 있으면 로그인하고, Claude에 등록해요.'}
+            ? '이메일 인증을 마친 계정이 있으면 아래 1번부터 이어서 해요.'
+            : '가입은 준비 중이에요. 이메일 인증을 마친 계정이 있으면 아래 1번부터 이어서 해요.'}
         </p>
         <p className="beta-eyebrow">AI 연결</p>
         <h1 id="connect-title" className="beta-page-title">
@@ -69,32 +77,64 @@ export function ConnectPage() {
         <p className="beta-note">
           이 화면은 연결 방법과 상태 설명만 보여줘요. 실제 연결 상태는 아직 확인할 수 없어요.
         </p>
+        {SIGNUP_OPEN && !signedIn ? (
+          <p className="beta-note">
+            아직 계정이 없으신가요?{' '}
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
+              회원가입 화면 보기
+            </Link>
+          </p>
+        ) : null}
       </section>
 
-      <section aria-labelledby="howto-title" className="beta-panel">
-        <h2 id="howto-title" className="beta-h3">
-          Claude에 연결하는 방법
+      <section id="add" aria-labelledby="add-title" className="beta-panel">
+        <h2 id="add-title" className="beta-h3">
+          1. Claude에 등록해요
         </h2>
         <p className="beta-note">아래 두 값을 Claude 웹의 커스텀 커넥터에 넣어요.</p>
-        <ClaudeConnectionInfo />
+        <ConnectionPending />
         <ol className="connect-steps">
           <ClaudeConnectorSteps />
         </ol>
         <ClaudeConnectorNotes />
       </section>
 
-      <section aria-labelledby="onboard-title" className="beta-panel">
-        <h2 id="onboard-title" className="beta-h3">
-          연결 순서: 등록 → 권한 허용 → 첫 호출
+      <section id="allow" aria-labelledby="allow-title" className="beta-panel">
+        <h2 id="allow-title" className="beta-h3">
+          2. 로그인하고 허용해요
         </h2>
-        <ol className="connect-steps">
-          <li>서버 등록: 위 순서대로 Claude 웹에 등록해요. 등록만으로는 연결이 끝나지 않아요.</li>
-          <li>
-            권한 허용: 허용 범위를 확인하고 허용해요. Claude에서 연결을 누르면 Dev AI 로그인 화면이
-            열리고, 로그인한 뒤 10분 안에 허용해야 해요.
-          </li>
-          <li>첫 호출 확인: Claude 대화에서 도구가 한 번 호출되면 연결이 끝난 것으로 봐요.</li>
-        </ol>
+        <p>
+          Claude에서 연결을 누르면 Dev AI 로그인 화면이 열려요. 로그인한 뒤 요청 앱과 허용 범위를
+          확인하고 허용해요. 로그인한 뒤 10분 안에 허용해야 해요. 등록만으로는 연결이 끝나지 않아요.
+        </p>
+        {googleButtonVisible() ? (
+          <p>Google로 가입했다면 Google로 로그인하고, 계정 이메일로 받은 코드를 한 번 확인해요.</p>
+        ) : null}
+      </section>
+
+      <section id="ask" aria-labelledby="ask-title" className="beta-panel">
+        <h2 id="ask-title" className="beta-h3">
+          3. 첫 질문을 보내요
+        </h2>
+        {CLAUDE_READY ? null : (
+          <p className="beta-note">{V01_FEATURE_COPY[V01_FEATURE_AVAILABILITY].listNote}</p>
+        )}
+        <p>Claude로 돌아가 새 대화를 열고, 확인하고 싶은 글과 함께 아래 문장을 보내 보세요.</p>
+        <RequestExamples requests={FIRST_REQUESTS} />
+        <p>Claude 대화에서 Dev AI 도구가 한 번 호출되면 연결이 끝난 것으로 봐요.</p>
+        <p>
+          <Link className="beta-link" to={buildGuideSectionPath('general')}>
+            더 많은 요청 예시 보기
+          </Link>
+        </p>
+      </section>
+
+      <section id="trouble" aria-labelledby="trouble-title" className="beta-panel">
+        <h2 id="trouble-title" className="beta-h3">
+          연결이 안 될 때
+        </h2>
+        <ServiceErrorGuidance kind="unavailable" />
+        <ServiceErrorGuidance kind="unauthorized" />
       </section>
 
       <section aria-labelledby="support-title" className="beta-panel">
@@ -132,20 +172,6 @@ export function ConnectPage() {
         </p>
         <p className="beta-note">파일 작업·Hook·Worker·세션 관제는 이 연결에 포함되지 않아요.</p>
       </section>
-
-      <section aria-labelledby="state-title" className="beta-panel">
-        <h2 id="state-title" className="beta-h3">
-          연결 단계 안내
-        </h2>
-        <p className="beta-note">예시 설명이에요. 실제 계정 상태가 아니에요.</p>
-        <ul className="beta-list">
-          {CONNECTION_STATE_GUIDE.map((text) => (
-            <li key={text}>{text}</li>
-          ))}
-        </ul>
-      </section>
-
-      <ServiceErrorGuidance kind="unavailable" />
 
       <section id="availability" aria-labelledby="availability-title" className="beta-panel">
         <h2 id="availability-title" className="beta-h3">
@@ -211,23 +237,6 @@ export function ConnectPage() {
           </p>
         ) : null}
         <DisconnectStartAction />
-        <ServiceErrorGuidance kind="unauthorized" />
-      </section>
-
-      <section aria-labelledby="guide-link-title" className="beta-panel">
-        <h2 id="guide-link-title" className="beta-h3">
-          연결 전에 가이드 읽기
-        </h2>
-        <div className="beta-row">
-          <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.guide}>
-            사용 가이드 보기
-          </Link>
-          {SIGNUP_OPEN ? (
-            <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
-              회원가입 화면 보기
-            </Link>
-          ) : null}
-        </div>
       </section>
     </div>
   );

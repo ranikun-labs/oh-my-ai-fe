@@ -41,6 +41,20 @@ describe('connect page with connection info', () => {
     },
   );
 
+  it.each([
+    ['connect', 1],
+    ['guide', 2],
+  ] as const)('puts each value inside the step that uses it (%s)', async (page, first) => {
+    setSignup(true);
+    if (page === 'connect') await connect();
+    else show((await import('@/pages/beta/GuidePage')).GuidePage);
+    const list = screen.getByRole('button', { name: '서버 주소 복사' }).closest('ol')!;
+    const steps = Array.from(list.children);
+    expect(steps[first]).toHaveTextContent('https://mcp.example.test/mcp');
+    expect(steps[first + 1]).toHaveTextContent('client-1');
+    expect(document.body.textContent!.match(/client-1/g)).toHaveLength(1);
+  });
+
   it('stays unverified while sign-up is closed', async () => {
     setSignup(false);
     const text = await connect();

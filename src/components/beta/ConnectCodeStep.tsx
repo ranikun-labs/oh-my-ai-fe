@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { AuthFrame } from '@/components/beta/AuthFrame';
-import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { Input } from '@/components/ui/input';
 import { recoverFromUnauthenticated, signOut } from '@/lib/beta-api/auth-session';
 import type { ConnectCodeResult, ConsentApi, ConsentFailure } from '@/lib/beta-api/consent';
@@ -139,7 +138,6 @@ export function ConnectCodeStep({
     <AuthFrame
       titleId="connect-code-title"
       title="이메일로 한 번 더 확인할게요"
-      step={<JourneyStepper current={5} />}
       lead="Google로 로그인한 계정을 Claude에 연결할 때는 계정 이메일로 받은 코드를 확인해요."
     >
       <p className="beta-note">

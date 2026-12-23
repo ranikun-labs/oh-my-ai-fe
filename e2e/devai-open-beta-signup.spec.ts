@@ -51,8 +51,11 @@ test('가입 → 이메일 인증 → 로그인 → 로그인 실패 안내 (API
   await page.getByLabel('인증번호 6자리').fill('123456');
   await page.getByRole('button', { name: '인증하기' }).click();
   await expect(page.getByText('이메일 인증이 끝났어요')).toBeVisible();
+  await page.getByRole('link', { name: 'Claude에 연결하기' }).click();
+  await expect(page).toHaveURL(/\/connect$/);
+  await expect(page.getByRole('heading', { name: '3. 첫 질문을 보내요' })).toBeVisible();
 
-  await page.getByRole('link', { name: '로그인 화면으로' }).click();
+  await page.getByRole('banner').getByRole('link', { name: '로그인', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
   await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
