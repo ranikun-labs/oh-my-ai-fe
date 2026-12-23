@@ -1,6 +1,7 @@
 import { BETA_PUBLIC_API_ENABLED, LOGIN_ENABLED } from '@/constants/beta-api';
 import { CONNECTION_STATE_FIRST_LINE } from '@/constants/devai-auth-copy';
 import { DEVAI_AUTH_ENABLED } from '@/constants/devai-auth-flag';
+import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { parseApprovedApiOrigin } from '@/lib/beta-api/origin';
 
 // 무료 Beta 임시 홈페이지의 준비 상태 원본. 실제 API(신청·로그인·연결 상태)가 생기면 이 파일의 값만 교체한다.
@@ -101,6 +102,28 @@ export interface DevAiAvailabilityRow {
   note: string;
 }
 
+// 로그인만 열린 빌드에서는 '가입·로그인'을 한 줄로 '사용 가능'이라 하면 틀리므로 나눠 적는다.
+const ACCOUNT_ROWS: readonly DevAiAvailabilityRow[] =
+  ACCOUNT_AVAILABILITY === 'available' && !SIGNUP_OPEN
+    ? [
+        {
+          item: '로그인',
+          status: 'available',
+          note: '이미 만든 계정으로 로그인할 수 있어요. 연결하려면 이메일 인증을 마쳐야 해요.',
+        },
+        { item: '가입', status: 'preparing', note: '지금은 새 계정을 만들 수 없어요.' },
+      ]
+    : [
+        {
+          item: '가입·로그인',
+          status: ACCOUNT_AVAILABILITY,
+          note:
+            ACCOUNT_AVAILABILITY === 'available'
+              ? '가입과 로그인을 할 수 있어요. 연결하려면 이메일 인증을 마쳐야 해요.'
+              : '로그인 연결이 아직 준비되지 않았어요.',
+        },
+      ];
+
 export const DEV_AI_AVAILABILITY_ROWS: readonly DevAiAvailabilityRow[] = [
   {
     item: '무료 베타 신청',
@@ -110,14 +133,7 @@ export const DEV_AI_AVAILABILITY_ROWS: readonly DevAiAvailabilityRow[] = [
         ? '지금 신청을 받고 있어요.'
         : '접수가 아직 열리지 않아서 신청 내용을 받지 않아요. 가입에는 신청이 필요 없어요.',
   },
-  {
-    item: '가입·로그인',
-    status: ACCOUNT_AVAILABILITY,
-    note:
-      ACCOUNT_AVAILABILITY === 'available'
-        ? '가입과 로그인을 할 수 있어요. 연결하려면 이메일 인증을 마쳐야 해요.'
-        : '로그인 연결이 아직 준비되지 않았어요.',
-  },
+  ...ACCOUNT_ROWS,
   {
     item: 'Remote MCP 서버',
     status: 'unconfirmed',

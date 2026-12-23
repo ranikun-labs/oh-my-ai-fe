@@ -4,7 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
-const LOGIN_READY = env?.DEVAI_MOCK_E2E === '1';
+const LOGIN_READY = env?.DEVAI_MOCK_E2E === '1' || env?.DEVAI_LOGIN_ONLY_E2E === '1';
 const API = 'https://api.devai.ranikunlabs.com';
 const ENTRY = `clientId=client_1&interactionUid=uid-1&bindingHash=${'e'.repeat(64)}&scope=docs%3Aread`;
 const NOTE = /AI 연결 요청을 받았어요/;

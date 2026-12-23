@@ -165,6 +165,8 @@ test.describe('Google 스위치를 켠 빌드', () => {
   });
 });
 
+const SIGNUP_READY = env?.DEVAI_MOCK_E2E === '1';
+
 test.describe('Google 스위치를 끈 빌드', () => {
   test.skip(GOOGLE_ON, 'Google을 끈 빌드에서만 돈다.');
 
@@ -175,7 +177,10 @@ test.describe('Google 스위치를 끈 빌드', () => {
     });
     for (const path of ['/login/', `/login/?${ENTRY}`, '/beta/signup']) {
       await page.goto(path);
-      await expect(page.getByLabel('아이디', { exact: true })).toBeVisible();
+      // 가입이 닫힌 빌드의 가입 화면은 입력칸 없이 준비 중만 알린다.
+      if (path === '/beta/signup' && !SIGNUP_READY)
+        await expect(page.getByText(/가입은 준비 중이에요/)).toBeVisible();
+      else await expect(page.getByLabel('아이디', { exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: BUTTON })).toHaveCount(0);
       await expect(page.getByText(/Google로 가입하면/)).toHaveCount(0);
       expect(await page.content()).not.toContain('google/start');

@@ -185,6 +185,7 @@ describe('Dev AI home footer', () => {
 describe('Dev AI home (states that change the copy)', () => {
   afterEach(() => {
     vi.doUnmock('@/lib/beta-api/auth-session');
+    vi.doUnmock('@/constants/signup-open');
     vi.doUnmock('@/lib/beta-api/google-login');
     vi.doUnmock('@/constants/availability');
     vi.resetModules();
@@ -193,6 +194,7 @@ describe('Dev AI home (states that change the copy)', () => {
   async function renderReady(overrides: Record<string, unknown> = {}, google = false) {
     vi.resetModules();
     vi.doMock('@/lib/beta-api/auth-session', () => ({ DEVAI_LOGIN_TARGET: 'devai-auth:login' }));
+    vi.doMock('@/constants/signup-open', () => ({ SIGNUP_OPEN: true }));
     vi.doMock('@/lib/beta-api/google-login', () => ({ googleLoginAvailable: () => google }));
     vi.doMock('@/constants/availability', async (importOriginal) => {
       const actual = await importOriginal<typeof import('@/constants/availability')>();

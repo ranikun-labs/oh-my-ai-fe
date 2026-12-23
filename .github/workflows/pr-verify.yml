@@ -37,3 +37,10 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Verify (format, lint, typecheck, unit test, build, leakage)
         run: pnpm run verify
+      # 로그인·연결만 여는 운영 빌드(가입 닫힘)가 계속 만들어지는지 확인한다. 값은 모두 공개 주소다.
+      - name: Build (login and connection only, sign-up closed)
+        env:
+          VITE_BETA_API_ORIGIN: https://api.devai.ranikunlabs.com
+          VITE_MCP_SERVER_URL: https://mcp.devai.ranikunlabs.com/mcp
+          VITE_OAUTH_ISSUER_ORIGIN: https://oauth.devai.ranikunlabs.com
+        run: pnpm build && pnpm verify:leakage

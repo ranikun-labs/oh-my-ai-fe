@@ -15,6 +15,10 @@ import {
 } from '@/constants/availability';
 import { MCP_CONNECTION_INFO } from '@/lib/beta-api/connection-info';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { SIGNUP_OPEN } from '@/constants/signup-open';
+import { DISCONNECT_CONFIG, isDisconnectReady } from '@/lib/beta-api/disconnect-handoff';
+
+const DISCONNECT_READY = isDisconnectReady(DISCONNECT_CONFIG);
 
 const AVAILABILITY_LABEL: Record<FeatureAvailability | 'unconfirmed', string> = {
   available: '사용 가능',
@@ -38,7 +42,10 @@ export function ConnectPage() {
           <strong>
             현재 상태: {MCP_CONNECTION_INFO ? '연결 정보 공개 · 연결은 확인 중' : '연결 준비 중'}
           </strong>
-          다음 행동: 가입하고 이메일 인증을 마친 뒤 로그인하고, Claude에 등록해요.
+          다음 행동:{' '}
+          {SIGNUP_OPEN
+            ? '가입하고 이메일 인증을 마친 뒤 로그인하고, Claude에 등록해요.'
+            : '가입은 준비 중이에요. 이메일 인증을 마친 계정이 있으면 로그인하고, Claude에 등록해요.'}
         </p>
         <p className="beta-eyebrow">AI 연결</p>
         <h1 id="connect-title" className="beta-page-title">
@@ -67,7 +74,11 @@ export function ConnectPage() {
             Claude Code·Codex·ChatGPT: 준비 중이에요. 서버 주소를 직접 등록해도 지금은 연결되지
             않아요.
           </li>
-          <li>연결하려면 먼저 가입하고 이메일 인증을 마쳐야 해요.</li>
+          <li>
+            {SIGNUP_OPEN
+              ? '연결하려면 먼저 가입하고 이메일 인증을 마쳐야 해요.'
+              : '연결하려면 이메일 인증을 마친 계정이 있어야 해요. 새 가입은 준비 중이에요.'}
+          </li>
         </ul>
         <ol className="connect-steps">
           <ClaudeConnectorSteps />
@@ -192,8 +203,10 @@ export function ConnectPage() {
           </dd>
           <dt>Dev AI 권한 폐기</dt>
           <dd>
-            Dev AI 서버에서 허용한 권한을 폐기하는 절차예요. 서버의 해제 기능이 열린 뒤 이 화면에서
-            할 수 있어요. 지금은 실행할 수 없어요(준비 중).
+            Dev AI 서버에서 허용한 권한을 폐기하는 절차예요.{' '}
+            {DISCONNECT_READY
+              ? '아래 버튼으로 시작해요.'
+              : '이 화면에서는 아직 할 수 없어요(준비 중). 문의로 요청해 주세요.'}
           </dd>
         </dl>
         <p className="beta-note">
@@ -202,10 +215,12 @@ export function ConnectPage() {
             ? '재연결할 때도 같은 계정으로 로그인해요.'
             : '재연결도 로그인 연결이 열린 뒤 가능해요.'}
         </p>
-        <p className="beta-note">
-          버튼을 누른 뒤 오류가 나오면 해제가 끝난 것이 아니에요. 서버의 해제 기능이 열리기 전에는
-          허용한 권한이 그대로 남아 있어요.
-        </p>
+        {DISCONNECT_READY ? (
+          <p className="beta-note">
+            버튼을 누른 뒤 오류가 나오면 해제가 끝난 것이 아니에요. 허용한 권한이 그대로 남아
+            있어요.
+          </p>
+        ) : null}
         <DisconnectStartAction />
         <ServiceErrorGuidance kind="unauthorized" />
       </section>
@@ -218,9 +233,11 @@ export function ConnectPage() {
           <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.guide}>
             사용 가이드 보기
           </Link>
-          <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
-            회원가입 화면 보기
-          </Link>
+          {SIGNUP_OPEN ? (
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
+              회원가입 화면 보기
+            </Link>
+          ) : null}
         </div>
       </section>
     </div>

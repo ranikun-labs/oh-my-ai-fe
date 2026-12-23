@@ -1,4 +1,7 @@
 // RPL-626: 가입 화면의 개인정보 안내와 필수 확인란. 모든 값은 합성 데이터다.
+// 가입이 열린 빌드를 시험한다. 닫힌 빌드는 constants/signup-switch.test.tsx에 있다.
+vi.mock('@/constants/signup-open', () => ({ SIGNUP_OPEN: true }));
+
 const mocks = vi.hoisted(() => ({ signup: vi.fn(), requestVerification: vi.fn() }));
 
 vi.mock('@/lib/devai-auth', () => ({
@@ -12,6 +15,7 @@ vi.mock('@/lib/devai-auth', () => ({
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 
+import { legalDisplayText } from '@/constants/legal-document';
 import { SIGNUP_CONFIRMATIONS, SIGNUP_NOTICE } from '@/constants/signup-notice';
 import { EmailSignupPage } from '@/pages/beta/EmailSignupPage';
 
@@ -63,7 +67,8 @@ describe('가입 화면: 안내와 필수 확인', () => {
       [terms(), button],
     ])
       expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    for (const item of SIGNUP_NOTICE.items) expect(screen.getByText(item.text)).toBeVisible();
+    for (const item of SIGNUP_NOTICE.items)
+      expect(screen.getByText(legalDisplayText(item.text))).toBeVisible();
   });
 
   it('처리방침과 이용약관은 입력이 사라지지 않게 새 탭으로 연다', () => {

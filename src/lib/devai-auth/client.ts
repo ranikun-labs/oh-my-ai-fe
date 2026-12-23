@@ -27,6 +27,8 @@ export interface DevAiAuthPaths {
 export interface DevAiAuthConfig {
   origin: string | null;
   enabled: boolean;
+  // 새 가입을 받는 빌드인지 여부. 정확히 true가 아니면 가입 요청을 만들지 않는다. 로그인과 이메일 인증에는 영향이 없다.
+  signupOpen?: boolean;
   paths: DevAiAuthPaths;
   // 테스트나 다른 실행 환경용 주입점. 없으면 호출 시점의 전역 fetch를 쓴다.
   fetchImpl?: typeof fetch;
@@ -220,12 +222,14 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
       };
     },
 
-    signup: (input: SignupInput) =>
-      postPlain(config.paths.signup, {
-        loginId: input.loginId,
-        email: input.email,
-        password: input.password,
-      }),
+    signup: (input: SignupInput): Promise<DevAiAuthResult> =>
+      config.signupOpen === true
+        ? postPlain(config.paths.signup, {
+            loginId: input.loginId,
+            email: input.email,
+            password: input.password,
+          })
+        : Promise.resolve({ kind: 'unavailable' }),
 
     // 인증 코드 재발급 요청. 계정 존재·쿨다운과 무관하게 서버가 202를 준다. 2xx는 '접수'일 뿐 메일 발송 확정이 아니다.
     requestEmailVerification: (loginId: string) =>

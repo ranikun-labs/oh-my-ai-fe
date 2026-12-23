@@ -4,6 +4,8 @@ import {
   E2E_MOCK_SSR_OUT_DIR,
   findGoogleGateError,
   findLegalGateError,
+  findSwitchGateError,
+  SIGNUP_NOTICE_DOCUMENT,
 } from '../../scripts/legal-fields-gate';
 import packageJson from '../../package.json?raw';
 import prerenderScript from '../../scripts/prerender.mjs?raw';
@@ -17,6 +19,7 @@ import {
   type LegalOwnerFieldKey,
   type LegalOwnerFields,
 } from '@/constants/legal-owner-fields';
+import { SERVER_LOG_RETENTION } from '@/constants/legal-periods';
 import { buildPrivacyPolicy } from '@/constants/privacy-policy';
 import { buildTerms } from '@/constants/terms';
 import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
@@ -27,6 +30,8 @@ const FILLED = {
   effectiveDate: '2030-01-31',
 } as LegalOwnerFields;
 const base = {
+  signupFlag: 'true' as unknown,
+  googleFlag: undefined as unknown,
   apiOrigin: APPROVED_BETA_API_ORIGIN,
   mode: 'production',
   root: '/r',
@@ -160,6 +165,54 @@ describe('가입이 열린 운영 빌드의 본문 임시 값 검사', () => {
     const documents = [withText('최대 [130]일')];
     expect(run(documents, { apiOrigin: null })).toBeNull();
     expect(run(documents, { mode: E2E_MOCK_MODE, outDir: E2E_MOCK_OUT_DIR })).toBeNull();
+  });
+});
+
+describe('가입 스위치와 빌드 검사', () => {
+  const origin = APPROVED_BETA_API_ORIGIN;
+  const run = (signupFlag: unknown, googleFlag: unknown, apiOrigin: string | null) =>
+    findSwitchGateError({ signupFlag, googleFlag, apiOrigin });
+
+  it('가입이 닫힌 빌드는 빈칸과 임시 값이 있어도 통과하고, 열면 막는다', () => {
+    const blank = {
+      ...base,
+      outDir: 'dist',
+      fields: { ...FILLED, effectiveDate: null },
+      visitStatistics: null,
+      documents: [buildPrivacyPolicy(LEGAL_OWNER_FIELDS)],
+    };
+    for (const signupFlag of [undefined, '', 'false', 'TRUE', 'true ', '1', true])
+      expect(findLegalGateError({ ...blank, signupFlag })).toBeNull();
+    expect(findLegalGateError({ ...blank, signupFlag: 'true' })).toContain('effectiveDate');
+    // Google 로그인도 새 가입으로 이어질 수 있어 같은 검사를 받는다.
+    expect(findLegalGateError({ ...blank, signupFlag: undefined, googleFlag: 'true' })).toContain(
+      'effectiveDate',
+    );
+  });
+
+  it('가입 안내의 접속 기록 보관 기간은 처리방침과 같은 값이고, 잠정값이면 함께 막는다', () => {
+    const notice = JSON.stringify(SIGNUP_NOTICE_DOCUMENT);
+    expect(notice).toContain(`최대 ${SERVER_LOG_RETENTION}`);
+    expect(JSON.stringify(buildPrivacyPolicy(FILLED))).toContain(`최대 ${SERVER_LOG_RETENTION}`);
+    const error = findLegalGateError({
+      ...base,
+      outDir: 'dist',
+      fields: FILLED,
+      documents: [SIGNUP_NOTICE_DOCUMENT],
+    });
+    expect(error !== null).toBe(SERVER_LOG_RETENTION.includes('['));
+  });
+
+  it('API 주소 없이 가입만 열거나, 가입이 닫힌 채 Google을 켜면 막는다', () => {
+    for (const bad of [null, '', 'https://other.example.test', `${origin}/x`])
+      expect(run('true', undefined, bad)).toContain('VITE_BETA_API_ORIGIN');
+    for (const closed of [undefined, '', 'false', 'TRUE'])
+      for (const api of [null, origin])
+        expect(run(closed, 'true', api)).toContain('VITE_DEVAI_GOOGLE_LOGIN_ENABLED');
+    expect(run('true', 'true', origin)).toBeNull();
+    expect(run('true', undefined, origin)).toBeNull();
+    expect(run(undefined, undefined, origin)).toBeNull();
+    expect(run(undefined, undefined, null)).toBeNull();
   });
 });
 

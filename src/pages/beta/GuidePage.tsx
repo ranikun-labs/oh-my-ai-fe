@@ -12,6 +12,7 @@ import {
 } from '@/constants/availability';
 import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS, buildBetaNoticePath, buildConnectSectionPath } from '@/constants/routes';
+import { SIGNUP_OPEN } from '@/constants/signup-open';
 
 // `/guide` Dev AI 사용 가이드. 정적 콘텐츠만 쓴다(CMS·외부 문서 서버 없음).
 // 목차 앵커는 아래 section id와 1:1이다. 기능 상태 문구는 V01_FEATURE_AVAILABILITY 값에 따라 바뀐다(V01_FEATURE_COPY).
@@ -139,8 +140,10 @@ export function GuidePage() {
               AI에게 업무 방법을 물어보고 답을 참고해 일해요.
             </p>
             <p className="beta-scope">
-              신청이나 초대 없이 가입해요. 가입한 뒤 이메일 인증을 마쳐야 로그인하고 연결할 수
-              있어요. {CLIENT_SCOPE_TEXT}
+              {SIGNUP_OPEN
+                ? '신청이나 초대 없이 가입해요.'
+                : '가입은 준비 중이에요. 열리면 신청이나 초대 없이 가입할 수 있어요.'}{' '}
+              가입한 뒤 이메일 인증을 마쳐야 로그인하고 연결할 수 있어요. {CLIENT_SCOPE_TEXT}
             </p>
             <div className="beta-table-wrap">
               <table className="beta-table">
@@ -170,9 +173,13 @@ export function GuidePage() {
             <ol className="connect-steps">
               <li>
                 계정을 만들어요.{' '}
-                <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
-                  회원가입 화면 보기
-                </Link>
+                {SIGNUP_OPEN ? (
+                  <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
+                    회원가입 화면 보기
+                  </Link>
+                ) : (
+                  '지금은 가입 준비 중이에요.'
+                )}
               </li>
               <li>이메일로 받은 인증번호를 입력해 인증을 마쳐요.</li>
               <li>

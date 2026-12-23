@@ -1,4 +1,9 @@
 // "Google로 계속하기" 버튼 노출(RPL-557). 스위치 켜짐·꺼짐과 로그인 화면 연결을 합성 값으로 시험한다.
+// 가입이 열린 빌드를 시험한다. 닫힌 빌드는 constants/signup-switch.test.tsx에 있다.
+vi.mock('@/constants/signup-open', () => ({ SIGNUP_OPEN: true }));
+// 가입 주소는 모듈을 읽을 때 정해지므로 import보다 먼저 넣는다.
+vi.hoisted(() => vi.stubEnv('VITE_BETA_API_ORIGIN', 'https://api.devai.ranikunlabs.com'));
+
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';

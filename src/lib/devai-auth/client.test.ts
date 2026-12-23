@@ -15,6 +15,7 @@ function make(fetchImpl: typeof fetch, enabled = true) {
   return createDevAiAuthClient({
     origin: ORIGIN,
     enabled,
+    signupOpen: true,
     paths: DEVAI_AUTH_PATHS,
     fetchImpl,
   });
@@ -40,6 +41,26 @@ describe('devai auth client: 기본 상태와 가용성', () => {
     });
     expect(await client.logout()).toEqual({ kind: 'unavailable' });
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('가입이 닫힌 빌드는 가입 요청만 만들지 않고, 로그인과 이메일 인증은 보낸다', async () => {
+    for (const signupOpen of [false, undefined]) {
+      const fetchImpl = vi.fn(async () => json(200, { accessToken: TOKEN_A }));
+      const client = createDevAiAuthClient({
+        origin: ORIGIN,
+        enabled: true,
+        signupOpen,
+        paths: DEVAI_AUTH_PATHS,
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      });
+      expect(await client.signup({ loginId: 'a', email: 'a@example.test', password: 'p' })).toEqual(
+        { kind: 'unavailable' },
+      );
+      expect(fetchImpl).not.toHaveBeenCalled();
+      expect((await client.login({ loginId: 'a', password: 'p' })).kind).toBe('ok');
+      expect((await client.requestEmailVerification('a')).kind).toBe('ok');
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    }
   });
 
   it('승인 Origin이 아니면 켜져 있어도 호출하지 않는다', async () => {

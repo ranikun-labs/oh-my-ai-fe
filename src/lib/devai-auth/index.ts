@@ -1,4 +1,5 @@
 import { DEVAI_AUTH_ENABLED, DEVAI_AUTH_PATHS, DEVAI_CONSENT_PATHS } from '@/constants/devai-auth';
+import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
 import { createDevAiAuthClient } from '@/lib/devai-auth/client';
 
@@ -7,6 +8,7 @@ import { createDevAiAuthClient } from '@/lib/devai-auth/client';
 export const devAiAuth = createDevAiAuthClient({
   origin: import.meta.env.VITE_BETA_API_ORIGIN ?? null,
   enabled: DEVAI_AUTH_ENABLED,
+  signupOpen: SIGNUP_OPEN,
   paths: DEVAI_AUTH_PATHS,
 });
 

@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { AuthFrame } from '@/components/beta/AuthFrame';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { parseConsentEntry } from '@/lib/beta-api/consent-entry';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { devAiAuth } from '@/lib/devai-auth';
@@ -102,11 +103,13 @@ export function GoogleLoginCompletePage({
       {outcome === 'not_granted' ? (
         <>
           <AuthStatusGuidance kind="DEV_AI_NOT_GRANTED" />
-          <p className="auth-center">
-            <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
-              이메일로 회원가입
-            </Link>
-          </p>
+          {SIGNUP_OPEN ? (
+            <p className="auth-center">
+              <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
+                이메일로 회원가입
+              </Link>
+            </p>
+          ) : null}
         </>
       ) : null}
       {outcome === 'error' ? (
@@ -124,9 +127,11 @@ export function GoogleLoginCompletePage({
             <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
               로그인 화면으로
             </Link>
-            <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
-              이메일로 회원가입
-            </Link>
+            {SIGNUP_OPEN ? (
+              <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
+                이메일로 회원가입
+              </Link>
+            ) : null}
           </div>
         </div>
       ) : null}

@@ -1,6 +1,7 @@
+import { CLAUDE_CONNECTORS_URL } from '@/constants/claude-links';
+
 // Claude 웹 커스텀 커넥터 등록 순서. 가이드와 연결 화면이 같은 순서를 쓴다. <ol> 안에 넣는다.
 // 근거: Anthropic 도움말 11175166(2026-12-22 확인). 한국어 메뉴의 실제 표기는 확인하지 못해 영어 이름을 함께 적는다.
-const CLAUDE_CONNECTORS_URL = 'https://claude.ai/customize/connectors';
 
 export function ClaudeConnectorSteps() {
   return (

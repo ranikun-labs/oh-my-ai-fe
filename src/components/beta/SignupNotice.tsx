@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 
 import '@/styles/legal.css';
+import { legalDisplayText } from '@/constants/legal-document';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { SIGNUP_CONFIRMATIONS, SIGNUP_LINK_HINT, SIGNUP_NOTICE } from '@/constants/signup-notice';
 
@@ -37,7 +38,7 @@ export function SignupNotice({
         <ul className="beta-list">
           {SIGNUP_NOTICE.items.map((item) => (
             <li key={item.label}>
-              <strong>{item.label}</strong> {item.text}
+              <strong>{item.label}</strong> {legalDisplayText(item.text)}
             </li>
           ))}
         </ul>

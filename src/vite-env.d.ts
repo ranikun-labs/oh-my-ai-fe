@@ -11,4 +11,6 @@ interface ImportMetaEnv {
   readonly VITE_CONSENT_CONFIRM_URL?: string;
   readonly VITE_LOGIN_ENABLED?: string;
   readonly VITE_DEVAI_GOOGLE_LOGIN_ENABLED?: string;
+  readonly VITE_DEVAI_SIGNUP_OPEN?: string;
+  readonly VITE_DEVAI_DISCONNECT_ENABLED?: string;
 }

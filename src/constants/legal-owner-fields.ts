@@ -68,6 +68,15 @@ export function listBlankLegalFields(fields: LegalOwnerFields): LegalOwnerFieldK
   );
 }
 
+// 다른 말 뒤에 이어 쓰는 칸. 비어 있으면 무엇을 확인 중인지 함께 보인다.
+export function legalFieldNote(
+  fields: LegalOwnerFields,
+  key: LegalOwnerFieldKey,
+  what: string,
+): string {
+  return isUnfilled(fields, key) ? `(${what} ${LEGAL_BLANK_TEXT})` : legalFieldText(fields, key);
+}
+
 export function legalFieldText(fields: LegalOwnerFields, key: LegalOwnerFieldKey): string {
   const value = fields[key];
   return value === null || isUnfilled(fields, key) ? LEGAL_BLANK_TEXT : value.trim();

@@ -2,10 +2,12 @@
 // 대괄호 숫자([130] 등)는 법률 검토 전 잠정 기간이다. 법률 검토로 값을 확정한 기록을 남긴 뒤 대괄호를 뺀다. 남아 있으면 초안 표시가 유지되고 가입이 열린 운영 빌드가 실패한다.
 // 운영자가 채우는 값은 여기에 적지 않고 legal-owner-fields.ts 한 곳에서 가져온다.
 import {
+  legalFieldNote,
   legalFieldText,
   type LegalOwnerFieldKey,
   type LegalOwnerFields,
 } from './legal-owner-fields';
+import { SERVER_LOG_RETENTION } from './legal-periods';
 import { ANALYTICS_NOTICE_TEXT } from './public-notice';
 import type { LegalDocument } from './legal-document';
 
@@ -112,7 +114,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
                 '탈퇴한 계정의 번호와 이용 중단 표시',
                 '탈퇴 처리일부터 [130]일 안에 지웁니다. 백업을 복원했을 때 다시 지우기 위한 처리 기록의 계정 번호는 그 뒤 최대 [40]일 더 남습니다.',
               ],
-              ['접속 IP와 브라우저 정보가 담긴 서버 기록', '최대 [30]일'],
+              ['접속 IP와 브라우저 정보가 담긴 서버 기록', `최대 ${SERVER_LOG_RETENTION}`],
               ['운영자가 데이터 저장소에 접근한 기록', '접근한 날부터 [400]일'],
               ['운영자의 권한 변경 기록', '변경한 날부터 [1100]일'],
               ['문의 메일', '답변과 이의 처리가 끝난 날부터 [90]일'],
@@ -154,7 +156,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
                 '계정·로그인·연결 정보, 도구 요청, 서버 기록, 인증 메일',
               ],
               [
-                `Cloudflare, Inc. ${text('cloudflareContractName')}`,
+                `Cloudflare, Inc. ${legalFieldNote(fields, 'cloudflareContractName', '계약 명의')}`,
                 '웹 화면 제공과 보호, 문의 메일 전달',
                 '접속 IP, 브라우저 정보, 요청 주소, 문의 메일',
               ],
@@ -177,7 +179,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
               ['정보', '접속 IP, 브라우저 정보, 요청 주소, 문의 메일', '이메일 주소, 문의 내용'],
               [
                 '국가',
-                `미국, 유럽경제지역. 접속 위치에 따라 다른 나라의 서버를 거칠 수 있음 ${text('cloudflareCountries')}`,
+                `미국, 유럽경제지역. 접속 위치에 따라 다른 나라의 서버를 거칠 수 있음 ${legalFieldNote(fields, 'cloudflareCountries', '국가 목록')}`,
                 `${text('mailboxCountry')}`,
               ],
               [
@@ -192,7 +194,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
               ],
               [
                 '목적과 기간',
-                `웹 제공·보호, 메일 전달. ${text('cloudflareRetention')}`,
+                `웹 제공·보호, 메일 전달. ${legalFieldNote(fields, 'cloudflareRetention', '보관 기간')}`,
                 '문의 처리. 답변과 이의 처리가 끝난 날부터 [90]일',
               ],
               [
