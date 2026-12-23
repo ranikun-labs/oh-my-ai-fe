@@ -61,11 +61,11 @@
 | `VITE_DEVAI_GOOGLE_LOGIN_ENABLED`   | `true`                                  | 버튼 스위치와 함께 쓰면 빌드 실패                      |
 | `VITE_DEVAI_GOOGLE_BUTTON_ENABLED`  | `true`                                  | Google 화면은 동작하고 버튼만 숨는다                   |
 
-서버의 가입, Google, 연결 해제, 비밀번호 재설정을 먼저 켜고 확인한 뒤 이 빌드를 승격한다. 서버 주소를 넣은 빌드는 홈·가이드·가입·연결 화면에서 Claude 웹을 '사용 가능'으로 안내한다. 지정 계정으로 실제 Claude 웹 연결 시험을 통과한 뒤에만 `main`에 병합한다. 서버 약관 목록의 버전과 시행일은 `src/constants/terms-version.ts`, `src/constants/legal-owner-fields.ts`의 `effectiveDate`와 같아야 하고, 서버 개인정보 고지의 버전은 처리방침에 적힌 버전과 같아야 한다. 시행일 전(한국 시각 0시 기준)에는 서버가 가입을 받지 않는다.
+먼저 주소 변수 3개만 넣은 빌드를 승격해 시행일을 공개하고 `/privacy`와 `/terms`를 확인한다. Owner가 공개를 승인하면 서버의 가입, Google, 연결 해제, 비밀번호 재설정을 켜고 확인한다. 그 뒤에만 나머지 변수 5개를 넣고 같은 커밋을 다시 빌드해 승격한다. 서버 주소를 넣은 빌드는 홈·가이드·가입·연결 화면에서 Claude 웹을 '사용 가능'으로 안내한다. 지정 계정으로 실제 Claude 웹 연결 시험을 통과한 뒤에만 `main`에 병합한다. 서버 약관 목록의 버전과 시행일은 `src/constants/terms-version.ts`, `src/constants/legal-owner-fields.ts`의 `effectiveDate`와 같아야 하고, 서버 개인정보 고지의 버전은 처리방침에 적힌 버전과 같아야 한다. 시행일 전(한국 시각 0시 기준)에는 서버가 가입을 받지 않는다.
 
 되돌리거나 일부만 닫을 때:
 
-- 전체를 되돌린다: 승격 직전에 적어 둔 이전 Version ID를 다시 배포한다(6장). 새 빌드가 필요 없어 가장 빠르다. 이미 만든 계정은 지워지지 않는다. Google로 가입한 사람은 이전 화면에서 로그인할 수 없다.
+- 전체를 되돌린다: 바로 앞에 승격한, 주소 변수 3개만 넣은 Version을 다시 배포한다(6장). 새 빌드가 필요 없어 가장 빠르다. 이미 만든 계정은 지워지지 않는다. Google로 가입한 사람은 이전 화면에서 로그인할 수 없다.
 - Google 버튼만 숨긴다: `VITE_DEVAI_GOOGLE_BUTTON_ENABLED`를 지우고 다시 빌드해 새 Version을 승격한다. Google 화면이 남아 있어 이미 가입한 사람이 연결을 끊을 수 있다.
 - Google 화면까지 끈다: `VITE_DEVAI_GOOGLE_LOGIN_ENABLED`와 `VITE_DEVAI_GOOGLE_BUTTON_ENABLED`를 함께 지우고 다시 빌드한다. 이때는 Google로 가입한 사람이 스스로 연결을 끊을 화면도 없어진다.
 - 화면만 바꿔서는 서버가 닫히지 않는다. 사고로 막아야 하면 서버의 해당 기능을 먼저 끈다.
@@ -91,7 +91,7 @@
   - `VITE_MCP_SERVER_URL`: 연결 화면의 서버 주소. 비면 서버 주소와 클라이언트 ID가 모두 준비 중이고 복사할 수 없다.
   - `VITE_OAUTH_ISSUER_ORIGIN`: 동의 확정 뒤 Claude로 돌아가는 이동 주소(`OAuthPages.tsx`의 `finishWithNonce`). 비면 서버 확정까지 끝난 뒤 이동하지 못하고 실패하므로 실제 OAuth 시험 전에 반드시 넣는다.
 - 가입을 여는 빌드는 `src/constants/legal-owner-fields.ts`에 빈칸이 있거나 처리방침·이용약관 본문에 대괄호로 표시한 임시 값(`[130]` 등)이 남아 있으면 실패한다(`scripts/legal-fields-gate.ts`). 가입이 닫힌 빌드는 통과한다. 빈칸이나 임시 값이 있으면 처리방침·이용약관이 초안 표시로 나온다. 지정 계정 시험용 닫힌 빌드는 Owner가 승격 때 승인하면 올릴 수 있다. 화면 시험만 할 때는 배포 폴더를 쓰지 않는 `pnpm build:e2e-mock`을 쓴다.
-- 나머지는 출시 빌드에 필요 없다. `VITE_LOGIN_URL`, `VITE_LOGIN_ENABLED`, `VITE_CONSENT_TOKEN_URL`, `VITE_CONSENT_CONFIRM_URL`은 Dev AI 인증이 꺼진 이전 경로용이고, `VITE_APP_ORIGIN`은 아직 쓰는 화면이 없다. 두 Google 스위치는 위 표대로 Google 로그인을 켤 때만 `true`로 넣는다. `src/constants/google-server-check.ts`가 `false`면 `true`를 넣은 운영 빌드가 실패한다. 이 값은 서버가 Google 신규 가입의 만 14세 확인과 약관 동의를 강제하는 것을 실제로 확인한 뒤에만 `true`로 둔다.
+- 나머지는 출시 빌드에 필요 없다. `VITE_LOGIN_URL`, `VITE_LOGIN_ENABLED`, `VITE_CONSENT_TOKEN_URL`, `VITE_CONSENT_CONFIRM_URL`은 Dev AI 인증이 꺼진 이전 경로용이고, `VITE_APP_ORIGIN`은 아직 쓰는 화면이 없다. 두 Google 스위치는 위 표대로 Google 로그인을 켤 때만 `true`로 넣는다. `src/constants/google-server-check.ts`가 `false`면 `true`를 넣은 운영 빌드가 실패한다. 지금은 `true`이므로, 서버가 Google 신규 가입의 만 14세 확인과 약관 동의를 강제하는 것을 실제로 확인한 뒤에만 두 Google 스위치를 넣는다.
 - Cloudflare Web Analytics는 꺼진 상태를 기준으로 한다. 켜려면 `VISIT_STATISTICS_ENABLED`를 `true`로 바꿔 안내 문구를 먼저 내보낸다.
 - Production 브랜치: `main` 유지. Preview Builds와 Version URL은 OFF다.
 - 배포 방식은 `versions upload`로 확정했다(Owner 결정). Git 연동 Deploy command는 `pnpm dlx wrangler@4.173.1 versions upload`다. `main` 병합은 Worker 버전을 등록만 하고 운영에 반영하지 않는다.
@@ -108,7 +108,7 @@
 2. 이어서 바로 웹 버전을 승격한다. 서버 배포와 새 웹 승격 사이에는 새 Claude 연결이 거부되므로 두 작업 사이를 비우지 않는다. 승격할 Version과 되돌릴 Version(6장)을 서버 배포 전에 준비해 둔다. 이때 `VITE_DEVAI_PASSWORD_RESET_ENABLED`는 비워 둔다.
 3. 서버의 비밀번호 재설정 기능이 열린 것을 확인한 뒤 스위치를 `true`로 넣어 다시 빌드하고 승격한다.
 
-Google 로그인(`VITE_DEVAI_GOOGLE_LOGIN_ENABLED`, `VITE_DEVAI_GOOGLE_BUTTON_ENABLED`)은 위 순서와 별개이며 아래가 모두 끝나기 전에는 켜지 않는다. `src/constants/google-server-check.ts`를 `true`로 바꾼 커밋도 첫 항목을 확인한 뒤에만 `main`에 병합한다.
+Google 로그인(`VITE_DEVAI_GOOGLE_LOGIN_ENABLED`, `VITE_DEVAI_GOOGLE_BUTTON_ENABLED`)은 위 순서와 별개이며 아래가 모두 끝나기 전에는 켜지 않는다. `src/constants/google-server-check.ts`가 `true`이므로 빌드 검사는 이 순서를 대신 막아 주지 않는다.
 
 - 서버가 Google 신규 가입의 연령 확인과 약관 동의를 강제하고, `/login/google/confirm`으로 돌려보내는 것을 확인한다.
 - 개인정보 처리방침의 Google 항목이 실제 서버와 같은지 다시 확인하고 법률 확인을 받는다.
