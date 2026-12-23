@@ -600,6 +600,87 @@ describe('devai auth client: Google 가입 확인', () => {
     expect(client.getAccountLabel(TOKEN_B)).toBeNull();
   });
 
+  // 합성 토큰. 서명은 없고 계정 식별값만 있다.
+  const tokenOf = (sub: string, jti: string) =>
+    ['h', btoa(JSON.stringify({ sub, jti })).replace(/=+$/, ''), 's'].join('.');
+  const A1 = tokenOf('account-a', '1');
+  const A2 = tokenOf('account-a', '2');
+  const B1 = tokenOf('account-b', '1');
+
+  it('갱신한 토큰이 같은 계정일 때만 가린 아이디를 이어 쓴다', async () => {
+    for (const [next, label] of [
+      [A2, 'synt****'],
+      [B1, null],
+      [TOKEN_B, null],
+    ] as const) {
+      const { client } = google([json(200, { accessToken: A1 }), json(200, { accessToken: next })]);
+      await client.login({ loginId: 'synthetic01', password: 'synthetic-pw' });
+      expect(await client.refreshSession()).toBe(true);
+      expect(client.getAccessToken()).toBe(next);
+      expect(client.getAccountLabel(next)).toBe(label);
+    }
+  });
+
+  it('Google 가입 확정 뒤 가린 이메일을 한 번만 받아 온다', async () => {
+    const { client, fetchImpl, call } = google([
+      json(200, { accessToken: A1 }),
+      json(200, { accessToken: A2, maskedEmail: 'a***@example.test' }),
+    ]);
+    await client.confirmGoogleSignup(INPUT);
+    await Promise.all([client.loadGoogleAccount(), client.loadGoogleAccount()]);
+    await client.loadGoogleAccount();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(call(1)[0]).toBe(`${ORIGIN}${DEVAI_AUTH_PATHS.refresh}`);
+    expect(client.getAccessToken()).toBe(A2);
+    expect(client.getAccountLabel(A2)).toBe('a***@example.test');
+  });
+
+  it.each([
+    ['다른 계정', () => json(200, { accessToken: B1, maskedEmail: 'b***@example.test' })],
+    ['인증 거부', () => json(400, { error: 'invalid_grant' })],
+    ['요청 과다', () => json(429, {})],
+    ['서버 장애', () => json(503, {})],
+    ['깨진 응답', () => json(200, {})],
+  ])('계정을 받아 오지 못하면(%s) 로그인은 그대로 두고 표시만 비운다', async (_name, reply) => {
+    const { client } = google([json(200, { accessToken: A1 }), reply()]);
+    await client.confirmGoogleSignup(INPUT);
+    await client.loadGoogleAccount();
+    expect(client.getStatus()).toBe('signed_in');
+    expect(client.getAccessToken()).toBe(A1);
+    expect(client.getAccountLabel(A1)).toBeNull();
+  });
+
+  it('계정을 받아 오는 동안의 갱신은 같은 요청을 기다리고, 로그아웃하면 결과를 버린다', async () => {
+    const replies = [json(200, { accessToken: A1 })];
+    const { client, fetchImpl } = google(replies);
+    await client.confirmGoogleSignup(INPUT);
+    let release!: (res: Response) => void;
+    fetchImpl.mockImplementationOnce(() => new Promise<Response>((resolve) => (release = resolve)));
+    const loading = client.loadGoogleAccount();
+    const waiting = client.refreshSession();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    replies.push(json(200, {}));
+    const leaving = client.logout();
+    release(json(200, { accessToken: A2, maskedEmail: 'a***@example.test' }));
+    await Promise.all([loading, waiting, leaving]);
+    expect(await waiting).toBe(false);
+    expect(client.getStatus()).toBe('signed_out');
+    expect(client.getAccountLabel(A2)).toBeNull();
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it('표시할 계정이 있거나 로그인하지 않았거나 Google이 꺼져 있으면 요청하지 않는다', async () => {
+    const signedIn = google([json(200, { accessToken: A1 })]);
+    await signedIn.client.login({ loginId: 'synthetic01', password: 'synthetic-pw' });
+    await signedIn.client.loadGoogleAccount();
+    expect(signedIn.fetchImpl).toHaveBeenCalledTimes(1);
+    for (const open of [true, false]) {
+      const { client, fetchImpl } = google([], open);
+      await client.loadGoogleAccount();
+      expect(fetchImpl).not.toHaveBeenCalled();
+    }
+  });
+
   it('해제 전용 토큰은 로그인 상태로 저장하지 않는다', async () => {
     const { client, call } = google([json(200, { accessToken: TOKEN_A })]);
     expect(await client.getGoogleDisconnectAccess()).toEqual({ kind: 'ok', accessToken: TOKEN_A });
