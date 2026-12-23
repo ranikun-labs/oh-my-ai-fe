@@ -59,7 +59,7 @@ describe('apply consent gate (availability ON, API switch OFF)', () => {
 
   it('keeps the privacy draft link in the ON state without adding a checkbox', () => {
     renderBeta();
-    expect(screen.getByRole('link', { name: '개인정보 처리방침(초안) 보기' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '개인정보 처리방침 보기' })).toHaveAttribute(
       'href',
       '/privacy',
     );

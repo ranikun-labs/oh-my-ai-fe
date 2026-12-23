@@ -156,7 +156,7 @@ export function BetaApplyPage() {
         <p className="beta-note">신청 후 결과는 결과 안내 화면에서 확인하는 방법을 볼 수 있어요.</p>
         <p className="beta-note">
           <Link className="beta-link" to={BETA_ROUTE_PATHS.privacy}>
-            개인정보 처리방침(초안) 보기
+            개인정보 처리방침 보기
           </Link>
         </p>
         <Link className="beta-link" to={BETA_ROUTE_PATHS.betaResult}>
