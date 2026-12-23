@@ -18,12 +18,21 @@ export const DEVAI_AUTH_PATHS = {
   login: '/api/v1/auth/dev-ai/session/login',
   refresh: '/api/v1/auth/dev-ai/session/refresh',
   logout: '/api/v1/auth/dev-ai/session/logout',
+  passwordResetRequest: '/api/v1/auth/dev-ai/password-reset/request',
+  passwordResetConfirm: '/api/v1/auth/dev-ai/password-reset/confirm',
+  // Google 가입 확인과 약관 재동의(인증 계약 부록 O). 조회는 GET이다. 서버가 준 HttpOnly 쿠키로 대기를 찾는다.
+  googleSignup: '/api/v1/auth/dev-ai/google/signup',
+  googleSignupConfirm: '/api/v1/auth/dev-ai/google/signup/confirm',
+  googleDisconnectAccess: '/api/v1/auth/dev-ai/google/signup/disconnect-access',
 } as const;
 
 // 동의 API 경로(기존 계약, 변경 없음): G4 발급·G2 확정. 승인된 API Origin 아래에만 붙는다. 값 표 §5.
 export const DEVAI_CONSENT_PATHS = {
   token: '/api/v1/auth/dev-ai/consent/token',
   confirm: '/api/v1/auth/dev-ai/consent/confirm',
+  // Google로 로그인한 이용자의 연결 확인 코드(부록 M.7).
+  codeRequest: '/api/v1/auth/dev-ai/consent/email-code/request',
+  codeConfirm: '/api/v1/auth/dev-ai/consent/email-code/confirm',
 } as const;
 
 // refresh 쿠키 이름은 서버가 설정하는 HttpOnly 쿠키라 FE는 읽지 않는다. 문서화용 값이다(DEC-165, 확정).
@@ -50,6 +59,13 @@ export const DEVAI_EMAIL_VERIFICATION = {
   maxAttempts: 5,
   resendWaitSeconds: 60,
   attemptLockoutMinutes: 15,
+} as const;
+
+// 비밀번호 재설정 값(인증 계약 부록 P.4). 서버 응답에 없으므로 화면 문구는 이 상수만 읽는다.
+export const DEVAI_PASSWORD_RESET = {
+  codeDigits: 6,
+  codeValidMinutes: 10,
+  resendWaitSeconds: 60,
 } as const;
 
 // 서버 가입 규칙(DevAiSignupService.MIN_PASSWORD_CHARS=8, 본문 상한 72바이트). 화면 검사는 이 값만 쓴다.

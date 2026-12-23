@@ -7,6 +7,7 @@ const env = (globalThis as { process?: { env?: Record<string, string | undefined
 const GOOGLE_ON = env?.DEVAI_GOOGLE_MOCK_E2E === '1';
 const API = 'https://api.devai.ranikunlabs.com';
 const START = `${API}/api/v1/auth/dev-ai/google/start`;
+const SIGNUP = '/api/v1/auth/dev-ai/google/signup';
 const REFRESH = '/api/v1/auth/dev-ai/session/refresh';
 const HASH = 'd'.repeat(64);
 const ENTRY = `clientId=client_1&interactionUid=uid-1&bindingHash=${HASH}&scope=docs%3Aread`;
@@ -141,6 +142,77 @@ test.describe('Google 스위치를 켠 빌드', () => {
     expect(seen.api[1]?.bearer).toBe('Bearer synthetic-access');
   });
 
+  // Google 이용자의 연결 해제: 새 로그인 → 계정 확인 → 해제 시작 → 돌아와 다시 확인 → 이동. 주소와 저장소에 이메일·토큰이 없다.
+  test('연결 해제: 새로 로그인하고 계정을 두 번 확인한 뒤에만 끊으러 간다', async ({
+    page,
+    baseURL,
+  }) => {
+    await mockRoundTrip(page, baseURL ?? '', '');
+    const calls: { path: string; bearer: string | null }[] = [];
+    await page.route(
+      (url) => url.origin === API && !url.pathname.endsWith('/google/start'),
+      async (route) => {
+        const path = new URL(route.request().url()).pathname;
+        calls.push({ path, bearer: await route.request().headerValue('authorization') });
+        const body =
+          path === REFRESH
+            ? { accessToken: 'synthetic-access', maskedEmail: 's***@example.test' }
+            : { nonce: 'synthetic-nonce', expiresAt: Math.floor(Date.now() / 1000) + 60 };
+        await route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
+      },
+    );
+    await page.route('https://oauth.devai.ranikunlabs.com/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: route.request().url().includes('/disconnect/start')
+          ? jumpTo(`${baseURL}/oauth/disconnect#interactionUid=uid-1&bindingHash=${HASH}`)
+          : '<!doctype html><p>mock consume</p>',
+      }),
+    );
+    const check = async (name: string) => {
+      const size = page.viewportSize();
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
+        if (env?.DEVAI_AUTH_SHOTS_DIR)
+          await page.screenshot({
+            path: `${env.DEVAI_AUTH_SHOTS_DIR}/${name}-${width}.png`,
+            fullPage: true,
+          });
+      }
+      if (size) await page.setViewportSize(size);
+    };
+    const stored = () =>
+      page.evaluate(() => JSON.stringify([{ ...sessionStorage }, { ...localStorage }]));
+
+    await page.goto('/connect');
+    const start = page.getByRole('link', { name: 'Google로 로그인하고 연결 끊기' });
+    await expect(start).toHaveAttribute('href', START);
+    await check('google-disconnect-start');
+    await start.click();
+    await expect(page.getByText(/s\*\*\*@example\.test 계정으로 로그인했어요/)).toBeVisible();
+    await check('google-disconnect-continue');
+    expect(calls.map(({ path }) => path)).toEqual([REFRESH]);
+
+    await page.getByRole('button', { name: '연결 해제 계속하기' }).click();
+    await expect(page.getByText(/s\*\*\*@example\.test 계정의 AI 연결을 끊을까요/)).toBeVisible();
+    await expect(page).toHaveURL(`${baseURL}/oauth/disconnect`);
+    await check('google-disconnect-confirm');
+    expect(calls.map(({ path }) => path)).toEqual([REFRESH, REFRESH]);
+    expect(await stored()).not.toMatch(/synthetic|example\.test/);
+
+    await page.getByRole('button', { name: '이 계정의 연결 끊기' }).click();
+    await expect(page.getByText('mock consume')).toBeVisible();
+    expect(calls[2]).toEqual({
+      path: '/api/v1/auth/dev-ai/disconnect/handoff',
+      bearer: 'Bearer synthetic-access',
+    });
+    expect(calls).toHaveLength(3);
+  });
+
   test('오류로 돌아오면 안내만 보이고 서버를 다시 부르지 않는다', async ({ page, baseURL }) => {
     const seen = await mockRoundTrip(page, baseURL ?? '', `${ENTRY}&error=general_error`);
     await page.goto(`/login/?${ENTRY}`);
@@ -148,6 +220,63 @@ test.describe('Google 스위치를 켠 빌드', () => {
     await expect(page.getByText('Google 로그인을 마치지 못했어요')).toBeVisible();
     await expect(page.getByRole('link', { name: '이메일로 회원가입' })).toBeVisible();
     expect(seen.api).toEqual([]);
+  });
+
+  // 신규 가입 확인. 계정이 그대로인지 다시 조회한 뒤에만 보내고, 연결 중이었으면 허용 화면으로 이어진다.
+  test('가입 확인: 확인란을 켜야 보내고, 주소와 저장소에 값을 남기지 않는다', async ({
+    page,
+    baseURL,
+  }) => {
+    const calls: { method: string; path: string; body: string | null }[] = [];
+    await page.route(`${API}/**`, async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      calls.push({ method: request.method(), path, body: request.postData() });
+      const json = (status: number, body: unknown) =>
+        route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+      if (path === SIGNUP)
+        return json(200, {
+          kind: 'signup',
+          maskedEmail: 's***@example.test',
+          termsVersion: '1.0',
+          ageRequired: true,
+          expiresIn: 600,
+        });
+      if (path === `${SIGNUP}/confirm`)
+        return json(200, {
+          accessToken: 'synthetic-access',
+          tokenType: 'Bearer',
+          entry: {
+            clientId: 'client_1',
+            interactionUid: 'uid-1',
+            bindingHash: HASH,
+            scope: 'docs:read',
+          },
+        });
+      return json(503, {});
+    });
+    await page.goto('/login/google/confirm?result=signup_confirm');
+    await expect(page.getByText('s***@example.test')).toBeVisible();
+    await page.getByRole('button', { name: '가입하기' }).click();
+    await expect(page.getByRole('checkbox', { name: /만 14세 이상/ })).toBeFocused();
+    expect(calls.map((call) => call.method)).toEqual(['GET']);
+    await page.getByRole('checkbox', { name: /만 14세 이상/ }).check();
+    await page.getByRole('checkbox', { name: /이용약관/ }).check();
+    await page.getByRole('button', { name: '가입하기' }).click();
+    await expect(page).toHaveURL(`${baseURL}/oauth/consent`);
+    expect(calls.slice(0, 3)).toEqual([
+      { method: 'GET', path: SIGNUP, body: null },
+      { method: 'GET', path: SIGNUP, body: null },
+      {
+        method: 'POST',
+        path: `${SIGNUP}/confirm`,
+        body: '{"ageConfirmed":true,"termsAgreed":true,"termsVersion":"1.0"}',
+      },
+    ]);
+    const stored = await page.evaluate(() =>
+      JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
+    );
+    expect(stored).not.toMatch(/synthetic-access|example\.test|uid-1/);
   });
 
   // 화면만 켜고 서버는 끈 상태. 앱 밖의 빈 404로 나가므로 서버를 먼저 켜야 한다. 뒤로 가면 로그인 화면이 다시 쓸 수 있어야 한다.
@@ -185,8 +314,10 @@ test.describe('Google 스위치를 끈 빌드', () => {
       await expect(page.getByText(/Google로 가입하면/)).toHaveCount(0);
       expect(await page.content()).not.toContain('google/start');
     }
-    await page.goto('/login/google/complete');
-    await expect(page.getByText(/Google 로그인은 아직 열리지 않았어요/)).toBeVisible();
+    for (const path of ['/login/google/complete', '/login/google/confirm?result=signup_confirm']) {
+      await page.goto(path);
+      await expect(page.getByText(/Google 로그인은 아직 열리지 않았어요/)).toBeVisible();
+    }
     expect(external).toEqual([]);
   });
 });

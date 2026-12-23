@@ -69,7 +69,15 @@ test('가입 → 이메일 인증 → 로그인 → 로그인 실패 안내 (API
     '/api/v1/auth/dev-ai/session/login',
   ]);
   // 본문은 계약 필드만 있고, URL에는 비밀번호·코드가 없다.
-  expect(Object.keys(JSON.parse(bodies[0]))).toEqual(['loginId', 'email', 'password']);
+  expect(Object.keys(JSON.parse(bodies[0]))).toEqual([
+    'loginId',
+    'email',
+    'password',
+    'ageConfirmed',
+    'termsAgreed',
+    'termsVersion',
+  ]);
+  expect(Object.keys(JSON.parse(bodies[3]))).toEqual(['loginId', 'password']);
   expect(Object.keys(JSON.parse(bodies[1]))).toEqual(['loginId']);
   expect(Object.keys(JSON.parse(bodies[2]))).toEqual(['loginId', 'code']);
   expect(page.url()).not.toContain(PASSWORD);

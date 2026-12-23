@@ -120,7 +120,7 @@ describe('beta landing readiness states', () => {
     renderAt('/status');
     expect(screen.getByRole('heading', { name: '평소 쓰는 AI에 연결해요' })).toBeVisible();
     expect(document.getElementById('availability')).not.toBeNull();
-    expect(screen.getByRole('row', { name: /Remote MCP 서버/ })).toBeVisible();
+    expect(screen.getByRole('row', { name: /Claude 연결/ })).toBeVisible();
     expect(screen.getByText(/실시간 상태가 아니에요/)).toBeVisible();
   });
 
@@ -207,10 +207,8 @@ describe('beta landing readiness states', () => {
     expect(document.body.textContent).not.toMatch(/2분|깨어나|고급 설정/);
     expect(screen.getByText('준비 중', { selector: 'code' })).toBeVisible();
     expect(screen.getByRole('button', { name: '주소 복사 · 준비 중' })).toBeDisabled();
-    expect(screen.getByRole('link', { name: '동의 안내 보기' })).toHaveAttribute(
-      'href',
-      '/oauth/consent',
-    );
+    // 연결 요청 없이 허용 화면을 열면 오류 안내만 나온다. 이 화면에서는 그곳으로 보내지 않는다.
+    expect(document.querySelector('a[href="/oauth/consent"]')).toBeNull();
     expect(screen.getByText(/Dev AI 도구를 Claude에서 연결해요/)).toBeVisible();
   });
 

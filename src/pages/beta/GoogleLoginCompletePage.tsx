@@ -3,14 +3,31 @@ import { Link, useLocation, useNavigate } from 'react-router';
 
 import { AuthFrame } from '@/components/beta/AuthFrame';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
-import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { GoogleDisconnectStart } from '@/components/beta/GoogleDisconnectStart';
+import { GoogleRelogin } from '@/components/beta/GoogleDisconnectConfirm';
+import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
-import { parseConsentEntry } from '@/lib/beta-api/consent-entry';
+import { parseConsentEntry, reauthState } from '@/lib/beta-api/consent-entry';
+import { flowDeps } from '@/lib/beta-api/disconnect-browser';
+import { DISCONNECT_CONFIG, startDisconnect } from '@/lib/beta-api/disconnect-handoff';
+import {
+  clearGoogleDisconnect,
+  readGoogleDisconnect,
+  setGoogleDisconnect,
+} from '@/lib/beta-api/google-disconnect';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { devAiAuth } from '@/lib/devai-auth';
 
 type Outcome =
-  'checking' | 'signed_in' | 'email_in_use' | 'not_granted' | 'error' | 'invalid' | 'unavailable';
+  | 'checking'
+  | 'signed_in'
+  | 'disconnect'
+  | 'disconnect_unknown'
+  | 'email_in_use'
+  | 'not_granted'
+  | 'error'
+  | 'invalid'
+  | 'unavailable';
 
 // 복구 요청 없이 끝나는 경우(꺼짐, 실패 코드, 잘못된 쿼리)를 먼저 가린다. null이면 복구를 해야 한다.
 function syncOutcome(search: string, available: boolean): Outcome | null {
@@ -47,13 +64,27 @@ export function GoogleLoginCompletePage({
     () => syncOutcome(location.search, available) ?? 'checking',
   );
   const started = useRef(false);
+  // 연결을 끊으려고 새로 로그인하고 돌아온 경우인지. 로그인이 실패·취소되면 이어 가지 않는다.
+  const [disconnecting] = useState(() => readGoogleDisconnect() === 'login');
+  const [account, setAccount] = useState('');
 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
+    if (disconnecting) clearGoogleDisconnect();
     if (outcome !== 'checking') return;
     const rest = new URLSearchParams(location.search).toString();
     const parsed = parseConsentEntry(rest === '' ? '' : `?${rest}`);
+    if (disconnecting && parsed.kind === 'none') {
+      devAiAuth.restoreGoogleSession().then(
+        (maskedEmail) => {
+          setAccount(maskedEmail ?? '');
+          setOutcome(maskedEmail === null ? 'disconnect_unknown' : 'disconnect');
+        },
+        () => setOutcome('disconnect_unknown'),
+      );
+      return;
+    }
     restore().then(
       (ok) => {
         if (!ok) {
@@ -63,7 +94,8 @@ export function GoogleLoginCompletePage({
         if (parsed.kind === 'ok') {
           void navigate(BETA_ROUTE_PATHS.oauthConsent, {
             replace: true,
-            state: { consentEntry: parsed.entry },
+            // 방금 Google로 로그인했다. 그래도 거절되면 다시 로그인을 또 권하지 않는다.
+            state: { consentEntry: parsed.entry, ...reauthState(parsed.entry) },
           });
           return;
         }
@@ -85,6 +117,16 @@ export function GoogleLoginCompletePage({
       {outcome === 'signed_in' ? (
         <p className="auth-center" role="status">
           로그인했어요. 연결을 이어가려면 AI 앱에서 연결을 처음부터 다시 시작해 주세요.
+        </p>
+      ) : null}
+      {outcome === 'disconnect' ? <DisconnectNext account={account} /> : null}
+      {outcome === 'disconnect_unknown' ? <GoogleRelogin /> : null}
+      {disconnecting && ['email_in_use', 'not_granted', 'error'].includes(outcome) ? (
+        <p className="beta-alert beta-alert-warn" role="status">
+          연결은 끊기지 않았어요.{' '}
+          <Link className="beta-link" to={buildConnectSectionPath('disconnect')}>
+            연결 해제로 돌아가기
+          </Link>
         </p>
       ) : null}
       {outcome === 'email_in_use' ? (
@@ -152,5 +194,50 @@ export function GoogleLoginCompletePage({
         </p>
       ) : null}
     </AuthFrame>
+  );
+}
+
+// 새 Google 로그인을 마친 뒤 해제를 시작한다. 이동하기 전에 어느 계정인지 먼저 보여 준다.
+function DisconnectNext({ account }: { account: string }) {
+  const [phase, setPhase] = useState<'idle' | 'moving' | 'failed'>('idle');
+  // 화면이 바뀌기 전의 연속 클릭도 한 번만 시작하게 한다.
+  const moving = useRef(false);
+  return (
+    <>
+      <p className="beta-alert" role="status">
+        {account} 계정으로 로그인했어요. 이 계정의 AI 연결을 끊으려면 계속해 주세요. 아직 끊기지
+        않았어요.
+      </p>
+      <button
+        type="button"
+        className="beta-btn beta-btn-primary"
+        disabled={phase === 'moving'}
+        onClick={() => {
+          if (moving.current) return;
+          moving.current = true;
+          setGoogleDisconnect('google');
+          const result = startDisconnect(
+            flowDeps(),
+            DISCONNECT_CONFIG,
+            DISCONNECT_CONFIG.clientId ?? '',
+          );
+          moving.current = result.kind === 'navigating';
+          setPhase(moving.current ? 'moving' : 'failed');
+        }}
+      >
+        연결 해제 계속하기
+      </button>
+      <GoogleDisconnectStart label="다른 Google 계정으로 다시 로그인" />
+      <p className="auth-center">
+        <Link className="beta-link" to={buildConnectSectionPath('disconnect')}>
+          취소하고 연결 안내로 돌아가기
+        </Link>
+      </p>
+      {phase === 'failed' ? (
+        <p className="beta-alert beta-alert-danger" role="alert">
+          연결 끊기를 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요.
+        </p>
+      ) : null}
+    </>
   );
 }

@@ -1,3 +1,5 @@
+import { PRIVACY_NOTICE } from '@/constants/public-notice';
+
 export type ServiceErrorKind = 'unavailable' | 'unauthorized';
 
 interface GuidanceCopy {
@@ -12,14 +14,14 @@ const GUIDANCE: Record<ServiceErrorKind, GuidanceCopy> = {
     steps: [
       '잠시 뒤 다시 시도해 주세요.',
       '같은 요청을 짧은 간격으로 연속 재시도하지 않아요.',
-      '여러 번 다시 시도해도 같으면 베타 운영 안내를 기다려 주세요.',
+      `여러 번 다시 시도해도 같으면 ${PRIVACY_NOTICE.generalContactChannel}으로 문의해 주세요.`,
     ],
   },
   unauthorized: {
     title: '다시 연결이 필요해요',
     steps: [
-      '클라이언트에서 Remote MCP 연결을 다시 등록해 주세요(재연결).',
-      '로그인이 필요하면 로그인 연결이 열린 뒤 다시 로그인해 주세요.',
+      'Claude의 커넥터 설정에서 Dev AI의 연결(Connect)을 다시 누르고 로그인해 주세요.',
+      '그래도 안 되면 Dev AI를 제거한 뒤 다시 등록해 주세요.',
       '만료된 로그인 정보로 같은 요청을 반복하지 않아요.',
     ],
   },

@@ -45,7 +45,7 @@ describe('connect availability table with the apply feature ON (D-N02)', () => {
     const login = within(table).getByRole('row', { name: /가입·로그인/ });
     expect(within(login).getByText('준비 중')).toHaveClass('beta-status-preparing');
     expect(within(login).getByText('로그인 연결이 아직 준비되지 않았어요.')).toBeVisible();
-    const mcp = within(table).getByRole('row', { name: /Remote MCP 서버/ });
+    const mcp = within(table).getByRole('row', { name: /Claude 연결/ });
     expect(within(mcp).getByText('확인 안 됨')).toHaveClass('beta-status-unconfirmed');
   });
 });

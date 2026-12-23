@@ -13,6 +13,7 @@ import {
   DEVAI_AUTH_LOGOUT_REFRESH_WAIT_MS,
   DEVAI_AUTH_REQUEST_TIMEOUT_MS,
 } from '@/constants/devai-auth';
+import { isConsentEntry, type ConsentEntry } from '@/lib/beta-api/consent-entry';
 import { parseApprovedApiOrigin } from '@/lib/beta-api/origin';
 
 export interface DevAiAuthPaths {
@@ -22,6 +23,11 @@ export interface DevAiAuthPaths {
   login: string;
   refresh: string;
   logout: string;
+  passwordResetRequest: string;
+  passwordResetConfirm: string;
+  googleSignup: string;
+  googleSignupConfirm: string;
+  googleDisconnectAccess: string;
 }
 
 export interface DevAiAuthConfig {
@@ -29,6 +35,10 @@ export interface DevAiAuthConfig {
   enabled: boolean;
   // 새 가입을 받는 빌드인지 여부. 정확히 true가 아니면 가입 요청을 만들지 않는다. 로그인과 이메일 인증에는 영향이 없다.
   signupOpen?: boolean;
+  // 비밀번호 재설정을 여는 빌드인지 여부. 정확히 true가 아니면 재설정 요청을 만들지 않는다.
+  passwordResetOpen?: boolean;
+  // Google 로그인을 여는 빌드인지 여부. 정확히 true가 아니면 Google 가입 확인 요청을 만들지 않는다.
+  googleOpen?: boolean;
   paths: DevAiAuthPaths;
   // 테스트나 다른 실행 환경용 주입점. 없으면 호출 시점의 전역 fetch를 쓴다.
   fetchImpl?: typeof fetch;
@@ -40,6 +50,11 @@ export interface DevAiAuthConfig {
 
 export type DevAiAuthFailure =
   | 'invalid_input' // 400
+  | 'consent_required' // 400 + SIGNUP_CONSENT_REQUIRED (가입의 연령 확인·약관 동의 누락)
+  | 'terms_changed' // 409 + TERMS_CHANGED (보여 준 약관이 현재 약관이 아님)
+  | 'code_invalid' // 403 + CODE_INVALID (메일 코드. 틀림·만료·사용됨을 구분하지 않는다)
+  | 'expired' // 410 (Google 가입 확인의 만료·이미 처리됨. 이유를 구분하지 않는다)
+  | 'email_in_use' // 409 + email_in_use (다른 계정이 쓰는 이메일)
   | 'unauthenticated' // 401 (로그인 실패 등)
   | 'forbidden' // 403 (Origin 불일치·CSRF 등)
   | 'not_granted' // 403 + DEV_AI_NOT_GRANTED
@@ -58,12 +73,63 @@ export interface SignupInput {
   loginId: string;
   email: string;
   password: string;
+  // 이용자가 직접 확인한 값과, 화면이 보여 준 약관의 버전. 서버가 다시 확인하고 기록한다.
+  ageConfirmed: boolean;
+  termsAgreed: boolean;
+  termsVersion: string;
 }
 
 export interface LoginInput {
   loginId: string;
   password: string;
+  // Claude 연결 요청에서 온 로그인일 때만 있다. 서버는 이 로그인을 그 연결 요청의 허용에만 인정한다.
+  interactionUid?: string;
 }
+
+export interface PasswordResetConfirmInput {
+  email: string;
+  code: string;
+  newPassword: string;
+}
+
+export type PasswordResetConfirmResult =
+  // loginAvailableAfter: 새 비밀번호로 로그인할 수 있을 때까지의 초.
+  | { kind: 'ok'; loginAvailableAfter: number }
+  | { kind: 'unavailable' }
+  | { kind: 'error'; reason: DevAiAuthFailure };
+
+// 확인을 기다리는 Google 가입 또는 약관 재동의. 이메일은 서버가 가린 값만 온다.
+export interface GoogleSignupView {
+  kind: 'signup' | 'terms';
+  maskedEmail: string;
+  termsVersion: string;
+  ageRequired: boolean;
+  expiresIn: number;
+}
+
+export type GoogleSignupViewResult =
+  | { kind: 'ok'; view: GoogleSignupView }
+  | { kind: 'unavailable' }
+  | { kind: 'error'; reason: DevAiAuthFailure };
+
+export interface GoogleSignupConfirmInput {
+  // 서버가 나이 확인을 요구할 때만 넣는다.
+  ageConfirmed?: boolean;
+  termsAgreed: boolean;
+  termsVersion: string;
+}
+
+export type GoogleSignupConfirmResult =
+  // entry는 Claude 연결 중이었을 때만 있다.
+  | { kind: 'ok'; entry?: ConsentEntry }
+  | { kind: 'unavailable' }
+  | { kind: 'error'; reason: DevAiAuthFailure; entry?: ConsentEntry };
+
+export type DisconnectAccessResult =
+  // 연결 해제 요청에만 쓰는 토큰이다. 로그인 상태로 저장하지 않는다.
+  | { kind: 'ok'; accessToken: string }
+  | { kind: 'unavailable' }
+  | { kind: 'error'; reason: DevAiAuthFailure };
 
 export interface EmailVerificationConfirmInput {
   // 서버 계약(§3.10.a·부록 J): 인증 요청·확인 본문은 loginId로 계정을 찾는다. email 필드는 보내지 않는다(서버가 모르는 필드는 400).
@@ -71,6 +137,9 @@ export interface EmailVerificationConfirmInput {
   // 6자리 숫자 인증 코드. 서버가 형식을 다시 검사한다. 로그·URL·저장소에 남기지 않는다.
   code: string;
 }
+
+// 이보다 긴 대기는 계약과 다른 응답으로 본다. 로그인 버튼이 오래 막히지 않게 한다.
+const MAX_LOGIN_WAIT_SECONDS = 600;
 
 // Authorization 헤더에 그대로 쓰이므로 공백·제어 문자가 없는 비어 있지 않은 문자열만 받는다.
 function readAccessToken(body: unknown): string | null {
@@ -96,18 +165,59 @@ async function readJson(res: Response): Promise<unknown> {
   }
 }
 
-async function classify(res: Response): Promise<DevAiAuthFailure> {
-  if (res.status === 400) return 'invalid_input';
-  if (res.status === 401) return 'unauthenticated';
-  if (res.status === 403) {
-    const body = (await readJson(res)) as { error?: unknown; code?: unknown } | null;
-    const code = body?.code ?? body?.error;
-    return code === 'DEV_AI_NOT_GRANTED' ? 'not_granted' : 'forbidden';
+function errorCodeOf(body: unknown): unknown {
+  const record = body as { error?: unknown; code?: unknown } | null;
+  return record?.code ?? record?.error;
+}
+
+function readEntry(body: unknown): { entry?: ConsentEntry } {
+  const entry = (body as { entry?: unknown } | null)?.entry;
+  if (!isConsentEntry(entry)) return {};
+  const { clientId, interactionUid, bindingHash, scope } = entry;
+  return { entry: { clientId, interactionUid, bindingHash, scope } };
+}
+
+function readGoogleView(body: unknown): GoogleSignupView | null {
+  const v = body as Partial<Record<keyof GoogleSignupView, unknown>> | null;
+  if (
+    (v?.kind !== 'signup' && v?.kind !== 'terms') ||
+    typeof v.maskedEmail !== 'string' ||
+    v.maskedEmail === '' ||
+    typeof v.termsVersion !== 'string' ||
+    typeof v.ageRequired !== 'boolean' ||
+    typeof v.expiresIn !== 'number'
+  )
+    return null;
+  return {
+    kind: v.kind,
+    maskedEmail: v.maskedEmail,
+    termsVersion: v.termsVersion,
+    ageRequired: v.ageRequired,
+    expiresIn: v.expiresIn,
+  };
+}
+
+function failureOf(status: number, body: unknown): DevAiAuthFailure {
+  const code = errorCodeOf(body);
+  if (status === 400)
+    return code === 'SIGNUP_CONSENT_REQUIRED' ? 'consent_required' : 'invalid_input';
+  if (status === 409) {
+    if (code === 'TERMS_CHANGED') return 'terms_changed';
+    return code === 'email_in_use' ? 'email_in_use' : 'failed';
   }
-  if (res.status === 429) return 'rate_limited';
-  if (res.status === 503) return 'temporarily_unavailable';
+  if (status === 401) return 'unauthenticated';
+  if (status === 403) {
+    if (code === 'CODE_INVALID') return 'code_invalid';
+    return code === 'DEV_AI_NOT_GRANTED' || code === 'not_granted' ? 'not_granted' : 'forbidden';
+  }
+  if (status === 410) return 'expired';
+  if (status === 429) return 'rate_limited';
+  if (status === 503) return 'temporarily_unavailable';
   return 'failed';
 }
+
+const classify = async (res: Response): Promise<DevAiAuthFailure> =>
+  failureOf(res.status, await readJson(res));
 
 export function createDevAiAuthClient(config: DevAiAuthConfig) {
   // 승인 Origin과 정확히 같고 스위치가 ON일 때만 요청 주소가 생긴다.
@@ -116,6 +226,8 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
   // Access 토큰의 유일한 보관 위치.
   let accessToken: string | null = null;
   let refreshing: Promise<boolean> | null = null;
+  // 마지막으로 성공한 refresh 응답의 가린 이메일(Google 로그인에만 있다). 같은 계정인지 견줄 때만 쓴다.
+  let restoredEmail: unknown = null;
   // 세대 카운터. login 성공·logout 때마다 올린다. 늦게 도착한 refresh 결과가 그 뒤의 상태를 덮어쓰지 못하게 한다.
   let epoch = 0;
   const listeners = new Set<(status: DevAiAuthStatus) => void>();
@@ -133,19 +245,26 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
   // 네트워크 오류는 null이다.
   async function send(
     path: string,
-    init: { body?: unknown; credentials: 'include' | 'omit'; bearer?: string | null },
+    init: {
+      method?: 'GET';
+      body?: unknown;
+      credentials: 'include' | 'omit';
+      bearer?: string | null;
+    },
   ): Promise<Response | null> {
     if (!base) return null;
     const doFetch = config.fetchImpl ?? globalThis.fetch;
     const headers: Record<string, string> = { Accept: 'application/json' };
     // 서버 consumes=application/json(415 방지). 본문이 없는 POST(refresh·logout)도 {}와 JSON 헤더를 보낸다.
-    headers['Content-Type'] = 'application/json';
+    if (init.method !== 'GET') headers['Content-Type'] = 'application/json';
     if (init.bearer) headers.Authorization = `Bearer ${init.bearer}`;
     try {
       return await doFetch(`${base}${path}`, {
-        method: 'POST',
+        method: init.method ?? 'POST',
         headers,
-        body: JSON.stringify(init.body === undefined ? {} : init.body),
+        ...(init.method === 'GET'
+          ? {}
+          : { body: JSON.stringify(init.body === undefined ? {} : init.body) }),
         credentials: init.credentials,
         signal: AbortSignal.timeout(config.requestTimeoutMs ?? DEVAI_AUTH_REQUEST_TIMEOUT_MS),
         cache: 'no-store',
@@ -184,11 +303,11 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
     const startedEpoch = epoch;
     const promise: Promise<boolean> = (async () => {
       const res = await requestRefresh();
-      let token: string | null = null;
-      if (res && res.status >= 200 && res.status < 300)
-        token = readAccessToken(await readJson(res));
+      const body = res && res.status >= 200 && res.status < 300 ? await readJson(res) : null;
+      const token = readAccessToken(body);
       if (epoch !== startedEpoch) return false;
       if (token !== null) {
+        restoredEmail = (body as { maskedEmail?: unknown }).maskedEmail;
         setAccess(token);
         return true;
       }
@@ -211,6 +330,77 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
     // 성공하면 같은 클라이언트 메모리에 Access가 들어가므로 동의 화면의 Bearer 공급이 그대로 쓴다.
     restoreSession: (): Promise<boolean> =>
       base === null ? Promise.resolve(false) : refreshOnce(),
+    // Google 가입 확인이 이미 처리됐을 때의 복구. refresh를 한 번 하고, 화면에 보였던 가린 이메일과 같을 때만 로그인으로 본다.
+    // 다르거나 값이 없으면 다른 계정의 로그인일 수 있으므로 받은 Access를 버린다.
+    async restoreSessionFor(maskedEmail: string): Promise<boolean> {
+      if (!base || config.googleOpen !== true) return false;
+      restoredEmail = null;
+      if (!(await refreshOnce())) return false;
+      if (restoredEmail === maskedEmail) return true;
+      epoch += 1;
+      setAccess(null);
+      return false;
+    },
+
+    // Google 이용자의 연결 해제용 복구(M.7.6). refresh를 한 번 하고 가린 이메일을 돌려준다.
+    // 값이 없으면 Google 로그인이 아니거나 확인할 수 없는 것이므로 받은 Access를 버리고 null을 준다.
+    async restoreGoogleSession(): Promise<string | null> {
+      if (!base || config.googleOpen !== true) return null;
+      restoredEmail = null;
+      if (!(await refreshOnce())) return null;
+      if (typeof restoredEmail === 'string' && restoredEmail !== '') return restoredEmail;
+      epoch += 1;
+      setAccess(null);
+      return null;
+    },
+
+    // 확인을 기다리는 Google 가입·재동의 조회. 상태를 바꾸지 않는다.
+    async getGoogleSignup(): Promise<GoogleSignupViewResult> {
+      if (!base || config.googleOpen !== true) return { kind: 'unavailable' };
+      const res = await send(config.paths.googleSignup, {
+        method: 'GET',
+        credentials: 'include',
+      });
+      if (!res) return { kind: 'error', reason: 'network' };
+      if (res.status !== 200) return { kind: 'error', reason: await classify(res) };
+      const view = readGoogleView(await readJson(res));
+      return view === null ? { kind: 'error', reason: 'malformed' } : { kind: 'ok', view };
+    },
+
+    // Google 가입·재동의 확정. 성공하면 로그인된 상태가 된다.
+    async confirmGoogleSignup(input: GoogleSignupConfirmInput): Promise<GoogleSignupConfirmResult> {
+      if (!base || config.googleOpen !== true) return { kind: 'unavailable' };
+      const res = await send(config.paths.googleSignupConfirm, {
+        body: {
+          ...(input.ageConfirmed !== undefined ? { ageConfirmed: input.ageConfirmed } : {}),
+          termsAgreed: input.termsAgreed,
+          termsVersion: input.termsVersion,
+        },
+        credentials: 'include',
+      });
+      if (!res) return { kind: 'error', reason: 'network' };
+      const body = await readJson(res);
+      if (res.status !== 200)
+        return { kind: 'error', reason: failureOf(res.status, body), ...readEntry(body) };
+      const token = readAccessToken(body);
+      if (token === null) return { kind: 'error', reason: 'malformed' };
+      epoch += 1;
+      setAccess(token);
+      return { kind: 'ok', ...readEntry(body) };
+    },
+
+    // 약관에 다시 동의하지 않아도 연결을 끊을 수 있게 하는 해제 전용 토큰. 호출한 곳에서 한 번 쓰고 버린다.
+    async getGoogleDisconnectAccess(): Promise<DisconnectAccessResult> {
+      if (!base || config.googleOpen !== true) return { kind: 'unavailable' };
+      const res = await send(config.paths.googleDisconnectAccess, { credentials: 'include' });
+      if (!res) return { kind: 'error', reason: 'network' };
+      if (res.status !== 200) return { kind: 'error', reason: await classify(res) };
+      const token = readAccessToken(await readJson(res));
+      return token === null
+        ? { kind: 'error', reason: 'malformed' }
+        : { kind: 'ok', accessToken: token };
+    },
+
     getStatus: status,
     // 보호된 요청의 Bearer 공급 지점. consent 흐름이 이 값을 읽는다. 로그아웃 상태면 null이다.
     getAccessToken: (): string | null => accessToken,
@@ -228,8 +418,46 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
             loginId: input.loginId,
             email: input.email,
             password: input.password,
+            ageConfirmed: input.ageConfirmed,
+            termsAgreed: input.termsAgreed,
+            termsVersion: input.termsVersion,
           })
         : Promise.resolve({ kind: 'unavailable' }),
+
+    // 비밀번호 재설정 코드 요청. 계정이 있든 없든 서버가 202를 준다. 성공은 '접수'일 뿐 계정이 있다는 뜻이 아니다.
+    requestPasswordReset: (email: string): Promise<DevAiAuthResult> =>
+      config.passwordResetOpen === true
+        ? postPlain(config.paths.passwordResetRequest, { email })
+        : Promise.resolve({ kind: 'unavailable' }),
+
+    // 코드 확인과 새 비밀번호 저장. 성공하면 이 화면의 Access도 버린다(서버가 예전 로그인을 끊는다).
+    async confirmPasswordReset(
+      input: PasswordResetConfirmInput,
+    ): Promise<PasswordResetConfirmResult> {
+      if (!base || config.passwordResetOpen !== true) return { kind: 'unavailable' };
+      const res = await send(config.paths.passwordResetConfirm, {
+        body: { email: input.email, code: input.code, newPassword: input.newPassword },
+        credentials: 'omit',
+      });
+      if (!res) return { kind: 'error', reason: 'network' };
+      if (res.status !== 200) return { kind: 'error', reason: await classify(res) };
+      const body = (await readJson(res)) as {
+        status?: unknown;
+        loginAvailableAfter?: unknown;
+      } | null;
+      const wait = body?.loginAvailableAfter;
+      if (
+        body?.status !== 'password_changed' ||
+        typeof wait !== 'number' ||
+        !Number.isSafeInteger(wait) ||
+        wait < 0 ||
+        wait > MAX_LOGIN_WAIT_SECONDS
+      )
+        return { kind: 'error', reason: 'malformed' };
+      epoch += 1;
+      setAccess(null);
+      return { kind: 'ok', loginAvailableAfter: wait };
+    },
 
     // 인증 코드 재발급 요청. 계정 존재·쿨다운과 무관하게 서버가 202를 준다. 2xx는 '접수'일 뿐 메일 발송 확정이 아니다.
     requestEmailVerification: (loginId: string) =>
@@ -245,7 +473,11 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
     async login(input: LoginInput): Promise<DevAiAuthResult> {
       if (!base) return { kind: 'unavailable' };
       const res = await send(config.paths.login, {
-        body: { loginId: input.loginId, password: input.password },
+        body: {
+          loginId: input.loginId,
+          password: input.password,
+          ...(input.interactionUid !== undefined ? { interactionUid: input.interactionUid } : {}),
+        },
         credentials: 'include',
       });
       if (!res) return { kind: 'error', reason: 'network' };

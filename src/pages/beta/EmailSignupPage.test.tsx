@@ -103,7 +103,7 @@ describe('가입 화면: 입력 검사', () => {
 });
 
 describe('가입 화면: 제출과 전환', () => {
-  it('계약 필드(loginId·email·password)만 보내고, 성공하면 인증 화면으로 loginId만 넘긴다', async () => {
+  it('계약 필드(입력 3개, 확인 2개, 약관 버전)만 보내고, 성공하면 인증 화면으로 loginId만 넘긴다', async () => {
     mocks.signup.mockResolvedValue({ kind: 'ok' });
     renderSignup();
     fill({});
@@ -114,6 +114,9 @@ describe('가입 화면: 제출과 전환', () => {
       loginId: LOGIN_ID,
       email: EMAIL,
       password: PASSWORD,
+      ageConfirmed: true,
+      termsAgreed: true,
+      termsVersion: '1.0',
     });
     expect(locations.at(-1)?.pathname).toBe('/beta/verify-email');
     expect(locations.at(-1)?.state).toEqual({
@@ -138,8 +141,33 @@ describe('가입 화면: 제출과 전환', () => {
     expect(screen.queryByText('verify-screen')).toBeNull();
   });
 
-  it('네트워크·일시 불가는 공통 연결 오류 안내로 나온다', async () => {
+  it('확인 누락, 바뀐 약관, 일시 불가를 서로 다른 안내로 알리고 인증 화면으로 가지 않는다', async () => {
+    renderSignup();
+    fill({});
+    const submit = () => fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    const terms = () => screen.getByRole('checkbox', { name: /이용약관/ });
+
+    mocks.signup.mockResolvedValueOnce({ kind: 'error', reason: 'consent_required' });
+    submit();
+    expect(await screen.findByText(/만 14세 이상 확인과 이용약관 동의가 필요해요/)).toBeVisible();
+
     mocks.signup.mockResolvedValueOnce({ kind: 'error', reason: 'temporarily_unavailable' });
+    submit();
+    expect(await screen.findByText(/지금은 가입을 처리할 수 없어요/)).toBeVisible();
+
+    mocks.signup.mockResolvedValueOnce({ kind: 'error', reason: 'terms_changed' });
+    submit();
+    expect(await screen.findByText('이용약관이 바뀌었어요')).toBeVisible();
+    expect(screen.getByRole('button', { name: '화면 새로 열기' })).toBeEnabled();
+    // 예전 약관에 한 동의는 풀린다. 다시 켜지 않으면 요청이 나가지 않는다.
+    expect(terms()).not.toBeChecked();
+    submit();
+    expect(mocks.signup).toHaveBeenCalledTimes(3);
+    expect(screen.queryByText('verify-screen')).toBeNull();
+  });
+
+  it('네트워크 오류는 공통 연결 오류 안내로 나온다', async () => {
+    mocks.signup.mockResolvedValueOnce({ kind: 'error', reason: 'network' });
     renderSignup();
     fill({});
     fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
@@ -314,6 +342,9 @@ describe('가입 화면 → 인증 화면: 대문자 아이디를 그대로 이�
       loginId: 'Alice.Dev',
       email: EMAIL,
       password: PASSWORD,
+      ageConfirmed: true,
+      termsAgreed: true,
+      termsVersion: '1.0',
     });
     expect(mocks.requestVerification.mock.calls).toEqual([['Alice.Dev']]);
     expect(locations.at(-1)?.state).toMatchObject({ loginId: 'Alice.Dev' });

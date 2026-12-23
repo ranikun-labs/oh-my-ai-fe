@@ -65,9 +65,16 @@ for (const [name, query] of [
       return route.fulfill({ status: 401, contentType: 'application/json', body: '{}' });
     });
     await page.getByRole('button', { name: '로그인', exact: true }).click();
+    // 연결 요청에서 온 로그인에만 그 요청의 값이 붙는다.
     await expect
       .poll(() => bodies)
-      .toEqual([{ loginId: 'synthetic01', password: 'synthetic-pw-123' }]);
+      .toEqual([
+        {
+          loginId: 'synthetic01',
+          password: 'synthetic-pw-123',
+          ...(query === '' ? {} : { interactionUid: 'uid-1' }),
+        },
+      ]);
   });
 }
 
