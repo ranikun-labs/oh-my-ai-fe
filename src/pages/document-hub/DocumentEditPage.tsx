@@ -138,6 +138,16 @@ function Editor({ current, first, onReload }: EditorProps) {
     if (first && dirty) holdFirst();
   }, [first, dirty, holdFirst]);
 
+  const alertBox = useRef<HTMLDivElement>(null);
+  // 저장 단추가 사라지므로 안내로 초점을 옮긴다. 다음 순서가 복사 단추다.
+  useEffect(() => {
+    if (kept) alertBox.current?.focus();
+  }, [kept]);
+  // 첫 글 화면의 안내는 글 아래에 있다. 기다리는 사이 다른 곳을 보고 있어도 보이게 한다.
+  useEffect(() => {
+    if (first && error !== null) alertBox.current?.scrollIntoView?.({ block: 'center' });
+  }, [first, error]);
+
   const guard = useLeaveGuard(dirty);
 
   function leave() {
@@ -288,11 +298,11 @@ function Editor({ current, first, onReload }: EditorProps) {
 
   const alerts = kept ? (
     <>
-      <div className="beta-alert beta-alert-danger" role="alert">
+      <div ref={alertBox} tabIndex={-1} className="beta-alert beta-alert-danger" role="alert">
         <strong>다른 계정으로 바뀌어 저장할 수 없어요.</strong>
         <p>
-          쓰던 글은 이 화면에만 남아 있어요. 복사해 둔 뒤 닫아 주세요. 닫으면 글이 사라지고, 지금
-          로그인한 계정으로 새로 시작해요.
+          쓰던 글은 이 화면에만 남아 있어요. 먼저 복사해 주세요. 닫으면 글이 사라지고, 지금 로그인한
+          계정의 문서 허브가 열려요.
         </p>
         {copyButton}
       </div>
@@ -303,6 +313,7 @@ function Editor({ current, first, onReload }: EditorProps) {
       {error ? (
         // 저장에 실패해도 입력칸은 그대로 있다. 쓴 글이 남았다는 것을 먼저 알리고 까닭과 할 일을 잇는다.
         <div
+          ref={alertBox}
           className={`beta-alert ${error === 'VERSION_CONFLICT' ? 'beta-alert-warn' : 'beta-alert-danger'}`}
           role="alert"
         >
@@ -342,8 +353,9 @@ function Editor({ current, first, onReload }: EditorProps) {
           ) : (
             <>
               <p>
-                {errorText(error)}
-                {unsure ? ' 다시 저장해도 문서가 두 개 생기지 않아요.' : null}
+                {unsure && error === 'TEMPORARILY_UNAVAILABLE'
+                  ? '잠시 뒤 이 화면에서 다시 저장해 주세요. 이미 저장됐는지 먼저 확인해요.'
+                  : errorText(error)}
               </p>
               {/* 여기서 다시 저장할 수 없는 까닭이면 글을 챙겨 갈 길을 준다. */}
               {error === 'UNAUTHENTICATED' ? signInAgain : null}
@@ -497,15 +509,19 @@ function Editor({ current, first, onReload }: EditorProps) {
         )}
 
         {previewing ? (
-          <p className="dh-note">저장하면 이렇게 보여요.</p>
+          kept ? null : (
+            <p className="dh-note">저장하면 이렇게 보여요.</p>
+          )
         ) : (
           <div className="dh-help">
             <p id="dh-private-help" className="dh-note">
               비밀번호나 주민등록번호 같은 정보는 적지 마세요.
             </p>
-            <p id="dh-marks-help" className="dh-note">
-              #이나 * 같은 기호가 있어도 그대로 두세요. 저장하면 읽기 좋은 모양으로 보여요.
-            </p>
+            {kept ? null : (
+              <p id="dh-marks-help" className="dh-note">
+                #이나 * 같은 기호가 있어도 그대로 두세요. 저장하면 읽기 좋은 모양으로 보여요.
+              </p>
+            )}
           </div>
         )}
         <div id="dh-preview" role="region" aria-label="미리보기" hidden={!previewing}>
@@ -541,7 +557,11 @@ function Editor({ current, first, onReload }: EditorProps) {
 
       {guard.asking ? (
         <HubDialog titleId="dh-leave-title" title="쓰던 글을 버리고 나갈까요?" onClose={guard.stay}>
-          <p>저장하지 않은 내용은 되돌릴 수 없어요.</p>
+          <p>
+            {unsure && !kept
+              ? '이미 저장됐을 수도 있어요. 나간 뒤 목록을 확인해 주세요. 저장되지 않았다면 이 글은 사라져요.'
+              : '저장하지 않은 내용은 되돌릴 수 없어요.'}
+          </p>
           <div className="dh-actions">
             <button type="button" className="beta-btn beta-btn-second" onClick={leave}>
               버리고 나가기

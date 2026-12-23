@@ -173,7 +173,20 @@ describe('document hub screens on the api', () => {
     press('저장하기');
     expect(await screen.findByText('다른 계정으로 바뀌어 저장할 수 없어요.')).toBeVisible();
     expect(screen.getByLabelText('내용')).toHaveValue('잃으면 안 되는 글');
-    expect(screen.getByRole('button', { name: '내 글 복사하기' })).toBeVisible();
+    // 사라진 저장 단추 대신 안내로 초점이 가고, 다음 순서가 복사 단추다.
+    const box = screen.getByRole('alert');
+    const copy = screen.getByRole('button', { name: '내 글 복사하기' });
+    await waitFor(() => expect(box).toHaveFocus());
+    expect(box).toHaveTextContent(
+      '쓰던 글은 이 화면에만 남아 있어요. 먼저 복사해 주세요. 닫으면 글이 사라지고, 지금 로그인한 계정의 문서 허브가 열려요.',
+    );
+    expect(box.querySelector('button, a, input, textarea')).toBe(copy);
+    expect(screen.queryByText(/저장하면/)).toBeNull();
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { writeText } } }));
+    fireEvent.click(copy);
+    expect(await screen.findByText('글을 복사했어요.')).toBeVisible();
+    expect(writeText).toHaveBeenCalledWith('앞 계정의 글\n\n잃으면 안 되는 글');
     // 저장할 길도, 앞 계정의 목록과 카테고리도 남지 않는다.
     expect(screen.queryByRole('button', { name: /저장/ })).toBeNull();
     fireEvent.submit(screen.getByLabelText('내용').closest('form')!);
@@ -228,7 +241,18 @@ describe('document hub screens on the api', () => {
     type('내용', '첫 글');
     state.loseNextWrite = true;
     press('저장하기');
-    expect(await screen.findByRole('alert')).toHaveTextContent('저장됐는지 확인하지 못했어요.');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      '저장됐는지 확인하지 못했어요. 쓴 글은 이 화면에 그대로 있어요.',
+    );
+    expect(alert).toHaveTextContent(
+      '잠시 뒤 이 화면에서 다시 저장해 주세요. 이미 저장됐는지 먼저 확인해요.',
+    );
+    press('취소');
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      '이미 저장됐을 수도 있어요. 나간 뒤 목록을 확인해 주세요. 저장되지 않았다면 이 글은 사라져요.',
+    );
+    press('계속 쓰기');
     type('내용', '고친 글');
     press('저장하기');
     expect(await screen.findByText('저장했어요.')).toBeVisible();

@@ -158,7 +158,7 @@ describe('document hub screens', () => {
     await screen.findByLabelText('제목');
     type('제목', '다시');
     press('저장하기');
-    expect(await screen.findByRole('alert')).toHaveTextContent('지금은 연결이 어려워요');
+    expect(await screen.findByRole('alert')).toHaveTextContent('저장됐는지 확인하지 못했어요');
     expect(screen.getByLabelText('제목')).toHaveValue('다시');
     press('저장하기');
     await screen.findByRole('heading', { level: 1, name: '다시' });
@@ -535,7 +535,7 @@ describe('document hub screens', () => {
     await screen.findByLabelText('제목');
     type('제목', '예외');
     press('저장하기');
-    expect(await screen.findByRole('alert')).toHaveTextContent('지금은 연결이 어려워요');
+    expect(await screen.findByRole('alert')).toHaveTextContent('저장됐는지 확인하지 못했어요');
     expect(screen.getByLabelText('제목')).not.toHaveAttribute('readonly');
     press('저장하기');
     await screen.findByRole('heading', { level: 1, name: '예외' });
