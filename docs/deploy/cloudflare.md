@@ -46,7 +46,8 @@
 | 가입 공개     | 위 3개 + `VITE_DEVAI_SIGNUP_OPEN=true`                                    | 위 전부 + 새 가입                                                                               | 처리방침·이용약관에 빈칸이나 임시 값이 있으면 실패 |
 
 - 로그인·연결만 여는 빌드는 승격 전에 `DEVAI_LOGIN_ONLY_E2E=1 pnpm test:e2e`로 확인한다(가짜 API, 실제 서버를 부르지 않는다). 이 값을 빼면 이 빌드 전용 시험을 건너뛴다. 전체 명령은 README의 Verification에 있다.
-- 막는 조합: `VITE_DEVAI_SIGNUP_OPEN=true`인데 승인된 API 주소가 없으면 실패한다. 가입이 닫힌 채 `VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true`여도 실패한다(Google 로그인이 새 가입으로 이어질 수 있다).
+- 막는 조합: `VITE_DEVAI_SIGNUP_OPEN=true`인데 승인된 API 주소가 없으면 실패한다. 가입이 닫힌 채 `VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true`여도 실패한다(Google 로그인이 새 가입으로 이어질 수 있다). Google을 켰는데 `VITE_DEVAI_DISCONNECT_ENABLED`가 `true`가 아니어도 실패한다(스스로 연결을 끊을 화면이 없다).
+- 비밀번호 재설정 화면과 로그인 화면의 링크는 `VITE_DEVAI_PASSWORD_RESET_ENABLED=true`일 때만 나온다. 서버의 재설정 기능이 열린 뒤에만 넣는다. 끄면 준비 중 안내만 보인다.
 - 연결 해제 시작 버튼은 `VITE_DEVAI_DISCONNECT_ENABLED=true`일 때만 나온다. 서버의 해제 기능이 열린 뒤에만 넣는다. 끄면 Claude에서 커넥터를 제거하는 방법과 문의 주소를 안내한다.
 - 로그인·연결에 쓰는 세 변수의 뜻은 아래와 같다.
   - `VITE_BETA_API_ORIGIN`: 이메일 인증·로그인·동의 API. 비면 모두 준비 중이다.
@@ -62,6 +63,23 @@
 - Node 22.23.1, pnpm 11.15.1은 `.nvmrc`·`.node-version`·`packageManager`·CI와 이미 일치한다(변경 없음).
 - 이 저장소에는 배포를 실행하는 워크플로가 없다. Git 연동 설정은 Infra가 대시보드에서 한다.
 
+### 서버를 먼저 배포한다 (RPL-557, RPL-631)
+
+이 웹은 가입 요청에 `ageConfirmed`·`termsAgreed`·`termsVersion`을, Claude 연결 요청에서 온 로그인에 `interactionUid`를 함께 보낸다. 서버는 모르는 필드를 400으로 거절하므로, 이 필드를 받는 서버가 없으면 가입과 연결용 로그인이 실패한다.
+
+1. 위 필드를 받는 서버를 배포하고 응답을 확인한다. 그전에는 이 웹 버전을 운영으로 승격하지 않는다(`main` 병합과 버전 등록만으로는 운영이 바뀌지 않는다).
+2. 이어서 바로 웹 버전을 승격한다. 서버 배포와 새 웹 승격 사이에는 새 Claude 연결이 거부되므로 두 작업 사이를 비우지 않는다. 승격할 Version과 되돌릴 Version(6장)을 서버 배포 전에 준비해 둔다. 이때 `VITE_DEVAI_PASSWORD_RESET_ENABLED`는 비워 둔다.
+3. 서버의 비밀번호 재설정 기능이 열린 것을 확인한 뒤 스위치를 `true`로 넣어 다시 빌드하고 승격한다.
+
+Google 로그인(`VITE_DEVAI_GOOGLE_LOGIN_ENABLED`)은 위 순서와 별개이며 아래가 모두 끝나기 전에는 켜지 않는다. 지금은 운영 빌드가 실패하도록 잠겨 있다.
+
+- 서버가 Google 신규 가입의 연령 확인과 약관 동의를 강제하고, `/login/google/confirm`으로 돌려보내는 것을 확인한다.
+- 개인정보 처리방침의 Google 항목이 실제 서버와 같은지 다시 확인하고 법률 확인을 받는다.
+- Google로 가입한 사람이 스스로 Claude 연결을 끊을 수 있음을 실제 서버에서 확인한다. 화면은 `VITE_DEVAI_DISCONNECT_ENABLED`와 Google 스위치를 모두 켠 빌드에만 나온다.
+
+- 문제가 생기면 웹을 이전 버전으로 먼저 되돌린 뒤 서버를 되돌린다. 서버를 먼저 되돌리면 새 웹의 가입과 연결용 로그인이 실패한다. 웹만 되돌린 동안에도 새 Claude 연결은 거부되므로, 이어서 서버를 되돌리거나 고친 웹을 다시 승격한다.
+- 서버의 약관 버전은 `src/constants/terms-version.ts`와 같아야 한다. 다르면 모든 가입이 "이용약관이 바뀌었어요"에서 멈춘다.
+
 ## 5. 검증 상태
 
 - 로컬 빌드와 `pnpm verify`: 이 PR에서 실행.
@@ -74,6 +92,9 @@
 
 - 확정 방식: `versions upload`. 자동 배포 대신 버전만 등록하고, 운영 반영은 Owner가 승인한 Version ID를 따로 승격한다.
 - `main` 병합: 자동 빌드와 Worker 버전 등록만 한다. 운영 주소의 응답은 바뀌지 않는다.
+- 승격 직전 필수 확인(하나라도 안 되면 승격하지 않는다):
+  1. 지금 운영에 반영된 Version ID를 대시보드에서 확인해 8장 기록에 적는다.
+  2. 대시보드의 버전 목록에서 그 Version을 다시 선택해 배포할 수 있는지 본다. 확인만 하고 배포는 누르지 않는다.
 - 운영 반영: Owner 승인 뒤 지정된 Version ID를 승격한다. 대시보드 Deploy 또는 `pnpm dlx wrangler@4.173.1 versions deploy <version-id>`를 쓴다(실제 실행 시 NOT_RUN).
 - 버전 기록 항목: Version ID, Merge SHA(등록된 `main` 커밋), 승격자, 시각.
 - 공개 범위:
@@ -149,23 +170,26 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 
 - Merge SHA(등록된 `main` 커밋 전체 SHA)와 배포 산출물의 Git SHA.
 - `dist` 해시: `find dist -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum`.
+- 승격 직전 운영 Version ID(되돌릴 대상)와, 대시보드에서 다시 고를 수 있음을 확인한 시각. 승격 전에 적는다.
 - Workers Version ID(`versions upload` 출력의 값, 승격할 때 지정한 값).
 - 승격자(Owner 승인자)와 승격 시각.
 - 최초 배포 기록: 2026-12-15, Owner 승인 배포. Version ID와 Merge SHA는 실제 배포 때 채운다.
 
 복구(rollback):
 
-- 이전 버전이 있으면 그 Version ID를 `versions deploy`로 다시 승격한다. 운영 반영과 같은 방식이다. 명령과 동작은 배포 전에 Infra가 실제 CLI에서 확인한다(NOT_RUN).
+- 이전 버전이 있으면 위에 적어 둔 승격 직전 Version ID를 `versions deploy`로 다시 승격한다. 운영 반영과 같은 방식이다. 명령과 동작은 배포 전에 Infra가 실제 CLI에서 확인한다(NOT_RUN).
 - 최초 배포는 되돌릴 이전 버전이 없다. 이때 공개를 멈추는 방법을 미리 적는다. workers.dev 비활성화(`workers_dev: false`), Preview 비활성화, 연결된 route·custom domain이 있으면 해제. 방법은 Infra가 대시보드에서 확인한다(NOT_RUN).
 
 ## 9. 배포 후 Smoke Test
 
 배포 후 실제 운영 주소에서 아래를 확인해야 배포 완료로 본다. 모두 NOT_RUN 상태다.
 
-- 대상 경로: `/`, `/beta`(가입 화면으로 이동), `/privacy`, `/terms`, `/connect`, `/login`, `/invite`, `/oauth/consent`, `/oauth/disconnect`.
+- 대상 경로: `/`, `/beta`(가입 화면으로 이동), `/privacy`, `/terms`, `/connect`, `/login`, `/beta/signup`, `/beta/verify-email`, `/invite`, `/oauth/consent`, `/oauth/disconnect`.
   - 직접 접근과 새로고침이 200(SPA shell)으로 열리는지 확인한다.
   - trailing slash 처리(`/connect` → `/connect/`)와 fragment(`/connect#disconnect`) 보존을 확인한다.
   - `/beta`는 정적 파일이 없으므로 200(SPA shell)으로 열리고 화면이 `/beta/signup`으로 이동해야 한다. 위 5장의 307 측정은 신청 화면이 정적 파일이던 때의 기록이다.
+- 가입이 닫힌 빌드면 `/beta/signup`에 입력 칸이 0개이고 준비 중 안내가 보이는지 확인한다. `/beta/verify-email`은 이미 가입한 사람이 쓰므로 화면이 열려야 한다.
+- 연결용 로그인 주소: 가짜 값 4개를 붙인 `/login?clientId=smoke&interactionUid=smoke&bindingHash=<0을 64개>&scope=smoke`를 연다. `/login/`으로 이동한 뒤에도 주소에 네 값이 그대로 남아야 한다. 실제 연결 값은 쓰지 않고 로그인도 하지 않는다.
 - 자산: JS·CSS·폰트 응답이 200이고 올바른 `Content-Type`(`text/javascript`, `text/css`, `font/*`)인지 확인한다.
 - 보안 헤더 4개가 모든 응답에 있는지 확인한다: `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`.
 - 기능 OFF 상태에서 브라우저 요청 0건(외부 API·OAuth·MCP 호출 없음).
