@@ -16,10 +16,10 @@ export const BETA_APPLICATION_AVAILABILITY: FeatureAvailability = BETA_PUBLIC_AP
   : 'preparing';
 
 // V0.1 원격 기능 3개(V01_FEATURES)의 준비 상태. 홈(home-copy.ts), 가이드(V01_FEATURE_COPY), 가입(SIGNUP_LEAD), 연결 화면의 문구가 이 값 하나로 함께 바뀐다.
-// 'available'은 실제 Claude 웹 연결 시험을 통과했다는 뜻이다. 이 값을 담은 커밋은 시험을 통과한 뒤에만 main에 병합한다(docs/deploy/cloudflare.md 4장).
-// 서버 주소가 없는 빌드에서는 연결할 수 없으므로 준비 중으로 둔다.
+// 서버 주소가 있고 가입도 연 빌드에서만 'available'이다. 주소만 넣은 빌드는 준비 중으로 안내한다.
+// 'available'은 실제 Claude 웹 연결 시험을 통과했다는 뜻이다. 그래서 가입을 연 빌드는 시험을 통과한 뒤에만 승격한다(docs/deploy/cloudflare.md 4장).
 export const V01_FEATURE_AVAILABILITY: FeatureAvailability =
-  MCP_CONNECTION_INFO === null ? 'preparing' : 'available';
+  MCP_CONNECTION_INFO !== null && SIGNUP_OPEN ? 'available' : 'preparing';
 
 // 가이드에서 기능 상태를 말하는 문장. available 문장은 대체안이며 Owner 승인 전이다.
 export const V01_FEATURE_COPY: Record<
