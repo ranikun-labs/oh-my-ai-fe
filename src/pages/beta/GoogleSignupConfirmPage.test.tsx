@@ -13,6 +13,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/devai-auth', () => ({
   devAiAuth: {
+    isAvailable: () => true,
+    getStatus: () => 'signed_in',
+    subscribe: () => () => {},
     getGoogleSignup: mocks.view,
     confirmGoogleSignup: mocks.confirm,
     restoreSessionFor: mocks.restore,
@@ -141,7 +144,12 @@ describe('Google 가입 확인', () => {
     expect(mocks.confirm.mock.calls).toEqual([
       [{ ageConfirmed: true, termsAgreed: true, termsVersion: '1.0' }],
     ]);
-    expect(screen.getByText(new RegExp('계정으로 로그인했어요'))).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: '로그인했어요' })).toHaveFocus();
+    expect(screen.getByText(/^a\*\*\*@example\.test 계정이에요/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Claude에 연결하기' })).toHaveAttribute(
+      'href',
+      '/connect',
+    );
     expect(mocks.restore).not.toHaveBeenCalled();
   });
 
@@ -199,9 +207,13 @@ describe('Google 가입 확인', () => {
       await agreeAndPress();
       expect(mocks.restore.mock.calls).toEqual([[EMAIL]]);
       expect(mocks.confirm).toHaveBeenCalledTimes(at === '조회' ? 0 : 1);
-      if (same) expect(screen.getByText(/계정으로 로그인했어요/)).toBeVisible();
-      else expect(screen.getByText('Google로 다시 시작해 주세요')).toBeVisible();
-      expect(screen.getByText(/Claude에서 연결을 처음부터/)).toBeVisible();
+      if (same) {
+        expect(screen.getByRole('heading', { level: 1, name: '로그인했어요' })).toBeVisible();
+        expect(screen.getByRole('link', { name: 'Claude에 연결하기' })).toBeVisible();
+      } else {
+        expect(screen.getByText('Google로 다시 시작해 주세요')).toBeVisible();
+        expect(screen.getByText(/Claude에서 연결을 처음부터/)).toBeVisible();
+      }
     },
   );
 

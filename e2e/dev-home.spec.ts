@@ -175,5 +175,10 @@ test('every home link opens a real page without a page error', async ({ page }) 
     await expect(page.locator('.dev-home')).toHaveCount(0);
   }
   expect(errors).toEqual([]);
-  expect(external).toEqual([]);
+  // 로그인이 되는 빌드는 로그인 화면을 열 때 남은 로그인을 한 번 확인한다. 그 밖의 요청은 없다.
+  expect(external).toEqual(
+    SIGNUP_READY || LOGIN_ONLY
+      ? ['https://api.devai.ranikunlabs.com/api/v1/auth/dev-ai/session/refresh']
+      : [],
+  );
 });

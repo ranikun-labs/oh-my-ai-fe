@@ -5,6 +5,9 @@ vi.mock('@/constants/signup-open', () => ({ SIGNUP_OPEN: true }));
 vi.mock('@/lib/devai-auth', () => ({
   devAiAuth: {
     isAvailable: () => true,
+    getStatus: () => 'signed_out',
+    subscribe: () => () => {},
+    restoreSession: () => Promise.resolve(false),
     login: vi.fn(),
     signup: vi.fn(),
     confirmEmailVerification: vi.fn(),
