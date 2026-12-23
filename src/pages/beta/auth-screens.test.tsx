@@ -386,6 +386,46 @@ describe('/oauth/consent', () => {
     expect(screen.queryByText(/권한 이름:|절차 찾기|서버로 전달돼요/)).toBeNull();
   });
 
+  it('explains the document permissions only when the server lists them', () => {
+    const limits = () => document.querySelector('.consent-limits p')!.textContent;
+    const { unmount } = show({ appName: 'Claude', permissions: ['mcp:read'] });
+    expect(document.body.textContent).not.toMatch(/문서 허브|카테고리/);
+    expect(limits()).toBe(
+      'Dev AI는 안내만 해요. 파일이나 코드를 바꾸지 못하고, 수정과 실행은 연결한 AI가 해요. 절차를 찾거나 검사할 때 보낸 글은 Dev AI 서버로 전달돼요.',
+    );
+    unmount();
+    show({
+      appName: 'Claude',
+      permissions: ['documents:create', 'documents:read', 'mcp:read', 'documents:delete'],
+    });
+    expect(scopeItems()).toEqual([
+      '내 문서 허브에 새 문서를 저장합니다. 고치거나 지울 수는 없습니다',
+      '내 문서 허브의 문서를 찾고 읽습니다',
+      '답변 절차와 점검표 가져오기',
+      '요청에 맞는 절차 찾기',
+      '보고서 형식 검사하기',
+      'documents:delete',
+    ]);
+    expect(screen.getByText('권한 이름: documents:create, documents:read, mcp:read')).toBeVisible();
+    // 저장하는 권한이 있는데 안내만 한다고 말하지 않는다.
+    expect(limits()).not.toContain('안내만 해요');
+    expect(limits()).toContain('수정과 실행은 연결한 AI가 해요.');
+    expect(screen.queryByText(/카테고리/)).toBeNull();
+  });
+
+  it.each([
+    [['documents:create'], 1],
+    [['documents:create', 'mcp:read'], 1],
+    [['documents:read'], 0],
+    [['mcp:read'], 0],
+  ])(
+    'warns that categories cannot be read when only creating is requested: %j',
+    (permissions, count) => {
+      show({ appName: 'Claude', permissions });
+      expect(screen.queryAllByText(/카테고리 목록도 읽지 못해요/)).toHaveLength(count);
+    },
+  );
+
   it('says so when no permission is requested', () => {
     show({ appName: 'Claude', permissions: [] });
     expect(scopeItems()).toEqual([]);

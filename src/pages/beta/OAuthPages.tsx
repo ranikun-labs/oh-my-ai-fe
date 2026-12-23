@@ -626,6 +626,8 @@ export function OAuthConsentPage({
 // 확인된 요청의 권한. 아는 권한은 할 수 있는 일로 풀고 원래 이름도 남긴다. 모르는 권한은 이름 그대로 보인다.
 function ConsentScope({ permissions }: { permissions: readonly string[] }) {
   const known = permissions.filter((permission) => permissionMeaning(permission) !== null);
+  const readsDocuments = known.includes('documents:read');
+  const createsDocuments = known.includes('documents:create');
   return (
     <>
       <section className="consent-scope" aria-labelledby="consent-allow-title">
@@ -641,11 +643,19 @@ function ConsentScope({ permissions }: { permissions: readonly string[] }) {
         ) : (
           <p className="beta-note">요청된 권한이 없어요.</p>
         )}
+        {createsDocuments && !readsDocuments ? (
+          <p className="beta-note">
+            문서를 읽는 권한은 요청하지 않았어요. 그래서 내 문서 허브의 카테고리 목록도 읽지 못해요.
+          </p>
+        ) : null}
         {known.length > 0 ? <p className="beta-note">권한 이름: {known.join(', ')}</p> : null}
       </section>
       <div className="consent-limits">
         <p className="beta-note">
-          Dev AI는 안내만 해요. 파일이나 코드를 바꾸지 못하고, 수정과 실행은 연결한 AI가 해요.
+          {/* 문서를 읽거나 저장하는 권한이 있으면 안내만 한다는 말은 사실이 아니다. */}
+          {readsDocuments || createsDocuments
+            ? '코드나 내 컴퓨터의 파일을 바꾸지 못하고, 수정과 실행은 연결한 AI가 해요.'
+            : 'Dev AI는 안내만 해요. 파일이나 코드를 바꾸지 못하고, 수정과 실행은 연결한 AI가 해요.'}
           {known.includes('mcp:read')
             ? ' 절차를 찾거나 검사할 때 보낸 글은 Dev AI 서버로 전달돼요.'
             : null}

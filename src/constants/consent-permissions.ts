@@ -2,6 +2,8 @@
 // 표에 없는 권한은 숨기거나 짐작하지 않고 이름 그대로 보인다.
 const PERMISSION_MEANINGS: ReadonlyMap<string, readonly string[]> = new Map([
   ['mcp:read', ['답변 절차와 점검표 가져오기', '요청에 맞는 절차 찾기', '보고서 형식 검사하기']],
+  ['documents:read', ['내 문서 허브의 문서를 찾고 읽습니다']],
+  ['documents:create', ['내 문서 허브에 새 문서를 저장합니다. 고치거나 지울 수는 없습니다']],
 ]);
 
 export const permissionMeaning = (permission: string): readonly string[] | null =>
