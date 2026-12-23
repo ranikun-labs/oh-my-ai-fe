@@ -2,9 +2,9 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { BETA_ROUTE_PATHS, DOCUMENT_HUB_PATHS } from '@/constants/routes';
-import type { DocumentHubErrorCode, Usage } from '@/lib/document-hub/types';
+import type { DocumentHubErrorCode } from '@/lib/document-hub/types';
 
-import { errorText, usageText } from './copy';
+import { errorText } from './copy';
 
 export function HubLoading({ label }: { label: string }) {
   return (
@@ -57,29 +57,6 @@ export function HubFailure({ code, onRetry }: { code: DocumentHubErrorCode; onRe
   );
 }
 
-export function UsageMeter({ usage }: { usage: Usage }) {
-  const text = usageText(usage);
-  return (
-    <div className="dh-usage">
-      <p>
-        <span id="dh-usage-label">저장 공간</span> <strong>{text}</strong>
-      </p>
-      <div
-        className="dh-meter"
-        data-state={usage.state}
-        role="meter"
-        aria-labelledby="dh-usage-label"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={usage.usedPercent}
-        aria-valuetext={text}
-      >
-        <span style={{ width: `${usage.usedPercent}%` }} />
-      </div>
-    </div>
-  );
-}
-
 interface HubDialogProps {
   titleId: string;
   title: string;
@@ -97,6 +74,8 @@ export function HubDialog({ titleId, title, onClose, children }: HubDialogProps)
     // jsdom에는 showModal이 없다.
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');
+    // 처음 초점을 정해 둔 단추가 있으면 그쪽으로 옮긴다. 없으면 브라우저가 고른 첫 칸 그대로다.
+    dialog.querySelector<HTMLElement>('[data-first-focus]')?.focus();
     return () => dialog.close?.();
   }, []);
   return (

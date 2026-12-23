@@ -1,11 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createMockDocumentHub, type MockScenario } from '@/lib/document-hub/mock';
 import type { DocumentHubClient } from '@/lib/document-hub/types';
 
-import { usageText } from './copy';
+import { dayGroup, excerptOf, usageText } from './copy';
 import { DocumentHubApp } from './DocumentHubApp';
 
 function open(client: DocumentHubClient, path = '/documents') {
@@ -24,6 +24,14 @@ const start = (scenario: MockScenario) => {
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const pick = (name: RegExp) =>
+  fireEvent.change(screen.getByLabelText('카테고리 고르기'), {
+    target: { value: screen.getByRole<HTMLOptionElement>('option', { name }).value },
+  });
+const manage = (name: string) => {
+  press('관리');
+  press(name);
+};
 const follow = async (name: string | RegExp) =>
   fireEvent.click(await screen.findByRole('link', { name }));
 
@@ -43,7 +51,7 @@ describe('document hub screens', () => {
     type('제목으로 찾기', '회의');
     await waitFor(() => expect(screen.queryByText('1월 고객 설문 정리')).toBeNull());
     expect(await screen.findByText('주간 회의 메모')).toBeVisible();
-    press(/^여행/);
+    pick(/^여행/);
     expect(await screen.findByText('찾는 문서가 없어요')).toBeVisible();
     press('검색어 지우기');
     expect(await screen.findByText('제주 3박 4일 일정')).toBeVisible();
@@ -59,10 +67,69 @@ describe('document hub screens', () => {
     expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull();
   });
 
+  it('keeps the chosen category and every loaded page when coming back to the list', async () => {
+    const real = createMockDocumentHub('normal');
+    const listDocuments = vi.fn((query: Parameters<typeof real.listDocuments>[0]) =>
+      real.listDocuments({ ...query, limit: 1 }),
+    );
+    open({ ...real, listDocuments });
+    await screen.findByText('1월 고객 설문 정리');
+    pick(/^업무/);
+    await waitFor(() => expect(screen.queryByText('제주 3박 4일 일정')).toBeNull());
+    await screen.findByRole('button', { name: '더 보기' });
+    press('더 보기');
+    // 새로 나온 첫 문서로 초점이 간다.
+    await waitFor(() => expect(screen.getByRole('link', { name: /주간 회의 메모/ })).toHaveFocus());
+    await follow(/주간 회의 메모/);
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: '주간 회의 메모' })).toHaveFocus(),
+    );
+    const before = listDocuments.mock.calls.length;
+    await follow('← 문서 목록');
+    await waitFor(() => expect(screen.getByRole('link', { name: /주간 회의 메모/ })).toHaveFocus());
+    // 돌아오면 새로 읽는다. 첫 쪽만이 아니라 펼쳤던 두 쪽을 모두 읽는다.
+    await waitFor(() => expect(listDocuments.mock.calls.length).toBe(before + 2));
+    expect(screen.getByRole('link', { name: /주간 회의 메모/ })).toBeVisible();
+    expect(screen.getByRole('option', { name: /^업무/ })).toHaveProperty('selected', true);
+  });
+
+  it('groups documents by day and trims Markdown from the first lines', () => {
+    const now = new Date(2026, 11, 24, 9);
+    expect(dayGroup(new Date(2026, 11, 24, 0).toISOString(), now)).toBe('오늘');
+    expect(dayGroup(new Date(2026, 11, 23, 23).toISOString(), now)).toBe('지난 7일');
+    expect(dayGroup(new Date(2026, 11, 17, 0).toISOString(), now)).toBe('지난 7일');
+    expect(dayGroup(new Date(2026, 11, 16, 23).toISOString(), now)).toBe('그 전');
+    expect(
+      excerptOf(
+        '# 제목\n\n**굵은** 글과 [링크](https://a.b)\n- [ ] 할 일\n![x](https://a.b/c.png)',
+      ),
+    ).toBe('굵은 글과 링크 할 일');
+  });
+
+  it('moves from the title to the text with Enter instead of saving', async () => {
+    const client = createMockDocumentHub('normal');
+    const createDocument = vi.spyOn(client, 'createDocument');
+    open(client, '/documents/new');
+    fireEvent.keyDown(await screen.findByLabelText('제목'), { key: 'Enter' });
+    expect(screen.getByLabelText('내용')).toHaveFocus();
+    expect(createDocument).not.toHaveBeenCalled();
+  });
+
+  it('keeps what was on screen when a refresh fails', async () => {
+    const real = createMockDocumentHub('normal');
+    const getUsage = vi.fn(real.getUsage);
+    open({ ...real, getUsage });
+    await follow(/주간 회의 메모/);
+    await screen.findByRole('heading', { level: 1, name: '주간 회의 메모' });
+    getUsage.mockResolvedValue({ ok: false, error: 'TEMPORARILY_UNAVAILABLE' });
+    await follow('← 문서 목록');
+    await waitFor(() => expect(getUsage).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText('42% 사용 중')).toBeVisible();
+  });
+
   it('creates the default category with the first document', async () => {
     const { client } = start('empty');
-    await screen.findByText('첫 문서를 만들어 보세요');
-    await follow('새 문서');
+    await screen.findByRole('heading', { level: 1, name: 'AI가 써 준 글, 여기에 모아 두세요' });
     expect(await screen.findByText(/‘내 문서’ 카테고리를 만들어/)).toBeVisible();
     type('제목', '첫 글');
     type('내용', '안녕');
@@ -129,6 +196,148 @@ describe('document hub screens', () => {
     expect(screen.getByLabelText('카테고리')).toBeEnabled();
   });
 
+  // 저장 응답을 붙잡아 두고 그사이에 하는 일을 본다.
+  function slowSave(saved = true) {
+    const real = createMockDocumentHub('normal');
+    let finish = () => {};
+    const createDocument = vi.fn<DocumentHubClient['createDocument']>(async (draft, key) => {
+      await new Promise<void>((resolve) => (finish = resolve));
+      return saved
+        ? real.createDocument(draft, key)
+        : { ok: false, error: 'TEMPORARILY_UNAVAILABLE' };
+    });
+    return { client: { ...real, createDocument }, createDocument, finish: () => finish() };
+  }
+
+  it('asks when leaving during a save, and does not pull back someone who left', async () => {
+    const { client, createDocument, finish } = slowSave();
+    open(client, '/documents/new');
+    await screen.findByLabelText('제목');
+    type('제목', '느린 글');
+    press('저장하기');
+    await waitFor(() => expect(createDocument).toHaveBeenCalledTimes(1));
+    press('취소');
+    expect(screen.getByRole('dialog', { name: '쓰던 글을 버리고 나갈까요?' })).toBeVisible();
+    press('버리고 나가기');
+    expect(await screen.findByRole('heading', { level: 1, name: '문서 허브' })).toBeVisible();
+    finish();
+    // 저장은 끝까지 되므로 목록에는 보이지만, 화면은 옮기지 않는다.
+    expect(await screen.findByRole('link', { name: /느린 글/ })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: '문서 허브' })).toBeVisible();
+  });
+
+  it.each([true, false])(
+    'closes the question when the save ends while asking (saved: %s)',
+    async (saved) => {
+      const { client, createDocument, finish } = slowSave(saved);
+      open(client, '/documents/new');
+      await screen.findByLabelText('제목');
+      type('제목', '느린 글');
+      press('저장하기');
+      await waitFor(() => expect(createDocument).toHaveBeenCalledTimes(1));
+      press('취소');
+      expect(screen.getByRole('dialog')).toBeVisible();
+      finish();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      if (saved) {
+        await screen.findByRole('heading', { level: 1, name: '느린 글' });
+      } else {
+        expect(screen.getByRole('alert')).toHaveTextContent('쓴 글은 이 화면에 그대로 있어요.');
+        expect(screen.getByLabelText('제목')).toHaveValue('느린 글');
+        expect(screen.getByLabelText('제목')).not.toHaveAttribute('readonly');
+      }
+    },
+  );
+
+  it('stays locked and saves once while the window width changes', async () => {
+    let width = 1280;
+    const listeners = new Set<() => void>();
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      get matches() {
+        return width >= Number(/([\d.]+)em/.exec(query)?.[1]) * 16;
+      },
+      addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+    }));
+    try {
+      const { client, createDocument, finish } = slowSave();
+      const { container } = open(client, '/documents/new');
+      await screen.findByLabelText('제목');
+      type('제목', '느린 글');
+      press('저장하기');
+      await waitFor(() => expect(createDocument).toHaveBeenCalledTimes(1));
+      const columns = () => container.querySelector('.document-hub')?.getAttribute('data-columns');
+      for (const [next, count] of [
+        [1000, '2'],
+        [390, '1'],
+        [1280, '3'],
+      ] as const) {
+        act(() => {
+          width = next;
+          listeners.forEach((listener) => listener());
+        });
+        expect(columns()).toBe(count);
+        expect(screen.getByLabelText('제목')).toHaveAttribute('readonly');
+        expect(screen.getByLabelText('내용')).toHaveAttribute('readonly');
+        const save = screen.getByRole('button', { name: '저장하고 있어요' });
+        expect(save).toBeDisabled();
+        fireEvent.submit(save.closest('form')!);
+      }
+      finish();
+      await screen.findByRole('heading', { level: 1, name: '느린 글' });
+      expect(createDocument).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('saves by category id after a rename, and asks again when the category is gone', async () => {
+    const client = createMockDocumentHub('normal');
+    const createDocument = vi.spyOn(client, 'createDocument');
+    const listed = await client.listCategories();
+    if (!listed.ok) throw new Error('no categories');
+    const made = await client.createCategory('레시피', 'key-1');
+    if (!made.ok) throw new Error('not created');
+    open(client, `/documents/new?category=${made.value.id}`);
+    await screen.findByLabelText('제목');
+    type('제목', '국수');
+    type('내용', '쓰던 글');
+    const renamed = await client.renameCategory(made.value.id, '요리', made.value.version);
+    if (!renamed.ok) throw new Error('not renamed');
+    await client.deleteCategory(made.value.id, renamed.value.version);
+    press('저장하기');
+    expect(
+      await screen.findByText('고른 카테고리가 삭제됐어요. 다른 카테고리를 골라 주세요.'),
+    ).toBeVisible();
+    expect(createDocument.mock.calls[0][0].categoryId).toBe(made.value.id);
+    expect(screen.getByLabelText('내용')).toHaveValue('쓰던 글');
+    press('저장하기');
+    expect(screen.getByLabelText('카테고리')).toHaveFocus();
+    expect(createDocument).toHaveBeenCalledTimes(1);
+    const other = listed.value.items[0];
+    // 고른 뒤 이름이 바뀌어도 id로 저장한다.
+    fireEvent.change(screen.getByLabelText('카테고리'), { target: { value: other.id } });
+    await client.renameCategory(other.id, '새 이름', other.version);
+    press('저장하기');
+    await screen.findByRole('heading', { level: 1, name: '국수' });
+    expect(createDocument.mock.calls[1][0].categoryId).toBe(other.id);
+  });
+
+  it('lets me copy my text when the document was deleted elsewhere', async () => {
+    const { client } = start('normal');
+    await follow(/주간 회의 메모/);
+    await follow('수정');
+    await screen.findByLabelText('제목');
+    type('내용', '고치던 글');
+    const list = await client.listDocuments({ q: '주간 회의' });
+    if (!list.ok) throw new Error('no documents');
+    await client.deleteDocument(list.value.items[0].id, list.value.items[0].version);
+    press('저장하기');
+    expect(await screen.findByRole('alert')).toHaveTextContent('이미 삭제됐을 수 있어요');
+    expect(screen.getByRole('button', { name: '내 글 복사하기' })).toBeEnabled();
+    expect(screen.getByLabelText('내용')).toHaveValue('고치던 글');
+  });
+
   it('previews the text and keeps what was written', async () => {
     open(createMockDocumentHub('normal'), '/documents/new');
     const text = await screen.findByLabelText('내용');
@@ -175,7 +384,7 @@ describe('document hub screens', () => {
     press('닫기');
     await follow(/주간 회의 메모/);
     await screen.findByRole('heading', { level: 1, name: '주간 회의 메모' });
-    press('삭제');
+    manage('삭제');
     press('삭제하기');
     expect(await screen.findByRole('alert')).toHaveTextContent('지금은 연결이 어려워요');
     expect(screen.getByRole('button', { name: '삭제하기' })).toBeEnabled();
@@ -226,7 +435,9 @@ describe('document hub screens', () => {
     type('제목', '더 쓰기');
     type('내용', '남아 있어야 해요');
     press('저장하기');
-    expect(await screen.findByRole('alert')).toHaveTextContent('저장 공간이 부족해서');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^저장하지 못했어요\. 쓴 글은 이 화면에 그대로 있어요\.저장 공간이 부족해요/,
+    );
     expect(screen.getByLabelText('내용')).toHaveValue('남아 있어야 해요');
   });
 
@@ -263,12 +474,12 @@ describe('document hub screens', () => {
     const { client } = start('normal');
     await follow(/주간 회의 메모/);
     await screen.findByRole('heading', { level: 1, name: '주간 회의 메모' });
-    press('이동');
+    manage('이동');
     fireEvent.click(screen.getByLabelText('여행'));
     press('옮기기');
     expect(await screen.findByText('문서를 옮겼어요.')).toBeVisible();
     expect(await screen.findByText(/^여행 · 오늘 수정/)).toBeVisible();
-    press('삭제');
+    manage('삭제');
     const dialog = screen.getByRole('dialog', { name: '이 문서를 삭제할까요?' });
     expect(dialog).toHaveTextContent('되돌릴 수 없어요');
     fireEvent.click(within(dialog).getByRole('button', { name: '삭제하기' }));
@@ -288,11 +499,11 @@ describe('document hub screens', () => {
     await follow(/주간 회의 메모/);
     await screen.findByRole('heading', { level: 1, name: '주간 회의 메모' });
     hold = true;
-    press('이동');
+    manage('이동');
     fireEvent.click(screen.getByLabelText('여행'));
     press('옮기기');
     await screen.findByText('문서를 옮겼어요.');
-    press('삭제');
+    manage('삭제');
     expect(screen.getByRole('button', { name: '삭제하기' })).toBeDisabled();
     release();
     await waitFor(() => expect(screen.getByRole('button', { name: '삭제하기' })).toBeEnabled());
@@ -334,6 +545,7 @@ describe('document hub screens', () => {
     await screen.findByLabelText('제목');
     type('내용', '쓰던 글');
     press('취소');
+    expect(screen.getByRole('button', { name: '계속 쓰기' })).toHaveFocus();
     press('계속 쓰기');
     expect(screen.getByLabelText('내용')).toHaveValue('쓰던 글');
     press('취소');

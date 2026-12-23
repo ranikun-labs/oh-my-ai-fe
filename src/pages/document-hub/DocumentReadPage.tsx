@@ -1,23 +1,26 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { buildDocumentEditPath, DOCUMENT_HUB_PATHS } from '@/constants/routes';
 import { safely } from '@/lib/document-hub/safely';
-import type { DocumentHubClient, DocumentHubErrorCode, HubResult } from '@/lib/document-hub/types';
+import type { DocumentHubErrorCode, HubResult } from '@/lib/document-hub/types';
 
 import { errorText, formatDay } from './copy';
 import { downloadMarkdown } from './download';
 import { MarkdownView } from './MarkdownView';
 import { HubDialog, HubFailure, HubLoading } from './parts';
+import { DocumentMenu } from './DocumentMenu';
+import { useArrivalFocus, useHub } from './hub-context';
 import { useLoad } from './useLoad';
 
-export function DocumentReadPage({
-  client,
-  documentId,
-}: {
-  client: DocumentHubClient;
+interface DocumentReadPageProps {
   documentId: string;
-}) {
+  // 사람이 고르지 않고 PC 첫 화면에 보이는 글. 초점을 옮기지 않는다.
+  preview?: boolean;
+}
+
+export function DocumentReadPage({ documentId, preview = false }: DocumentReadPageProps) {
+  const { client, categories, search, refresh } = useHub();
   const navigate = useNavigate();
   const { state } = useLocation();
   const [dialog, setDialog] = useState<'move' | 'delete' | null>(null);
@@ -28,24 +31,20 @@ export function DocumentReadPage({
     (state as { notice?: string } | null)?.notice ?? null,
   );
 
-  const load = useCallback(async () => {
-    const [found, categories] = await Promise.all([
-      client.getDocument(documentId),
-      client.listCategories(),
-    ]);
-    if (!found.ok) return found;
-    if (!categories.ok) return categories;
-    return { ok: true, value: { ...found.value, categories: categories.value.items } } as const;
-  }, [client, documentId]);
+  const load = useCallback(() => client.getDocument(documentId), [client, documentId]);
   const { result, last, reload } = useLoad(load);
 
   const shown = result ?? (last?.ok ? last : null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useArrivalFocus(heading, shown?.ok === true && !preview);
   if (shown === null) return <HubLoading label="문서를 불러오고 있어요" />;
   if (!shown.ok) return <HubFailure code={shown.error} onRetry={reload} />;
 
-  const { document: info, content, categories } = shown.value;
+  const { document: info, content } = shown.value;
   // 옮긴 직후처럼 새로 읽는 중이면 화면의 버전이 낡았다. 다 읽을 때까지 확정 버튼을 막는다.
   const waiting = busy || result === null;
+  // 목록만 연 화면의 h1은 '문서 허브'다.
+  const Title = preview ? 'h2' : 'h1';
   const others = categories.filter((category) => category.id !== info.categoryId);
 
   function open(next: 'move' | 'delete') {
@@ -67,6 +66,7 @@ export function DocumentReadPage({
     if (outcome.error === 'VERSION_CONFLICT' || outcome.error === 'DOCUMENT_NOT_FOUND') {
       setDialog(null);
       reload();
+      refresh();
     }
   }
 
@@ -78,10 +78,25 @@ export function DocumentReadPage({
 
   return (
     <article className="dh-doc">
-      <Link className="dh-back" to={DOCUMENT_HUB_PATHS.home}>
-        ← 문서 목록
-      </Link>
-      <h1 className="beta-h2">{info.title}</h1>
+      <div className="dh-bar">
+        <Link className="dh-back" to={`${DOCUMENT_HUB_PATHS.home}${search}`}>
+          ← 문서 목록
+        </Link>
+        <DocumentMenu
+          onMove={() => open('move')}
+          onDownload={() => downloadMarkdown(info.title, content)}
+          onDelete={() => open('delete')}
+        />
+        <Link
+          className="beta-btn beta-btn-second"
+          to={`${buildDocumentEditPath(info.id)}${search}`}
+        >
+          수정
+        </Link>
+      </div>
+      <Title id="dh-doc-title" ref={heading} tabIndex={-1} className="beta-h2">
+        {info.title}
+      </Title>
       <p className="dh-sub">
         {[
           categories.find((category) => category.id === info.categoryId)?.name,
@@ -91,28 +106,6 @@ export function DocumentReadPage({
           .filter(Boolean)
           .join(' · ')}
       </p>
-      <div className="dh-tools">
-        <Link className="beta-btn beta-btn-second" to={buildDocumentEditPath(info.id)}>
-          수정
-        </Link>
-        <button type="button" className="beta-btn beta-btn-second" onClick={() => open('move')}>
-          이동
-        </button>
-        <button
-          type="button"
-          className="beta-btn beta-btn-second dh-text-danger"
-          onClick={() => open('delete')}
-        >
-          삭제
-        </button>
-        <button
-          type="button"
-          className="dh-text-btn"
-          onClick={() => downloadMarkdown(info.title, content)}
-        >
-          파일로 내려받기
-        </button>
-      </div>
       {notice ? (
         <p className="beta-alert" role="status">
           {notice}
@@ -171,6 +164,7 @@ export function DocumentReadPage({
                       setDialog(null);
                       setNotice('문서를 옮겼어요.');
                       reload();
+                      refresh();
                     },
                   )
                 }
@@ -209,11 +203,13 @@ export function DocumentReadPage({
               onClick={() =>
                 void run(
                   () => client.deleteDocument(info.id, info.version),
-                  () =>
-                    void navigate(DOCUMENT_HUB_PATHS.home, {
+                  () => {
+                    refresh();
+                    void navigate(`${DOCUMENT_HUB_PATHS.home}${search}`, {
                       replace: true,
                       state: { notice: '문서를 삭제했어요.' },
-                    }),
+                    });
+                  },
                 )
               }
             >

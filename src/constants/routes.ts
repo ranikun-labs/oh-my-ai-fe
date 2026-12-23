@@ -45,11 +45,6 @@ export const DOCUMENT_HUB_PATHS = {
   edit: '/documents/:documentId/edit',
 } as const;
 
-// 카테고리를 보던 중이면 새 문서도 그 카테고리로 시작한다.
-export const buildDocumentCreatePath = (categoryId: string) =>
-  categoryId
-    ? `${DOCUMENT_HUB_PATHS.create}?category=${encodeURIComponent(categoryId)}`
-    : DOCUMENT_HUB_PATHS.create;
 export const buildDocumentPath = (id: string) =>
   `${DOCUMENT_HUB_PATHS.home}/${encodeURIComponent(id)}`;
 export const buildDocumentEditPath = (id: string) => `${buildDocumentPath(id)}/edit`;

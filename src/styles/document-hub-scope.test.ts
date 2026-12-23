@@ -10,9 +10,11 @@ describe('document-hub.css scope', () => {
     const selectors = Array.from(css.matchAll(/([^{}]+)\{/g))
       .map((match) => match[1].trim())
       .filter((selector) => !selector.startsWith('@'))
-      .flatMap((selector) => selector.split(',').map((part) => part.trim()));
+      .flatMap((selector) => selector.split(/,(?![^(]*\))/).map((part) => part.trim()));
     expect(selectors.length).toBeGreaterThan(30);
-    expect(selectors.filter((part) => !/^\.document-hub(\s|$)/.test(part))).toEqual([]);
+    // 공용 머리글과 본문 틀은 문서 허브가 그 안에 있을 때만 넓힌다.
+    const scoped = /^(\.document-hub(?![\w-])|\.beta-landing:has\(\.document-hub(?![\w-]))/;
+    expect(selectors.filter((part) => !scoped.test(part))).toEqual([]);
   });
 
   it('uses only existing color tokens and loads nothing', () => {

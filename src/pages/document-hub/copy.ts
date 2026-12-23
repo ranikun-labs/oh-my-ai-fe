@@ -40,3 +40,27 @@ export function formatDay(iso: string, now = new Date()): string {
     day: 'numeric',
   }).format(date);
 }
+
+// 목록을 날짜로 묶는 이름. 목록은 최근 수정순이라 같은 묶음끼리 이어져 있다.
+export function dayGroup(iso: string, now = new Date()): '오늘' | '지난 7일' | '그 전' {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const time = new Date(iso).getTime();
+  if (time >= today.getTime()) return '오늘';
+  today.setDate(today.getDate() - 7);
+  return time >= today.getTime() ? '지난 7일' : '그 전';
+}
+
+// 미리 보일 첫머리. 화면에는 글자로만 넣으므로 여기서는 Markdown 기호를 덜어 읽기 쉽게만 한다.
+export function excerptOf(source: string): string {
+  return source
+    .slice(0, 2000)
+    .split('\n')
+    .filter((line) => !/^\s*(#|\||```|---|!\[)/.test(line))
+    .join(' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/(^|\s)([-*+>]|\d+\.)\s+(\[[ xX]\]\s+)?/g, ' ')
+    .replace(/[*_~`]{1,3}/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160);
+}

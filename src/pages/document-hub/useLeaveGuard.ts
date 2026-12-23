@@ -1,9 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import { holdHistory } from '@/lib/document-hub/history-gate';
 
 type Exit = { kind: 'path'; to: string } | { kind: 'history'; delta: number };
+
+// 링크가 아닌 것(선택 칸 등)으로 옮기기 전에 부른다. 쓰던 글이 있으면 묻고 true를 돌려준다.
+let asker: ((to: string) => void) | null = null;
+export function askBeforeLeaving(to: string): boolean {
+  asker?.(to);
+  return asker !== null;
+}
+
+// 찾기 말과 카테고리는 옆 목록만 바꾸므로 같은 화면으로 본다.
+function pageOf(url: { pathname: string; search: string }) {
+  const rest = new URLSearchParams(url.search);
+  rest.delete('category');
+  rest.delete('q');
+  return `${url.pathname}?${rest}`;
+}
 
 const historyIndex = () => (window.history.state as { idx?: number } | null)?.idx;
 
@@ -14,15 +29,17 @@ const historyIndex = () => (window.history.state as { idx?: number } | null)?.id
 // - 탭 닫기·새로고침·다른 사이트: 브라우저의 기본 확인창에 맡긴다.
 export function useLeaveGuard(active: boolean) {
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
   const [exit, setExit] = useState<Exit | null>(null);
   const leaving = useRef(false);
 
   useEffect(() => {
     if (!active) return;
-    const { pathname, search } = window.location;
+    leaving.current = false;
+    const here = pageOf(window.location);
     let index = historyIndex();
-    const samePage = (url: { pathname: string; search: string }) =>
-      url.pathname === pathname && url.search === search;
+    const samePage = (url: { pathname: string; search: string }) => pageOf(url) === here;
+    const ask = (to: string) => setExit({ kind: 'path', to });
 
     function onClick(event: MouseEvent) {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
@@ -54,15 +71,17 @@ export function useLeaveGuard(active: boolean) {
 
     const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
 
+    asker = ask;
     document.addEventListener('click', onClick, true);
     const releaseHistory = holdHistory(onPopState);
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => {
+      if (asker === ask) asker = null;
       document.removeEventListener('click', onClick, true);
       releaseHistory();
       window.removeEventListener('beforeunload', onBeforeUnload);
     };
-  }, [active]);
+  }, [active, pathname, search]);
 
   return {
     asking: exit !== null,
