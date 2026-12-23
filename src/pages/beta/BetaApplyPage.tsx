@@ -55,7 +55,7 @@ export function BetaApplyPage() {
             다음 행동: 필수 항목을 입력하고 동의한 뒤 신청해요.
           </p>
         )}
-        {preparing ? null : <span className="beta-pill">무료 Private Beta</span>}
+        {preparing ? null : <span className="beta-pill">무료 Open Beta</span>}
         <h1 id="apply-title" className="beta-page-title">
           무료 베타 신청
         </h1>
@@ -166,7 +166,7 @@ export function BetaApplyPage() {
 
       <section aria-labelledby="start-title" className="beta-panel">
         <h2 id="start-title" className="beta-h3">
-          지금 바로 시작할 수 있어요
+          가이드부터 읽어 보세요
         </h2>
         <p>가입과 연결 절차를 사용 가이드에서 미리 확인할 수 있어요.</p>
         <div className="beta-row">
@@ -185,7 +185,7 @@ export function BetaApplyPage() {
 // 신청 결과 안내. 접수는 서버가 received를 돌려줄 때만 보여 준다.
 function ApplyResultNote({ result }: { result: ApplyResult }) {
   const copy: Record<ApplyResult['kind'], string> = {
-    received: '신청이 접수됐어요. 검토 후 승인된 경우에만 초대 링크(메일)를 보내요.',
+    received: '신청이 접수됐어요. 가입·로그인 기능은 준비 중이에요. 열리면 안내드릴게요.',
     input_error: '입력 내용을 확인해 주세요.',
     retryable: '지금은 접수할 수 없어요. 잠시 후 다시 시도해 주세요.',
     unavailable: '신청 접수 준비 중이에요.',

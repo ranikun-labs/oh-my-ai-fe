@@ -15,12 +15,12 @@ function renderAt(path: string) {
 describe('product routing', () => {
   it('renders the beta landing at root', () => {
     renderAt('/');
-    expect(screen.getByRole('heading', { level: 1, name: /AI와 일하는 방법/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Make more of AI.' })).toBeInTheDocument();
   });
 
   it.each([
     ['/invite', '초대 링크 확인'],
-    ['/beta', '신청'],
+    ['/beta', '계정 만들기'],
   ])('renders %s directly, as on a refresh', (path, text) => {
     renderAt(path);
     expect(screen.getByRole('heading', { level: 1, name: new RegExp(text) })).toBeVisible();

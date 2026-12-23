@@ -38,7 +38,7 @@ const PASSWORD = 'pw-secret-ttl-012';
 const BINDING = 'b'.repeat(64);
 const SESSION_KEY = 'omai.disconnect.session';
 const HANDOFF = '/api/v1/auth/dev-ai/disconnect/handoff';
-const LOGIN = '/api/v1/auth/login';
+const LOGIN = '/api/v1/auth/dev-ai/session/login';
 
 function memoryStore(initial: Record<string, string> = {}): KeyValueStore {
   const map = new Map(Object.entries(initial));
@@ -274,7 +274,9 @@ describe('resume expiry unification and submit recovery (D-m01, D-m02, D-m03)', 
     renderPage();
     await screen.findByLabelText('비밀번호');
     fillAndSubmit();
-    expect(await screen.findByText('아이디 또는 비밀번호를 확인해 주세요.')).toBeVisible();
+    expect(
+      await screen.findByText('아이디·비밀번호가 맞지 않거나 이메일 인증이 완료되지 않았습니다.'),
+    ).toBeVisible();
     expect(loginCalls(fetch)).toHaveLength(1);
     fillFields();
     fireEvent.submit(document.querySelector('form[aria-label="연결 해제 로그인"]')!);

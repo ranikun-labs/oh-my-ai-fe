@@ -1,5 +1,9 @@
+// RPL-446: 인증 스위치가 켜졌으므로(2026-12-18) 이 파일의 기존 계약 시험(꺼짐 경로: 3개 값 진입·기존 보관소·준비 중 문구)을
+// 꺼짐으로 고정한다. 켜짐 경로는 devai-auth-flow.enabled.test.tsx·consent-entry.scope.test.ts가 따로 시험한다.
+vi.mock('@/constants/devai-auth-flag', () => ({ DEVAI_AUTH_ENABLED: false }));
+
 import type { ReactElement } from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';
@@ -7,6 +11,7 @@ import { AuthStatusGuidance, type AuthStatusKind } from '@/components/beta/AuthS
 import type { SubmitFn, SubmitOutcome } from '@/components/beta/useGatedSubmit';
 import { LoginPage } from '@/pages/beta/LoginPage';
 import { OAuthConsentPage, type VerifiedConsentRequest } from '@/pages/beta/OAuthPages';
+import { createConsentApi } from '@/lib/beta-api/consent';
 import { SignupPage } from '@/pages/beta/SignupPage';
 
 // 모든 값은 합성 데이터다. 실제 주소·계정·토큰을 쓰지 않는다.
@@ -73,7 +78,7 @@ describe('/login form', () => {
   });
 
   function fillLogin() {
-    fireEvent.change(screen.getByLabelText('이메일'), { target: { value: SYNTHETIC_EMAIL } });
+    fireEvent.change(screen.getByLabelText('아이디'), { target: { value: SYNTHETIC_EMAIL } });
     fireEvent.change(screen.getByLabelText('비밀번호'), {
       target: { value: SYNTHETIC_PASSWORD },
     });
@@ -109,7 +114,7 @@ describe('/login form', () => {
     fillLogin();
     fireEvent.submit(screen.getByRole('button', { name: '로그인' }).closest('form')!);
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '이메일 또는 비밀번호가 맞지 않아요',
+      '아이디·비밀번호가 맞지 않거나 이메일 인증이 완료되지 않았습니다.',
     );
     expect(document.body.textContent).not.toMatch(/로그인되었|성공|환영/);
   });
@@ -139,8 +144,8 @@ describe('/login form', () => {
     });
     fireEvent.submit(screen.getByRole('button', { name: '로그인' }).closest('form')!);
     expect(submit).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert')).toHaveTextContent('이메일을 입력해 주세요.');
-    const email = screen.getByLabelText('이메일');
+    expect(screen.getByRole('alert')).toHaveTextContent('아이디를 입력해 주세요.');
+    const email = screen.getByLabelText('아이디');
     expect(email).toHaveAttribute('aria-invalid', 'true');
     expect(email).toHaveAttribute('aria-describedby', 'login-missing');
   });
@@ -291,17 +296,27 @@ describe('/oauth/consent', () => {
       <OAuthConsentPage request={null} submitTarget={SYNTHETIC_TARGET} submit={submit} />,
       '/oauth/consent',
     );
-    const allow = screen.getByRole('button', { name: '허용하기' });
+    const allow = screen.getByRole('button', { name: /^허용하기/ });
     expect(allow).toBeDisabled();
     fireEvent.click(allow);
     expect(submit).not.toHaveBeenCalled();
   });
 
-  it('submits one allow decision once when the request is verified and the target exists', () => {
+  it('submits one allow decision once when the request is verified, the entry is valid and the target exists', () => {
     const { submit } = deferredSubmit();
-    renderWithRouter(
-      <OAuthConsentPage request={verified} submitTarget={SYNTHETIC_TARGET} submit={submit} />,
-      '/oauth/consent',
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: '/oauth/consent',
+            state: {
+              consentEntry: { clientId: 'c1', interactionUid: 'u1', bindingHash: 'f'.repeat(64) },
+            },
+          },
+        ]}
+      >
+        <OAuthConsentPage request={verified} submitTarget={SYNTHETIC_TARGET} submit={submit} />
+      </MemoryRouter>,
     );
     const allow = screen.getByRole('button', { name: '허용하기' });
     expect(allow).toBeEnabled();
@@ -313,8 +328,27 @@ describe('/oauth/consent', () => {
 
   it('keeps the connect-flow stepper on the consent screen', () => {
     renderWithRouter(<OAuthConsentPage request={null} submitTarget={null} />, '/oauth/consent');
-    const nav = screen.getByRole('navigation', { name: '첫 연결까지의 단계' });
-    expect(within(nav).getByText('5/6 · 권한 허용')).toBeVisible();
+    expect(screen.getByText('5/6 · 권한 허용')).toBeVisible();
+  });
+
+  it.each(['/oauth/consent', '/invite'])('reads the title first, then the step, on %s', (path) => {
+    window.history.replaceState(null, '', path);
+    const { container } = render(
+      <MemoryRouter initialEntries={[path]}>
+        <AppRouter />
+      </MemoryRouter>,
+    );
+    const main = container.querySelector('main')!;
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(main.textContent!.startsWith(`${title.textContent}첫 연결까지의 단계 `)).toBe(true);
+  });
+
+  it('keeps the next action when the request cannot be verified', () => {
+    renderWithRouter(<OAuthConsentPage request={null} submitTarget={null} />, '/oauth/consent');
+    expect(screen.getByText('요청 정보를 확인할 수 없어요')).toBeVisible();
+    expect(
+      screen.getByText('다음 행동: 연결 안내로 돌아가 AI 연결을 다시 시작해 주세요.'),
+    ).toBeVisible();
   });
 });
 
@@ -336,7 +370,7 @@ describe('status guidance', () => {
 
   it('gives the not-granted state the inquiry channel', () => {
     render(<AuthStatusGuidance kind="DEV_AI_NOT_GRANTED" />);
-    expect(screen.getByText(/support@ranikunlabs\.com로 이용 자격 확인을/)).toBeVisible();
+    expect(screen.getByText(/support@ranikunlabs\.com로 문의해 주세요/)).toBeVisible();
   });
 });
 
@@ -362,7 +396,8 @@ describe('route wiring', () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole('button', { name: '초대 수락 · 준비 중' })).toBeDisabled();
-    expect(screen.getByRole('navigation', { name: '첫 연결까지의 단계' })).toBeVisible();
+    expect(screen.getByText('2/6 · 회원가입')).toBeVisible();
+    expect(screen.getByText('현재 상태: 초대 무효')).toBeVisible();
   });
 });
 
@@ -384,7 +419,7 @@ describe('leak and request guards (review G-m02, G-m01)', () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     const submit = vi.fn<SubmitFn<unknown>>().mockResolvedValue('failed');
     renderWithRouter(<LoginPage submitTarget={SYNTHETIC_TARGET} submit={submit} />, '/login');
-    fireEvent.change(screen.getByLabelText('이메일'), { target: { value: SYNTHETIC_EMAIL } });
+    fireEvent.change(screen.getByLabelText('아이디'), { target: { value: SYNTHETIC_EMAIL } });
     fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: SECRET_PW } });
     fireEvent.submit(screen.getByRole('button', { name: '로그인' }).closest('form')!);
     await screen.findByRole('alert');
@@ -440,7 +475,7 @@ describe('leak and request guards (review G-m02, G-m01)', () => {
 
   it('uses POST without an action on the login and signup forms', () => {
     const login = renderWithRouter(<LoginPage submitTarget={null} />, '/login');
-    const loginForm = screen.getByLabelText('이메일').closest('form')!;
+    const loginForm = screen.getByLabelText('아이디').closest('form')!;
     expect(loginForm).toHaveAttribute('method', 'post');
     expect(loginForm).not.toHaveAttribute('action');
     login.unmount();
@@ -448,5 +483,357 @@ describe('leak and request guards (review G-m02, G-m01)', () => {
     const signupForm = screen.getByLabelText('비밀번호').closest('form')!;
     expect(signupForm).toHaveAttribute('method', 'post');
     expect(signupForm).not.toHaveAttribute('action');
+  });
+});
+
+describe('OAuthConsentPage with consent API connection', () => {
+  const verified: VerifiedConsentRequest = {
+    appName: '합성 테스트 앱',
+    permissions: ['synthetic-read'],
+  };
+  const CONFIRM = 'https://synthetic.example.test/consent/confirm';
+  const TOKEN = 'https://synthetic.example.test/consent/token';
+  const SECRET = 'synthetic-consent-token-secret';
+  const NONCE = 'N'.repeat(43);
+  const OK = { nonce: NONCE, expiresAt: 1800000000 };
+  const HOST = 'https://oauth.synthetic.example.test';
+
+  function conn(
+    f: typeof fetch,
+    targets = { confirmUrl: CONFIRM as string | null, tokenUrl: TOKEN as string | null },
+  ) {
+    return {
+      api: createConsentApi({ targets, getBearer: () => 'synthetic-bearer', fetchImpl: f }),
+      entry: { clientId: 'c1', interactionUid: 'u1', bindingHash: 'f'.repeat(64) },
+    };
+  }
+  const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+  function route(confirm: () => Promise<Response>) {
+    return vi.fn<typeof fetch>((input) =>
+      String(input) === TOKEN
+        ? Promise.resolve(json(200, { consentToken: SECRET, expiresIn: 300 }))
+        : confirm(),
+    );
+  }
+
+  it('makes zero requests and keeps allow disabled when targets are null', () => {
+    const f = vi.fn<typeof fetch>();
+    renderWithRouter(
+      <OAuthConsentPage
+        request={verified}
+        consent={conn(f, { confirmUrl: null, tokenUrl: null })}
+      />,
+      '/oauth/consent',
+    );
+    const allow = screen.getByRole('button', { name: '허용하기 · 준비 중' });
+    expect(allow).toBeDisabled();
+    fireEvent.click(allow);
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it('keeps allow disabled when request is null even with targets', () => {
+    const f = vi.fn<typeof fetch>();
+    renderWithRouter(<OAuthConsentPage request={null} consent={conn(f)} />, '/oauth/consent');
+    const allow = screen.getByRole('button', { name: '허용하기' });
+    expect(allow).toBeDisabled();
+    fireEvent.click(allow);
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it('issues a token then confirms once, leaving no token in url, storage or console', async () => {
+    const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
+      vi.spyOn(console, m).mockImplementation(() => {}),
+    );
+    const f = route(() => Promise.resolve(json(200, OK)));
+    const { container } = renderWithRouter(
+      <OAuthConsentPage
+        request={verified}
+        consent={conn(f)}
+        oauthHost={HOST}
+        navigateTo={() => {}}
+      />,
+      '/oauth/consent',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '허용하기' }));
+    await screen.findByText(/허용 확인을 마쳤어요/);
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(window.location.href).not.toContain(SECRET);
+    expect(JSON.stringify({ ...window.localStorage })).not.toContain(SECRET);
+    expect(JSON.stringify({ ...window.sessionStorage })).not.toContain(SECRET);
+    expect(container.innerHTML).not.toContain(SECRET);
+    for (const s of spies) expect(JSON.stringify(s.mock.calls)).not.toContain(SECRET);
+    spies.forEach((s) => s.mockRestore());
+  });
+
+  const failures: Array<[string, () => Promise<Response>]> = [
+    ['CSRF_INVALID', () => Promise.resolve(json(403, { code: 'CSRF_INVALID' }))],
+    ['410 EXPIRED', () => Promise.resolve(json(410, { code: 'EXPIRED' }))],
+    ['500 GENERAL_FAILURE', () => Promise.resolve(json(500, { code: 'GENERAL_FAILURE' }))],
+    ['lost response', () => Promise.reject(new TypeError('net'))],
+  ];
+  it.each(failures)('does not resend after %s and guides re-entry', async (_n, confirm) => {
+    const f = route(confirm);
+    renderWithRouter(<OAuthConsentPage request={verified} consent={conn(f)} />, '/oauth/consent');
+    const allow = screen.getByRole('button', { name: '허용하기' });
+    fireEvent.click(allow);
+    await screen.findByText('허용 요청을 끝내지 못했어요');
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(allow).toBeDisabled();
+    fireEvent.click(allow);
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/허용 확인을 마쳤어요/)).toBeNull();
+  });
+
+  it('sends one request set on a synchronous double click', async () => {
+    const f = route(() => Promise.resolve(json(200, OK)));
+    renderWithRouter(
+      <OAuthConsentPage
+        request={verified}
+        consent={conn(f)}
+        oauthHost={HOST}
+        navigateTo={() => {}}
+      />,
+      '/oauth/consent',
+    );
+    const allow = screen.getByRole('button', { name: '허용하기' });
+    fireEvent.click(allow);
+    fireEvent.click(allow);
+    await screen.findByText(/허용 확인을 마쳤어요/);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not resubmit after a 401 and asks for a fresh start', async () => {
+    const f = route(() => Promise.resolve(json(401, { error: 'unauthorized' })));
+    renderWithRouter(<OAuthConsentPage request={verified} consent={conn(f)} />, '/oauth/consent');
+    const allow = screen.getByRole('button', { name: '허용하기' });
+    fireEvent.click(allow);
+    await screen.findByText('허용 요청을 끝내지 못했어요');
+    expect(allow).toBeDisabled();
+    fireEvent.click(allow);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['confirm', { confirmUrl: CONFIRM, tokenUrl: null }],
+    ['token', { confirmUrl: null, tokenUrl: TOKEN }],
+  ])('keeps allow disabled and sends nothing when only the %s URL exists', (_n, targets) => {
+    const f = vi.fn<typeof fetch>();
+    renderWithRouter(
+      <OAuthConsentPage request={verified} consent={conn(f, targets)} />,
+      '/oauth/consent',
+    );
+    const allow = screen.getByRole('button', { name: '허용하기 · 준비 중' });
+    expect(allow).toBeDisabled();
+    fireEvent.click(allow);
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it('does not confirm when the Bearer changes between issue and confirm', async () => {
+    const f = route(() => Promise.resolve(json(200, OK)));
+    const bearers = ['synthetic-bearer-a', 'synthetic-bearer-b'];
+    let i = 0;
+    const c = {
+      ...conn(f),
+      api: createConsentApi({
+        targets: { confirmUrl: CONFIRM, tokenUrl: TOKEN },
+        getBearer: () => bearers[Math.min(i++, 1)]!,
+        fetchImpl: f,
+      }),
+    };
+    renderWithRouter(<OAuthConsentPage request={verified} consent={c} />, '/oauth/consent');
+    fireEvent.click(screen.getByRole('button', { name: '허용하기' }));
+    await screen.findByText('허용 요청을 끝내지 못했어요');
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(String(f.mock.calls[0]![0])).toBe(TOKEN);
+    expect(screen.queryByText(/허용 확인을 마쳤어요/)).toBeNull();
+  });
+
+  it('never exposes the Bearer in url, storage, console or DOM', async () => {
+    const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
+      vi.spyOn(console, m).mockImplementation(() => {}),
+    );
+    const f = route(() => Promise.resolve(json(403, { error: 'CSRF_INVALID' })));
+    const { container } = renderWithRouter(
+      <OAuthConsentPage request={verified} consent={conn(f)} />,
+      '/oauth/consent',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '허용하기' }));
+    await screen.findByText('허용 요청을 끝내지 못했어요');
+    const B = 'synthetic-bearer';
+    expect(window.location.href).not.toContain(B);
+    expect(JSON.stringify({ ...window.localStorage })).not.toContain(B);
+    expect(JSON.stringify({ ...window.sessionStorage })).not.toContain(B);
+    expect(container.innerHTML).not.toContain(B);
+    for (const s of spies) expect(JSON.stringify(s.mock.calls)).not.toContain(B);
+    spies.forEach((s) => s.mockRestore());
+  });
+
+  it('navigates to the OAuth callback with the nonce only when the host is set', async () => {
+    const nav = vi.fn<(url: string) => void>();
+    const f = route(() => Promise.resolve(json(200, OK)));
+    renderWithRouter(
+      <OAuthConsentPage request={verified} consent={conn(f)} oauthHost={HOST} navigateTo={nav} />,
+      '/oauth/consent',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '허용하기' }));
+    await screen.findByText(/허용 확인을 마쳤어요/);
+    expect(nav).toHaveBeenCalledTimes(1);
+    expect(nav).toHaveBeenCalledWith(`${HOST}/oauth/login/callback?nonce=${NONCE}`);
+    expect(nav.mock.calls[0]![0]).not.toContain('u1');
+  });
+
+  it('does not navigate or show completion when the OAuth host is null', async () => {
+    const nav = vi.fn<(url: string) => void>();
+    const f = route(() => Promise.resolve(json(200, OK)));
+    const { container } = renderWithRouter(
+      <OAuthConsentPage request={verified} consent={conn(f)} oauthHost={null} navigateTo={nav} />,
+      '/oauth/consent',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '허용하기' }));
+    await screen.findByText('허용 요청을 끝내지 못했어요');
+    expect(nav).not.toHaveBeenCalled();
+    expect(screen.queryByText(/허용 확인을 마쳤어요/)).toBeNull();
+    expect(container.innerHTML).not.toContain(NONCE);
+  });
+
+  it('does not navigate by default when no pinned OAuth origin is configured', async () => {
+    const nav = vi.fn<(url: string) => void>();
+    const f = route(() => Promise.resolve(json(200, OK)));
+    renderWithRouter(
+      <OAuthConsentPage request={verified} consent={conn(f)} navigateTo={nav} />,
+      '/oauth/consent',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '허용하기' }));
+    await screen.findByText('허용 요청을 끝내지 못했어요');
+    expect(nav).not.toHaveBeenCalled();
+  });
+
+  it('keeps the nonce out of storage, console and the DOM after navigating', async () => {
+    const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
+      vi.spyOn(console, m).mockImplementation(() => {}),
+    );
+    const f = route(() => Promise.resolve(json(200, OK)));
+    const { container } = renderWithRouter(
+      <OAuthConsentPage
+        request={verified}
+        consent={conn(f)}
+        oauthHost={HOST}
+        navigateTo={() => {}}
+      />,
+      '/oauth/consent',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '허용하기' }));
+    await screen.findByText(/허용 확인을 마쳤어요/);
+    expect(container.innerHTML).not.toContain(NONCE);
+    expect(window.location.href).not.toContain(NONCE);
+    expect(JSON.stringify({ ...window.localStorage })).not.toContain(NONCE);
+    expect(JSON.stringify({ ...window.sessionStorage })).not.toContain(NONCE);
+    for (const s of spies) expect(JSON.stringify(s.mock.calls)).not.toContain(NONCE);
+    spies.forEach((s) => s.mockRestore());
+  });
+
+  it('ends deny on the guidance screen with zero requests', () => {
+    const f = vi.fn<typeof fetch>();
+    renderWithRouter(<OAuthConsentPage request={verified} consent={conn(f)} />, '/oauth/consent');
+    fireEvent.click(screen.getByRole('button', { name: '거부하기' }));
+    expect(screen.getByText(/허용하지 않기로 했어요/)).toBeVisible();
+    expect(screen.getByRole('button', { name: '허용하기' })).toBeDisabled();
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it('keeps allow disabled without a request even with entry and targets', () => {
+    const f = vi.fn<typeof fetch>();
+    renderWithRouter(<OAuthConsentPage request={null} consent={conn(f)} />, '/oauth/consent');
+    expect(screen.getByRole('button', { name: '허용하기' })).toBeDisabled();
+  });
+
+  it('does not allow through the legacy submit path without a valid entry', () => {
+    const { submit } = deferredSubmit();
+    renderWithRouter(
+      <OAuthConsentPage request={verified} submitTarget={SYNTHETIC_TARGET} submit={submit} />,
+      '/oauth/consent',
+    );
+    const allow = screen.getByRole('button', { name: '허용하기 · 준비 중' });
+    expect(allow).toBeDisabled();
+    fireEvent.click(allow);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('applies the same runtime validation to consent.entry', () => {
+    const f = vi.fn<typeof fetch>();
+    const bad = { clientId: 'c1', interactionUid: 'u1\n', bindingHash: 'f'.repeat(64) };
+    renderWithRouter(
+      <OAuthConsentPage request={verified} consent={{ api: conn(f).api, entry: bad }} />,
+      '/oauth/consent',
+    );
+    const allow = screen.getByRole('button', { name: '허용하기 · 준비 중' });
+    expect(allow).toBeDisabled();
+    fireEvent.click(allow);
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it('does not state an unverified server result on the deny screen', () => {
+    const f = vi.fn<typeof fetch>();
+    renderWithRouter(<OAuthConsentPage request={verified} consent={conn(f)} />, '/oauth/consent');
+    fireEvent.click(screen.getByRole('button', { name: '거부하기' }));
+    const note = screen.getByText(/허용하지 않기로 했어요/);
+    expect(note.textContent).not.toMatch(/연결은 만들어지지 않았|아무것도 보내지 않았/);
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it('takes the entry from router state and ignores malformed state', () => {
+    const f = vi.fn<typeof fetch>();
+    const { api } = conn(f);
+    const good = { clientId: 'c1', interactionUid: 'u1', bindingHash: 'f'.repeat(64) };
+    const { unmount } = render(
+      <MemoryRouter
+        initialEntries={[{ pathname: '/oauth/consent', state: { consentEntry: good } }]}
+      >
+        <OAuthConsentPage request={verified} consent={{ api }} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('button', { name: '허용하기' })).toBeEnabled();
+    unmount();
+    cleanup();
+    render(
+      <MemoryRouter
+        initialEntries={[
+          { pathname: '/oauth/consent', state: { consentEntry: { ...good, bindingHash: 'zz' } } },
+        ]}
+      >
+        <OAuthConsentPage request={verified} consent={{ api }} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('button', { name: '허용하기 · 준비 중' })).toBeDisabled();
+  });
+});
+
+describe('LoginPage consent entry query (G3)', () => {
+  const H = 'b'.repeat(64);
+  const okQuery = `?clientId=c1&interactionUid=u1&bindingHash=${H}`;
+
+  it('shows no notice for a plain login entry', () => {
+    renderWithRouter(<LoginPage submitTarget={null} />, '/login');
+    expect(screen.queryByText('연결 요청 정보가 올바르지 않아요')).toBeNull();
+    expect(screen.queryByText(/AI 연결 요청을 받았어요/)).toBeNull();
+  });
+
+  it.each([
+    ['unknown name', `${okQuery}&x=1`],
+    ['duplicate name', `${okQuery}&clientId=c2`],
+    ['bad hash', '?clientId=c1&interactionUid=u1&bindingHash=zz'],
+  ])('rejects %s without a way into the consent flow', (_n, query) => {
+    renderWithRouter(<LoginPage submitTarget={null} />, `/login${query}`);
+    expect(screen.getByText('연결 요청 정보가 올바르지 않아요')).toBeVisible();
+    expect(screen.queryByRole('link', { name: '허용 화면으로 이동' })).toBeNull();
+  });
+
+  it('accepts a valid query, never echoes its values, and keeps submit gated', () => {
+    const { container } = renderWithRouter(<LoginPage submitTarget={null} />, `/login${okQuery}`);
+    expect(screen.getByText(/AI 연결 요청을 받았어요/)).toBeVisible();
+    expect(screen.queryByRole('link', { name: '허용 화면으로 이동' })).toBeNull();
+    expect(container.innerHTML).not.toContain(H);
+    expect(container.innerHTML).not.toContain('u1');
+    expect(screen.getByRole('button', { name: '로그인 준비 중' })).toBeDisabled();
   });
 });

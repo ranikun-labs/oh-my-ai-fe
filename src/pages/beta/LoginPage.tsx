@@ -1,41 +1,111 @@
-import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 
+import { AuthFrame } from '@/components/beta/AuthFrame';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
+import { GoogleLoginButton } from '@/components/beta/GoogleLoginButton';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
 import { PasswordInput } from '@/components/beta/PasswordInput';
 import { Input } from '@/components/ui/input';
 import { LOGIN_AVAILABILITY } from '@/constants/availability';
+import { LOGIN_URL } from '@/constants/beta-api';
+import { LOGIN_FAILED_NOTICE, LOGIN_FAILED_VERIFY_LINK } from '@/constants/devai-auth-copy';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
-import { SHARED_IDENTITY_AUTH_URL } from '@/lib/beta-api';
+import { SIGNUP_OPEN } from '@/constants/signup-open';
+import { isConsentEntry, parseConsentEntry } from '@/lib/beta-api/consent-entry';
+import { DEVAI_LOGIN_TARGET, loginViaDevAi } from '@/lib/beta-api/auth-session';
+import { googleLoginAvailable } from '@/lib/beta-api/google-login';
+import { createLoginApi, type LoginFailure } from '@/lib/beta-api/login';
+import { clearAccessToken, setAccessToken } from '@/lib/beta-api/session';
+import { verifyLinkState } from '@/pages/beta/emailVerificationHandoff';
 
 export interface LoginInput {
-  email: string;
+  userId: string;
   password: string;
 }
 
 interface LoginPageProps {
-  // 제출 대상. 기본값은 Identity 주소 설정값이다. 지금은 null이라 요청을 만들지 않는다.
+  // 제출 대상. 기본값은 LOGIN_URL이다. 지금은 null이라 요청을 만들지 않는다.
   submitTarget?: string | null;
-  // 실제 제출 함수가 들어갈 자리(인증 연결 PR에서 채운다). 없으면 요청을 보내지 않는다.
+  // 제출 함수 교체 자리(테스트용). 없으면 Identity 로그인 API 클라이언트를 쓴다.
   submit?: SubmitFn<LoginInput>;
 }
 
-const defaultSubmitTarget = LOGIN_AVAILABILITY === 'available' ? SHARED_IDENTITY_AUTH_URL : null;
+// Dev AI 인증 연결이 켜져 있고 호출 가능하면 새 클라이언트 경로를 쓴다. 꺼짐(기본)에서는 DEVAI_LOGIN_TARGET이 null이라 기존 동작 그대로다.
+const defaultSubmitTarget =
+  DEVAI_LOGIN_TARGET ?? (LOGIN_AVAILABILITY === 'available' ? LOGIN_URL : null);
+
+// 화면 준비 여부. 미리 만든 HTML과 그것을 이어받는 첫 그리기는 false, 그 뒤와 앱 안에서 이동해 온 경우는 true다.
+const noSubscription = () => () => {};
+const usePageReady = () =>
+  useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
+
+const FAILURE_MESSAGE: Partial<Record<LoginFailure, string>> = {
+  invalid_input: '아이디와 비밀번호 입력을 확인해 주세요.',
+  bad_credentials: LOGIN_FAILED_NOTICE,
+  server: '로그인을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+  malformed: '로그인을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+  failed: '로그인을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+};
 
 // `/login` 가입·로그인 입구. 제출 경로가 정해지기 전에는 입력은 받되 제출은 '준비 중'으로 막는다.
-// 로그인 성공 처리와 세션 발급은 없다(인증 연동 전).
+// 로그인 성공 시 access token은 메모리(session.ts)에만 두고, 유효한 G3 진입값이 있으면 동의 화면으로 넘긴다.
 export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginPageProps = {}) {
-  const { phase, run, ready, busy } = useGatedSubmit<LoginInput>(submitTarget, submit);
-  const [email, setEmail] = useState('');
+  const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
-  const [missing, setMissing] = useState<'email' | 'password' | null>(null);
+  const [missing, setMissing] = useState<'userId' | 'password' | null>(null);
+  const [failure, setFailure] = useState<LoginFailure | null>(null);
+  const gatedSubmit: SubmitFn<LoginInput> = async (target, input) => {
+    setFailure(null);
+    // 새 로그인을 시작하면 이전 토큰을 먼저 버린다. 실패·유실 뒤에 옛 Bearer가 남아 쓰이지 않게 한다.
+    clearAccessToken();
+    if (submit !== undefined) {
+      const outcome = await submit(target, input);
+      if (outcome === 'done') setPassword('');
+      return outcome;
+    }
+    const viaDevAi = DEVAI_LOGIN_TARGET !== null && target === DEVAI_LOGIN_TARGET;
+    const result = viaDevAi
+      ? await loginViaDevAi(input)
+      : await createLoginApi({ url: target }).login(input);
+    if (result.kind === 'ok') {
+      // 새 클라이언트 경로는 Access를 클라이언트 메모리에 이미 두었다. 기존 보관소에는 쓰지 않는다.
+      if (!viaDevAi) setAccessToken(result.accessToken);
+      setPassword('');
+      return 'done';
+    }
+    if (result.kind === 'unavailable') return 'failed';
+    if (result.reason === 'network') return 'network';
+    setFailure(result.reason);
+    return 'failed';
+  };
+  const { phase, run, ready, busy } = useGatedSubmit<LoginInput>(submitTarget, gatedSubmit);
+  const navigate = useNavigate();
+  const pageReady = usePageReady();
+  const { search } = useLocation();
+  // G3 진입 쿼리 검사. 값은 화면에 보이지 않고, 통과한 값만 라우터 state로 동의 화면에 넘긴다.
+  // 미리 만든 HTML은 쿼리를 모른다. 준비 전에 쿼리대로 그리면 불일치로 화면을 새로 그리면서 이미 친 입력이 지워진다(RPL-547).
+  const entry = parseConsentEntry(pageReady ? search : '');
+
+  // 성공 뒤 이동. entry는 다시 검증하며 인증 근거로 쓰지 않는다. 값은 라우터 state(메모리)로만 넘긴다.
+  useEffect(() => {
+    if (phase !== 'done') return;
+    if (entry.kind === 'ok' && isConsentEntry(entry.entry)) {
+      void navigate(BETA_ROUTE_PATHS.oauthConsent, { state: { consentEntry: entry.entry } });
+    }
+    // entry는 phase가 done이 된 시점의 값만 쓴다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    if (email.trim() === '') {
-      setMissing('email');
+    if (userId.trim() === '') {
+      setMissing('userId');
       return;
     }
     if (password === '') {
@@ -43,112 +113,159 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
       return;
     }
     setMissing(null);
-    void run({ email: email.trim(), password });
+    void run({ userId: userId.trim(), password });
   }
 
   return (
-    <div className="beta-section">
-      <section aria-labelledby="login-title" className="beta-panel">
-        <span className="beta-pill">계정</span>
-        <h1 id="login-title" className="beta-page-title">
-          로그인
-        </h1>
-        <p className="beta-lead">
-          계정 가입과 로그인은 공용 계정 서비스에서 처리해요. 이 화면은 그곳으로 가는 입구예요.
-        </p>
-
-        <form
-          method="post"
-          className="beta-form"
-          aria-labelledby="login-title"
-          noValidate
-          onSubmit={handleSubmit}
-        >
-          <div className="beta-field">
-            <label htmlFor="login-email" className="beta-label">
-              이메일
-            </label>
-            <Input
-              id="login-email"
-              name="email"
-              type="email"
-              className="beta-input"
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              aria-invalid={missing === 'email' ? true : undefined}
-              aria-describedby={missing === 'email' ? 'login-missing' : undefined}
-            />
-          </div>
-          <div className="beta-field">
-            <label htmlFor="login-password" className="beta-label">
-              비밀번호
-            </label>
-            <PasswordInput
-              id="login-password"
-              name="password"
-              type="password"
-              className="beta-input"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              aria-invalid={missing === 'password' ? true : undefined}
-              aria-describedby={missing === 'password' ? 'login-missing' : undefined}
-            />
-          </div>
-          {missing !== null ? (
-            <p id="login-missing" className="beta-note" role="alert">
-              {missing === 'email' ? '이메일을 입력해 주세요.' : '비밀번호를 입력해 주세요.'}
+    <AuthFrame
+      titleId="login-title"
+      title="로그인"
+      lead={
+        ready
+          ? '가입할 때 정한 아이디와 비밀번호로 로그인해 주세요.'
+          : '계정 가입과 로그인은 공용 계정 서비스에서 처리해요. 이 화면은 그곳으로 가는 입구예요.'
+      }
+      below={
+        <>
+          {ready ? null : (
+            <p className="auth-center" role="status">
+              아직 연결 준비 중이에요. 연결이 열리면 이 화면에서 로그인할 수 있어요.
             </p>
-          ) : null}
-
-          <button
-            type="submit"
-            className="beta-btn beta-btn-primary"
-            disabled={!ready || busy}
-            aria-busy={busy || undefined}
-          >
-            {!ready ? '로그인 준비 중' : busy ? '확인 중' : '로그인'}
-          </button>
-        </form>
-
-        {phase === 'submitting' ? (
-          <p className="beta-note" role="status">
-            확인 중이에요. 잠시만 기다려 주세요.
+          )}
+          {SIGNUP_OPEN ? (
+            <p className="auth-center">
+              아직 계정이 없으신가요?
+              <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
+                회원가입
+              </Link>
+            </p>
+          ) : (
+            <p className="auth-center">
+              <span className="beta-status beta-status-preparing">가입 준비 중</span>
+              <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
+                AI 연결 안내
+              </Link>
+            </p>
+          )}
+        </>
+      }
+    >
+      {entry.kind === 'invalid' ? (
+        <div className="beta-alert beta-alert-warn" role="alert">
+          <p>
+            <strong>연결 요청 정보가 올바르지 않아요</strong>
           </p>
-        ) : null}
-        {phase === 'failed' ? (
-          <p className="beta-alert beta-alert-danger" role="alert">
-            이메일 또는 비밀번호가 맞지 않아요. 다시 입력해 주세요.
-          </p>
-        ) : null}
-        {phase === 'expired' ? <AuthStatusGuidance kind="session_expired" /> : null}
-        {phase === 'network' ? <AuthStatusGuidance kind="error" /> : null}
-        {phase === 'preparing' ? (
-          <p className="beta-note" role="status">
-            로그인 연결 주소가 아직 정해지지 않아서 지금은 제출할 수 없어요. 임시 계정이나 로그인
-            정보를 만들지 않아요.
-          </p>
-        ) : null}
-      </section>
-
-      <p className="beta-note" role="status">
-        아직 연결 준비 중이에요. 연결이 열리면 이 화면에서 로그인할 수 있어요.
-      </p>
-
-      <section aria-labelledby="login-next-title" className="beta-panel">
-        <h2 id="login-next-title" className="beta-h3">
-          로그인 전에 할 수 있는 일
-        </h2>
-        <div className="beta-row">
-          <Link className="beta-link" to={BETA_ROUTE_PATHS.beta}>
-            무료 베타 신청 안내
-          </Link>
-          <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
-            AI 연결 안내
-          </Link>
+          <p>AI 앱에서 연결을 처음부터 다시 시작해 주세요.</p>
         </div>
-      </section>
-    </div>
+      ) : null}
+      {entry.kind === 'ok' ? (
+        <p className="auth-center" role="status">
+          {ready
+            ? 'AI 연결 요청을 받았어요. 로그인하면 이어서 연결 허용 화면으로 안내해요.'
+            : 'AI 연결 요청을 받았어요. 로그인이 열리면 이어서 연결 허용 화면으로 안내해요.'}
+        </p>
+      ) : null}
+
+      {/* 준비 전 주소에는 진입값이 없다. 그때 누르면 AI 연결이 끊기므로 준비 뒤에만 그린다. */}
+      {pageReady && entry.kind !== 'invalid' && googleLoginAvailable() ? (
+        <>
+          <GoogleLoginButton entry={entry} />
+          <p className="auth-or">또는 아이디로 로그인</p>
+        </>
+      ) : null}
+
+      <form
+        method="post"
+        className="beta-form"
+        aria-labelledby="login-title"
+        noValidate
+        onSubmit={handleSubmit}
+      >
+        <div className="beta-field">
+          <label htmlFor="login-user-id" className="beta-label">
+            아이디
+          </label>
+          <Input
+            id="login-user-id"
+            name="userId"
+            type="text"
+            className="beta-input"
+            autoComplete="username"
+            disabled={!pageReady}
+            value={userId}
+            onChange={(event) => setUserId(event.target.value)}
+            aria-invalid={missing === 'userId' ? true : undefined}
+            aria-describedby={missing === 'userId' ? 'login-missing' : undefined}
+          />
+        </div>
+        <div className="beta-field">
+          <label htmlFor="login-password" className="beta-label">
+            비밀번호
+          </label>
+          <PasswordInput
+            id="login-password"
+            name="password"
+            type="password"
+            className="beta-input"
+            autoComplete="current-password"
+            disabled={!pageReady}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            aria-invalid={missing === 'password' ? true : undefined}
+            aria-describedby={missing === 'password' ? 'login-missing' : undefined}
+          />
+        </div>
+        {missing !== null ? (
+          <p id="login-missing" className="beta-note" role="alert">
+            {missing === 'userId' ? '아이디를 입력해 주세요.' : '비밀번호를 입력해 주세요.'}
+          </p>
+        ) : null}
+
+        <button
+          type="submit"
+          className="beta-btn beta-btn-primary"
+          disabled={!pageReady || !ready || busy}
+          aria-busy={busy || undefined}
+        >
+          {!ready ? '로그인 준비 중' : busy ? '확인 중' : '로그인'}
+        </button>
+      </form>
+
+      {phase === 'submitting' ? (
+        <p className="beta-note" role="status">
+          확인 중이에요. 잠시만 기다려 주세요.
+        </p>
+      ) : null}
+      {phase === 'failed' ? (
+        <p className="beta-alert beta-alert-danger" role="alert">
+          {(failure !== null ? FAILURE_MESSAGE[failure] : undefined) ?? LOGIN_FAILED_NOTICE}
+        </p>
+      ) : null}
+      {phase === 'done' && entry.kind !== 'ok' ? (
+        <p className="beta-note" role="status">
+          로그인했어요. 연결을 이어가려면 AI 앱에서 연결을 처음부터 다시 시작해 주세요.
+        </p>
+      ) : null}
+      {phase === 'expired' ? <AuthStatusGuidance kind="session_expired" /> : null}
+      {phase === 'network' ? <AuthStatusGuidance kind="error" /> : null}
+      {phase === 'failed' || phase === 'network' ? (
+        // 실패 종류와 관계없이 같은 링크를 보인다. 아이디 형식인 입력만 라우터 state로 넘긴다.
+        <p className="beta-note">
+          <Link
+            className="beta-link"
+            to={BETA_ROUTE_PATHS.emailVerification}
+            state={verifyLinkState(userId)}
+          >
+            {LOGIN_FAILED_VERIFY_LINK}
+          </Link>
+        </p>
+      ) : null}
+      {phase === 'preparing' ? (
+        <p className="beta-note" role="status">
+          로그인 연결 주소가 아직 정해지지 않아서 지금은 제출할 수 없어요. 임시 계정이나 로그인
+          정보를 만들지 않아요.
+        </p>
+      ) : null}
+    </AuthFrame>
   );
 }

@@ -1,15 +1,20 @@
 import { expect, test } from '@playwright/test';
 
+const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+const LOGIN_READY = env?.DEVAI_MOCK_E2E === '1' || env?.DEVAI_LOGIN_ONLY_E2E === '1';
+
 test('Dev AI home renders one h1 and the approved hero title', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('h1')).toHaveCount(1);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(
-    'AI와 일하는 방법을, 더 명확하게.',
-  );
-  await expect(page.getByRole('button', { name: /로그인/ })).toBeDisabled();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Make more of AI.');
+  // 변수 없는 빌드는 로그인 버튼을 막고, 로그인이 되는 빌드는 로그인 화면으로 연결한다.
+  const header = page.locator('header');
+  if (LOGIN_READY)
+    await expect(header.getByRole('link', { name: '로그인' })).toHaveAttribute('href', '/login');
+  else await expect(header.getByRole('button', { name: /로그인/ })).toBeDisabled();
 });
 
-test('home sections follow the approved order and V0.1 features are never shown as available', async ({
+test('home sections follow the approved order and nothing is shown as available yet', async ({
   page,
 }) => {
   await page.goto('/');
@@ -18,14 +23,12 @@ test('home sections follow the approved order and V0.1 features are never shown 
     .evaluateAll((els) => els.map((el) => el.getAttribute('aria-labelledby')));
   expect(sectionIds).toEqual([
     'hero-title',
-    'examples-title',
-    'entry-title',
-    'features-title',
-    'how-title',
-    'beta-title',
-    'support-title',
+    'moments-title',
+    'deeper-title',
+    'start-title',
+    'future-title',
+    'faq-title',
   ]);
-  await expect(page.locator('.beta-feature-grid > li')).toHaveCount(4);
   await expect(page.locator('body')).not.toContainText(/사용 가능|현재 제공/);
 });
 
@@ -42,53 +45,9 @@ test('home links to no external repository, README, or install guide', async ({ 
   await expect(page.locator('body')).not.toContainText(/Local Harness|설치 가이드|대신 수행/);
 });
 
-test('home states that the connected AI performs the actual work', async ({ page }) => {
+test('home states that the connected AI writes the text and code', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('main')).toContainText('실제 작업은 연결한 AI가 수행한다');
-});
-
-// WCAG 상대 휘도 기반 대비비. 계산은 브라우저 안에서 computed color로 한다.
-test('dark Private Beta band lead copy follows the apply-review-invite order', async ({ page }) => {
-  await page.goto('/');
-  const lead = page.locator('section[aria-labelledby="beta-title"] .beta-lead');
-  await expect(lead).toContainText(
-    '신청 접수가 열리면, 검토해 승인된 분께 초대 링크를 보내드려요.',
-  );
-  await expect(lead).not.toContainText('초대받은 개발자만 신청할 수 있어요');
-});
-
-test('dark Private Beta band lead text meets 4.5:1 against the band background', async ({
-  page,
-}) => {
-  await page.goto('/');
-  const ratio = await page.evaluate(
-    ({ textSel, bgSel }) => {
-      const parse = (css: string): [number, number, number] => {
-        const m = css.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-        if (!m) throw new Error(`unparseable color: ${css}`);
-        return [Number(m[1]), Number(m[2]), Number(m[3])];
-      };
-      const lum = ([r, g, b]: [number, number, number]) => {
-        const c = [r, g, b].map((v) => {
-          const x = v / 255;
-          return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-      };
-      const text = document.querySelector(textSel);
-      const bg = document.querySelector(bgSel);
-      if (!text || !bg) throw new Error('missing elements');
-      const fg = lum(parse(getComputedStyle(text).color));
-      const back = lum(parse(getComputedStyle(bg).backgroundColor));
-      const [hi, lo] = fg > back ? [fg, back] : [back, fg];
-      return (hi + 0.05) / (lo + 0.05);
-    },
-    {
-      textSel: 'section[aria-labelledby="beta-title"] .beta-lead',
-      bgSel: 'section[aria-labelledby="beta-title"]',
-    },
-  );
-  expect(ratio).toBeGreaterThanOrEqual(4.5);
+  await expect(page.locator('main')).toContainText('글과 코드는 연결한 AI가 씁니다.');
 });
 
 test('skip link becomes visible when it receives keyboard focus', async ({ page }) => {
@@ -120,10 +79,11 @@ for (const width of [375, 390, 768, 1024, 1440]) {
   for (const path of [
     '/',
     '/guide',
-    '/beta',
     '/connect',
     '/login',
     '/beta/signup',
+    '/privacy',
+    '/terms',
     '/oauth/consent',
   ]) {
     test(`no horizontal page overflow at ${width}px on ${path}`, async ({ page }) => {
@@ -138,20 +98,15 @@ for (const width of [375, 390, 768, 1024, 1440]) {
   }
 }
 
-// 신청 입력값은 URL에 실리지 않는다. 현재 신청은 접수 준비 중이라 입력이 비활성이고, 쿼리가 생기지 않아야 한다.
-test('apply page keeps the URL free of query parameters and shows no form while closed', async ({
-  page,
-}) => {
-  await page.goto('/beta');
-  await expect(page.getByRole('heading', { level: 1, name: '무료 베타 신청' })).toBeVisible();
-  expect(new URL(page.url()).search).toBe('');
-  await expect(page.locator('form[aria-label="무료 베타 신청 양식"]')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '개인정보 안내 보기' })).toHaveAttribute(
-    'href',
-    '#notice-title',
-  );
-  expect(new URL(page.url()).search).toBe('');
-});
+// 옛 신청 주소는 가입 화면으로 보낸다(RPL-626). 끝 슬래시와 예전 고지 링크도 같다.
+for (const path of ['/beta', '/beta/', '/beta#notice-title']) {
+  test(`${path} opens the sign-up page and shows no application form`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/beta\/signup$/);
+    await expect(page.getByRole('heading', { level: 1, name: '계정 만들기' })).toBeVisible();
+    await expect(page.locator('form[aria-label="무료 베타 신청 양식"]')).toHaveCount(0);
+  });
+}
 
 // 모바일 헤더는 한 줄이다. 2줄로 늘어나면 본문이 아래로 밀리고 헤더 항목이 겹칠 수 있다.
 test('mobile header stays on one line at 390px', async ({ page }) => {
@@ -162,27 +117,15 @@ test('mobile header stays on one line at 390px', async ({ page }) => {
   expect(header!.height).toBeLessThanOrEqual(64);
 });
 
-// 주소로 해시를 직접 열면 고지 제목이 화면 안에 들어오고 제목에 포커스가 간다.
-test('direct load of /beta#notice-title brings the notice heading into view and focuses it', async ({
-  page,
-}) => {
-  await page.goto('/beta#notice-title');
-  const heading = page.locator('#notice-title');
-  await expect(heading).toBeFocused();
-  const box = await heading.boundingBox();
-  const viewport = page.viewportSize();
-  expect(box).not.toBeNull();
-  // 맨 위 정렬 뒤 서브픽셀 반올림으로 -1px 안쪽까지 내려갈 수 있어 1px 여유를 둔다.
-  expect(box!.y).toBeGreaterThanOrEqual(-1);
-  expect(box!.y).toBeLessThan(viewport!.height);
-});
-
-// Workers는 /beta를 /beta/로 바꿔 보내므로 끝 슬래시 경로도 전문 고지와 해시 포커스가 맞아야 한다.
-test('/beta/ with a trailing slash shows the full notice, and its hash target takes focus', async ({
-  page,
-}) => {
-  await page.goto('/beta/');
-  await expect(page.getByRole('contentinfo').getByText('수집 항목')).toBeVisible();
-  await page.goto('/beta/#notice-title');
-  await expect(page.locator('#notice-title')).toBeFocused();
-});
+// Open Beta는 신청이 필요 없다. 가입이 꺼진 빌드에서도 준비 중만 알리고 신청을 대신 요구하지 않는다.
+for (const path of ['/', '/guide', '/connect']) {
+  test(`${path} never offers the old application as an entry`, async ({ page }) => {
+    await page.goto(path);
+    const links = page.locator('header a, main a');
+    const hrefs = await links.evaluateAll((els) => els.map((el) => el.getAttribute('href')));
+    expect(hrefs).not.toContain('/beta');
+    await expect(
+      page.locator('header, main').getByText(/베타 신청 안내|신청 안내 보기|신청 접수/),
+    ).toHaveCount(0);
+  });
+}

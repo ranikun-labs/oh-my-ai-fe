@@ -3,8 +3,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const dist = join(root, 'dist');
-const ssrEntry = join(root, 'dist-ssr', 'entry-server.js');
+// 화면 시험용 빌드(pnpm build:e2e-mock)는 입력과 출력이 모두 정해진 임시 폴더다. 폴더를 인자로 받지 않아 시험 빌드가 dist에 섞이지 않는다.
+const e2eMock = process.argv.includes('--e2e-mock');
+const outDir = e2eMock ? 'node_modules/.cache/devai-e2e-mock' : 'dist';
+const ssrDir = e2eMock ? 'node_modules/.cache/devai-e2e-mock-ssr' : 'dist-ssr';
+const dist = join(root, outDir);
+const ssrEntry = join(root, ssrDir, 'entry-server.js');
 const snapshot = join(root, '.prerender-manifest.json');
 const rootPlaceholder = '<div id="root"></div>';
 const langPlaceholder = '<html lang="ko">';
@@ -24,10 +28,11 @@ async function main() {
     const output = join(dist, outFile);
     mkdirSync(dirname(output), { recursive: true });
     writeFileSync(output, html, 'utf8');
-    console.log(`[prerender] ${path} -> dist/${outFile}`);
+    console.log(`[prerender] ${path} -> ${outDir}/${outFile}`);
   }
-  writeFileSync(snapshot, JSON.stringify(PRERENDER_MANIFEST, null, 2), 'utf8');
-  rmSync(join(root, 'dist-ssr'), { recursive: true, force: true });
+  // 목록 스냅샷은 운영 빌드 검증(verify-prerender-output.mjs)만 쓴다.
+  if (!e2eMock) writeFileSync(snapshot, JSON.stringify(PRERENDER_MANIFEST, null, 2), 'utf8');
+  rmSync(join(root, ssrDir), { recursive: true, force: true });
 }
 
 main().catch((error) => {

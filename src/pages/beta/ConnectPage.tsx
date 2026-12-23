@@ -1,18 +1,24 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
 
+import { ClaudeConnectionInfo } from '@/components/beta/ClaudeConnectionInfo';
+import { ClaudeConnectorNotes, ClaudeConnectorSteps } from '@/components/beta/ClaudeConnectorSteps';
 import { DisconnectStartAction } from '@/components/beta/DisconnectStartAction';
 import { ServiceErrorGuidance } from '@/components/beta/ServiceErrorGuidance';
 import {
+  CLIENT_SCOPE_TEXT,
   CLIENT_SUPPORT_LABEL,
   CLIENT_SUPPORT_ROWS,
   CONNECTION_STATE_GUIDE,
   DEV_AI_AVAILABILITY_ROWS,
-  MCP_COLD_START_MINUTES,
   type FeatureAvailability,
 } from '@/constants/availability';
-import { MCP_SERVER_URL } from '@/lib/beta-api';
+import { MCP_CONNECTION_INFO } from '@/lib/beta-api/connection-info';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { SIGNUP_OPEN } from '@/constants/signup-open';
+import { DISCONNECT_CONFIG, isDisconnectReady } from '@/lib/beta-api/disconnect-handoff';
+
+const DISCONNECT_READY = isDisconnectReady(DISCONNECT_CONFIG);
 
 const AVAILABILITY_LABEL: Record<FeatureAvailability | 'unconfirmed', string> = {
   available: '사용 가능',
@@ -33,17 +39,23 @@ export function ConnectPage() {
     <div className="beta-section">
       <section aria-labelledby="connect-title" className="beta-panel">
         <p className="beta-state">
-          <strong>현재 상태: 연결 준비 중</strong>
-          다음 행동: 서버 주소와 권한 허용이 열리면 설정을 복사해 Claude에 등록해요.
+          <strong>
+            현재 상태: {MCP_CONNECTION_INFO ? '연결 정보 공개 · 연결은 확인 중' : '연결 준비 중'}
+          </strong>
+          다음 행동:{' '}
+          {SIGNUP_OPEN
+            ? '가입하고 이메일 인증을 마친 뒤 로그인하고, Claude에 등록해요.'
+            : '가입은 준비 중이에요. 이메일 인증을 마친 계정이 있으면 로그인하고, Claude에 등록해요.'}
         </p>
         <p className="beta-eyebrow">AI 연결</p>
         <h1 id="connect-title" className="beta-page-title">
           평소 쓰는 AI에 연결해요
         </h1>
         <p className="beta-lead">
-          승인된 계정에 Dev AI 도구를 Claude에서 연결해요. V0.1 출시 예정이에요.
+          이메일 인증을 마친 계정으로 Dev AI 도구를 Claude에서 연결해요.{' '}
+          {MCP_CONNECTION_INFO ? '아직 연결을 확인하는 단계예요.' : 'V0.1 출시 예정이에요.'}
         </p>
-        <p className="beta-scope">연결은 Claude를 먼저 검증해요. 다른 AI는 연결 검증 예정이에요.</p>
+        <p className="beta-scope">{CLIENT_SCOPE_TEXT}</p>
         <p className="beta-note">
           이 화면은 연결 방법과 상태 설명만 보여줘요. 실제 연결 상태는 아직 확인할 수 없어요.
         </p>
@@ -55,21 +67,24 @@ export function ConnectPage() {
         </h2>
         <ul className="beta-list">
           <li>
-            Claude 웹: 서버 주소를 추가하는 방식이 문서상 가능해요. 이 Beta에서는 아직 검증하지
-            않았어요.
+            Claude 웹: 커스텀 커넥터에 서버 주소와 클라이언트 ID를 넣는 방식이 문서상 가능해요. 이
+            Beta에서는 아직 검증하지 않았어요.
           </li>
           <li>
-            Claude Code: 서버 주소를 등록하는 방식이 문서상 가능해요. 이 Beta에서는 아직 검증하지
-            않았어요.
+            Claude Code·Codex·ChatGPT: 준비 중이에요. 서버 주소를 직접 등록해도 지금은 연결되지
+            않아요.
           </li>
-          <li>Codex: 연결이 되는지 아직 확인하지 않았어요.</li>
-          <li>ChatGPT 웹: 이 Beta에서는 차단돼 있어서 연결할 수 없어요.</li>
-          <li>서버 주소와 연결 승인은 베타 승인 후 안내해요.</li>
+          <li>
+            {SIGNUP_OPEN
+              ? '연결하려면 먼저 가입하고 이메일 인증을 마쳐야 해요.'
+              : '연결하려면 이메일 인증을 마친 계정이 있어야 해요. 새 가입은 준비 중이에요.'}
+          </li>
         </ul>
-        <p className="beta-note">
-          서버가 쉬고 있다가 깨어나는 데 약 {MCP_COLD_START_MINUTES}분 걸릴 수 있어요. 그동안 서버
-          준비 중 안내가 나오면 잠시 뒤 다시 시도하세요.
-        </p>
+        <ol className="connect-steps">
+          <ClaudeConnectorSteps />
+        </ol>
+        <ClaudeConnectorNotes />
+        <p className="beta-note">서버 오류가 나오면 잠시 뒤 다시 시도해 주세요.</p>
       </section>
 
       <section aria-labelledby="onboard-title" className="beta-panel">
@@ -78,13 +93,9 @@ export function ConnectPage() {
         </h2>
         <ol className="connect-steps">
           <li>
-            서버 등록: Claude 설정에서 Dev AI 서버 주소를 등록해요.
-            <p className="beta-field">
-              <code className="beta-code">{MCP_SERVER_URL ?? '준비 중'}</code>
-            </p>
-            <button type="button" className="beta-btn beta-btn-second" disabled>
-              주소 복사 · 준비 중
-            </button>
+            서버 등록: 위 순서대로 Claude 웹의 커스텀 커넥터에 아래 서버 주소와 클라이언트 ID를
+            넣어요.
+            <ClaudeConnectionInfo />
           </li>
           <li>
             권한 허용: 허용 범위를 확인하고 허용해요.{' '}
@@ -192,13 +203,23 @@ export function ConnectPage() {
           </dd>
           <dt>Dev AI 권한 폐기</dt>
           <dd>
-            Dev AI 서버에서 허용한 권한을 폐기하는 절차예요. 로그인 연결이 열린 뒤 이 화면에서 할 수
-            있어요. 지금은 실행할 수 없어요(준비 중).
+            {DISCONNECT_READY
+              ? 'Dev AI 서버에서 허용한 권한을 폐기하는 절차예요. 아래 버튼으로 시작해요.'
+              : 'Dev AI 권한을 직접 끊는 기능은 준비 중이에요. 궁금한 점은 문의해 주세요.'}
           </dd>
         </dl>
         <p className="beta-note">
-          재연결: 연결이 끊기면 설정을 다시 등록해요. 재연결도 로그인 연결이 열린 뒤 가능해요.
+          재연결: Claude에서 지운 뒤 다시 쓰려면{' '}
+          {MCP_CONNECTION_INFO
+            ? 'Dev AI를 다시 등록하고 같은 계정으로 로그인해요.'
+            : '로그인 연결이 열린 뒤 Dev AI를 다시 등록해요.'}
         </p>
+        {DISCONNECT_READY ? (
+          <p className="beta-note">
+            버튼을 누른 뒤 오류가 나오면 해제가 끝난 것이 아니에요. 허용한 권한이 그대로 남아
+            있어요.
+          </p>
+        ) : null}
         <DisconnectStartAction />
         <ServiceErrorGuidance kind="unauthorized" />
       </section>
@@ -211,9 +232,11 @@ export function ConnectPage() {
           <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.guide}>
             사용 가이드 보기
           </Link>
-          <Link className="beta-link" to={BETA_ROUTE_PATHS.beta}>
-            무료 베타 신청 안내
-          </Link>
+          {SIGNUP_OPEN ? (
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
+              회원가입 화면 보기
+            </Link>
+          ) : null}
         </div>
       </section>
     </div>

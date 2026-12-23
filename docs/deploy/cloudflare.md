@@ -37,7 +37,24 @@
 ## 4. 빌드와 배포 절차
 
 - 빌드: `pnpm build`(client, SSR, prerender, prerender 검증). 출력은 `dist/`.
-- 빌드 시 `VITE_*`는 비워 둔다. Beta, OAuth, MCP 기능은 OFF다. 값은 번들에 공개되므로 Secret을 넣지 않는다.
+- 빌드는 세 종류다. 값은 빌드 환경에서 주입하고 번들에 공개되므로 Secret을 넣지 않는다.
+
+| 종류          | 넣는 변수                                                                 | 화면에서 되는 일                                                                                | 빌드 결과                                          |
+| ------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| 준비 중       | 없음                                                                      | 안내만 본다. 가입·로그인·연결 정보는 준비 중이다                                                | 통과                                               |
+| 로그인·연결만 | `VITE_BETA_API_ORIGIN`, `VITE_MCP_SERVER_URL`, `VITE_OAUTH_ISSUER_ORIGIN` | 이미 가입한 사람의 로그인·이메일 인증·Claude 연결. 가입은 준비 중이고 가입 요청을 보내지 않는다 | 통과. 처리방침·이용약관은 초안 표시로 나온다       |
+| 가입 공개     | 위 3개 + `VITE_DEVAI_SIGNUP_OPEN=true`                                    | 위 전부 + 새 가입                                                                               | 처리방침·이용약관에 빈칸이나 임시 값이 있으면 실패 |
+
+- 로그인·연결만 여는 빌드는 승격 전에 `DEVAI_LOGIN_ONLY_E2E=1 pnpm test:e2e`로 확인한다(가짜 API, 실제 서버를 부르지 않는다). 이 값을 빼면 이 빌드 전용 시험을 건너뛴다. 전체 명령은 README의 Verification에 있다.
+- 막는 조합: `VITE_DEVAI_SIGNUP_OPEN=true`인데 승인된 API 주소가 없으면 실패한다. 가입이 닫힌 채 `VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true`여도 실패한다(Google 로그인이 새 가입으로 이어질 수 있다).
+- 연결 해제 시작 버튼은 `VITE_DEVAI_DISCONNECT_ENABLED=true`일 때만 나온다. 서버의 해제 기능이 열린 뒤에만 넣는다. 끄면 Claude에서 커넥터를 제거하는 방법과 문의 주소를 안내한다.
+- 로그인·연결에 쓰는 세 변수의 뜻은 아래와 같다.
+  - `VITE_BETA_API_ORIGIN`: 이메일 인증·로그인·동의 API. 비면 모두 준비 중이다.
+  - `VITE_MCP_SERVER_URL`: 연결 화면의 서버 주소. 비면 서버 주소와 클라이언트 ID가 모두 준비 중이고 복사할 수 없다.
+  - `VITE_OAUTH_ISSUER_ORIGIN`: 동의 확정 뒤 Claude로 돌아가는 이동 주소(`OAuthPages.tsx`의 `finishWithNonce`). 비면 서버 확정까지 끝난 뒤 이동하지 못하고 실패하므로 실제 OAuth 시험 전에 반드시 넣는다.
+- 가입을 여는 빌드는 `src/constants/legal-owner-fields.ts`에 빈칸이 있거나 처리방침·이용약관 본문에 대괄호로 표시한 임시 값(`[130]` 등)이 남아 있으면 실패한다(`scripts/legal-fields-gate.ts`). 가입이 닫힌 빌드는 통과한다. 이때 처리방침·이용약관은 초안 표시로 나온다. 지정 계정 시험용 닫힌 빌드는 Owner가 승격 때 승인하면 올릴 수 있다. 화면 시험만 할 때는 배포 폴더를 쓰지 않는 `pnpm build:e2e-mock`을 쓴다.
+- 나머지는 출시 빌드에 필요 없다. `VITE_LOGIN_URL`, `VITE_LOGIN_ENABLED`, `VITE_CONSENT_TOKEN_URL`, `VITE_CONSENT_CONFIRM_URL`은 Dev AI 인증이 꺼진 이전 경로용이고, `VITE_APP_ORIGIN`은 아직 쓰는 화면이 없다. `VITE_DEVAI_GOOGLE_LOGIN_ENABLED`는 Google 로그인을 켤 때만 `true`로 넣는다. 서버가 Google 신규 가입의 만 14세 확인과 약관 동의를 강제하기 전에는 `src/constants/google-server-check.ts`가 잠겨 있어 `true`를 넣은 운영 빌드가 실패한다.
+- Cloudflare Web Analytics는 꺼진 상태를 기준으로 한다. 켜려면 `VISIT_STATISTICS_ENABLED`를 `true`로 바꿔 안내 문구를 먼저 내보낸다.
 - Production 브랜치: `main` 유지. Preview Builds와 Version URL은 OFF다.
 - 배포 방식은 `versions upload`로 확정했다(Owner 결정). Git 연동 Deploy command는 `pnpm dlx wrangler@4.173.1 versions upload`다. `main` 병합은 Worker 버전을 등록만 하고 운영에 반영하지 않는다.
 - 사전 확인은 `pnpm dlx wrangler@4.173.1 deploy --dry-run`이다(인증 없이 설정만 확인).
@@ -113,13 +130,15 @@ exit $status
 
 ```bash
 grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
-  | grep -vE '^(https://api\.devai\.ranikunlabs\.com(/|$)|https://devai\.ranikunlabs\.com(/|$)|https://mcp\.devai\.ranikunlabs\.com/mcp(/|$)|https://github\.com/ranikun-labs/oh-my-ai(/|#|$)|http://www\.w3\.org(/|$)|https://react\.dev(/|$)|https://reactrouter\.com(/|$)|http://localhost$)'
+  | grep -vE '^(https://api\.devai\.ranikunlabs\.com(/|$)|https://devai\.ranikunlabs\.com(/|$)|https://mcp\.devai\.ranikunlabs\.com/mcp(/|$)|https://oauth\.devai\.ranikunlabs\.com(/|$)|https://github\.com/ranikun-labs/oh-my-ai(/|#|$)|https://claude\.ai/customize/connectors$|http://www\.w3\.org(/|$)|https://react\.dev(/|$)|https://reactrouter\.com(/|$)|http://localhost$)'
 ```
 
-허용 목록은 세 종류로 나눈다.
+허용 목록은 네 종류로 나눈다.
 
 - API 전송 목적지 허용 목록(fetch 대상): FE `https://devai.ranikunlabs.com`, Beta API `https://api.devai.ranikunlabs.com`, MCP `https://mcp.devai.ranikunlabs.com/mcp`. API origin 허용 범위는 이 목록이 전부다. 넓히지 않는다.
+- 화면 이동 주소(fetch 대상 아님): `https://oauth.devai.ranikunlabs.com` 하나(Owner 승인 2026-12-22, RPL-603). 연결 해제와 동의 뒤에 브라우저가 이동하는 주소다. 근거: `src/lib/beta-api/disconnect-handoff.ts`(`OAUTH_HOST`), `src/pages/beta/OAuthPages.tsx`(`finishWithNonce`). 하위 도메인·wildcard·다른 Origin으로 넓히지 않는다.
 - 공개 링크 허용 목록(사용자가 누르는 링크, 전송 대상 아님): `https://github.com/ranikun-labs/oh-my-ai`와 그 `#readme`·`#ai-설치-가이드` 앵커. 근거: `src/constants/availability.ts`(`LOCAL_HARNESS_DOCS_URL`, `LOCAL_HARNESS_INSTALL_GUIDE_URL`), `src/pages/beta/BetaLandingPage.tsx`의 Local Harness 링크.
+  - `https://claude.ai/customize/connectors`(정확히 이 주소만): Claude 커넥터 설정 화면. 근거: `src/constants/claude-links.ts`.
 - 코드 내 문자열(네트워크 목적지 아님): `http://www.w3.org`(SVG 네임스페이스), `https://react.dev`·`https://reactrouter.com`(라이브러리 문서 문자열), `http://localhost`(URL 기본 base 문자열).
 
 2026-12-15 로컬 `dist` 실행 결과: 7.1은 6개 검사 모두 검출 없음(종료 0). 7.2는 허용 목록 밖 주소 0건. 같은 스크립트를 검출 픽스처(가짜 패턴, 실제 키 아님)에 돌리면 종료 3, `dist` 없이 돌리면 종료 2가 나온다.
@@ -143,13 +162,14 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 
 배포 후 실제 운영 주소에서 아래를 확인해야 배포 완료로 본다. 모두 NOT_RUN 상태다.
 
-- 대상 경로: `/`, `/beta`(신청 화면), `/connect`, `/login`, `/invite`, `/oauth/consent`, `/oauth/disconnect`.
+- 대상 경로: `/`, `/beta`(가입 화면으로 이동), `/privacy`, `/terms`, `/connect`, `/login`, `/invite`, `/oauth/consent`, `/oauth/disconnect`.
   - 직접 접근과 새로고침이 200(SPA shell)으로 열리는지 확인한다.
   - trailing slash 처리(`/connect` → `/connect/`)와 fragment(`/connect#disconnect`) 보존을 확인한다.
-  - `/beta`는 최초 307(`/beta/`), 최종 200이어야 한다(auto-trailing-slash 기준). 로컬 측정은 위 5장과 같다.
+  - `/beta`는 정적 파일이 없으므로 200(SPA shell)으로 열리고 화면이 `/beta/signup`으로 이동해야 한다. 위 5장의 307 측정은 신청 화면이 정적 파일이던 때의 기록이다.
 - 자산: JS·CSS·폰트 응답이 200이고 올바른 `Content-Type`(`text/javascript`, `text/css`, `font/*`)인지 확인한다.
 - 보안 헤더 4개가 모든 응답에 있는지 확인한다: `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`.
 - 기능 OFF 상태에서 브라우저 요청 0건(외부 API·OAuth·MCP 호출 없음).
+- 출시 빌드에서 화면의 클라이언트 ID가 서버 `OAUTH_CLIENT_ID`와 같은지 대조한다.
 - Starter 문구 0건, 페이지 오류 0건.
 - Preview URL과 workers.dev 주소가 공개되지 않는지 확인한다.
 

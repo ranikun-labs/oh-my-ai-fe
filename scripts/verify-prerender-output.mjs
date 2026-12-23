@@ -9,12 +9,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // 승인 공개 페이지. src/prerender/manifest.ts의 PRERENDER_PAGES와 같아야 한다.
 export const APPROVED_PAGES = [
   { path: '/', outFile: 'index.html' },
-  { path: '/beta', outFile: 'beta/index.html' },
   { path: '/connect', outFile: 'connect/index.html' },
   { path: '/guide', outFile: 'guide/index.html' },
   { path: '/login', outFile: 'login/index.html' },
 ];
-export const PRODUCT_TITLE = 'Dev AI | 무료 Private Beta';
+export const PRODUCT_TITLE = 'Dev AI | 무료 Open Beta';
 // Starter 템플릿 문구. dist 어디에도 있으면 안 된다.
 export const STARTER_TERMS = [
   'React Product Foundation',

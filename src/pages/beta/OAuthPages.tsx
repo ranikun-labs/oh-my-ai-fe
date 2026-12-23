@@ -1,10 +1,32 @@
-import { Link } from 'react-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router';
 
+import { AuthFrame } from '@/components/beta/AuthFrame';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
-import { CONSENT_SUBMIT_TARGET } from '@/constants/beta-api';
+import { devAiConsentTargets } from '@/lib/devai-auth';
+import {
+  BETA_ORIGINS,
+  CONSENT_CONFIRM_URL,
+  CONSENT_SUBMIT_TARGET,
+  CONSENT_REDIRECT_ORIGIN,
+  CONSENT_TOKEN_URL,
+} from '@/constants/beta-api';
 import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
+import { isConsentEntry, parseConsentEntry, type ConsentEntry } from '@/lib/beta-api/consent-entry';
+import { parseApiOrigin } from '@/lib/beta-api/origin';
+import {
+  createConsentApi,
+  needsReentry,
+  type BearerProvider,
+  type ConsentApi,
+  type ConsentFailure,
+  type ConsentTargets,
+} from '@/lib/beta-api/consent';
+import { DEVAI_AUTH_ENABLED } from '@/constants/devai-auth-flag';
+import { recoverFromUnauthenticated, signOut } from '@/lib/beta-api/auth-session';
+import { defaultBearerProvider } from '@/lib/beta-api/bearer';
 
 // 서버가 검증한 연결 요청 정보. 값이 없으면(null) 요청 앱·권한을 보여 주지 않고 허용을 막는다.
 // 이 화면은 요청을 스스로 만들거나 추정하지 않는다. 검증된 값은 OAuth 연결 PR에서 여기로 넘긴다.
@@ -15,66 +37,375 @@ export interface VerifiedConsentRequest {
 
 export type ConsentDecision = 'allow' | 'deny';
 
+// 서버 동의 API 연결 정보. clientId·interactionUid·bindingHash는 서버가 검증한 값을 그대로 넘긴다.
+// Bearer 획득·갱신 경로는 FE에 아직 없어 api 생성 시 주입한다(미확정). 동의 토큰은 이 화면 안에서만 잠깐 쓰고 저장하지 않는다.
+export interface ConsentConnection {
+  api: ConsentApi;
+  // 생략하면 /login 진입 쿼리를 검사해 라우터 state로 넘어온 값을 쓴다. 둘 다 없으면 허용은 비활성이다.
+  entry?: ConsentEntry;
+}
+
+type ConsentFlow = 'idle' | 'working' | 'sent' | 'denied' | 'login' | { failure: ConsentFailure };
+
 interface OAuthConsentPageProps {
   request?: VerifiedConsentRequest | null;
+  consent?: ConsentConnection | null;
+  // OAuth 호스트(미정이면 null). null이면 이동하지 않고 연결 완료도 표시하지 않는다.
+  oauthHost?: string | null;
+  // 최상위 이동 함수. 테스트에서 바꿔 끼운다.
+  navigateTo?: (url: string) => void;
   submitTarget?: string | null;
   submit?: SubmitFn<{ decision: ConsentDecision }>;
+  // consent가 없을 때 기본 동의 API를 만드는 입력. 테스트에서 합성 값을 넣는다. 기본은 상수(현재 null)와 로그인 메모리 토큰이다.
+  consentTargets?: ConsentTargets;
+  getBearer?: BearerProvider;
+  // 테스트용 fetch 주입점. 없으면 전역 fetch.
+  fetchImpl?: typeof fetch;
 }
+
+// 동의 화면에서 로그인 화면으로 돌아가는 경로. 받은 진입값(scope 포함)만 쿼리로 넘기고, 파서를 통과하지 못하면 쿼리 없이 /login으로 보낸다.
+// 토큰·nonce는 절대 넣지 않는다.
+function buildLoginPath(entry: ConsentEntry): string {
+  const q = new URLSearchParams({
+    clientId: entry.clientId,
+    interactionUid: entry.interactionUid,
+    bindingHash: entry.bindingHash,
+    // scope가 빠지면 로그인 뒤 허용 화면으로 돌아오지 못한다.
+    ...(entry.scope !== undefined ? { scope: entry.scope } : {}),
+  }).toString();
+  return parseConsentEntry(q).kind === 'ok'
+    ? `${BETA_ROUTE_PATHS.login}?${q}`
+    : BETA_ROUTE_PATHS.login;
+}
+
+// G4 동의 토큰 만료(300초)가 이 시간 안으로 다가오면 확정 대신 토큰을 다시 받는다. 제안값이다.
+const TOKEN_EXPIRY_MARGIN_MS = 30_000;
+
+// 기본 연결의 대상. 켜짐: 승인 Origin 아래 기존 계약 경로(G4·G2)와 설정된 OAuth issuer Origin. 꺼짐: 기존 상수(현재 null이라 준비 중).
+// 꺼짐: 승인 OAuth Origin 상수(CONSENT_REDIRECT_ORIGIN, RPL-519). 값이 없으면 null이라 이동하지 않는다.
+const DEFAULT_CONSENT_TARGETS: ConsentTargets = DEVAI_AUTH_ENABLED
+  ? devAiConsentTargets
+  : { confirmUrl: CONSENT_CONFIRM_URL, tokenUrl: CONSENT_TOKEN_URL };
+const DEFAULT_OAUTH_HOST: string | null = DEVAI_AUTH_ENABLED
+  ? BETA_ORIGINS.oauthIssuerOrigin
+  : CONSENT_REDIRECT_ORIGIN;
 
 // `/oauth/consent` 연결 허용 화면. 검증된 요청이 없고 제출 경로가 null이면 아무 요청도 보내지 않는다.
 export function OAuthConsentPage({
   request = null,
+  consent = null,
+  oauthHost = DEFAULT_OAUTH_HOST,
+  navigateTo = (url: string) => window.location.assign(url),
   submitTarget = CONSENT_SUBMIT_TARGET,
   submit,
+  consentTargets = DEFAULT_CONSENT_TARGETS,
+  getBearer = defaultBearerProvider,
+  fetchImpl,
 }: OAuthConsentPageProps = {}) {
   const { phase, run, ready, busy } = useGatedSubmit<{ decision: ConsentDecision }>(
     submitTarget,
     submit,
   );
-  const verified = request !== null;
-  const allowEnabled = verified && ready && !busy;
+  // 인증 연결이 켜진 기본 연결(주입 consent·제출 경로 없음)에서는 화면 진입 때 G4로 동의 토큰을 받고, 그 응답의 client로 앱·권한을 표시한다.
+  const devaiDefault = DEVAI_AUTH_ENABLED && consent === null && submitTarget === null;
+  const [prepared, setPrepared] = useState<VerifiedConsentRequest | null>(null);
+  const tokenRef = useRef<{ consentToken: string; issuedWith: string; expiresAtMs: number } | null>(
+    null,
+  );
+  const prepareStarted = useRef<string | null>(null);
+  const [tokenReady, setTokenReady] = useState(false);
+  const view = devaiDefault ? prepared : request;
+  const verified = view !== null;
+  const { confirmUrl, tokenUrl } = consentTargets;
+  // consent prop이 없고 기존 제출 경로(submitTarget)도 없으면 로그인 Bearer로 만든 기본 동의 API를 쓴다.
+  const defaultApi = useMemo(
+    () => createConsentApi({ targets: { confirmUrl, tokenUrl }, getBearer, fetchImpl }),
+    [confirmUrl, tokenUrl, getBearer, fetchImpl],
+  );
+  const effectiveConsent: ConsentConnection | null =
+    consent ?? (submitTarget === null ? { api: defaultApi } : null);
+  // 로그인 Bearer 기반 기본 연결일 때만 401을 로그인 안내로 바꾼다. 주입된 consent는 기존 재진입 안내를 유지한다.
+  const effectiveDefault = consent === null ? effectiveConsent : null;
+  const routerState = useLocation().state as { consentEntry?: unknown } | null;
+  const stateEntry = isConsentEntry(routerState?.consentEntry) ? routerState.consentEntry : null;
+  // 두 출처(prop·router state)에 같은 런타임 검증을 적용한다. 검증을 통과한 값만 쓰며, 이 값은 인증 근거가 아니다.
+  const propEntry = isConsentEntry(effectiveConsent?.entry) ? effectiveConsent.entry : null;
+  const entry = propEntry ?? stateEntry;
+  const [flow, setFlow] = useState<ConsentFlow>('idle');
+  const flowInFlight = useRef(false);
+  // 연결 정보가 있으면 허용은 서버 동의 API 경로로만 보낸다. 대상이 null이면 준비 중으로 남는다.
+  const consentReady =
+    effectiveConsent !== null &&
+    entry !== null &&
+    effectiveConsent.api.isConfirmAvailable() &&
+    effectiveConsent.api.isTokenAvailable();
+  const flowDone =
+    flow === 'sent' ||
+    flow === 'denied' ||
+    (typeof flow === 'object' && needsReentry(flow.failure));
+  // 어떤 허용 경로든 서버 검증 request와 유효한 entry가 모두 있어야 한다.
+  // 거부는 주입 연결이 있거나 기본 연결이 준비됐을 때만 서버 없이 화면에서 처리한다.
+  const denyViaConsent = consent !== null || consentReady;
+  const allowReady = entry !== null && (effectiveConsent !== null ? consentReady : ready);
+  // (주입된 consent는 자기 Bearer 공급자를 쓰므로 사전 확인은 기본 연결에만 한다.)
+  // 로그인 Bearer가 없거나 서버가 401로 거절했으면 허용 대신 로그인 안내를 보인다. 동의 API가 준비된 경우에만 해당한다.
+  const loginNeeded =
+    consentReady && (flow === 'login' || (consent === null && getBearer() === null));
+  // 요청 정보를 기다리는 중인지 여부. 첫 준비, 다시 준비하기, 로그인 정보 갱신이 모두 해당한다. 실패하면 flow가 failure로 바뀌어 끝난다.
+  const loadingRequest =
+    devaiDefault &&
+    !verified &&
+    consentReady &&
+    !loginNeeded &&
+    (flow === 'idle' || flow === 'working');
+  // 기다리는 중이거나 로그인이 먼저인 때는 요청이 잘못됐다고 말하지 않는다.
+  const unverifiedWarning = !verified && !loadingRequest && !loginNeeded;
+  const allowEnabled =
+    verified &&
+    allowReady &&
+    (!devaiDefault || tokenReady) &&
+    !loginNeeded &&
+    !busy &&
+    flow !== 'working' &&
+    !(effectiveConsent !== null && flowDone);
+
+  // nonce는 최상위 이동 URL에만 쓰고 저장·로그·화면에 남기지 않는다. 호스트가 없거나 형식이 틀리면 이동하지 않고 완료도 표시하지 않는다.
+  function finishWithNonce(nonce: string): ConsentFlow {
+    const host = parseApiOrigin(oauthHost);
+    if (host === null) return { failure: 'failed' };
+    const url = new URL('/oauth/login/callback', host);
+    url.searchParams.set('nonce', nonce);
+    navigateTo(url.toString());
+    return 'sent';
+  }
+
+  async function readBearer(): Promise<string | null> {
+    try {
+      return (await getBearer()) || null;
+    } catch {
+      return null;
+    }
+  }
+
+  // 켜짐 기본 연결: 화면 진입 때 G4 동의 토큰을 받고 응답의 client(name·scopes)로 앱·권한을 표시한다.
+  // 토큰은 ref(메모리)에만 두고 저장·로그·화면에 내지 않는다. 401이면 refresh 1회 뒤 1회만 다시 받고, 안 되면 로그인 안내로 보낸다.
+  async function prepareConsent(conn: ConsentConnection, ids: ConsentEntry) {
+    const ref = {
+      clientId: ids.clientId,
+      interactionUid: ids.interactionUid,
+      ...(ids.scope !== undefined ? { scope: ids.scope } : {}),
+    };
+    try {
+      let issued = await conn.api.issueToken(ref);
+      if (issued.kind === 'error' && issued.reason === 'unauthenticated') {
+        if ((await recoverFromUnauthenticated()) === 'refreshed') {
+          issued = await conn.api.issueToken(ref);
+        }
+        if (issued.kind === 'error' && issued.reason === 'unauthenticated') {
+          await signOut();
+          setFlow('login');
+          return;
+        }
+      }
+      if (issued.kind !== 'issued' || issued.client === undefined) {
+        setFlow({ failure: issued.kind === 'error' ? issued.reason : 'failed' });
+        return;
+      }
+      tokenRef.current = {
+        consentToken: issued.consentToken,
+        issuedWith: issued.issuedWith,
+        expiresAtMs: Date.now() + issued.expiresIn * 1000,
+      };
+      setTokenReady(true);
+      setPrepared({
+        appName: issued.client.name,
+        permissions: issued.client.scopes.split(' '),
+      });
+      setFlow('idle');
+    } catch {
+      setFlow({ failure: 'lost' });
+    }
+  }
+
+  // 화면에 들어오면(유효한 entry와 로그인 Bearer가 있을 때) 한 번만 G4를 호출한다.
+  useEffect(() => {
+    if (!devaiDefault || !consentReady || entry === null || effectiveConsent === null) return;
+    if (getBearer() === null) return;
+    if (prepareStarted.current === entry.interactionUid) return;
+    prepareStarted.current = entry.interactionUid;
+    void prepareConsent(effectiveConsent, entry);
+    // 진입 값이 바뀔 때만 다시 받는다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [devaiDefault, consentReady, entry?.interactionUid]);
+
+  // 확정이 실패한 뒤 막히지 않도록, 사용자가 누를 때마다 새 G4 토큰을 1회 받는다.
+  async function reprepare(conn: ConsentConnection, ids: ConsentEntry) {
+    if (flowInFlight.current) return;
+    flowInFlight.current = true;
+    tokenRef.current = null;
+    setTokenReady(false);
+    setPrepared(null);
+    setFlow('working');
+    try {
+      await prepareConsent(conn, ids);
+    } finally {
+      flowInFlight.current = false;
+    }
+  }
+
+  // 켜짐 기본 연결의 허용: 진입 때 받은 토큰으로 G2 확정 1회. 토큰은 한 번 쓰면 버리고 다시 보내지 않는다.
+  async function confirmPrepared(conn: ConsentConnection, ids: ConsentEntry) {
+    const token = tokenRef.current;
+    if (flowInFlight.current || token === null) return;
+    flowInFlight.current = true;
+    tokenRef.current = null;
+    setTokenReady(false);
+    setFlow('working');
+    try {
+      // 토큰 만료(300초)가 가까우면 확정을 보내지 않고 새 토큰을 1회 다시 받는다. 사용자는 갱신된 화면을 확인하고 다시 누른다.
+      if (Date.now() >= token.expiresAtMs - TOKEN_EXPIRY_MARGIN_MS) {
+        setPrepared(null);
+        await prepareConsent(conn, ids);
+        return;
+      }
+      // FE 안에서 Bearer가 발급 때와 달라진 경우(같은 탭의 다른 로그인 등)는 서버 401이 아니다. 이미 새 Access가 있으므로
+      // refresh 없이 G4만 다시 받는다. 로그아웃(null)은 아래 일반 경로(복구 시도 없이 로그인 안내)를 따른다.
+      const bearerNow = await readBearer();
+      if (bearerNow !== null && bearerNow !== token.issuedWith) {
+        setPrepared(null);
+        await prepareConsent(conn, ids);
+        return;
+      }
+      const result = await conn.api.confirm({
+        clientId: ids.clientId,
+        interactionUid: ids.interactionUid,
+        bindingHash: ids.bindingHash,
+        consentToken: token.consentToken,
+        issuedWith: token.issuedWith,
+        ...(ids.scope !== undefined ? { scope: ids.scope } : {}),
+      });
+      if (result.kind === 'confirmed') {
+        setFlow(finishWithNonce(result.nonce));
+      } else if (result.kind === 'error' && result.reason === 'unauthenticated') {
+        // 토큰은 발급 때의 access(jti)에 묶여 있다. 새 토큰을 다시 받고 사용자가 다시 확인한다.
+        if ((await recoverFromUnauthenticated()) === 'refreshed') {
+          setPrepared(null);
+          await prepareConsent(conn, ids);
+        } else {
+          await signOut();
+          setFlow('login');
+        }
+      } else {
+        setFlow({ failure: result.kind === 'error' ? result.reason : 'failed' });
+      }
+    } catch {
+      setFlow({ failure: 'lost' });
+    } finally {
+      flowInFlight.current = false;
+    }
+  }
+
+  // 토큰 발급 -> 확인 1회. 토큰은 지역 변수로만 두고 어떤 실패에서도 다시 보내지 않는다.
+  async function allowViaConsentApi(conn: ConsentConnection, ids: ConsentEntry) {
+    if (flowInFlight.current) return;
+    flowInFlight.current = true;
+    setFlow('working');
+    try {
+      // 켜짐 경로에서만 쿼리로 받은 scope를 발급·확정 본문에 싣는다(꺼짐은 기존 본문 그대로). 화면 표시는 서버 응답 기준이다.
+      const ref = {
+        clientId: ids.clientId,
+        interactionUid: ids.interactionUid,
+        ...(DEVAI_AUTH_ENABLED && ids.scope !== undefined ? { scope: ids.scope } : {}),
+      };
+      // 토큰 발급과 확인은 api.allow 안에서만 이어지고, 토큰은 이 화면으로 나오지 않는다.
+      const bearerBefore = await readBearer();
+      let result = await conn.api.allow(ref, ids.bindingHash);
+      // 기본 연결의 401은 복구를 먼저 시도한다. 꺼짐: 복구 없이 토큰을 버리고 로그인 안내. 켜짐: refresh 1회 성공 시 1회만 다시 시도한다.
+      let signedOut = false;
+      if (
+        conn === effectiveDefault &&
+        result.kind === 'error' &&
+        result.reason === 'unauthenticated'
+      ) {
+        const bearerMid = await readBearer();
+        if (bearerBefore !== null && bearerMid !== null && bearerMid !== bearerBefore) {
+          setFlow('idle');
+          return;
+        }
+        if ((await recoverFromUnauthenticated()) === 'refreshed') {
+          result = await conn.api.allow(ref, ids.bindingHash);
+        } else {
+          signedOut = true;
+        }
+      }
+      if (signedOut) {
+        setFlow('login');
+      } else if (result.kind === 'confirmed') {
+        setFlow(finishWithNonce(result.nonce));
+      } else if (
+        conn === effectiveDefault &&
+        result.kind === 'error' &&
+        result.reason === 'unauthenticated'
+      ) {
+        // 복구(refresh) 뒤 재시도도 401이면 더 반복하지 않고 로그아웃 상태로 두고 로그인 안내로 보낸다.
+        await signOut();
+        setFlow('login');
+      } else {
+        setFlow({ failure: result.kind === 'error' ? result.reason : 'failed' });
+      }
+    } catch {
+      setFlow({ failure: 'lost' });
+    } finally {
+      flowInFlight.current = false;
+    }
+  }
 
   return (
-    <div className="beta-section">
-      <JourneyStepper current={5} />
-      <section aria-labelledby="consent-title" className="beta-panel">
-        <p className="beta-state">
-          <strong>
-            현재 상태: {verified ? '요청 정보 확인됨' : '요청 정보를 확인할 수 없어요'}
-          </strong>
-          다음 행동:{' '}
-          {verified
-            ? '요청 내용을 확인하고 허용할지 정해요.'
-            : '연결 안내로 돌아가 AI 연결을 다시 시작해 주세요.'}
+    <AuthFrame
+      titleId="consent-title"
+      title="연결 허용 요청"
+      step={<JourneyStepper current={5} />}
+      lead={verified ? '요청 내용을 확인하고 허용할지 정해요.' : null}
+      below={
+        devaiDefault ? null : (
+          <p className="auth-center" role="status">
+            아직 연결 준비 중이에요. 연결이 열리면 이 화면에서 허용할 수 있어요.
+          </p>
+        )
+      }
+    >
+      {verified ? (
+        <dl className="beta-kv">
+          <dt>요청 앱</dt>
+          <dd>{view.appName}</dd>
+        </dl>
+      ) : null}
+      {loadingRequest ? (
+        <p className="beta-alert" role="status">
+          요청 정보를 불러오고 있어요. 처음에는 10초 넘게 걸릴 수 있어요.
         </p>
-        <h1 id="consent-title" className="beta-h2">
-          연결 허용 요청
-        </h1>
+      ) : null}
+      {unverifiedWarning ? (
+        <div className="beta-alert beta-alert-warn" role="status">
+          <p>
+            <strong>요청 정보를 확인할 수 없어요</strong>
+          </p>
+          <p>요청 앱과 권한이 확인되기 전에는 허용할 수 없어요.</p>
+          <p>다음 행동: 연결 안내로 돌아가 AI 연결을 다시 시작해 주세요.</p>
+        </div>
+      ) : null}
 
-        {verified ? (
-          <dl className="beta-kv">
-            <dt>요청 앱</dt>
-            <dd>{request.appName}</dd>
-          </dl>
-        ) : (
-          <div className="beta-alert beta-alert-warn" role="status">
-            <p>
-              <strong>요청 정보를 확인할 수 없어요</strong>
-            </p>
-            <p>요청 앱과 권한이 확인되기 전에는 허용할 수 없어요.</p>
-          </div>
-        )}
-
-        {/* 허용 범위와 허용하지 않는 범위를 나눠 보인다. 검증 전에는 권한 목록을 만들지 않는다. */}
-        <div className="beta-scope-grid">
+      {/* 허용 범위와 허용하지 않는 범위를 나눠 보인다. 검증 전에는 권한 목록을 만들지 않는다. */}
+      <div className="beta-scope-grid">
+        {verified || unverifiedWarning ? (
           <section className="beta-scope-block" aria-labelledby="consent-allow-title">
             <h2 id="consent-allow-title" className="beta-h3">
               허용하면 주는 범위
             </h2>
             {verified ? (
-              request.permissions.length > 0 ? (
+              view.permissions.length > 0 ? (
                 <ul className="beta-list">
-                  {request.permissions.map((permission) => (
+                  {view.permissions.map((permission) => (
                     <li key={permission}>{permission}</li>
                   ))}
                 </ul>
@@ -85,67 +416,149 @@ export function OAuthConsentPage({
               <p className="beta-note">요청 권한을 확인할 수 없어 표시하지 않아요.</p>
             )}
           </section>
-          <section className="beta-scope-block" aria-labelledby="consent-deny-title">
-            <h2 id="consent-deny-title" className="beta-h3">
-              허용해도 주지 않는 범위
-            </h2>
-            <ul className="beta-list">
-              <li>요청에 없는 권한은 포함되지 않아요.</li>
-              <li>
-                Dev AI 도구는 안내만 돌려줘요. 코드 수정·명령 실행은 연결한 AI가 하고, 이 허용으로
-                생기지 않아요.
-              </li>
-            </ul>
-          </section>
-        </div>
+        ) : null}
+        <section className="beta-scope-block" aria-labelledby="consent-deny-title">
+          <h2 id="consent-deny-title" className="beta-h3">
+            허용해도 주지 않는 범위
+          </h2>
+          <ul className="beta-list">
+            <li>요청에 없는 권한은 포함되지 않아요.</li>
+            <li>
+              Dev AI 도구는 안내만 돌려줘요. 코드 수정·명령 실행은 연결한 AI가 하고, 이 허용으로
+              생기지 않아요.
+            </li>
+          </ul>
+        </section>
+      </div>
 
-        <div className="beta-row">
-          <button
-            type="button"
-            className="beta-btn beta-btn-primary"
-            disabled={!allowEnabled}
-            aria-describedby="consent-note"
-            onClick={() => void run({ decision: 'allow' })}
-          >
-            {ready ? '허용하기' : '허용하기 · 준비 중'}
-          </button>
-          <button
-            type="button"
-            className="beta-btn beta-btn-second"
-            disabled={!verified || !ready || busy}
-            onClick={() => void run({ decision: 'deny' })}
-          >
-            {ready ? '거부하기' : '거부하기 · 준비 중'}
-          </button>
-          <Link className="beta-link" to={buildConnectSectionPath('disconnect')}>
-            나중에 해제하는 방법 보기
-          </Link>
-          <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
-            취소하고 연결 안내로 돌아가기
-          </Link>
-        </div>
+      <div className="beta-row">
+        <button
+          type="button"
+          className="beta-btn beta-btn-primary"
+          disabled={!allowEnabled}
+          aria-describedby={verified || unverifiedWarning ? 'consent-note' : undefined}
+          onClick={() => {
+            if (!verified || entry === null) return;
+            if (effectiveConsent !== null && devaiDefault) {
+              void confirmPrepared(effectiveConsent, entry);
+            } else if (effectiveConsent !== null) void allowViaConsentApi(effectiveConsent, entry);
+            else void run({ decision: 'allow' });
+          }}
+        >
+          {allowReady ? '허용하기' : '허용하기 · 준비 중'}
+        </button>
+        <button
+          type="button"
+          className="beta-btn beta-btn-second"
+          disabled={
+            denyViaConsent
+              ? !verified || busy || flow === 'working' || flow === 'denied' || flow === 'sent'
+              : !verified || !ready || busy
+          }
+          onClick={() => (denyViaConsent ? setFlow('denied') : void run({ decision: 'deny' }))}
+        >
+          {denyViaConsent || ready ? '거부하기' : '거부하기 · 준비 중'}
+        </button>
+      </div>
+      <div className="auth-center">
+        <Link className="beta-link" to={buildConnectSectionPath('disconnect')}>
+          나중에 해제하는 방법 보기
+        </Link>
+        <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
+          취소하고 연결 안내로 돌아가기
+        </Link>
+      </div>
+      {verified || unverifiedWarning ? (
         <p id="consent-note" className="beta-note">
           {verified
             ? '허용하면 이 요청 앱이 위 권한을 쓰게 돼요.'
             : '요청 정보가 확인되기 전에는 허용 버튼이 켜지지 않아요.'}
         </p>
+      ) : null}
 
-        {phase === 'submitting' ? (
-          <p className="beta-note" role="status">
-            처리 중이에요. 잠시만 기다려 주세요.
+      {phase === 'submitting' ? (
+        <p className="beta-note" role="status">
+          처리 중이에요. 잠시만 기다려 주세요.
+        </p>
+      ) : null}
+      {phase === 'failed' ? (
+        <p className="beta-alert beta-alert-danger" role="alert">
+          요청을 처리하지 못했어요. 연결 안내에서 다시 시작해 주세요.
+        </p>
+      ) : null}
+      {phase === 'expired' ? <AuthStatusGuidance kind="session_expired" /> : null}
+      {phase === 'network' ? <AuthStatusGuidance kind="error" /> : null}
+      {flow === 'working' && !loadingRequest ? (
+        <p className="beta-note" role="status">
+          처리 중이에요. 잠시만 기다려 주세요.
+        </p>
+      ) : null}
+      {flow === 'sent' ? (
+        <p className="beta-note" role="status">
+          허용 확인을 마쳤어요. 연결을 이어가는 화면으로 이동하고 있어요.
+        </p>
+      ) : null}
+      {flow === 'denied' ? (
+        <p className="beta-alert beta-alert-warn" role="status">
+          허용하지 않기로 했어요. 이 화면에서는 서버에 요청을 보내지 않아요. 이미 진행 중인 연결이
+          있는지는 여기서 확인할 수 없어요. 연결은 완료되지 않았어요. 필요하면 Claude로 돌아가 다시
+          연결해 주세요.
+        </p>
+      ) : null}
+      {loginNeeded && entry !== null ? (
+        <div className="beta-alert beta-alert-warn" role="alert">
+          <p>
+            <strong>먼저 로그인해 주세요</strong>
           </p>
-        ) : null}
-        {phase === 'failed' ? (
-          <p className="beta-alert beta-alert-danger" role="alert">
-            요청을 처리하지 못했어요. 연결 안내에서 다시 시작해 주세요.
-          </p>
-        ) : null}
-        {phase === 'expired' ? <AuthStatusGuidance kind="session_expired" /> : null}
-        {phase === 'network' ? <AuthStatusGuidance kind="error" /> : null}
-      </section>
-      <p className="beta-note" role="status">
-        아직 연결 준비 중이에요. 연결이 열리면 이 화면에서 허용할 수 있어요.
-      </p>
-    </div>
+          <p>로그인 정보가 없거나 만료됐어요. 로그인하면 이 허용 화면으로 돌아와요.</p>
+          <Link className="beta-link" to={buildLoginPath(entry)}>
+            로그인하러 가기
+          </Link>
+        </div>
+      ) : null}
+      {typeof flow === 'object' ? <ConsentFailureNotice failure={flow.failure} /> : null}
+      {devaiDefault &&
+      typeof flow === 'object' &&
+      flow.failure !== 'not_granted' &&
+      flow.failure !== 'approval_pending' &&
+      effectiveConsent !== null &&
+      entry !== null ? (
+        // 실패한 토큰은 다시 보내지 않는다. 누를 때마다 새 G4 토큰을 1회 받는다(자동 반복 없음).
+        <button
+          type="button"
+          className="beta-btn beta-btn-second"
+          disabled={busy}
+          onClick={() => void reprepare(effectiveConsent, entry)}
+        >
+          다시 준비하기
+        </button>
+      ) : null}
+    </AuthFrame>
+  );
+}
+
+// 첫 연결이 끝나지 못했을 때의 다음 행동(Owner 결정). 성공하지 않은 연결을 성공처럼 말하지 않는다.
+const RECONNECT_GUIDE = 'Claude로 돌아가 다시 연결해 주세요.';
+
+// 실패 안내. 승인·권한 여부는 서버 응답에 따른 안내만 하고 FE가 판단하지 않는다.
+// 재진입이 필요한 실패는 같은 요청을 다시 보내지 않고, 연결 안내에서 새로 시작하도록 안내한다.
+function ConsentFailureNotice({ failure }: { failure: ConsentFailure }) {
+  if (failure === 'not_granted') return <AuthStatusGuidance kind="DEV_AI_NOT_GRANTED" />;
+  if (failure === 'approval_pending') return <AuthStatusGuidance kind="approval_pending" />;
+  if (needsReentry(failure)) {
+    return (
+      <div className="beta-alert beta-alert-warn" role="alert">
+        <p>
+          <strong>허용 요청을 끝내지 못했어요</strong>
+        </p>
+        <p>같은 요청은 다시 보내지 않아요. 연결이 완료되지 않았어요. {RECONNECT_GUIDE}</p>
+      </div>
+    );
+  }
+  if (failure === 'server_busy') return <AuthStatusGuidance kind="error" />;
+  return (
+    <p className="beta-alert beta-alert-danger" role="alert">
+      요청을 처리하지 못했어요. 연결이 완료되지 않았어요. {RECONNECT_GUIDE}
+    </p>
   );
 }

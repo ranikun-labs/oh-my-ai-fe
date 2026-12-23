@@ -46,12 +46,73 @@ describe('Dev AI guide (B+ structure)', () => {
     expect(container.querySelector('section#developer')!.textContent).toMatch(/MCP/);
   });
 
-  it('shows the four V0.1 features under one 출시 예정 section badge and never as available', () => {
+  it('shows the three deployed V0.1 features under one 출시 예정 section badge and never as available', () => {
     const { container } = renderGuide();
     const features = container.querySelector<HTMLElement>('section#features')!;
-    expect(within(features).getAllByRole('heading', { level: 3 })).toHaveLength(4);
+    expect(
+      within(features)
+        .getAllByRole('heading', { level: 3 })
+        .map((el) => el.textContent),
+    ).toEqual(['작업 경로', '절차', '검수 확인']);
+    expect(container.textContent).not.toMatch(/문서 찾기|문서를 찾|가이드를 찾|네 기능/);
     expect(features.querySelector('h2 .beta-badge')).toHaveTextContent('V0.1 출시 예정');
     expect(container.textContent).not.toMatch(/사용 가능|연결 완료|대신 수행/);
+  });
+
+  it('uses only request examples that the deployed server answers, and marks the check as reference only', () => {
+    const { container } = renderGuide();
+    const examples = Array.from(container.querySelectorAll('.beta-req')).map((el) =>
+      (el.textContent ?? '').trim(),
+    );
+    // 서버의 절차 연결 규칙으로 확인한 문장이다. 문장을 바꾸면 서버에서 결과가 나오는지 다시 확인한다.
+    expect(examples).toEqual([
+      '이 글을 한국어로 자연스럽게 다듬어 줘. 전문 용어와 숫자는 그대로 둬.',
+      '이 회의 메모를 한국어로 자연스럽게 다듬어 줘. 결론, 결정 사항, 다음 할 일 순서로 써 줘.',
+      '이 계획을 시니어 관점으로 검토해 줘.',
+      '설계 리스크 검토해 줘.',
+      '개발 진행 절차의 순서와 확인 항목을 알려 줘.',
+      '개발 결과 보고 절차를 알려 줘.',
+      '시니어 관점으로 검토해 줘.',
+      '개발 결과 보고 절차를 알려 줘.',
+      '이 개발 결과 보고가 Dev AI의 보고 형식을 갖췄는지 확인해 줘.',
+    ]);
+    // 구조 검사는 Dev AI의 개발 결과 보고 형식만 본다. 일반 보고서를 검사해 주는 것처럼 안내하지 않는다.
+    expect(container.querySelector('section#general')!.textContent).not.toMatch(
+      /구조|형식을 갖췄는지/,
+    );
+    expect(container.querySelector('section#features')).toHaveTextContent(
+      'Dev AI의 개발 결과 보고 형식을 갖췄는지',
+    );
+    expect(container.querySelector('section#features')).toHaveTextContent(
+      '목표 이어가기는 직접 요청할 때만 안내해요.',
+    );
+    expect(container.querySelector('section#features')).toHaveTextContent('참고용으로 확인해요');
+  });
+
+  it('asks to retry later without promising a server wake-up time', () => {
+    const { container } = renderGuide();
+    expect(container.querySelector('section#support')).toHaveTextContent(
+      '서버 오류가 나오면 잠시 뒤 다시 시도해 주세요.',
+    );
+    expect(container.textContent).not.toMatch(/2분|깨어나/);
+  });
+
+  it('describes the current Claude connector order with the pre-registered OAuth client', () => {
+    renderGuide();
+    const panel = screen.getByRole('tabpanel');
+    const steps = Array.from(panel.querySelectorAll('ol > li')).map((li) => li.textContent ?? '');
+    expect(steps).toHaveLength(6);
+    expect(steps[1]).toMatch(/커스텀 커넥터\(Custom connector\)/);
+    expect(steps[2]).toMatch(/서버 주소를 넣고 계속\(Continue\)/);
+    expect(steps[3]).toMatch(/OAuth를 고르고.*Your own OAuth client.*클라이언트 ID.*비워 둬요/);
+    expect(steps[4]).toMatch(/연결\(Connect\).*로그인해 권한을 허용/);
+    expect(within(panel).getByRole('link', { name: /Claude 커넥터 설정/ })).toHaveAttribute(
+      'href',
+      'https://claude.ai/customize/connectors',
+    );
+    expect(panel).toHaveTextContent('화면 표기는 다를 수 있어요');
+    expect(panel).toHaveTextContent(/무료 계정은 커스텀 커넥터를 1개까지.*관리자가 먼저/);
+    expect(panel).not.toHaveTextContent('고급 설정');
   });
 
   it('switches AI tabs with click and arrow keys, and shows the unverified notice for other AI', () => {
@@ -64,7 +125,9 @@ describe('Dev AI guide (B+ structure)', () => {
     fireEvent.click(other);
     expect(other).toHaveAttribute('aria-selected', 'true');
     expect(
-      screen.getByText('다른 AI는 연결 검증 예정이에요. 검증이 끝나면 이곳에 단계를 추가해요.'),
+      screen.getByText(
+        '지금은 Claude 웹 연결만 안내해요. Claude Code·Codex·ChatGPT는 준비 중이에요. 준비되면 이곳에 단계를 추가해요.',
+      ),
     ).toBeVisible();
 
     fireEvent.keyDown(other, { key: 'ArrowLeft' });
@@ -82,7 +145,8 @@ describe('Dev AI guide (B+ structure)', () => {
   it('keeps the public-notice reference and the single support address without mailto', () => {
     const { container } = renderGuide();
     const privacy = container.querySelector<HTMLElement>('section#privacy')!;
-    expect(privacy).toHaveTextContent('신청 안내와 개인정보');
+    expect(privacy).toHaveTextContent('개인정보 처리방침에서 볼 수 있어요');
+    expect(privacy).not.toHaveTextContent('신청');
     expect(privacy).toHaveTextContent('support@ranikunlabs.com');
     expect(container.innerHTML).not.toMatch(/mailto:/);
   });
@@ -128,5 +192,42 @@ describe('guide badges and tab panels', () => {
     expect(
       document.getElementById(selected.getAttribute('aria-controls') as string),
     ).not.toHaveAttribute('hidden');
+  });
+});
+
+// 홈과 가이드의 기능 상태 문구는 V01_FEATURE_AVAILABILITY 하나로 함께 바뀐다.
+describe('guide feature status', () => {
+  afterEach(() => {
+    vi.doUnmock('@/constants/availability');
+    vi.resetModules();
+  });
+
+  it('drops every not-yet-available sentence when the single status becomes available', async () => {
+    vi.resetModules();
+    vi.doMock('@/constants/availability', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('@/constants/availability')>();
+      return { ...actual, V01_FEATURE_AVAILABILITY: 'available' };
+    });
+    const { GuidePage: AvailableGuide } = await import('@/pages/beta/GuidePage');
+    const { V01_FEATURE_COPY } = await import('@/constants/availability');
+    const { container } = render(
+      <MemoryRouter>
+        <AvailableGuide />
+      </MemoryRouter>,
+    );
+    for (const text of Object.values(V01_FEATURE_COPY.available)) {
+      expect(container.textContent).toContain(text);
+    }
+    expect(container.textContent).not.toMatch(/출시 예정|아직 쓸 수 없어요|출시 후/);
+  });
+
+  it('suggests a direct request that the server rules connect', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <GuidePage />
+      </MemoryRouter>,
+    );
+    expect(container.textContent).toContain('“Dev AI로 검토해 줘”');
+    expect(container.textContent).not.toContain('Dev AI로 확인해 줘');
   });
 });

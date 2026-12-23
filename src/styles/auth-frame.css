@@ -1,0 +1,171 @@
+/* 인증 화면 공통 틀(AuthFrame, RPL-519). 제목·입력칸·주 버튼이 같은 폭과 같은 중앙축을 쓴다.
+   색과 간격은 beta-landing.css의 토큰을 쓴다. */
+.auth-frame {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--beta-space-24);
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: var(--beta-space-48) 0;
+}
+
+.auth-frame .auth-panel,
+.auth-frame .auth-subpanel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--beta-space-16);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.auth-frame .auth-subpanel {
+  border-top: 1px solid var(--beta-line);
+  padding-top: var(--beta-space-24);
+}
+
+.auth-frame .auth-head {
+  display: grid;
+  gap: var(--beta-space-8);
+  margin-bottom: var(--beta-space-8);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.auth-frame .beta-lead {
+  max-width: none;
+  font-size: 16px;
+}
+
+.auth-frame .beta-form {
+  max-width: none;
+}
+
+.auth-frame .beta-btn {
+  width: 100%;
+  min-height: var(--beta-space-48);
+  white-space: normal;
+}
+
+.auth-frame .beta-alert {
+  display: grid;
+  gap: 4px;
+}
+
+.auth-frame .beta-alert .beta-btn {
+  margin-top: var(--beta-space-8);
+}
+
+/* 경고 상자 안 링크는 상자의 글자색을 따른다. */
+.auth-frame .beta-alert .beta-link {
+  justify-self: start;
+  color: inherit;
+  font-weight: 600;
+}
+
+.auth-frame .beta-scope-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* 다른 화면으로 가는 안내와 짧은 상태 문장은 가운데에 둔다. */
+.auth-frame .auth-center {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 var(--beta-space-12);
+  font-size: 14px;
+  color: var(--beta-secondary);
+  text-align: center;
+}
+
+.auth-frame .auth-or {
+  display: flex;
+  align-items: center;
+  gap: var(--beta-space-12);
+  font-size: 14px;
+  color: var(--beta-secondary);
+}
+
+.auth-frame .auth-or::before,
+.auth-frame .auth-or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--beta-line);
+}
+
+/* 필수 고지는 회색 도움말과 달리 확인란 문구와 같은 본문 글자로 보인다. */
+.auth-frame .signup-notice,
+.auth-frame .signup-notice .beta-label {
+  font-size: 1rem;
+  color: var(--beta-body);
+}
+
+.auth-frame .signup-notice .beta-list {
+  gap: var(--beta-space-12);
+}
+
+/* 확인란 두 줄은 누르는 높이(44px)를 지키면서 한 묶음으로 보이게 붙인다. */
+.auth-frame .beta-field:has(> .signup-check) {
+  gap: 0;
+  margin: calc(var(--beta-space-8) * -1) 0;
+}
+
+.auth-frame .signup-check + .beta-note {
+  margin-bottom: var(--beta-space-12);
+}
+
+.auth-frame .beta-row > .beta-note {
+  width: 100%;
+}
+
+.auth-frame .beta-ctas {
+  justify-content: center;
+}
+
+/* Google 버튼. 색·테두리·로고 간격은 Google 브랜드 지침의 밝은 버튼 값이다
+   (developers.google.com/identity/branding-guidelines, 2026-12-23 확인). 제품 토큰으로 바꾸지 않는다. */
+.beta-landing .google-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--beta-space-48);
+  padding: 0 12px;
+  border: 1px solid #747775;
+  border-radius: var(--beta-radius-full);
+  background: #ffffff;
+  color: #1f1f1f;
+  font-family: 'Google Sans', var(--beta-font);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-decoration: none;
+}
+
+.beta-landing .google-button img {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* 인증 화면의 바닥글은 폼과 같은 중앙축에 맞춘다. */
+.beta-landing:has(.auth-frame) .home-footer {
+  text-align: center;
+}
+
+.beta-landing:has(.auth-frame) .home-footer ul {
+  justify-content: center;
+}
+
+/* 문의는 한 줄을 다 쓰고 처리방침과 이용약관은 나란히 둔다. */
+.beta-landing:has(.auth-frame) .home-footer li:first-child {
+  justify-content: center;
+  width: 100%;
+}
+
+@media (max-width: 720px) {
+  .auth-frame {
+    padding: var(--beta-space-32) 0;
+  }
+}

@@ -2,17 +2,25 @@ import { useEffect } from 'react';
 import { Link, matchPath, Outlet, useLocation } from 'react-router';
 
 import '@/styles/beta-landing.css';
-import { BETA_APPLICATION_AVAILABILITY, LOGIN_AVAILABILITY } from '@/constants/availability';
+import '@/styles/dev-home.css';
+import { LOGIN_AVAILABILITY } from '@/constants/availability';
+
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
-import { PublicNotice, PublicNoticeSummary } from '@/components/beta/PublicNotice';
+import { SIGNUP_OPEN } from '@/constants/signup-open';
+import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
+import { HomeFooter, PublicNotice } from '@/components/beta/PublicNotice';
 
 // Dev AI 공개 홈페이지 공통 셸. 외부 저장소·설치 안내로 가는 링크는 두지 않는다.
 export function BetaLayout() {
-  const loginPreparing = LOGIN_AVAILABILITY === 'preparing';
-  // 전문 개인정보 고지(수집 항목·보관 기간·동의 맥락)는 신청 화면에만 둔다. 다른 화면은 요약과 신청 화면 링크만 둔다.
+  // Dev AI 로그인 클라이언트를 쓸 수 있으면(스위치 ON + 승인 Origin) 로그인 입구를 링크로 보인다. 아니면 기존 '준비 중' 표시를 그대로 둔다.
+  const devAiLoginReady = DEVAI_LOGIN_TARGET !== null;
+  const loginPreparing = LOGIN_AVAILABILITY === 'preparing' && !devAiLoginReady;
+  // 전문 개인정보 고지(수집 항목·보관 기간·동의 맥락)는 신청 화면에만 둔다. 다른 화면은 홈과 같은 바닥글을 쓴다.
   const { pathname, hash } = useLocation();
   // matchPath는 끝 슬래시(/beta/)와 대소문자를 같은 경로로 본다. Workers가 /beta를 /beta/로 리다이렉트하므로 둘 다 전문 고지여야 한다.
   const fullNotice = matchPath({ path: BETA_ROUTE_PATHS.beta, end: true }, pathname) !== null;
+  // 홈만 h2 모양의 머리글과 폭을 쓴다(styles/dev-home.css). 다른 화면은 기존 공용 틀 그대로다.
+  const home = matchPath({ path: BETA_ROUTE_PATHS.landing, end: true }, pathname) !== null;
 
   // 주소로 해시를 직접 열거나 해시 링크로 이동하면 대상 위치로 스크롤하고, 포커스를 받을 수 있는 대상(tabindex)에는 포커스를 옮긴다.
   useEffect(() => {
@@ -29,7 +37,7 @@ export function BetaLayout() {
     if (target.hasAttribute('tabindex')) target.focus({ preventScroll: true });
   }, [pathname, hash]);
   return (
-    <div className="beta-landing">
+    <div className={home ? 'beta-landing dev-home' : 'beta-landing'}>
       <a className="beta-sr-only" href="#beta-main">
         본문으로 건너뛰기
       </a>
@@ -57,22 +65,34 @@ export function BetaLayout() {
               </span>
             </button>
           ) : null}
-          <Link className="beta-btn beta-btn-primary beta-nav-apply" to={BETA_ROUTE_PATHS.beta}>
-            {BETA_APPLICATION_AVAILABILITY === 'available' ? '무료 베타 신청' : '신청 안내 보기'}
-          </Link>
+          {devAiLoginReady ? (
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
+              로그인
+            </Link>
+          ) : null}
+          {/* 가입 입구. 가입할 수 없으면 신청을 대신 요구하지 않고 준비 중만 알린다. 좁은 화면에서는 숨고 홈의 버튼이 맡는다. 홈은 본문의 첫 버튼이 맡는다. */}
+          {home ? null : SIGNUP_OPEN ? (
+            <Link className="beta-btn beta-btn-primary beta-nav-apply" to={BETA_ROUTE_PATHS.signup}>
+              회원가입
+            </Link>
+          ) : devAiLoginReady ? (
+            // 로그인은 되지만 가입은 닫힌 빌드. 누를 수 없는 버튼 대신 글자로만 알린다.
+            <span className="beta-status beta-status-preparing beta-nav-apply">가입 준비 중</span>
+          ) : (
+            <button type="button" className="beta-btn beta-btn-primary beta-nav-apply" disabled>
+              가입 준비 중
+            </button>
+          )}
         </nav>
       </header>
-      <main id="beta-main" className="beta-wrap">
+      <main id="beta-main" className={home ? undefined : 'beta-wrap'}>
         <Outlet />
       </main>
-      <div className="beta-wrap">
-        <p className="beta-note">
-          <Link className="beta-link" to={BETA_ROUTE_PATHS.privacy}>
-            개인정보 처리방침(초안)
-          </Link>
-        </p>
-        {fullNotice ? <PublicNotice /> : <PublicNoticeSummary />}
-      </div>
+      {home ? (
+        <HomeFooter />
+      ) : (
+        <div className="beta-wrap">{fullNotice ? <PublicNotice /> : <HomeFooter />}</div>
+      )}
     </div>
   );
 }

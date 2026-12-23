@@ -1,0 +1,149 @@
+// 가입이 열린 운영 빌드에 처리방침·이용약관 빈칸이나 본문의 임시 값([130] 등)이 남아 있으면 빌드를 멈춘다(RPL-626).
+// 가입이 닫힌 빌드는 통과시킨다. 초안 표시 상태로 운영에 올릴지는 Owner가 승격 때 승인한다(docs/deploy/cloudflare.md 4장).
+// 가입이 열렸는지는 화면과 같은 규칙(src/constants/signup-open-rule.ts)으로 판단한다.
+import path from 'node:path';
+import type { Plugin } from 'vite';
+
+import { GOOGLE_SIGNUP_ENFORCED_BY_SERVER } from '../src/constants/google-server-check';
+import { listDocumentPlaceholders, type LegalDocument } from '../src/constants/legal-document';
+import {
+  LEGAL_OWNER_FIELDS,
+  LEGAL_OWNER_FIELD_LABELS,
+  VISIT_STATISTICS_ENABLED,
+  listBlankLegalFields,
+  type LegalOwnerFields,
+} from '../src/constants/legal-owner-fields';
+import { buildPrivacyPolicy } from '../src/constants/privacy-policy';
+import { SIGNUP_NOTICE } from '../src/constants/signup-notice';
+import {
+  isSignupRequested,
+  needsLegalNotice,
+  resolveSignupOpen,
+} from '../src/constants/signup-open-rule';
+import { buildTerms } from '../src/constants/terms';
+
+// API를 가짜로 바꿔 돌리는 화면 시험용 빌드. 정해진 임시 폴더로 내보낼 때만 검사를 건너뛴다.
+// 배포 폴더(dist)로는 이 예외를 쓸 수 없다.
+export const E2E_MOCK_MODE = 'e2e-mock';
+export const E2E_MOCK_OUT_DIR = 'node_modules/.cache/devai-e2e-mock';
+// 미리 만든 HTML을 그리는 중간 결과물. prerender.mjs가 쓰고 바로 지운다.
+export const E2E_MOCK_SSR_OUT_DIR = 'node_modules/.cache/devai-e2e-mock-ssr';
+
+// 가입 화면의 안내도 처리방침과 같은 기간을 쓰므로 함께 검사한다.
+export const SIGNUP_NOTICE_DOCUMENT: LegalDocument = {
+  title: '가입 전 안내',
+  meta: '',
+  intro: [{ kind: 'list', items: SIGNUP_NOTICE.items.map((item) => item.text) }],
+  sections: [],
+};
+
+export interface LegalGateInput {
+  signupFlag: unknown;
+  googleFlag: unknown;
+  apiOrigin: string | null;
+  mode: string;
+  root: string;
+  outDir: string;
+  fields: LegalOwnerFields;
+  visitStatistics: boolean | null;
+  documents: readonly LegalDocument[];
+}
+
+function isMockBuild({ mode, root, outDir }: Pick<LegalGateInput, 'mode' | 'root' | 'outDir'>) {
+  return (
+    mode === E2E_MOCK_MODE &&
+    [E2E_MOCK_OUT_DIR, E2E_MOCK_SSR_OUT_DIR].some(
+      (allowed) => path.resolve(root, outDir) === path.resolve(root, allowed),
+    )
+  );
+}
+
+export interface GoogleGateInput extends Pick<LegalGateInput, 'mode' | 'root' | 'outDir'> {
+  googleFlag: unknown;
+  serverEnforced: boolean;
+}
+
+// Google 신규 가입의 연령·약관 확인을 서버가 강제하기 전에는 Google을 켠 운영 빌드를 막는다(RPL-557).
+export function findGoogleGateError(input: GoogleGateInput): string | null {
+  if (input.googleFlag !== 'true' || input.serverEnforced || isMockBuild(input)) return null;
+  return '[google-gate] 서버가 Google 신규 가입의 만 14세 확인과 약관 동의를 아직 강제하지 않아 VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true로 운영 빌드를 만들 수 없습니다. 서버 강제를 확인한 뒤 src/constants/google-server-check.ts를 바꾸세요.';
+}
+
+// 서로 맞지 않는 스위치 조합을 막는다. 시험용 빌드에도 예외가 없다.
+export function findSwitchGateError(input: {
+  signupFlag: unknown;
+  googleFlag: unknown;
+  apiOrigin: string | null;
+}): string | null {
+  const open = resolveSignupOpen(input.signupFlag, input.apiOrigin);
+  if (isSignupRequested(input.signupFlag) && !open)
+    return '[signup-gate] VITE_DEVAI_SIGNUP_OPEN=true인데 승인된 VITE_BETA_API_ORIGIN이 없어 가입을 받을 수 없습니다. API 주소를 넣거나 가입 스위치를 빼세요.';
+  if (input.googleFlag === 'true' && !open)
+    return '[signup-gate] Google 로그인은 새 가입으로 이어질 수 있어, 가입이 닫힌 빌드에서는 VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true를 쓸 수 없습니다.';
+  return null;
+}
+
+export function findLegalGateError(input: LegalGateInput): string | null {
+  if (!needsLegalNotice(input)) return null;
+  if (isMockBuild(input)) return null;
+  const blanks = listBlankLegalFields(input.fields);
+  const names = blanks.map((key) => `- ${key}: ${LEGAL_OWNER_FIELD_LABELS[key]}`);
+  if (input.visitStatistics === null)
+    names.push('- VISIT_STATISTICS_ENABLED: 방문 통계 사용 여부(true 또는 false)');
+  const errors: string[] = [];
+  if (names.length > 0)
+    errors.push(
+      `[legal-fields] 가입이 열린 빌드인데 처리방침·이용약관 빈칸이 ${names.length}개 남아 있습니다. src/constants/legal-owner-fields.ts를 채운 뒤 다시 빌드하세요.\n${names.join('\n')}`,
+    );
+  const placeholders = input.documents.flatMap((doc) =>
+    listDocumentPlaceholders(doc).map((found) => `- ${doc.title}: ${found}`),
+  );
+  if (placeholders.length > 0)
+    errors.push(
+      `[legal-placeholders] 가입이 열린 빌드인데 본문에 확정 전 임시 값이 ${placeholders.length}개 남아 있습니다. 법률 검토로 값을 확정한 기록을 남긴 뒤 src/constants의 privacy-policy.ts, terms.ts, legal-periods.ts에서 대괄호를 빼고 다시 빌드하세요.\n${placeholders.join('\n')}`,
+    );
+  return errors.length === 0 ? null : errors.join('\n');
+}
+
+export function legalFieldsGate(): Plugin {
+  return {
+    name: 'legal-fields-gate',
+    apply: 'build',
+    configResolved(config) {
+      const env: Record<string, unknown> = config.env;
+      const googleError = findGoogleGateError({
+        googleFlag: env.VITE_DEVAI_GOOGLE_LOGIN_ENABLED,
+        serverEnforced: GOOGLE_SIGNUP_ENFORCED_BY_SERVER,
+        mode: config.mode,
+        root: config.root,
+        outDir: config.build.outDir,
+      });
+      if (googleError !== null) throw new Error(googleError);
+      const origin = env.VITE_BETA_API_ORIGIN;
+      const apiOrigin = typeof origin === 'string' ? origin : null;
+      const signupFlag = env.VITE_DEVAI_SIGNUP_OPEN;
+      const switchError = findSwitchGateError({
+        signupFlag,
+        googleFlag: env.VITE_DEVAI_GOOGLE_LOGIN_ENABLED,
+        apiOrigin,
+      });
+      if (switchError !== null) throw new Error(switchError);
+      const error = findLegalGateError({
+        signupFlag,
+        googleFlag: env.VITE_DEVAI_GOOGLE_LOGIN_ENABLED,
+        apiOrigin,
+        mode: config.mode,
+        root: config.root,
+        outDir: config.build.outDir,
+        fields: LEGAL_OWNER_FIELDS,
+        visitStatistics: VISIT_STATISTICS_ENABLED,
+        documents: [
+          buildPrivacyPolicy(LEGAL_OWNER_FIELDS),
+          buildTerms(LEGAL_OWNER_FIELDS),
+          SIGNUP_NOTICE_DOCUMENT,
+        ],
+      });
+      if (error !== null) throw new Error(error);
+    },
+  };
+}

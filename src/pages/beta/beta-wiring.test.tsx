@@ -27,7 +27,7 @@ describe('screen wiring with the feature flag OFF', () => {
   it('shows no apply form while closed, so there is nothing to submit and zero network calls', () => {
     renderAt('/beta');
     expect(screen.queryByRole('form', { name: '무료 베타 신청 양식' })).toBeNull();
-    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /신청/ })).toBeNull();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 

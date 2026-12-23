@@ -1,4 +1,9 @@
-import { parseApprovedApiOrigin, parseMcpServerUrl } from '@/lib/beta-api/origin';
+import { resolveLoginConsentConfig } from '@/lib/beta-api/login-consent-config';
+import {
+  parseApprovedApiOrigin,
+  parseApprovedOauthOrigin,
+  parseMcpServerUrl,
+} from '@/lib/beta-api/origin';
 
 // 무료 Beta API 경로·도메인의 단일 원본. 값이 정해지기 전까지 모두 null(미정)이다.
 // 주소·경로가 생기면 이 파일의 값만 바꾼다. 화면 컴포넌트에는 주소나 경로를 쓰지 않는다.
@@ -81,12 +86,15 @@ export function resolveBetaOrigins(
     betaApiOrigin: apiEnabled
       ? parseApprovedApiOrigin(readHttpsUrl(env[BETA_ORIGIN_ENV_KEYS.betaApi]))
       : null,
-    oauthIssuerOrigin: readHttpsUrl(env[BETA_ORIGIN_ENV_KEYS.oauthIssuer]),
+    oauthIssuerOrigin: parseApprovedOauthOrigin(
+      readHttpsUrl(env[BETA_ORIGIN_ENV_KEYS.oauthIssuer]),
+    ),
     mcpServerUrl: parseMcpServerUrl(readHttpsUrl(env[BETA_ORIGIN_ENV_KEYS.mcpServer])),
   };
 }
 
 export const BETA_ORIGINS = resolveBetaOrigins(import.meta.env);
+const LOGIN_CONSENT = resolveLoginConsentConfig(import.meta.env);
 
 // 요청 빌더가 쓰는 Origin. 환경 입력을 정책 상수(APPROVED_BETA_API_ORIGIN)와 대조한 값이고, 스위치가 OFF면 null이다.
 // 허용 목적지는 이 Origin과 위 inviteCheckPath·inviteAcceptPath 두 경로뿐이다.
@@ -103,3 +111,18 @@ export const SIGNUP_SUBMIT_TARGET: string | null = null;
 // 로그인 화면 제출 대상은 SHARED_IDENTITY_AUTH_URL(lib/beta-api)을 그대로 쓴다. 별도 값을 두지 않는다.
 // 허용·거부 제출 경로(OAuth 동의, 미정). 동의 화면은 OAuth 서버 소유라 연결 PR에서 정한다(§6).
 export const CONSENT_SUBMIT_TARGET: string | null = null;
+
+// 동의 확인·토큰 발급 API의 전체 주소(미정). 호스트·경로가 확정되기 전까지 null이며, null이면 호출하지 않는다.
+// 토큰 발급 경로는 발効 계약 문서에 없고 #101 Draft(미병합)에만 있어 경로 문자열을 여기에 굳히지 않는다.
+export const CONSENT_CONFIRM_URL: string | null = LOGIN_CONSENT.consentConfirmUrl;
+export const CONSENT_TOKEN_URL: string | null = LOGIN_CONSENT.consentTokenUrl;
+
+// 동의 후 이동할 OAuth Origin. 승인 Origin과 정확히 같을 때만 값이 있고, 아니면 null(이동 안 함).
+export const CONSENT_REDIRECT_ORIGIN: string | null = LOGIN_CONSENT.oauthOrigin;
+
+// Identity 로그인 API의 전체 주소(미정). 계약상 경로는 승인 Origin 아래 `/api/v1/auth/login`(platform-services dev 717cd68)이지만
+// 운영 활성화 전까지 값을 굳히지 않는다. null이면 호출하지 않고 로그인은 '준비 중'이다. 값은 승인 Origin과 정확히 같은 https 주소만 통과한다.
+export const LOGIN_URL: string | null = LOGIN_CONSENT.loginUrl;
+
+// 로그인 스위치. VITE_LOGIN_ENABLED가 'true'이고 LOGIN_URL이 핀을 통과할 때만 true.
+export const LOGIN_ENABLED: boolean = LOGIN_CONSENT.loginEnabled;

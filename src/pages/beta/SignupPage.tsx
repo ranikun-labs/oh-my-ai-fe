@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
+import { GoogleLoginButton } from '@/components/beta/GoogleLoginButton';
 import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
 import { PasswordInput } from '@/components/beta/PasswordInput';
@@ -54,6 +55,8 @@ export function SignupPage({ submitTarget = SIGNUP_SUBMIT_TARGET, submit }: Sign
           계정 만들기
         </h1>
         <p className="beta-lead">초대 수락 뒤 이어지는 가입 화면이에요. 비밀번호를 정해 주세요.</p>
+
+        <GoogleLoginButton />
 
         <form
           method="post"

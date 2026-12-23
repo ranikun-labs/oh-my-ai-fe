@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { LOGIN_AVAILABILITY } from '@/constants/availability';
 import { BETA_API_ENDPOINTS } from '@/constants/beta-api';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { SIGNUP_OPEN } from '@/constants/signup-open';
 
 // 재시도 후 무효 응답일 때 보여주는 안내. 계정이 있는지 없는지는 드러내지 않는다.
 // 로그인 버튼은 연결 주소가 정해지고 로그인이 열린 뒤에만 켜진다.
@@ -27,9 +28,11 @@ export function InviteAlreadyAcceptedNotice() {
         </button>
       )}
       <p className="beta-note">로그인이 안 되면 문의해 주세요.</p>
-      <Link className="beta-link" to={BETA_ROUTE_PATHS.beta}>
-        베타 신청 안내 보기
-      </Link>
+      {SIGNUP_OPEN ? (
+        <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
+          가입 화면으로 이동
+        </Link>
+      ) : null}
     </section>
   );
 }

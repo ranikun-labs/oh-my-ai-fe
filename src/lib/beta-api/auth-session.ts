@@ -1,0 +1,47 @@
+// 로그인·401 복구·로그아웃의 플래그 분기 한 곳. 플래그가 꺼져 있으면 이 모듈의 함수는 쓰이지 않고 기존 경로(login.ts·session.ts)가 그대로 동작한다.
+// 켜져 있으면 Dev AI 인증 클라이언트(메모리 Access, refresh 쿠키)를 쓴다.
+import { DEVAI_AUTH_ENABLED } from '@/constants/devai-auth-flag';
+import { clearAccessToken } from '@/lib/beta-api/session';
+import type { LoginFailure, LoginInput, LoginResult } from '@/lib/beta-api/login';
+import { devAiAuth } from '@/lib/devai-auth';
+import type { DevAiAuthFailure } from '@/lib/devai-auth/client';
+
+// 로그인 화면의 제출 대상 표식. 실제 주소가 아니다(요청 주소는 클라이언트가 설정에서 만든다). 켜져 있고 호출 가능할 때만 값이 있다.
+export const DEVAI_LOGIN_TARGET: string | null =
+  DEVAI_AUTH_ENABLED && devAiAuth.isAvailable() ? 'devai-auth:login' : null;
+
+const REASON: Record<DevAiAuthFailure, LoginFailure> = {
+  invalid_input: 'invalid_input',
+  unauthenticated: 'bad_credentials',
+  forbidden: 'failed',
+  // 로그인 실패 안내는 하나다. 예전 서버의 403 응답도 401과 같게 다룬다(서버·웹 배포 순서와 무관).
+  not_granted: 'bad_credentials',
+  rate_limited: 'failed',
+  temporarily_unavailable: 'failed',
+  network: 'network',
+  malformed: 'malformed',
+  failed: 'failed',
+};
+
+export async function loginViaDevAi(input: LoginInput): Promise<LoginResult> {
+  const result = await devAiAuth.login({ loginId: input.userId, password: input.password });
+  if (result.kind === 'unavailable') return { kind: 'unavailable' };
+  if (result.kind === 'error') return { kind: 'error', reason: REASON[result.reason] };
+  // Access는 클라이언트 메모리에 있다. 호출자는 토큰 값을 받지 않는다.
+  return { kind: 'ok', accessToken: '' };
+}
+
+// 동의 호출이 401을 받았을 때의 복구. 꺼짐: 기존처럼 토큰을 버리고 로그인으로 보낸다. 켜짐: refresh 1회, 실패하면 로그아웃 상태.
+export async function recoverFromUnauthenticated(): Promise<'refreshed' | 'signed_out'> {
+  if (!DEVAI_AUTH_ENABLED) {
+    clearAccessToken();
+    return 'signed_out';
+  }
+  return (await devAiAuth.refreshSession()) ? 'refreshed' : 'signed_out';
+}
+
+// 로그아웃. 켜짐: 서버 로그아웃과 로컬 Access 폐기. 꺼짐: 기존 보관소만 비운다. 화면 버튼은 아직 없다(후속).
+export async function signOut(): Promise<void> {
+  if (DEVAI_AUTH_ENABLED) await devAiAuth.logout();
+  clearAccessToken();
+}

@@ -30,15 +30,16 @@ const COPY: Record<
     tone: 'danger',
   },
   DEV_AI_NOT_GRANTED: {
-    title: '이용 자격이 아직 확인되지 않았어요',
-    state: '이용 자격 없음',
-    next: `${CONTACT}로 이용 자격 확인을 요청해 주세요.`,
+    // 서버는 이메일 미인증과 이용이 제한된 계정을 구분해 주지 않는다. 어느 쪽인지 단정하지 않는다.
+    title: '아직 이용할 수 없어요',
+    state: '이용 확인 필요',
+    next: `이메일 인증을 마쳤는지 먼저 확인해 주세요. 인증을 마쳤는데도 안 되면 ${CONTACT}로 문의해 주세요.`,
     tone: 'warn',
   },
   approval_pending: {
-    title: '신청을 검토하고 있어요',
-    state: '운영자 승인 대기',
-    next: '승인된 경우에만 초대 메일을 보내요.',
+    title: '자격을 확인하고 있어요',
+    state: '자격 확인 대기',
+    next: '잠시 뒤 다시 시도해 주세요.',
     tone: 'warn',
   },
 };

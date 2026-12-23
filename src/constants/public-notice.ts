@@ -1,6 +1,8 @@
 // 신청 양식과 개인정보 고지의 단일 원본. 양식 필드·필수 여부·동의 문구·보관 기간을 여기서만 정한다.
 // 정본: Jira RPL-464 코멘트 11555 (Owner 결정 2026-12-15). 값이 확정되지 않은 항목은 null이며, 화면에는 '준비 중'으로 표시한다.
 
+import { VISIT_STATISTICS_ENABLED } from './legal-owner-fields';
+
 // 신청 양식 필드. 수집 항목은 이 목록이 전부다. 목록에 없는 항목은 수집하지 않는다.
 // 근거: 백엔드 신청·초대 저장 로직(#452 HEAD 034e99e application-store.mjs:41-44, invite-store.mjs:91,140).
 export const APPLY_FIELDS = [
@@ -33,10 +35,8 @@ export const PRIVACY_NOTICE = {
     '가입 완료한 신청: 가입 완료 후 최대 90일 보관 후 신청 기록을 삭제해요(삭제 처리에 시간이 걸릴 수 있어요). 가입 후 계정 정보는 기존 Identity 정책을 따라요.',
   ],
   retentionCapNote: '보관 기간은 최대 기간이에요.',
-  // 삭제 요청 처리 안내. 처리 기한은 일수로 약속하지 않는다.
-  // 삭제 요청 처리 기준(Owner 결정 RPL-464 11624). 30일은 내부 운영 상한이며, 파기 의무를 완화하는 표현으로 쓰지 않는다.
-  deletionProcessingText:
-    '삭제를 요청하면 접수 후 30일 이내에 처리하고, 더 필요 없어진 정보는 지체 없이 파기해요.',
+  // 삭제 요청 처리 안내(RPL-626). 처리방침의 결과 통지 기한(10일)과 같아야 한다.
+  deletionProcessingText: '삭제를 요청하면 지체 없이 처리하고 10일 안에 결과를 알려요.',
   // 연령 기준과 동의 거부 영향. 고지 영역의 '연령 기준'·'동의 방식' 항목에 쓴다.
   ageRule: '만 14세 미만은 신청할 수 없어요.',
   consentRightNote: '동의하지 않을 수 있지만, 동의하지 않으면 신청할 수 없어요.',
@@ -53,5 +53,8 @@ export const AGE_CONFIRM_TEXT = '만 14세 이상입니다';
 export const PENDING_LABEL = '준비 중';
 
 // 방문 통계 고지. 신청 양식 수집 항목(APPLY_FIELDS)과 섞지 않는다. 분석 스크립트는 코드에 두지 않고 Cloudflare 대시보드에서 켠다.
-export const ANALYTICS_NOTICE_TEXT =
-  '방문 통계는 Cloudflare Web Analytics로 집계해요. 쿠키를 쓰지 않고 개인을 식별하지 않아요.';
+// 켜고 끄는 스위치는 legal-owner-fields.ts의 VISIT_STATISTICS_ENABLED다. false일 때만 null이 되어 화면에서 빠진다(미확인이면 문구를 유지한다).
+export const ANALYTICS_NOTICE_TEXT: string | null =
+  VISIT_STATISTICS_ENABLED === false
+    ? null
+    : '방문 통계는 Cloudflare Web Analytics로 집계해요. 쿠키를 쓰지 않고 개인을 식별하지 않아요.';
