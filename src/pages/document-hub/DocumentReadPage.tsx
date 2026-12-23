@@ -5,6 +5,7 @@ import { buildDocumentEditPath, DOCUMENT_HUB_PATHS } from '@/constants/routes';
 import type { DocumentHubClient, DocumentHubErrorCode, HubResult } from '@/lib/document-hub/types';
 
 import { errorText, formatDay } from './copy';
+import { downloadMarkdown } from './download';
 import { MarkdownText } from './MarkdownText';
 import { HubDialog, HubFailure, HubLoading } from './parts';
 import { useLoad } from './useLoad';
@@ -102,6 +103,13 @@ export function DocumentReadPage({
           onClick={() => open('delete')}
         >
           삭제
+        </button>
+        <button
+          type="button"
+          className="dh-text-btn"
+          onClick={() => downloadMarkdown(info.title, content)}
+        >
+          파일로 내려받기
         </button>
       </div>
       {notice ? (

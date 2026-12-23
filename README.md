@@ -161,13 +161,14 @@ corepack pnpm build:e2e-mock && DEVAI_GOOGLE_SCREENS_E2E=1 corepack pnpm test:e2
 ```
 
 The Document Hub screens (`/documents`) run on in-memory sample data only; there is no real API yet. They are off by
-default, and a production build with the switch on fails. Add `?mock=empty`, `full`, `conflict`, `offline`,
+default, and a production build with the switch on fails. The menu item shows only while
+signed in. Add `?mock=normal` to preview without signing in, or `?mock=empty`, `full`, `conflict`, `offline`,
 `signed-out`, `forbidden`, `near-limit` or `loading` to the address to see a state.
 
 ```sh
 VITE_DEVAI_DOCUMENT_HUB_ENABLED=true corepack pnpm dev
 
-VITE_DEVAI_DOCUMENT_HUB_ENABLED=true corepack pnpm build:e2e-mock
+VITE_BETA_API_ORIGIN=https://api.devai.ranikunlabs.com VITE_DEVAI_DOCUMENT_HUB_ENABLED=true corepack pnpm build:e2e-mock
 DEVAI_E2E_OUT_DIR=node_modules/.cache/devai-e2e-mock DEVAI_DOCUMENT_HUB_E2E=1 corepack pnpm test:e2e e2e/document-hub.spec.ts
 ```
 

@@ -240,6 +240,11 @@
   gap: var(--beta-space-8);
 }
 
+/* 버튼 그림자가 본문 카드에 붙어 보이지 않게 띄운다. */
+.document-hub .dh-tools {
+  margin-bottom: var(--beta-space-8);
+}
+
 .document-hub .dh-inline {
   gap: 0 var(--beta-space-16);
 }
@@ -409,6 +414,10 @@
   .document-hub .dh-layout {
     grid-template-columns: 240px minmax(0, 1fr);
     gap: var(--beta-space-40);
+  }
+
+  .document-hub .dh-side {
+    gap: var(--beta-space-24);
   }
 
   .document-hub .dh-categories {

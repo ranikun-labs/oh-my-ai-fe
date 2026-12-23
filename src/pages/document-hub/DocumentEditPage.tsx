@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import { buildDocumentPath, DOCUMENT_HUB_PATHS } from '@/constants/routes';
@@ -14,6 +14,7 @@ import type {
 import { DEFAULT_CATEGORY_NAME, errorText } from './copy';
 import { HubDialog, HubFailure, HubLoading } from './parts';
 import { useIdempotencyKey } from './useIdempotencyKey';
+import { useLeaveGuard } from './useLeaveGuard';
 import { useLoad } from './useLoad';
 
 interface DocumentEditPageProps {
@@ -72,7 +73,6 @@ function Editor({ client, categories, current, onReload }: EditorProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DocumentHubErrorCode | null>(null);
   const [copied, setCopied] = useState<'done' | 'failed' | null>(null);
-  const [leaving, setLeaving] = useState(false);
   const keyFor = useIdempotencyKey();
 
   const titleMissing = attempted && title.trim() === '';
@@ -82,13 +82,7 @@ function Editor({ client, categories, current, onReload }: EditorProps) {
     (current !== null && categoryId !== current.document.categoryId);
   const leaveTo = current ? buildDocumentPath(current.document.id) : DOCUMENT_HUB_PATHS.home;
 
-  // 쓰던 글이 있을 때 탭을 닫거나 새로고침하면 브라우저가 한 번 더 묻는다.
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  const guard = useLeaveGuard(dirty);
 
   // 카테고리가 하나도 없으면 '내 문서'를 만든다. 그사이 다른 곳에서 만들었으면 그것을 쓴다.
   async function ensureCategory(): Promise<HubResult<string>> {
@@ -281,7 +275,7 @@ function Editor({ client, categories, current, onReload }: EditorProps) {
         <button
           type="button"
           className="beta-btn beta-btn-second"
-          onClick={() => (dirty ? setLeaving(true) : void navigate(leaveTo))}
+          onClick={() => (dirty ? guard.ask(leaveTo) : void navigate(leaveTo))}
         >
           취소
         </button>
@@ -290,26 +284,14 @@ function Editor({ client, categories, current, onReload }: EditorProps) {
         </button>
       </div>
 
-      {leaving ? (
-        <HubDialog
-          titleId="dh-leave-title"
-          title="쓰던 글을 버리고 나갈까요?"
-          onClose={() => setLeaving(false)}
-        >
+      {guard.asking ? (
+        <HubDialog titleId="dh-leave-title" title="쓰던 글을 버리고 나갈까요?" onClose={guard.stay}>
           <p>저장하지 않은 내용은 되돌릴 수 없어요.</p>
           <div className="dh-actions">
-            <button
-              type="button"
-              className="beta-btn beta-btn-second"
-              onClick={() => void navigate(leaveTo)}
-            >
+            <button type="button" className="beta-btn beta-btn-second" onClick={guard.leave}>
               버리고 나가기
             </button>
-            <button
-              type="button"
-              className="beta-btn beta-btn-primary"
-              onClick={() => setLeaving(false)}
-            >
+            <button type="button" className="beta-btn beta-btn-primary" onClick={guard.stay}>
               계속 쓰기
             </button>
           </div>

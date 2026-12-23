@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createMockDocumentHub, type MockScenario } from '@/lib/document-hub/mock';
@@ -224,6 +224,45 @@ describe('document hub screens', () => {
     press('취소');
     press('버리고 나가기');
     expect(await screen.findByRole('heading', { level: 1, name: '문서 허브' })).toBeVisible();
+  });
+
+  it('asks before a link leaves unsaved text, and lets the choice stand', async () => {
+    const real = createMockDocumentHub('normal');
+    render(
+      <MemoryRouter initialEntries={['/documents/new']}>
+        <Link to="/guide?a=1">가이드</Link>
+        <Routes>
+          <Route path="/documents/*" element={<DocumentHubApp client={real} />} />
+          <Route path="/guide" element={<p>가이드 화면</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByLabelText('제목');
+    type('내용', '쓰던 글');
+    await follow('가이드');
+    press('계속 쓰기');
+    expect(screen.getByLabelText('내용')).toHaveValue('쓰던 글');
+    await follow('가이드');
+    press('버리고 나가기');
+    expect(await screen.findByText('가이드 화면')).toBeVisible();
+  });
+
+  it('lets a link through when nothing was written', async () => {
+    render(
+      <MemoryRouter initialEntries={['/documents/new']}>
+        <Link to="/guide">가이드</Link>
+        <Routes>
+          <Route
+            path="/documents/*"
+            element={<DocumentHubApp client={createMockDocumentHub('normal')} />}
+          />
+          <Route path="/guide" element={<p>가이드 화면</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByLabelText('제목');
+    await follow('가이드');
+    expect(await screen.findByText('가이드 화면')).toBeVisible();
   });
 
   it.each([
