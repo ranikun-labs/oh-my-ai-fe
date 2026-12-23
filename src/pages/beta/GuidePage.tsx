@@ -20,6 +20,7 @@ import { BETA_ROUTE_PATHS, buildBetaNoticePath, buildConnectSectionPath } from '
 import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { DISCONNECT_CONFIG, isDisconnectReady } from '@/lib/beta-api/disconnect-handoff';
 import '@/styles/guide-look.css';
+import '@/styles/guide-look-dark.css';
 
 // `/guide` Dev AI 사용 가이드. 정적 콘텐츠만 쓴다(CMS·외부 문서 서버 없음).
 // 목차 앵커는 아래 section id와 1:1이다. 기능 상태 문구는 V01_FEATURE_AVAILABILITY 값에 따라 바뀐다(V01_FEATURE_COPY).
@@ -72,6 +73,8 @@ export function GuidePage() {
           <p className="beta-label">연결을 마친 뒤 보낼 첫 요청</p>
           <RequestExamples requests={FIRST_REQUESTS.slice(0, 1)} />
         </div>
+        {/* 장식 그림이라 낭독하지 않는다. 좁은 화면에서는 숨기고 받지도 않는다. */}
+        <img className="look-art" src="/guide/devai-welcome.svg" alt="" loading="lazy" />
       </div>
 
       <div className="beta-doc">
