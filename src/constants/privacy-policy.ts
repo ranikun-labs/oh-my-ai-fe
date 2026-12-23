@@ -140,7 +140,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
             head: ['업체', '맡긴 일', '다루는 정보'],
             rows: [
               [
-                `Amazon Web Services ${text('awsContractEntity')}`,
+                text('awsContractEntity'),
                 '서버·저장소 운영, 인증 메일 발송',
                 '계정·로그인·연결 정보, 도구 요청, 서버 기록, 인증 메일',
               ],
