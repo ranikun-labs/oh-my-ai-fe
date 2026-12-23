@@ -108,6 +108,8 @@ describe('개인정보 처리방침과 이용약관 화면', () => {
     expect(text).toContain('Cloudflare가 전달하고');
     expect(text).toContain('Ranikun Labs 업무 전용 Gmail 계정에 보관합니다');
     expect(text).toContain('무료 Gmail이어서 개인정보 처리를 맡기는 별도 계약은 없으며');
+    expect(text).toContain('메일 내용을 자동으로 처리할 수 있습니다.');
+    expect(text).toContain('운영자는 광고나 AI 학습에 쓰지 않습니다.');
     expect(text).toContain('국외의 Google 서버에 보관될 수 있습니다');
     expect(text).not.toMatch(/개인용|Workspace/);
     // 연락처는 하나다. 실제 전달받는 메일함 주소는 공개하지 않는다.
@@ -135,6 +137,8 @@ describe('개인정보 처리방침과 이용약관 화면', () => {
       JSON.stringify(section),
     );
     expect(keep).toContain('탈퇴해도 모든 정보가 100일 안에 지워지는 것은 아닙니다.');
+    expect(erase).toContain('같은 가입 정보는 탈퇴를 처리할 때 먼저 지웁니다.');
+    expect(erase).toContain('100일은 계정 번호와 이용 중단 표시, 연결 기록에만 적용합니다.');
     expect(keep).toContain('각 정보를 지운 날부터 최대 35일');
     for (const part of [keep, erase]) {
       expect(part).toContain('탈퇴 처리일부터 100일 안에 지웁니다.');
@@ -163,7 +167,8 @@ describe('개인정보 처리방침과 이용약관 화면', () => {
 
   it.each(PAGES)('%s에 개발 상태·내부 표현과 옛 신청 안내가 없다', (path) => {
     renderAt(path);
-    const text = mainText();
+    // '처리할 수 있'은 운영자가 하는 일을 흐리는 말이라 막는다. Google이 메일을 다루는 방식을 알리는 이 문장만 예외다.
+    const text = mainText()!.replace('메일 내용을 자동으로 처리할 수 있습니다.', '');
     for (const phrase of [
       '확인 필요',
       '구현',

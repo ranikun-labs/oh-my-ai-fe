@@ -111,7 +111,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
               'Google로 로그인할 때 Google이 이름과 사진을 함께 보낼 수 있지만 저장하지 않습니다.',
               'Dev AI 도구에 보낸 입력과 결과는 처리한 뒤 따로 저장하지 않습니다.',
               '주민등록번호, 비밀번호, 건강 정보 같은 민감한 내용은 도구 입력이나 문의에 넣지 말아 주세요.',
-              '광고나 AI 학습에 쓰지 않습니다.',
+              '운영자는 광고나 AI 학습에 쓰지 않습니다.',
             ],
           },
         ],
@@ -175,7 +175,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
           },
           {
             kind: 'text',
-            text: `탈퇴해도 모든 정보가 ${WITHDRAWN_MARK_PERIOD} 안에 지워지는 것은 아닙니다. 이 기간은 계정 번호, 이용 중단 표시, 계정과 연결된 연결 기록에만 적용합니다. 운영자의 접근·권한 변경 기록, 문의 메일, 백업처럼 위 표에 기간을 따로 적은 정보는 그 기간을 따릅니다.`,
+            text: `탈퇴해도 모든 정보가 ${WITHDRAWN_MARK_PERIOD} 안에 지워지는 것은 아닙니다. 운영자의 접근·권한 변경 기록, 문의 메일, 백업처럼 위 표에 기간을 따로 적은 정보는 그 기간을 따릅니다.`,
           },
           {
             kind: 'text',
@@ -192,6 +192,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
               '지금은 화면에서 직접 탈퇴하거나 삭제할 수 없습니다. support@ranikunlabs.com으로 요청해 주세요.',
               '가입한 이메일로 본인인지 확인한 뒤 지체 없이 처리합니다.',
               '탈퇴가 처리되면 새로 로그인하거나 외부 AI 연결을 쓸 수 없습니다. 이미 열려 있던 웹 화면의 로그인 정보는 최대 약 30분 뒤 만료됩니다.',
+              `이메일, 아이디, 비밀번호 정보 같은 가입 정보는 탈퇴를 처리할 때 먼저 지웁니다. ${WITHDRAWN_MARK_PERIOD}은 계정 번호와 이용 중단 표시, 연결 기록에만 적용합니다.`,
               `외부 AI 연결 정보와 허용 기록은 2절의 기간이 끝나면 자동으로 지워집니다. 계정 번호와 이용 중단 표시는 탈퇴 처리일부터 ${WITHDRAWN_MARK_PERIOD} 안에 지웁니다. ${WITHDRAWN_MARK_EXCEPTION} 백업을 복원했을 때 다시 지우기 위한 처리 기록의 계정 번호는 마지막 삭제 뒤 최대 40일 더 남습니다.`,
               '운영자가 데이터 저장소에 접근한 기록에 남은 계정 번호, 아이디, 이메일을 바꾼 값, Google 계정 식별값은 탈퇴해도 먼저 지우지 않고, 접근한 날부터 400일이 지나면 지웁니다.',
               '운영 중인 저장소에서는 복구할 수 없게 지웁니다. 백업에 남은 정보는 복원 목적 외에는 쓰지 않으며 기간이 지나면 없어집니다.',
@@ -229,7 +230,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
           {
             // 메일 서비스의 종류를 바꾸면 이 문장과 5절의 표를 함께 고친다.
             kind: 'text',
-            text: `support@ranikunlabs.com으로 온 메일은 Cloudflare가 전달하고, 보낸 답장과 함께 ${text('mailboxProvider')}에 보관합니다. 유료 업무용 서비스가 아닌 무료 Gmail이어서 개인정보 처리를 맡기는 별도 계약은 없으며, Google의 이용약관과 개인정보처리방침이 적용됩니다.`,
+            text: `support@ranikunlabs.com으로 온 메일은 Cloudflare가 전달하고, 보낸 답장과 함께 ${text('mailboxProvider')}에 보관합니다. 유료 업무용 서비스가 아닌 무료 Gmail이어서 개인정보 처리를 맡기는 별도 계약은 없으며, Google의 이용약관과 개인정보처리방침이 적용됩니다. Google은 메일 서비스 제공, 스팸·악용 방지, 맞춤 기능 제공을 위해 메일 내용을 자동으로 처리할 수 있습니다.`,
           },
         ],
       },
