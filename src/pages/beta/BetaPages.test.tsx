@@ -11,7 +11,7 @@ vi.mock('@/lib/beta-api/disconnect-browser', async (importOriginal) => {
   return { ...actual, flowDeps: () => ({ ...actual.flowDeps(), assign }) };
 });
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';
@@ -212,16 +212,54 @@ describe('beta landing readiness states', () => {
     expect(screen.getByText(/Dev AI 도구를 Claude에서 연결해요/)).toBeVisible();
   });
 
-  it('uses the same three connection steps as the guide and no old tool count', () => {
+  it('goes from registering to allowing to the first request on one screen, with reference below', () => {
     const { container } = renderAt('/connect');
-    const steps = Array.from(
-      container.querySelectorAll('section[aria-labelledby="onboard-title"] ol > li'),
-    ).map((li) => li.textContent ?? '');
-    expect(steps).toHaveLength(3);
-    expect(steps[0]).toMatch(/^서버 등록:/);
-    expect(steps[1]).toMatch(/^권한 허용: 허용 범위를 확인하고 허용해요\./);
-    expect(steps[2]).toMatch(/^첫 호출 확인:/);
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((el) => el.textContent);
+    expect(headings).toEqual([
+      '1. Claude에 등록해요',
+      '2. 로그인하고 허용해요',
+      '3. 첫 질문을 보내요',
+      '연결이 안 될 때',
+      '클라이언트 지원 환경',
+      '서비스 가용성',
+      '연결 해제',
+    ]);
+    const allow = container.querySelector('section#allow')!;
+    expect(allow).toHaveTextContent('등록만으로는 연결이 끝나지 않아요.');
+    expect(allow).toHaveTextContent('요청 앱과 허용 범위를 확인하고 허용해요.');
+    expect(allow).toHaveTextContent('로그인한 뒤 10분 안에 허용해야 해요.');
+    const ask = container.querySelector('section#ask')!;
+    // 아직 쓸 수 없는 빌드에서는 예시가 지금 되는 것처럼 보이지 않게 한다.
+    expect(ask).toHaveTextContent('아래 기능은 아직 쓸 수 없어요.');
+    expect(ask).toHaveTextContent('Dev AI 도구가 한 번 호출되면 연결이 끝난 것으로 봐요.');
+    const trouble = container.querySelector('section#trouble')!;
+    expect(trouble).toHaveTextContent('서버가 잠시 응답하지 않아요');
+    expect(trouble).toHaveTextContent('다시 연결이 필요해요');
     expect(container.textContent).not.toMatch(/문서 찾기|연결 해제: 더 이상/);
+  });
+
+  it('copies the first request, which the home page also shows, and reports a failure honestly', async () => {
+    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error());
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    try {
+      const { container } = renderAt('/connect');
+      const requests = Array.from(container.querySelectorAll('#ask .beta-req')).map(
+        (el) => el.textContent!,
+      );
+      expect(requests).toHaveLength(3);
+      fireEvent.click(screen.getByRole('button', { name: `“${requests[0]}” 복사` }));
+      expect(
+        await screen.findByText(/^복사했어요\. Dev AI를 연결한 Claude의 새 대화/),
+      ).toBeVisible();
+      expect(writeText).toHaveBeenLastCalledWith(requests[0]);
+      fireEvent.click(screen.getByRole('button', { name: `“${requests[1]}” 복사` }));
+      expect(await screen.findByText(/^복사가 안 됐어요/)).toBeVisible();
+      cleanup();
+      const home = renderAt('/').container.textContent;
+      for (const text of requests) expect(home).toContain(`“${text}”`);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('separates removing the connection in Claude from revoking Dev AI permission', () => {
@@ -234,9 +272,9 @@ describe('beta landing readiness states', () => {
     expect(section!.textContent).not.toMatch(/문서 찾기/);
   });
 
-  it('labels connection states as guidance, not as a live connection', () => {
+  it('never presents the guidance as a live connection state', () => {
     renderAt('/connect');
-    expect(screen.getByText('예시 설명이에요. 실제 계정 상태가 아니에요.')).toBeVisible();
+    expect(screen.getByText(/실제 연결 상태는 아직 확인할 수 없어요/)).toBeVisible();
     expect(screen.queryByText(/연결됨/)).toBeNull();
   });
 

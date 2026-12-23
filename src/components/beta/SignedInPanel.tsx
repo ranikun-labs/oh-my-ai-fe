@@ -63,6 +63,7 @@ export function SignedInPanel({ account }: { account?: string }) {
       <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.connect}>
         Claude에 연결하기
       </Link>
+      <p className="auth-center">연결할 때는 안전을 위해 Dev AI에 한 번 더 로그인해요.</p>
       <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.guide}>
         사용 가이드 보기
       </Link>

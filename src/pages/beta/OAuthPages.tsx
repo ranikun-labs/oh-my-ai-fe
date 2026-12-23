@@ -5,7 +5,6 @@ import { AuthFrame } from '@/components/beta/AuthFrame';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { ConnectCodeStep } from '@/components/beta/ConnectCodeStep';
 import { ConnectMark } from '@/components/beta/ConnectMark';
-import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
 import { devAiAuth, devAiConsentTargets } from '@/lib/devai-auth';
 import {
@@ -429,10 +428,8 @@ export function OAuthConsentPage({
           ? `${shortAppName(view.appName)}에서 Dev\u00a0AI를 사용하도록 허용할까요?`
           : '연결 허용 요청'
       }
-      // 확인된 요청에는 앞 단계를 본 적 없는 사람이 오므로 단계 대신 무엇을 연결하는지 보인다.
-      step={
-        verified ? <ConnectMark app={markAppName(view.appName)} /> : <JourneyStepper current={5} />
-      }
+      // 확인된 요청이면 무엇을 연결하는지 보인다.
+      step={verified ? <ConnectMark app={markAppName(view.appName)} /> : null}
       below={
         devaiDefault ? null : (
           <p className="auth-center" role="status">

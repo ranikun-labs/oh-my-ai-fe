@@ -425,12 +425,12 @@ describe('/oauth/consent', () => {
     expect(submit).toHaveBeenCalledWith(SYNTHETIC_TARGET, { decision: 'allow' });
   });
 
-  it('keeps the connect-flow stepper on the consent screen', () => {
+  it('shows no step number on the consent screen', () => {
     renderWithRouter(<OAuthConsentPage request={null} submitTarget={null} />, '/oauth/consent');
-    expect(screen.getByText('5/6 · 권한 허용')).toBeVisible();
+    expect(document.body.textContent).not.toMatch(/\d\/6|첫 연결까지의 단계/);
   });
 
-  it.each(['/oauth/consent', '/invite'])('reads the title first, then the step, on %s', (path) => {
+  it.each(['/invite'])('reads the title first, then the step, on %s', (path) => {
     window.history.replaceState(null, '', path);
     const { container } = render(
       <MemoryRouter initialEntries={[path]}>

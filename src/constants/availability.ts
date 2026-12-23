@@ -1,5 +1,4 @@
 import { BETA_PUBLIC_API_ENABLED, LOGIN_ENABLED } from '@/constants/beta-api';
-import { CONNECTION_STATE_FIRST_LINE } from '@/constants/devai-auth-copy';
 import { DEVAI_AUTH_ENABLED } from '@/constants/devai-auth-flag';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { MCP_CONNECTION_INFO } from '@/lib/beta-api/connection-info';
@@ -39,6 +38,13 @@ export const V01_FEATURE_COPY: Record<
     troubleshooting: 'AI 설정에서 Dev AI 연결이 켜져 있는지 확인하고, 잠시 뒤 다시 요청해 주세요.',
   },
 };
+
+// 연결한 뒤 처음 보낼 요청. 홈의 활용 사례와 같은 문장이고, 서버의 절차 연결 규칙에서 이어지는 것을 확인했다(2026-12-22).
+export const FIRST_REQUESTS = [
+  '이 결정에 문제가 있는지 봐 줘.',
+  '이 내용을 쉽게 풀어 줘.',
+  '오늘 한 일을 이해하기 쉽게 정리해 줘.',
+] as const;
 
 // 실제 배포 묶음이 제공하는 도구 3개(2026-12-22 확인). 가이드가 이 목록을 쓴다. 내부 도구명은 화면에 쓰지 않는다.
 // example은 서버의 절차 연결 규칙에서 실제로 절차가 나오거나 검사가 되는 문장만 둔다.
@@ -154,16 +160,6 @@ export const DEV_AI_AVAILABILITY_ROWS: readonly DevAiAvailabilityRow[] = [
         status: 'unconfirmed',
         note: 'Claude에서 실제로 연결되는지 아직 확인하지 않았어요.',
       },
-];
-
-// 연결 상태 설명. 실제 연결 상태를 보여주는 것이 아니라 "이런 단계가 있다"는 안내다.
-export const CONNECTION_STATE_GUIDE: readonly string[] = [
-  CONNECTION_STATE_FIRST_LINE,
-
-  '일시 오류: 서버가 응답하지 못해 잠시 뒤 다시 시도해야 하는 상태',
-  '등록됨: 클라이언트에 주소가 등록됐지만 아직 호출이 확인되지 않은 상태',
-  '첫 호출 확인됨: 실제로 도구가 호출되어 연결이 끝난 상태',
-  '실패·만료: 연결이 끊겨 다시 연결해야 하는 상태',
 ];
 
 // 랜딩의 기능 소개 카드(F1~F6)와 제공 구분.

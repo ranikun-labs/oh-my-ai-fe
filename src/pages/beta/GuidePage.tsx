@@ -1,11 +1,16 @@
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 
-import { ClaudeConnectionInfo } from '@/components/beta/ClaudeConnectionInfo';
-import { ClaudeConnectorNotes, ClaudeConnectorSteps } from '@/components/beta/ClaudeConnectorSteps';
+import {
+  ClaudeConnectorNotes,
+  ClaudeConnectorSteps,
+  ConnectionPending,
+} from '@/components/beta/ClaudeConnectorSteps';
+import { RequestExamples } from '@/components/beta/RequestExamples';
 
 import {
   CLIENT_SCOPE_TEXT,
+  FIRST_REQUESTS,
   V01_FEATURE_AVAILABILITY,
   V01_FEATURE_COPY,
   V01_FEATURES,
@@ -136,15 +141,38 @@ export function GuidePage() {
             <h2 id="start-h" className="beta-h2">
               시작하기
             </h2>
-            <p>
-              Dev AI는 따로 여는 앱이 아니에요. 평소 쓰는 AI에 연결해 두면, 그 AI가 필요할 때 Dev
-              AI에게 업무 방법을 물어보고 답을 참고해 일해요.
-            </p>
+            <ol className="connect-steps">
+              <li>
+                계정을 만들어요.{' '}
+                {SIGNUP_OPEN ? (
+                  <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
+                    회원가입 화면 보기
+                  </Link>
+                ) : (
+                  '지금은 가입 준비 중이에요.'
+                )}
+              </li>
+              <li>이메일로 받은 인증번호를 입력해 인증을 마쳐요.</li>
+              <li>
+                Claude에 Dev AI를 등록하고, 가입한 계정으로 로그인해 허용해요.{' '}
+                <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
+                  연결 방법 보기
+                </Link>
+              </li>
+              <li>Claude 새 대화에서 첫 요청을 보내요.</li>
+            </ol>
+            <p className="beta-label">연결을 마친 뒤 보낼 첫 요청</p>
+            <RequestExamples requests={FIRST_REQUESTS.slice(0, 1)} />
             <p className="beta-scope">
               {SIGNUP_OPEN
                 ? '신청이나 초대 없이 가입해요.'
                 : '가입은 준비 중이에요. 열리면 신청이나 초대 없이 가입할 수 있어요.'}{' '}
               가입한 뒤 이메일 인증을 마쳐야 로그인하고 연결할 수 있어요. {CLIENT_SCOPE_TEXT}
+            </p>
+            <h3 className="beta-h3">누가 무엇을 하나요</h3>
+            <p>
+              Dev AI는 따로 여는 앱이 아니에요. 평소 쓰는 AI에 연결해 두면, 그 AI가 필요할 때 Dev
+              AI에게 업무 방법을 물어보고 답을 참고해 일해요.
             </p>
             <div className="beta-table-wrap">
               <table className="beta-table">
@@ -171,33 +199,6 @@ export function GuidePage() {
                 </tbody>
               </table>
             </div>
-            <ol className="connect-steps">
-              <li>
-                계정을 만들어요.{' '}
-                {SIGNUP_OPEN ? (
-                  <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
-                    회원가입 화면 보기
-                  </Link>
-                ) : (
-                  '지금은 가입 준비 중이에요.'
-                )}
-              </li>
-              <li>이메일로 받은 인증번호를 입력해 인증을 마쳐요.</li>
-              <li>
-                가입한 계정으로 로그인해요.{' '}
-                <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
-                  로그인 화면 보기
-                </Link>
-              </li>
-
-              <li>
-                Claude에 커스텀 커넥터로 Dev AI를 등록하고 허용해요.{' '}
-                <a className="beta-link" href="#connect-ai">
-                  연결 방법 보기
-                </a>
-              </li>
-              <li>아래 요청 예시로 첫 요청을 보내요.</li>
-            </ol>
           </section>
 
           <section id="general" aria-labelledby="general-h" className="beta-panel">
@@ -326,11 +327,11 @@ export function GuidePage() {
               hidden={tab !== 'claude'}
             >
               <ol className="connect-steps">
-                <li>이메일 인증을 마친 계정으로 로그인되는지 확인해요.</li>
+                <li>가입과 이메일 인증을 마쳤는지 확인해요.</li>
                 <ClaudeConnectorSteps />
                 <li>새 대화에서 요청 예시를 보내 Dev AI 도구가 호출되는지 직접 확인해요.</li>
               </ol>
-              <ClaudeConnectionInfo />
+              <ConnectionPending />
               <ClaudeConnectorNotes />
             </div>
             <div

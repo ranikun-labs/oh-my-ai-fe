@@ -5,10 +5,13 @@ import { MCP_CONNECTION_INFO, type McpConnectionInfo } from '@/lib/beta-api/conn
 type CopyState = { label: string; ok: boolean } | null;
 
 // Claude에 등록할 서버 주소와 클라이언트 ID. 둘 다 있을 때만 값을 보이고 복사하게 한다.
+// only를 주면 그 값 하나만 보인다. 등록 순서가 값을 넣는 단계 안에 둘 때 쓴다.
 export function ClaudeConnectionInfo({
   info = MCP_CONNECTION_INFO,
+  only,
 }: {
   info?: McpConnectionInfo | null;
+  only?: '서버 주소' | '클라이언트 ID';
 }) {
   const [copied, setCopied] = useState<CopyState>(null);
 
@@ -40,7 +43,7 @@ export function ClaudeConnectionInfo({
   const rows = [
     { label: '서버 주소', value: info.serverUrl },
     { label: '클라이언트 ID', value: info.clientId },
-  ];
+  ].filter((row) => only === undefined || row.label === only);
   return (
     <div className="beta-field">
       {rows.map((row) => (
