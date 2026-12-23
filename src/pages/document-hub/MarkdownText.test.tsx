@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import MarkdownIt from 'markdown-it';
 import { describe, expect, it, vi } from 'vitest';
 
 import MarkdownText from './MarkdownText';
@@ -104,6 +105,13 @@ describe('MarkdownText does not trust saved text', () => {
     '[a](//example.com)',
     '[a](/login)',
     '[a](#beta-main)',
+    // 브라우저는 //가 없는 주소를 지금 사이트 안 주소로 연다.
+    '[a](https:/login)',
+    '[a](https:login)',
+    '[a](HTTPS:/login)',
+    '[a](https:\\\\login)',
+    '<https:login>',
+    '[a](https://)',
     '<javascript:alert(1)>',
     '[a][b]\n\n[b]: javascript:alert(1)',
   ])('does not open %j', (source) => {
@@ -121,6 +129,16 @@ describe('MarkdownText does not trust saved text', () => {
     expect(plain).toHaveAttribute('href', 'http://example.com/');
     expect(mail).toHaveAttribute('href', 'mailto:a@example.com');
     expect(mail).not.toHaveAttribute('target');
+  });
+
+  it('opens exactly the address that was checked', () => {
+    show('[a](HTTPS://Example.com/a/../b) [b](https:///example.com/c) [c](https://예시.com)');
+    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    expect(hrefs).toEqual([
+      'https://example.com/b',
+      'https://example.com/c',
+      expect.stringMatching(/^https:\/\/xn--[a-z0-9-]+\.com\/$/),
+    ]);
   });
 
   it('shows a picture as its description and address', () => {
@@ -152,6 +170,33 @@ describe('MarkdownText survives large and hostile text', () => {
     const box = show(source);
     expect(box.textContent).not.toBe('');
     expect(performance.now() - started).toBeLessThan(3000);
+  });
+
+  // 분석한 뒤에 원문으로 돌리면 이미 늦으므로, 분석을 시작하지 않는지 확인한다.
+  // markdown-it 15.1.0은 그림 안에 그림과 대괄호가 겹치고 줄이 많으면 느리다(15.2.1에서 고침).
+  it.each([
+    ['closed', `${'!['.repeat(25)}${'['.repeat(24)}`, `${']'.repeat(24)}${'](x)'.repeat(25)}`],
+    ['open', `${'!['.repeat(25)}${'['.repeat(24)}`, ''],
+    ['hidden closers', '![`]`'.repeat(25), '](x)'.repeat(25)],
+  ])('shows the source instead of parsing deeply nested pictures (%s)', (_, head, tail) => {
+    const parse = vi.spyOn(MarkdownIt.prototype, 'parse');
+    for (const line of ['\n', '\r', '\r\n', '\u2028']) {
+      const { container, unmount } = render(
+        <MarkdownText source={`${head}${`a${line}`.repeat(48_000)}${tail}`} />,
+      );
+      expect(container).toHaveTextContent('원문 그대로 보여 줘요');
+      expect(parse).not.toHaveBeenCalled();
+      unmount();
+    }
+    show('확인');
+    expect(parse).toHaveBeenCalledOnce();
+    parse.mockRestore();
+  });
+
+  it('still shows an ordinary document with many pictures', () => {
+    const list = `- ![사진](https://example.com/${'a'.repeat(100)}.png)\n`.repeat(100);
+    const box = show(`# 사진첩\n\n${list}\n${'가나다라 마바사.\n\n'.repeat(3000)}`);
+    expect(box.querySelectorAll('li')).toHaveLength(100);
   });
 
   it('never drops text that is nested too deeply', () => {

@@ -1,6 +1,8 @@
 import MarkdownIt, { type Token } from 'markdown-it';
 import { createElement, useMemo, type ReactNode } from 'react';
 
+import { SourceText } from './SourceText';
+
 // 저장된 글을 안전하게 보인다. 글은 이용자나 AI가 쓴 것이라 믿지 않는다.
 // markdown-it은 글을 토큰으로 나누는 데만 쓴다. HTML 문자열을 만들지 않고, 아래에서 허용한 토큰만 React 요소로 바꾼다.
 // - 원시 HTML은 글자로 둔다(html: false).
@@ -9,19 +11,27 @@ import { createElement, useMemo, type ReactNode } from 'react';
 const MAX_NESTING = 50;
 // 이보다 복잡한 글은 화면이 멈출 수 있어 원문 그대로 보인다.
 const MAX_TOKENS = 30_000;
-const LINE_BREAK = /[\u2028\u2029]/g;
+const LINE_BREAK = /\r\n?|[\u2028\u2029]/g;
+// 그림 표시와 대괄호가 깊게 겹치고 줄이 많으면 markdown-it 15.1.0의 분석이 느려진다(15.2.1에서 고침).
+// 걸리는 시간은 문단마다 (그림 시작 표시 수 x 글자 수)에 비례하므로, 합이 이 값을 넘으면 분석하지 않는다.
+// 짝을 맞춰 깊이를 세지 않는다. 코드나 역슬래시로 닫는 괄호를 숨기면 속기 때문이다.
+// 15.2.1은 저장소의 새 버전 24시간 대기가 끝나는 2026-12-24 12:48(한국 시간) 뒤에 올릴 수 있다. 올리면 이 검사를 다시 잰다.
+const MAX_IMAGE_COST = 1_000_000;
 const TASK = /^\[([ xX])\]\s/;
 
-function isSafeUrl(value: string): boolean {
+// 열어도 되는 주소면 실제로 열 주소를, 아니면 null을 돌려준다. 검사한 주소와 여는 주소가 같아야 한다.
+// 브라우저는 https:/login처럼 //가 없는 주소를 지금 사이트 안 주소로 열므로, 웹 주소는 //가 있을 때만 받는다.
+function safeUrl(value: string): string | null {
+  if (!/^(https?:\/\/|mailto:)/i.test(value)) return null;
   try {
-    return ['http:', 'https:', 'mailto:'].includes(new URL(value).protocol);
+    return new URL(value).href;
   } catch {
-    return false;
+    return null;
   }
 }
 
 const parser = new MarkdownIt({ html: false, linkify: false, maxNesting: MAX_NESTING });
-parser.validateLink = isSafeUrl;
+parser.validateLink = (url) => safeUrl(url) !== null;
 
 const TAGS: Record<string, string> = {
   paragraph_open: 'p',
@@ -37,10 +47,21 @@ const TAGS: Record<string, string> = {
 
 const attr = (token: Token, name: string) => String(token.attrGet(name) ?? '');
 
+function isImageHeavy(text: string): boolean {
+  let cost = 0;
+  for (const paragraph of text.split(/\n[ \t]*\n/)) {
+    cost += Math.min(paragraph.split('![').length - 1, MAX_NESTING) * paragraph.length;
+    if (cost > MAX_IMAGE_COST) return true;
+  }
+  return false;
+}
+
 // 보일 수 없을 만큼 깊거나 큰 글이면 null이다. 라이브러리는 너무 깊은 내용을 말없이 버리므로, 그 전에 원문으로 돌린다.
 function parse(source: string): Token[] | null {
   try {
-    const tokens = parser.parse(source.replace(LINE_BREAK, '\n'), {});
+    const text = source.replace(LINE_BREAK, '\n');
+    if (isImageHeavy(text)) return null;
+    const tokens = parser.parse(text, {});
     let count = 0;
     for (const token of tokens) {
       count += 1 + (token.children?.length ?? 0);
@@ -97,13 +118,13 @@ function open(token: Token, key: number, children: ReactNode[], task: boolean | 
       return wrap(token.tag === 'th' ? 'th' : 'td', align ? { style: { textAlign: align } } : {});
     }
     case 'link_open': {
-      const href = attr(token, 'href');
-      if (!isSafeUrl(href)) return wrap('span');
+      const href = safeUrl(attr(token, 'href'));
+      if (href === null) return wrap('span');
       return wrap('a', {
         href,
         rel: 'noopener noreferrer nofollow',
         referrerPolicy: 'no-referrer',
-        ...(href.toLowerCase().startsWith('mailto:') ? {} : { target: '_blank' }),
+        ...(href.startsWith('mailto:') ? {} : { target: '_blank' }),
       });
     }
     default:
@@ -166,15 +187,7 @@ export default function MarkdownText({ source }: { source: string }) {
     const tokens = parse(source);
     return tokens && toReact(tokens);
   }, [source]);
-  if (content === null) return <PlainText source={source} />;
+  if (content === null)
+    return <SourceText source={source} reason="글이 복잡해서 원문 그대로 보여 줘요." />;
   return createElement('div', { className: 'dh-body' }, ...content);
-}
-
-function PlainText({ source }: { source: string }) {
-  return (
-    <div className="dh-body">
-      <p className="dh-sub">글이 복잡해서 원문 그대로 보여 줘요.</p>
-      <p>{source}</p>
-    </div>
-  );
 }

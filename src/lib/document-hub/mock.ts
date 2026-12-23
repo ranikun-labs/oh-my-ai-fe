@@ -1,5 +1,6 @@
 // 화면 시안과 시험에만 쓰는 메모리 가짜 구현. 새로고침하면 처음으로 돌아간다. 실제 저장이 아니다.
 // 운영 빌드에는 들어가지 않는다(scripts/document-hub-gate.ts가 막는다).
+import { byteLength, DOCUMENT_MAX_BYTES } from './limits';
 import type {
   Category,
   DocumentHubClient,
@@ -10,7 +11,6 @@ import type {
 } from './types';
 
 const LIMIT_BYTES = 10 * 1024 * 1024;
-const DOCUMENT_MAX_BYTES = 102_400;
 const CATEGORY_MAX = 30;
 const DOCUMENT_MAX = 200;
 
@@ -95,7 +95,6 @@ console.log(bill); // 18,900원
   [3, '이사 전에 확인할 것', 16, 'web', '1. 인터넷 옮기기\n2. 주소 바꾸기'],
 ];
 
-const byteLength = (text: string) => new TextEncoder().encode(text).length;
 const normalize = (text: string) => text.trim().normalize('NFC').toLowerCase();
 const fail = (error: DocumentHubErrorCode) => ({ ok: false, error }) as const;
 const ok = <T>(value: T) => ({ ok: true, value }) as const;
