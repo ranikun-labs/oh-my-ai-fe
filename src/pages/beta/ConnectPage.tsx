@@ -118,12 +118,11 @@ export function ConnectPage() {
               <StepNumber n={1} />
               <span>Claude에 등록해요</span>
             </h2>
-            <p className="beta-note">아래 두 값을 Claude 웹의 커스텀 커넥터에 넣어요.</p>
-            <p>이미 등록했다면 Claude에서 연결(Connect)을 다시 눌러요.</p>
             <ConnectionPending />
             <ol className="connect-steps">
               <ClaudeConnectorSteps button />
             </ol>
+            <p>이미 등록했다면 Claude에서 연결(Connect)을 다시 눌러요.</p>
             <ClaudeConnectorNotes />
           </section>
 
