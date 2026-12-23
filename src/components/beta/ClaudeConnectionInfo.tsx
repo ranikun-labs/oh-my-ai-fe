@@ -47,17 +47,16 @@ export function ClaudeConnectionInfo({
   return (
     <div className="beta-field">
       {rows.map((row) => (
-        <div key={row.label} className="beta-row">
+        <div key={row.label} className="look-value">
           <span className="beta-label">{row.label}</span>
-          <code className="beta-code" style={{ overflowWrap: 'anywhere' }}>
-            {row.value}
-          </code>
+          <code>{row.value}</code>
           <button
             type="button"
-            className="beta-btn beta-btn-second"
+            className="look-copy"
+            aria-label={`${row.label} 복사`}
             onClick={() => void copy(row.label, row.value)}
           >
-            {row.label} 복사
+            복사
           </button>
         </div>
       ))}

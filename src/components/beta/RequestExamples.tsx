@@ -16,13 +16,13 @@ export function RequestExamples({ requests }: { requests: readonly string[] }) {
   };
 
   return (
-    <div className="beta-field">
+    <div className="look-asks">
       {requests.map((text) => (
-        <div key={text} className="request-example">
+        <div key={text} className="look-ask">
           <p className="beta-req">{text}</p>
           <button
             type="button"
-            className="beta-btn beta-btn-second"
+            className="look-copy"
             aria-label={`“${text}” 복사`}
             onClick={() => void copy(text)}
           >
