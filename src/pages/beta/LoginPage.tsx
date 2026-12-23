@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router';
 
 import { AuthFrame } from '@/components/beta/AuthFrame';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
@@ -66,7 +66,22 @@ const FAILURE_MESSAGE: Partial<Record<LoginFailure, string>> = {
 // 로그인 성공 시 access token은 메모리(session.ts)에만 두고, 유효한 G3 진입값이 있으면 동의 화면으로 넘긴다.
 export function LoginPage(props: LoginPageProps = {}) {
   // 메뉴나 '다시 로그인'으로 같은 주소를 다시 열면 처음부터 시작한다. 로그인 여부를 다시 확인할 수 있게 한다.
-  return <LoginScreen key={useLocation().key} {...props} />;
+  // `#`만 바뀐 이동(본문으로 건너뛰기, 거기서 뒤로 가기)은 같은 화면이라 친 값을 지우지 않는다.
+  const location = useLocation();
+  const type = useNavigationType();
+  const [shown, setShown] = useState({ location, screen: location.key });
+  let { screen } = shown;
+  if (location !== shown.location) {
+    const before = shown.location;
+    const sameScreen =
+      location.pathname === before.pathname &&
+      location.search === before.search &&
+      location.hash !== before.hash &&
+      (location.hash !== '' || type === 'POP');
+    if (!sameScreen) screen = location.key;
+    setShown({ location, screen });
+  }
+  return <LoginScreen key={screen} {...props} />;
 }
 
 function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPageProps) {

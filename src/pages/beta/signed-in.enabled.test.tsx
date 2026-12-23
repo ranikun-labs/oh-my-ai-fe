@@ -22,7 +22,7 @@ vi.mock('@/lib/beta-api/google-login', () => ({
 
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
-import { MemoryRouter } from 'react-router';
+import { BrowserRouter, MemoryRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';
 import { devAiAuth } from '@/lib/devai-auth';
@@ -260,6 +260,56 @@ describe('확인하는 동안의 입력', () => {
     expect(calls).toEqual(['refresh', 'login']);
     expect(field('아이디')).toHaveValue('other-user');
     expect(screen.getByRole('alert')).toHaveTextContent('아이디·비밀번호가 맞지 않거나');
+  });
+});
+
+describe('같은 화면 안의 이동', () => {
+  // 브라우저가 `#`만 바꾼 이동. 앞뒤 이동과 같은 알림이 온다.
+  const jump = async (path: string) => {
+    await act(async () => {
+      window.history.pushState(null, '', path);
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    });
+    await settle();
+  };
+  const clickMenu = async (name: string) => {
+    fireEvent.click(screen.getByRole('link', { name }));
+    await settle();
+  };
+  beforeEach(async () => {
+    window.history.replaceState(null, '', '/guide');
+    await act(async () => {
+      render(
+        <BrowserRouter>
+          <AppRouter />
+        </BrowserRouter>,
+      );
+    });
+  });
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('본문으로 건너뛰어도 친 값을 지우지 않고 다시 확인하지 않는다', async () => {
+    await clickMenu('로그인');
+    type('아이디', 'synthetic01', 'insertText');
+    await jump('/login#beta-main');
+    expect(field('아이디')).toHaveValue('synthetic01');
+    await jump('/login');
+    expect(field('아이디')).toHaveValue('synthetic01');
+    expect(calls).toEqual(['refresh']);
+  });
+
+  it('본문으로 건너뛴 뒤 로그아웃해도 메뉴와 다시 로그인으로 처음부터 시작한다', async () => {
+    for (const name of ['로그인', '다시 로그인']) {
+      await act(async () => {
+        await devAiAuth.login({ loginId: 'synthetic01', password: 'synthetic-pw' });
+      });
+      await clickMenu('내 계정');
+      await jump('/login#beta-main');
+      await press('로그아웃');
+      expect(heading()).toBe('로그아웃했어요');
+      await clickMenu(name);
+      expect(field('아이디')).toHaveValue('');
+    }
   });
 });
 

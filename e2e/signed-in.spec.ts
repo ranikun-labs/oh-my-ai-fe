@@ -93,6 +93,20 @@ test('로그인하면 다음 할 일이 보이고, 새로 고쳐도 남고, 로�
   expect(errors).toEqual([]);
 });
 
+test('메뉴로 온 로그인 화면에서 본문으로 건너뛰어도 친 값이 남는다', async ({ page }) => {
+  await mockServer(page, false);
+  await page.goto('/guide/');
+  await page.locator('header a[href="/login"]').click();
+  const id = page.getByLabel('아이디', { exact: true });
+  await id.fill('synthetic01');
+  await page.getByRole('link', { name: '본문으로 건너뛰기' }).press('Enter');
+  await expect(page).toHaveURL(/\/login#beta-main$/);
+  await expect(id).toHaveValue('synthetic01');
+  await page.goBack();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(id).toHaveValue('synthetic01');
+});
+
 test('두 탭에서 함께 열어도 확인 요청이 겹치지 않는다', async ({ context }) => {
   let active = 0;
   let most = 0;
