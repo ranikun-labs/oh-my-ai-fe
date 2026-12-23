@@ -1,4 +1,4 @@
-// 가입이 열린 운영 빌드에 처리방침·이용약관 빈칸이 남아 있으면 빌드를 멈춘다(RPL-626).
+// 가입이 열린 운영 빌드에 처리방침·이용약관 빈칸이나 본문의 임시 값([130] 등)이 남아 있으면 빌드를 멈춘다(RPL-626).
 // 가입이 닫힌 빌드는 통과시킨다. 다만 빈칸이 남은 동안에는 닫힌 빌드도 운영에 올리지 않는다(docs/deploy/cloudflare.md 4장).
 // 가입이 열렸는지는 화면과 같은 기준(인증 스위치 + 승인 API Origin)으로 판단한다.
 import path from 'node:path';
@@ -6,6 +6,7 @@ import type { Plugin } from 'vite';
 
 import { DEVAI_AUTH_ENABLED } from '../src/constants/devai-auth-flag';
 import { GOOGLE_SIGNUP_ENFORCED_BY_SERVER } from '../src/constants/google-server-check';
+import { listDocumentPlaceholders, type LegalDocument } from '../src/constants/legal-document';
 import {
   LEGAL_OWNER_FIELDS,
   LEGAL_OWNER_FIELD_LABELS,
@@ -13,6 +14,8 @@ import {
   listBlankLegalFields,
   type LegalOwnerFields,
 } from '../src/constants/legal-owner-fields';
+import { buildPrivacyPolicy } from '../src/constants/privacy-policy';
+import { buildTerms } from '../src/constants/terms';
 import { parseApprovedApiOrigin } from '../src/lib/beta-api/origin';
 
 // API를 가짜로 바꿔 돌리는 화면 시험용 빌드. 정해진 임시 폴더로 내보낼 때만 검사를 건너뛴다.
@@ -29,6 +32,7 @@ export interface LegalGateInput {
   outDir: string;
   fields: LegalOwnerFields;
   visitStatistics: boolean | null;
+  documents: readonly LegalDocument[];
 }
 
 function isMockBuild({ mode, root, outDir }: Pick<LegalGateInput, 'mode' | 'root' | 'outDir'>) {
@@ -59,8 +63,19 @@ export function findLegalGateError(input: LegalGateInput): string | null {
   const names = blanks.map((key) => `- ${key}: ${LEGAL_OWNER_FIELD_LABELS[key]}`);
   if (input.visitStatistics === null)
     names.push('- VISIT_STATISTICS_ENABLED: 방문 통계 사용 여부(true 또는 false)');
-  if (names.length === 0) return null;
-  return `[legal-fields] 가입이 열린 빌드인데 처리방침·이용약관 빈칸이 ${names.length}개 남아 있습니다. src/constants/legal-owner-fields.ts를 채운 뒤 다시 빌드하세요.\n${names.join('\n')}`;
+  const errors: string[] = [];
+  if (names.length > 0)
+    errors.push(
+      `[legal-fields] 가입이 열린 빌드인데 처리방침·이용약관 빈칸이 ${names.length}개 남아 있습니다. src/constants/legal-owner-fields.ts를 채운 뒤 다시 빌드하세요.\n${names.join('\n')}`,
+    );
+  const placeholders = input.documents.flatMap((doc) =>
+    listDocumentPlaceholders(doc).map((found) => `- ${doc.title}: ${found}`),
+  );
+  if (placeholders.length > 0)
+    errors.push(
+      `[legal-placeholders] 가입이 열린 빌드인데 본문에 확정 전 임시 값이 ${placeholders.length}개 남아 있습니다. 값을 확정하고 src/constants/privacy-policy.ts와 terms.ts에서 대괄호를 뺀 뒤 다시 빌드하세요.\n${placeholders.join('\n')}`,
+    );
+  return errors.length === 0 ? null : errors.join('\n');
 }
 
 export function legalFieldsGate(): Plugin {
@@ -85,6 +100,7 @@ export function legalFieldsGate(): Plugin {
         outDir: config.build.outDir,
         fields: LEGAL_OWNER_FIELDS,
         visitStatistics: VISIT_STATISTICS_ENABLED,
+        documents: [buildPrivacyPolicy(LEGAL_OWNER_FIELDS), buildTerms(LEGAL_OWNER_FIELDS)],
       });
       if (error !== null) throw new Error(error);
     },

@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';
 import { LegalDocumentView } from '@/components/beta/LegalDocumentView';
-import type { LegalDocument } from '@/constants/legal-document';
+import { legalDocumentTexts, listDocumentPlaceholders } from '@/constants/legal-document';
 import {
   LEGAL_OWNER_FIELDS,
   VISIT_STATISTICS_ENABLED,
@@ -25,19 +25,6 @@ function renderAt(path: string) {
 const main = () => document.querySelector('main') as HTMLElement;
 const mainText = () => main().textContent ?? '';
 
-function allTexts(doc: LegalDocument): string[] {
-  const blocks = [...doc.intro, ...doc.sections.flatMap((section) => section.blocks)];
-  return [
-    doc.title,
-    doc.meta,
-    ...doc.sections.map((section) => section.title),
-    ...blocks.flatMap((block) => {
-      if (block.kind === 'text') return [block.text];
-      return block.kind === 'list' ? block.items : [...block.head, ...block.rows.flat()];
-    }),
-  ];
-}
-
 const PAGES = [
   ['/privacy', buildPrivacyPolicy(LEGAL_OWNER_FIELDS), 12],
   ['/terms', buildTerms(LEGAL_OWNER_FIELDS), 10],
@@ -54,17 +41,18 @@ describe('개인정보 처리방침과 이용약관 화면', () => {
     expect(screen.getByRole('heading', { level: 1, name: doc.title })).toBeVisible();
     expect(within(main()).getAllByRole('heading', { level: 2 })).toHaveLength(sectionCount);
     const text = mainText();
-    for (const part of allTexts(doc)) expect(text).toContain(part);
+    for (const part of legalDocumentTexts(doc)) expect(text).toContain(part);
   });
 
-  it.each(PAGES)('%s는 채우지 않은 칸이 있으면 초안 표시를 유지한다', (path) => {
+  it.each(PAGES)('%s는 채우지 않은 칸이나 임시 값이 있으면 초안 표시를 유지한다', (path, doc) => {
     renderAt(path);
     const draft = within(main()).queryByText('초안 — 확정 전 정책이 아니에요');
     const blanks = listBlankLegalFields(LEGAL_OWNER_FIELDS);
     const expected =
-      path === '/terms'
+      listDocumentPlaceholders(doc).length > 0 ||
+      (path === '/terms'
         ? blanks.includes('effectiveDate')
-        : blanks.length > 0 || VISIT_STATISTICS_ENABLED === null;
+        : blanks.length > 0 || VISIT_STATISTICS_ENABLED === null);
     expect(draft !== null).toBe(expected);
   });
 
@@ -80,6 +68,13 @@ describe('개인정보 처리방침과 이용약관 화면', () => {
     expect(text).toContain('만 14세 미만의 가입을 받지 않습니다.');
     expect(text).toContain('최대 35일');
     expect(text).toContain(PRIVACY_NOTICE.deletionRequestChannel ?? '__none__');
+  });
+
+  it('실제보다 강한 삭제·차단 약속을 하지 않는다', () => {
+    const text = PAGES.flatMap(([, doc]) => legalDocumentTexts(doc)).join('\n');
+    expect(text).not.toMatch(/즉시|곧바로|완전히|영구 삭제|모든 접속|바로 (삭제|차단|되돌)/);
+    expect(text).toContain('이미 열려 있던 웹 화면의 로그인 정보는 최대 약 30분 뒤 만료됩니다.');
+    expect(text).toContain('끊은 뒤에도 약 30분 동안 쓰일 수 있습니다');
   });
 
   it('표는 이름이 있고 키보드로 움직일 수 있는 영역 안에 있다', () => {

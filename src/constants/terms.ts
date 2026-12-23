@@ -100,7 +100,7 @@ export function buildTerms(fields: LegalOwnerFields): LegalDocument {
           },
           {
             kind: 'text',
-            text: '③ 이의는 문의 메일로 낼 수 있습니다. 조치가 잘못됐다면 바로 되돌립니다.',
+            text: '③ 이의는 문의 메일로 낼 수 있습니다. 조치가 잘못됐다면 지체 없이 되돌립니다.',
           },
         ],
       },
