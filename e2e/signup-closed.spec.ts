@@ -170,13 +170,11 @@ test('연결 화면은 MCP 주소를 보이고, 해제 버튼 대신 지금 할 
   await expect(section).not.toContainText(/요청해 주세요|이용 자격/);
 });
 
-test('처리방침과 약관은 초안임을 먼저 알리고 대괄호 표시를 보이지 않는다', async ({ page }) => {
+test('처리방침과 약관은 시행일이 있는 확정본이고 초안이나 대괄호 표시가 없다', async ({ page }) => {
   for (const path of ['/privacy', '/terms']) {
     await page.goto(path);
-    await expect(page.getByRole('status')).toContainText(
-      '초안이에요. 아직 확정된 정책이 아니에요.',
-    );
-    await expect(page.locator('main')).toContainText('버전 1.0(초안)');
+    await expect(page.locator('main')).toContainText(/시행일: \d{4}-\d{2}-\d{2} · 버전 1\.0/);
+    await expect(page.locator('main')).not.toContainText(/초안|확인 중|\(예정\)/);
     await expect(page.locator('main')).not.toContainText(/[[\]]/);
   }
 });
