@@ -36,7 +36,7 @@ export const LEGAL_OWNER_FIELDS: LegalOwnerFields = {
   cloudflareTransferBasis:
     '계약 이행에 필요한 처리위탁·보관이며, 이 처리방침에 공개합니다(개인정보 보호법 제28조의8 제1항 제3호 가목).',
   mailboxTransferBasis:
-    '이용계약에 따라 문의에 답하고 요청을 처리하는 데 필요한 보관이며, 이 처리방침에 공개합니다(개인정보 보호법 제28조의8 제1항 제3호 가목).',
+    '이용계약을 맺거나 이행하는 과정에서 문의에 답하고 요청을 처리하는 데 필요한 보관이며, 이 처리방침에 공개합니다(개인정보 보호법 제28조의8 제1항 제3호 가목).',
 };
 
 // 방문 통계(Cloudflare Web Analytics) 문구 스위치. 실제 설정과 같게 둔다.
