@@ -363,6 +363,28 @@ describe('document hub screens', () => {
     expect(await screen.findByRole('link', { name: /AI가 저장한 글/ })).toBeVisible();
   });
 
+  it('shows the list when the new count arrives after going back from the first save', async () => {
+    const real = createMockDocumentHub('empty');
+    const waiting: (() => void)[] = [];
+    let slow = false;
+    const getUsage: DocumentHubClient['getUsage'] = async () => {
+      if (slow) await new Promise<void>((resolve) => waiting.push(resolve));
+      return real.getUsage();
+    };
+    open({ ...real, getUsage });
+    await screen.findByLabelText('제목');
+    slow = true;
+    type('제목', '첫 글');
+    press('저장하기');
+    await screen.findByRole('heading', { level: 1, name: '첫 글' });
+    await follow('← 문서 목록');
+    await waitFor(() => expect(waiting.length).toBeGreaterThan(1));
+    slow = false;
+    await act(async () => waiting.forEach((done) => done()));
+    expect(await screen.findByRole('link', { name: /첫 글/ })).toBeVisible();
+    expect(screen.queryByLabelText('제목')).toBeNull();
+  });
+
   it('selects the first category made while writing without one', async () => {
     const { client } = start('empty');
     await screen.findByLabelText('제목');

@@ -7,10 +7,12 @@ import type { Category, DocumentHubClient, DocumentHubErrorCode } from '@/lib/do
 export interface HubContext {
   client: DocumentHubClient;
   categories: Category[];
-  // 첫 글을 쓰는 화면인지. 문서가 하나도 없을 때 시작하고, 저장하거나 나갈 때까지 이어진다.
+  // 첫 글을 쓰는 화면인지. 문서가 하나도 없을 때 시작한다. 쓰던 글이 있으면 저장하거나 나갈 때까지 이어진다.
   empty: boolean;
   // 첫 글을 쓰는 사이 다른 곳에서 문서가 생겼으면, 이 화면을 그만두고 목록을 보는 길.
   endFirst: (() => void) | undefined;
+  // 첫 글을 쓰기 시작했다고 알린다.
+  holdFirst: () => void;
   // 쓰는 사이 로그인이 풀리는 등 볼 수 없게 된 까닭.
   denied: DocumentHubErrorCode | null;
   // PC에서 주소로 고른 문서가 없을 때 대신 보일 첫 글.

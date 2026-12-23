@@ -77,11 +77,11 @@ export function HubLayout({ client }: { client: DocumentHubClient }) {
   const categories = overview.good?.categories ?? [];
   const denied = overview.denied;
   // 첫 글을 쓰는 사이 다른 곳에서 문서가 생겨도 쓰던 화면을 바꾸지 않는다. 저장하거나 나가면 끝난다.
-  const [firstOpen, setFirstOpen] = useState(false);
-  const startsFirst = atHome && usage?.documentCount === 0;
-  if (startsFirst && !firstOpen) setFirstOpen(true);
-  if (!atHome && firstOpen) setFirstOpen(false);
-  const empty = usage?.documentCount === 0 || (atHome && firstOpen);
+  // 쓰던 글이 없으면 붙잡지 않는다. 저장 직후의 예전 개수(0개)로 켜졌어도 새 개수가 오면 목록으로 바뀐다.
+  const [firstHeld, setFirstHeld] = useState(false);
+  const holdFirst = useCallback(() => setFirstHeld(true), []);
+  if (!atHome && firstHeld) setFirstHeld(false);
+  const empty = usage?.documentCount === 0 || (atHome && firstHeld);
   // 쓰는 칸이 있는 화면. 볼 수 없게 되어도 이 칸은 치우지 않는다.
   const writing =
     empty ||
@@ -161,10 +161,11 @@ export function HubLayout({ client }: { client: DocumentHubClient }) {
     endFirst:
       usage.documentCount > 0
         ? () => {
-            setFirstOpen(false);
+            setFirstHeld(false);
             refresh();
           }
         : undefined,
+    holdFirst,
     denied,
     previewId,
     search,

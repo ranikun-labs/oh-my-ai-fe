@@ -61,7 +61,7 @@ interface EditorProps {
 }
 
 function Editor({ current, first, onReload }: EditorProps) {
-  const { client, categories, search, refresh, endFirst, denied } = useHub();
+  const { client, categories, search, refresh, endFirst, holdFirst, denied } = useHub();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const wanted = categories.find((category) => category.id === params.get('category'));
@@ -107,6 +107,10 @@ function Editor({ current, first, onReload }: EditorProps) {
     content !== (current?.content ?? '') ||
     (current !== null && picked !== current.document.categoryId);
   const leaveTo = `${current ? buildDocumentPath(current.document.id) : DOCUMENT_HUB_PATHS.home}${search}`;
+
+  useEffect(() => {
+    if (first && dirty) holdFirst();
+  }, [first, dirty, holdFirst]);
 
   const guard = useLeaveGuard(dirty);
 
