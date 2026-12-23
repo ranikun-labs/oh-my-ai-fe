@@ -3,7 +3,7 @@
 vi.mock('@/constants/devai-auth-flag', () => ({ DEVAI_AUTH_ENABLED: false }));
 
 import type { ReactElement } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';
@@ -328,8 +328,27 @@ describe('/oauth/consent', () => {
 
   it('keeps the connect-flow stepper on the consent screen', () => {
     renderWithRouter(<OAuthConsentPage request={null} submitTarget={null} />, '/oauth/consent');
-    const nav = screen.getByRole('navigation', { name: '첫 연결까지의 단계' });
-    expect(within(nav).getByText('5/6 · 권한 허용')).toBeVisible();
+    expect(screen.getByText('5/6 · 권한 허용')).toBeVisible();
+  });
+
+  it.each(['/oauth/consent', '/invite'])('reads the title first, then the step, on %s', (path) => {
+    window.history.replaceState(null, '', path);
+    const { container } = render(
+      <MemoryRouter initialEntries={[path]}>
+        <AppRouter />
+      </MemoryRouter>,
+    );
+    const main = container.querySelector('main')!;
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(main.textContent!.startsWith(`${title.textContent}첫 연결까지의 단계 `)).toBe(true);
+  });
+
+  it('keeps the next action when the request cannot be verified', () => {
+    renderWithRouter(<OAuthConsentPage request={null} submitTarget={null} />, '/oauth/consent');
+    expect(screen.getByText('요청 정보를 확인할 수 없어요')).toBeVisible();
+    expect(
+      screen.getByText('다음 행동: 연결 안내로 돌아가 AI 연결을 다시 시작해 주세요.'),
+    ).toBeVisible();
   });
 });
 
@@ -377,7 +396,8 @@ describe('route wiring', () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole('button', { name: '초대 수락 · 준비 중' })).toBeDisabled();
-    expect(screen.getByRole('navigation', { name: '첫 연결까지의 단계' })).toBeVisible();
+    expect(screen.getByText('2/6 · 회원가입')).toBeVisible();
+    expect(screen.getByText('현재 상태: 초대 무효')).toBeVisible();
   });
 });
 

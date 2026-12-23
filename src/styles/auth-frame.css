@@ -93,10 +93,6 @@
   border-top: 1px solid var(--beta-line);
 }
 
-.auth-frame .beta-journey {
-  margin-bottom: 0;
-}
-
 .auth-frame .signup-notice {
   font-size: 14px;
   color: var(--beta-secondary);

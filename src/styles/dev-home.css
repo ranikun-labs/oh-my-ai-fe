@@ -407,7 +407,6 @@
   color: var(--beta-secondary);
 }
 
-/* 바닥글 */
 /* 글자를 크게 키워 칸이 아주 좁아진 경우 */
 @container (max-width: 13rem) {
   .dev-home .home-h2 {
