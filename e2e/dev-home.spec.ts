@@ -171,6 +171,8 @@ test('every home link opens a real page without a page error', async ({ page }) 
     await expect(page).toHaveURL(url);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByText('페이지를 찾을 수 없어요')).toHaveCount(0);
+    // 확인 요청이 나가기 전에 다음 화면으로 넘어가지 않게 기다린다.
+    if (name === '로그인') await expect.poll(() => external.length).toBe(1);
     // 홈 전용 모양은 다른 화면에 남지 않는다.
     await expect(page.locator('.dev-home')).toHaveCount(0);
   }
