@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router';
 
 import { AuthFrame } from '@/components/beta/AuthFrame';
+import { GoogleDisconnectConfirm, GoogleRelogin } from '@/components/beta/GoogleDisconnectConfirm';
+import { GoogleTermsDisconnect } from '@/components/beta/GoogleTermsDisconnect';
 import { PasswordInput } from '@/components/beta/PasswordInput';
 import { Input } from '@/components/ui/input';
 import { LOGIN_FAILED_NOTICE, LOGIN_FAILED_VERIFY_LINK } from '@/constants/devai-auth-copy';
@@ -25,6 +27,8 @@ import {
   type ResumeResult,
   type StartResult,
 } from '@/lib/beta-api/disconnect-handoff';
+import { readGoogleDisconnect } from '@/lib/beta-api/google-disconnect';
+import { rateLimitedText } from '@/lib/beta-api/rate-limit';
 import { WAKE_FLOW_ENABLED, createWakeTransport } from '@/lib/beta-api/wake';
 import { verifyLinkState } from '@/pages/beta/emailVerificationHandoff';
 
@@ -34,6 +38,7 @@ type Phase =
   | 'retry_confirm'
   | 'busy_retry'
   | 'login'
+  | 'google_relogin'
   | 'waking'
   | 'wake_retry'
   | 'wake_delayed'
@@ -95,6 +100,8 @@ function phaseOf(result: ResumeResult): Phase {
   if (result.kind === 'restart_required') {
     return result.reason === 'expired' ? 'retry_confirm' : 'redirect_to_connect';
   }
+  if (result.kind === 'failed' && result.reason === 'recent_login_required')
+    return 'google_relogin';
   // ② 503은 "진행 중"으로 안내하고, 사용자가 누를 때만 처음부터 다시 시작한다.
   if (result.kind === 'failed' && result.reason === 'unavailable') return 'busy_retry';
   return disconnectScreenOf(result);
@@ -105,6 +112,8 @@ export function DisconnectReturnPage() {
   const [phase, setPhase] = useState<Phase>(() => initialPhase(window.location.hash));
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Google로 시작한 해제인지. 표시가 없으면 이메일 이용자의 절차이고 갱신을 부르지 않는다.
+  const [googleStep] = useState(readGoogleDisconnect);
   // 로그인 실패 뒤 이메일 인증 화면으로 넘길 아이디. 라우터 state로만 넘기고 저장하지 않는다.
   const [loginId, setLoginId] = useState('');
   const valuesRef = useRef<ReturnValues | null | undefined>(undefined);
@@ -195,6 +204,46 @@ export function DisconnectReturnPage() {
     void waitForServer();
   };
 
+  // 받은 토큰으로 ②를 보내고 이동한다. 토큰은 이 호출 안에서만 쓴다. 한 번 쓴 fragment 값은 비운다.
+  const resumeWith = async (accessToken: string, values: ReturnValues) => {
+    valuesRef.current = null;
+    const transport = createHandoffTransport({
+      fetch: (url, init) => fetch(url, init),
+      accessToken,
+      approvedHandoffOrigin: DISCONNECT_CONFIG.handoffOrigin,
+      retryTransient: gatedRef.current,
+    });
+    const result = await resumeDisconnect(flowDeps(), DISCONNECT_CONFIG, clientId, transport, {
+      pathname: window.location.pathname,
+      search: '',
+      hash: `#interactionUid=${values.interactionUid}&bindingHash=${values.bindingHash}`,
+    });
+    setBusy(false);
+    setPhase(phaseOf(result));
+  };
+
+  // Google로 시작한 해제. 비밀번호 로그인 대신 새 Google 로그인의 토큰이나 해제 전용 토큰을 쓴다.
+  const onGoogleAccess = async (accessToken: string) => {
+    const values = valuesRef.current;
+    if (submitting.current || phase !== 'login' || values == null) return;
+    const session = checkReturnSession(safeSessionStore(), Math.floor(Date.now() / 1000));
+    if (session !== 'ok') {
+      valuesRef.current = null;
+      setPhase(session === 'no_session' ? 'redirect_to_connect' : 'retry_confirm');
+      return;
+    }
+    submitting.current = true;
+    setBusy(true);
+    try {
+      await resumeWith(accessToken, values);
+    } catch {
+      setBusy(false);
+      setPhase('retry_confirm');
+    } finally {
+      submitting.current = false;
+    }
+  };
+
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const values = valuesRef.current;
@@ -225,6 +274,11 @@ export function DisconnectReturnPage() {
       });
       if (login.kind !== 'ok') {
         setBusy(false);
+        // 요청 과다는 서버가 깨어 있다는 뜻이다. 기다리지 않고 언제 다시 할지 알린다.
+        if (login.kind === 'rate_limited') {
+          setMessage(rateLimitedText(login.retryAfter));
+          return;
+        }
         // 503·5xx·네트워크 실패는 서버가 아직 깨어나는 중일 수 있다. 준비를 기다린 뒤에만 다시 로그인을 안내한다.
         // 잘못된 아이디·비밀번호는 기다리지 않는다. 비밀번호는 저장하지 않고 다시 보내지도 않는다.
         if (login.kind !== 'invalid' && login.kind !== 'forbidden' && wakeTransport() !== null) {
@@ -236,21 +290,7 @@ export function DisconnectReturnPage() {
         setMessage(LOGIN_MESSAGE[login.kind]);
         return;
       }
-      // 토큰은 이 호출 안에서만 쓴다. 한 번 쓴 fragment 값은 비운다.
-      valuesRef.current = null;
-      const transport = createHandoffTransport({
-        fetch: (url, init) => fetch(url, init),
-        accessToken: login.accessToken,
-        approvedHandoffOrigin: DISCONNECT_CONFIG.handoffOrigin,
-        retryTransient: gatedRef.current,
-      });
-      const result = await resumeDisconnect(flowDeps(), DISCONNECT_CONFIG, clientId, transport, {
-        pathname: window.location.pathname,
-        search: '',
-        hash: `#interactionUid=${values.interactionUid}&bindingHash=${values.bindingHash}`,
-      });
-      setBusy(false);
-      setPhase(phaseOf(result));
+      await resumeWith(login.accessToken, values);
     } catch {
       // 예외(예: 저장소 접근 실패)도 실패 문구로 안내한다. 값은 메시지에 담지 않는다.
       setBusy(false);
@@ -267,6 +307,24 @@ export function DisconnectReturnPage() {
 
   if (phase === 'redirect_to_connect') {
     return <Navigate to={buildConnectSectionPath('disconnect')} replace />;
+  }
+  if (phase === 'google_relogin') {
+    return (
+      <AuthFrame titleId="disconnect-return-title" title="연결 해제">
+        <GoogleRelogin />
+      </AuthFrame>
+    );
+  }
+  if (phase === 'login' && (googleStep === 'google' || googleStep === 'terms')) {
+    return (
+      <AuthFrame titleId="disconnect-return-title" title="연결 해제">
+        {googleStep === 'google' ? (
+          <GoogleDisconnectConfirm onAccess={onGoogleAccess} />
+        ) : (
+          <GoogleTermsDisconnect disabled={busy} onAccess={onGoogleAccess} />
+        )}
+      </AuthFrame>
+    );
   }
   if (phase === 'login') {
     return (

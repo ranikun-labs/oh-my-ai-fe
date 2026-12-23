@@ -33,6 +33,8 @@ const DEFAULT_REPLIES: Record<string, Reply> = {
   '/email-verification/confirm': [200, '{"status":"verified"}'],
   '/session/login': [200, '{"accessToken":"synthetic-access"}'],
   '/session/refresh': [200, '{"accessToken":"synthetic-access"}'],
+  '/password-reset/request': [202, '{"status":"accepted"}'],
+  '/password-reset/confirm': [200, '{"status":"password_changed","loginAvailableAfter":11}'],
   '/consent/token': [
     200,
     '{"consentToken":"synthetic-consent","expiresIn":300,"client":{"name":"Claude","scopes":"dev-ai.read"}}',
@@ -63,8 +65,7 @@ async function openConsent(page: Page, replies: Record<string, Reply> = {}) {
   await expect(page.getByText('요청 앱', { exact: true })).toBeVisible();
 }
 
-async function signUp(page: Page) {
-  await mockApi(page);
+async function fillSignup(page: Page) {
   await page.goto('/beta/signup');
   await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
   await page.getByLabel('이메일', { exact: true }).fill('synthetic01@example.test');
@@ -73,7 +74,68 @@ async function signUp(page: Page) {
   await page.getByRole('checkbox', { name: /만 14세 이상/ }).check();
   await page.getByRole('checkbox', { name: /이용약관/ }).check();
   await page.getByRole('button', { name: '가입하기' }).click();
+}
+
+async function signUp(page: Page) {
+  await mockApi(page);
+  await fillSignup(page);
   await expect(page).toHaveURL(/verify-email$/);
+}
+
+async function requestReset(page: Page, replies: Record<string, Reply> = {}) {
+  await mockApi(page, replies);
+  await page.goto('/password-reset');
+  await page.getByLabel('이메일', { exact: true }).fill('synthetic01@example.test');
+  await page.getByRole('button', { name: '재설정 코드 받기' }).click();
+  await expect(page.getByLabel('재설정 코드 6자리')).toBeVisible();
+}
+
+async function confirmReset(page: Page) {
+  await page.getByLabel('재설정 코드 6자리').fill('123456');
+  await page.getByLabel('새 비밀번호', { exact: true }).fill(PASSWORD);
+  await page.getByLabel('새 비밀번호 확인', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: '비밀번호 바꾸기' }).click();
+}
+
+async function openRefusedConsent(page: Page, reply: Reply) {
+  await mockApi(page, { '/consent/token': reply });
+  await page.goto(`/login${ENTRY}`);
+  await submitLogin(page);
+}
+
+const PENDING = {
+  kind: 'signup',
+  maskedEmail: 's***@example.test',
+  termsVersion: '1.0',
+  ageRequired: true,
+  expiresIn: 600,
+};
+const CONFIRM_NEEDED: Reply = [
+  403,
+  '{"error":"RECENT_LOGIN_REQUIRED","reason":"connect_confirmation_required"}',
+];
+
+async function openGoogleConfirm(page: Page, view: object, replies: Record<string, Reply> = {}) {
+  await mockApi(page, {
+    '/google/signup': [200, JSON.stringify({ ...PENDING, ...view })],
+    ...replies,
+  });
+  await page.goto('/login/google/confirm?result=signup_confirm');
+}
+
+async function requestConnectCode(page: Page, replies: Record<string, Reply> = {}) {
+  await mockApi(page, {
+    '/consent/token': CONFIRM_NEEDED,
+    '/email-code/request': [
+      200,
+      '{"maskedEmail":"s***@example.test","expiresIn":300,"resendAfter":60}',
+    ],
+    ...replies,
+  });
+  await page.goto(`/login${ENTRY}`);
+  await submitLogin(page);
+  await page.getByRole('button', { name: '확인 코드 받기' }).click();
+  await expect(page.getByLabel('확인 코드 6자리')).toBeVisible();
 }
 
 async function openDisconnect(page: Page, hash: string) {
@@ -141,6 +203,46 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       await page.goto('/beta/signup');
       await page.getByRole('button', { name: '가입하기' }).click();
+    },
+  },
+  {
+    name: 'signup-terms-changed',
+    when: 'open',
+    see: '이용약관이 바뀌었어요',
+    open: async (page) => {
+      await mockApi(page, { '/dev-ai/signup': [409, '{"error":"TERMS_CHANGED"}'] });
+      await fillSignup(page);
+    },
+  },
+  {
+    name: 'reset-closed',
+    when: 'closed',
+    see: /비밀번호 재설정은 준비 중이에요/,
+    open: (page) => page.goto('/password-reset'),
+  },
+  {
+    name: 'reset-request',
+    when: 'open',
+    see: '이메일',
+    open: (page) => page.goto('/password-reset'),
+  },
+  { name: 'reset-confirm', when: 'open', see: '재설정 코드 6자리', open: requestReset },
+  {
+    name: 'reset-code-invalid',
+    when: 'open',
+    see: /코드가 맞지 않거나 더 이상 쓸 수 없어요/,
+    open: async (page) => {
+      await requestReset(page, { '/password-reset/confirm': [403, '{"error":"CODE_INVALID"}'] });
+      await confirmReset(page);
+    },
+  },
+  {
+    name: 'reset-done',
+    when: 'open',
+    see: '비밀번호를 바꿨어요',
+    open: async (page) => {
+      await requestReset(page);
+      await confirmReset(page);
     },
   },
   { name: 'verify-start', see: '인증번호 6자리', open: (page) => page.goto('/beta/verify-email') },
@@ -222,6 +324,64 @@ const SCREENS: Screen[] = [
     see: 'Google 로그인을 마치지 못했어요',
     open: (page) => page.goto('/login/google/complete?error=general_error'),
   },
+  {
+    name: 'google-confirm-unavailable',
+    when: 'closed',
+    see: /아직 열리지 않았어요/,
+    open: (page) => page.goto('/login/google/confirm?result=signup_confirm'),
+  },
+  {
+    name: 'google-confirm-signup',
+    when: 'google',
+    see: 's***@example.test',
+    open: (page) => openGoogleConfirm(page, {}),
+  },
+  {
+    name: 'google-confirm-unchecked',
+    when: 'google',
+    see: '이용약관을 확인하고 동의해 주세요.',
+    open: async (page) => {
+      await openGoogleConfirm(page, {});
+      await page.getByRole('button', { name: '가입하기' }).click();
+    },
+  },
+  {
+    name: 'google-confirm-terms',
+    when: 'google',
+    see: '동의하지 않으려면',
+    open: (page) => openGoogleConfirm(page, { kind: 'terms', ageRequired: false }),
+  },
+  {
+    name: 'google-confirm-expired',
+    when: 'google',
+    see: 'Google로 다시 시작해 주세요',
+    open: (page) =>
+      openGoogleConfirm(page, {}, { '/google/signup': [410, '{"error":"SIGNUP_EXPIRED"}'] }),
+  },
+  {
+    name: 'connect-code-start',
+    when: 'login',
+    see: '이메일로 한 번 더 확인할게요',
+    open: (page) => openRefusedConsent(page, CONFIRM_NEEDED),
+  },
+  {
+    name: 'connect-code-sent',
+    when: 'login',
+    see: /주소로 코드를 보냈어요/,
+    open: (page) => requestConnectCode(page),
+  },
+  {
+    name: 'connect-code-invalid',
+    when: 'login',
+    see: /코드가 맞지 않거나 더 이상 쓸 수 없어요/,
+    open: async (page) => {
+      await requestConnectCode(page, {
+        '/email-code/confirm': [403, '{"error":"CODE_INVALID"}'],
+      });
+      await page.getByLabel('확인 코드 6자리').fill('123456');
+      await page.getByRole('button', { name: '코드 확인하기' }).click();
+    },
+  },
   { name: 'consent-invalid', see: '연결 허용 요청', open: (page) => page.goto('/oauth/consent') },
   {
     name: 'consent-loading',
@@ -233,6 +393,18 @@ const SCREENS: Screen[] = [
       await submitLogin(page);
       await expect(page).toHaveURL(/\/oauth\/consent$/);
     },
+  },
+  {
+    name: 'consent-relogin',
+    when: 'login',
+    see: '다시 로그인해 주세요',
+    open: (page) => openRefusedConsent(page, [403, '{"error":"RECENT_LOGIN_REQUIRED"}']),
+  },
+  {
+    name: 'consent-restart',
+    when: 'login',
+    see: 'Claude에서 연결을 다시 시작해 주세요',
+    open: (page) => openRefusedConsent(page, [409, '{"error":"CONNECT_RESTART_REQUIRED"}']),
   },
   { name: 'consent-request', when: 'login', see: '요청 앱', open: (page) => openConsent(page) },
   {

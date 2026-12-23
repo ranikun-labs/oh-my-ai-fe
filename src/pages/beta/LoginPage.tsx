@@ -10,12 +10,19 @@ import { Input } from '@/components/ui/input';
 import { LOGIN_AVAILABILITY } from '@/constants/availability';
 import { LOGIN_URL } from '@/constants/beta-api';
 import { LOGIN_FAILED_NOTICE, LOGIN_FAILED_VERIFY_LINK } from '@/constants/devai-auth-copy';
+import { PASSWORD_RESET_OPEN } from '@/constants/password-reset-open';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
-import { isConsentEntry, parseConsentEntry } from '@/lib/beta-api/consent-entry';
+import {
+  isConsentEntry,
+  isReauthFor,
+  parseConsentEntry,
+  reauthState,
+} from '@/lib/beta-api/consent-entry';
 import { DEVAI_LOGIN_TARGET, loginViaDevAi } from '@/lib/beta-api/auth-session';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { createLoginApi, type LoginFailure } from '@/lib/beta-api/login';
+import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { clearAccessToken, setAccessToken } from '@/lib/beta-api/session';
 import { verifyLinkState } from '@/pages/beta/emailVerificationHandoff';
 
@@ -59,8 +66,15 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
   const [password, setPassword] = useState('');
   const [missing, setMissing] = useState<'userId' | 'password' | null>(null);
   const [failure, setFailure] = useState<LoginFailure | null>(null);
+  const [limited, setLimited] = useState<string | null>(null);
+  const pageReady = usePageReady();
+  const { search, state: routerState } = useLocation();
+  // G3 진입 쿼리 검사. 값은 화면에 보이지 않고, 통과한 값만 라우터 state로 동의 화면에 넘긴다.
+  // 미리 만든 HTML은 쿼리를 모른다. 준비 전에 쿼리대로 그리면 불일치로 화면을 새로 그리면서 이미 친 입력이 지워진다(RPL-547).
+  const entry = parseConsentEntry(pageReady ? search : '');
   const gatedSubmit: SubmitFn<LoginInput> = async (target, input) => {
     setFailure(null);
+    setLimited(null);
     // 새 로그인을 시작하면 이전 토큰을 먼저 버린다. 실패·유실 뒤에 옛 Bearer가 남아 쓰이지 않게 한다.
     clearAccessToken();
     if (submit !== undefined) {
@@ -70,7 +84,7 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
     }
     const viaDevAi = DEVAI_LOGIN_TARGET !== null && target === DEVAI_LOGIN_TARGET;
     const result = viaDevAi
-      ? await loginViaDevAi(input)
+      ? await loginViaDevAi(input, entry.kind === 'ok' ? entry.entry.interactionUid : undefined)
       : await createLoginApi({ url: target }).login(input);
     if (result.kind === 'ok') {
       // 새 클라이언트 경로는 Access를 클라이언트 메모리에 이미 두었다. 기존 보관소에는 쓰지 않는다.
@@ -81,21 +95,21 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
     if (result.kind === 'unavailable') return 'failed';
     if (result.reason === 'network') return 'network';
     setFailure(result.reason);
+    setLimited(rateLimitTextOf(result));
     return 'failed';
   };
   const { phase, run, ready, busy } = useGatedSubmit<LoginInput>(submitTarget, gatedSubmit);
   const navigate = useNavigate();
-  const pageReady = usePageReady();
-  const { search } = useLocation();
-  // G3 진입 쿼리 검사. 값은 화면에 보이지 않고, 통과한 값만 라우터 state로 동의 화면에 넘긴다.
-  // 미리 만든 HTML은 쿼리를 모른다. 준비 전에 쿼리대로 그리면 불일치로 화면을 새로 그리면서 이미 친 입력이 지워진다(RPL-547).
-  const entry = parseConsentEntry(pageReady ? search : '');
 
   // 성공 뒤 이동. entry는 다시 검증하며 인증 근거로 쓰지 않는다. 값은 라우터 state(메모리)로만 넘긴다.
   useEffect(() => {
     if (phase !== 'done') return;
     if (entry.kind === 'ok' && isConsentEntry(entry.entry)) {
-      void navigate(BETA_ROUTE_PATHS.oauthConsent, { state: { consentEntry: entry.entry } });
+      // 허용 화면이 '다시 로그인'으로 보낸 같은 연결 요청이면 그 사실을 이어 넘긴다. 허용 화면이 같은 안내를 되풀이하지 않게 한다.
+      const again = isReauthFor(routerState, entry.entry.interactionUid);
+      void navigate(BETA_ROUTE_PATHS.oauthConsent, {
+        state: { consentEntry: entry.entry, ...(again ? reauthState(entry.entry) : {}) },
+      });
     }
     // entry는 phase가 done이 된 시점의 값만 쓴다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -230,6 +244,13 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
           {!ready ? '로그인 준비 중' : busy ? '확인 중' : '로그인'}
         </button>
       </form>
+      {PASSWORD_RESET_OPEN ? (
+        <p className="auth-center">
+          <Link className="beta-link" to={BETA_ROUTE_PATHS.passwordReset}>
+            비밀번호를 잊으셨나요?
+          </Link>
+        </p>
+      ) : null}
 
       {phase === 'submitting' ? (
         <p className="beta-note" role="status">
@@ -238,7 +259,9 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
       ) : null}
       {phase === 'failed' ? (
         <p className="beta-alert beta-alert-danger" role="alert">
-          {(failure !== null ? FAILURE_MESSAGE[failure] : undefined) ?? LOGIN_FAILED_NOTICE}
+          {limited ??
+            (failure !== null ? FAILURE_MESSAGE[failure] : undefined) ??
+            LOGIN_FAILED_NOTICE}
         </p>
       ) : null}
       {phase === 'done' && entry.kind !== 'ok' ? (

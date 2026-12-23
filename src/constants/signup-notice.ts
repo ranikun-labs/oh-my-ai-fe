@@ -1,11 +1,14 @@
 import { SERVER_LOG_RETENTION } from './legal-periods';
 
-// 가입 화면 안내와 필수 확인란 문구의 단일 원본(RPL-626). 확인 값은 화면에서만 쓰고 서버로 보내지 않는다.
+// 가입 화면 안내와 필수 확인란 문구의 단일 원본(RPL-626). 확인 값은 가입 요청에 함께 보내고 서버가 기록한다.
 // 링크가 들어가는 문장은 앞·링크·뒤로 나눠 둔다.
 export const SIGNUP_NOTICE = {
   title: '가입 전에 확인해 주세요',
   items: [
-    { label: '받는 정보:', text: '아이디, 이메일, 비밀번호, 접속 기록(IP, 브라우저 정보)' },
+    {
+      label: '받는 정보:',
+      text: '아이디, 이메일, 비밀번호, 만 14세 확인과 약관 동의 기록, 접속 기록(IP, 브라우저 정보)',
+    },
     { label: '쓰는 곳:', text: '가입, 이메일 인증, 로그인, 서비스 보호. 광고에는 쓰지 않아요.' },
     {
       label: '보관:',
@@ -15,6 +18,20 @@ export const SIGNUP_NOTICE = {
   ],
   privacyLink: '개인정보 처리방침 자세히 보기',
 } as const;
+
+// Google로 가입하거나 다시 동의할 때의 안내. 비밀번호를 받지 않고 이메일 인증도 없다.
+export const GOOGLE_SIGNUP_NOTICE_ITEMS = [
+  {
+    label: '받는 정보:',
+    text: 'Google 계정의 이메일과 계정 식별값, 만 14세 확인과 약관 동의 기록, 접속 기록(IP, 브라우저 정보)',
+  },
+  { label: '쓰는 곳:', text: '가입, 로그인, 서비스 보호. 광고에는 쓰지 않아요.' },
+  {
+    label: '보관:',
+    text: `가입 정보는 삭제를 요청할 때까지, 접속 기록은 최대 ${SERVER_LOG_RETENTION} 보관해요.`,
+  },
+  SIGNUP_NOTICE.items[3],
+] as const;
 
 export const SIGNUP_CONFIRMATIONS = {
   age: { label: '(필수) 만 14세 이상이에요.', error: '만 14세 이상인지 확인해 주세요.' },

@@ -14,7 +14,7 @@ import {
   type LegalOwnerFields,
 } from '../src/constants/legal-owner-fields';
 import { buildPrivacyPolicy } from '../src/constants/privacy-policy';
-import { SIGNUP_NOTICE } from '../src/constants/signup-notice';
+import { GOOGLE_SIGNUP_NOTICE_ITEMS, SIGNUP_NOTICE } from '../src/constants/signup-notice';
 import {
   isSignupRequested,
   needsLegalNotice,
@@ -29,11 +29,16 @@ export const E2E_MOCK_OUT_DIR = 'node_modules/.cache/devai-e2e-mock';
 // 미리 만든 HTML을 그리는 중간 결과물. prerender.mjs가 쓰고 바로 지운다.
 export const E2E_MOCK_SSR_OUT_DIR = 'node_modules/.cache/devai-e2e-mock-ssr';
 
-// 가입 화면의 안내도 처리방침과 같은 기간을 쓰므로 함께 검사한다.
+// 가입 화면의 안내도 처리방침과 같은 기간을 쓰므로 함께 검사한다. Google로 가입할 때의 안내도 넣는다.
 export const SIGNUP_NOTICE_DOCUMENT: LegalDocument = {
   title: '가입 전 안내',
   meta: '',
-  intro: [{ kind: 'list', items: SIGNUP_NOTICE.items.map((item) => item.text) }],
+  intro: [
+    {
+      kind: 'list',
+      items: [...SIGNUP_NOTICE.items, ...GOOGLE_SIGNUP_NOTICE_ITEMS].map((item) => item.text),
+    },
+  ],
   sections: [],
 };
 
@@ -73,6 +78,7 @@ export function findGoogleGateError(input: GoogleGateInput): string | null {
 export function findSwitchGateError(input: {
   signupFlag: unknown;
   googleFlag: unknown;
+  disconnectFlag: unknown;
   apiOrigin: string | null;
 }): string | null {
   const open = resolveSignupOpen(input.signupFlag, input.apiOrigin);
@@ -80,6 +86,8 @@ export function findSwitchGateError(input: {
     return '[signup-gate] VITE_DEVAI_SIGNUP_OPEN=true인데 승인된 VITE_BETA_API_ORIGIN이 없어 가입을 받을 수 없습니다. API 주소를 넣거나 가입 스위치를 빼세요.';
   if (input.googleFlag === 'true' && !open)
     return '[signup-gate] Google 로그인은 새 가입으로 이어질 수 있어, 가입이 닫힌 빌드에서는 VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true를 쓸 수 없습니다.';
+  if (input.googleFlag === 'true' && input.disconnectFlag !== 'true')
+    return '[google-gate] Google로 가입한 사람이 스스로 연결을 끊을 화면이 없습니다. VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true를 쓰려면 VITE_DEVAI_DISCONNECT_ENABLED=true도 넣으세요.';
   return null;
 }
 
@@ -125,6 +133,7 @@ export function legalFieldsGate(): Plugin {
       const switchError = findSwitchGateError({
         signupFlag,
         googleFlag: env.VITE_DEVAI_GOOGLE_LOGIN_ENABLED,
+        disconnectFlag: env.VITE_DEVAI_DISCONNECT_ENABLED,
         apiOrigin,
       });
       if (switchError !== null) throw new Error(switchError);

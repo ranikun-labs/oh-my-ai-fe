@@ -77,7 +77,14 @@ describe('가입 스위치', () => {
     expect(document.querySelector('main form, main input, main button')).toBeNull();
     const { devAiAuth } = await import('@/lib/devai-auth');
     expect(
-      await devAiAuth.signup({ loginId: 'synthetic01', email: 'a@example.test', password: 'p' }),
+      await devAiAuth.signup({
+        loginId: 'synthetic01',
+        email: 'a@example.test',
+        password: 'p',
+        ageConfirmed: true,
+        termsAgreed: true,
+        termsVersion: '1.0',
+      }),
     ).toEqual({ kind: 'unavailable' });
     expect(fetchSpy).not.toHaveBeenCalled();
   });

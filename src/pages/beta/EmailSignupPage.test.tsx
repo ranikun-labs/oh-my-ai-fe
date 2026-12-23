@@ -103,7 +103,7 @@ describe('가입 화면: 입력 검사', () => {
 });
 
 describe('가입 화면: 제출과 전환', () => {
-  it('계약 필드(loginId·email·password)만 보내고, 성공하면 인증 화면으로 loginId만 넘긴다', async () => {
+  it('계약 필드(입력 3개, 확인 2개, 약관 버전)만 보내고, 성공하면 인증 화면으로 loginId만 넘긴다', async () => {
     mocks.signup.mockResolvedValue({ kind: 'ok' });
     renderSignup();
     fill({});
@@ -114,6 +114,9 @@ describe('가입 화면: 제출과 전환', () => {
       loginId: LOGIN_ID,
       email: EMAIL,
       password: PASSWORD,
+      ageConfirmed: true,
+      termsAgreed: true,
+      termsVersion: '1.0',
     });
     expect(locations.at(-1)?.pathname).toBe('/beta/verify-email');
     expect(locations.at(-1)?.state).toEqual({
@@ -138,8 +141,33 @@ describe('가입 화면: 제출과 전환', () => {
     expect(screen.queryByText('verify-screen')).toBeNull();
   });
 
-  it('네트워크·일시 불가는 공통 연결 오류 안내로 나온다', async () => {
+  it('확인 누락, 바뀐 약관, 일시 불가를 서로 다른 안내로 알리고 인증 화면으로 가지 않는다', async () => {
+    renderSignup();
+    fill({});
+    const submit = () => fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    const terms = () => screen.getByRole('checkbox', { name: /이용약관/ });
+
+    mocks.signup.mockResolvedValueOnce({ kind: 'error', reason: 'consent_required' });
+    submit();
+    expect(await screen.findByText(/만 14세 이상 확인과 이용약관 동의가 필요해요/)).toBeVisible();
+
     mocks.signup.mockResolvedValueOnce({ kind: 'error', reason: 'temporarily_unavailable' });
+    submit();
+    expect(await screen.findByText(/지금은 가입을 처리할 수 없어요/)).toBeVisible();
+
+    mocks.signup.mockResolvedValueOnce({ kind: 'error', reason: 'terms_changed' });
+    submit();
+    expect(await screen.findByText('이용약관이 바뀌었어요')).toBeVisible();
+    expect(screen.getByRole('button', { name: '화면 새로 열기' })).toBeEnabled();
+    // 예전 약관에 한 동의는 풀린다. 다시 켜지 않으면 요청이 나가지 않는다.
+    expect(terms()).not.toBeChecked();
+    submit();
+    expect(mocks.signup).toHaveBeenCalledTimes(3);
+    expect(screen.queryByText('verify-screen')).toBeNull();
+  });
+
+  it('네트워크 오류는 공통 연결 오류 안내로 나온다', async () => {
+    mocks.signup.mockResolvedValueOnce({ kind: 'error', reason: 'network' });
     renderSignup();
     fill({});
     fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
@@ -183,7 +211,6 @@ describe('가입 화면: 첫 인증번호 자동 요청', () => {
 
   it.each([
     ['network 응답', { kind: 'error', reason: 'network' }],
-    ['rate_limited 응답', { kind: 'error', reason: 'rate_limited' }],
     ['서버 500 응답', { kind: 'error', reason: 'failed' }],
     ['요청 자체가 던진 오류', new Error('boom')],
   ])(
@@ -203,6 +230,61 @@ describe('가입 화면: 첫 인증번호 자동 요청', () => {
       });
     },
   );
+
+  it.each([
+    [90, '약 2분 뒤'],
+    [undefined, '잠시 뒤'],
+  ])(
+    '첫 인증번호 요청이 제한되면(%s초) 인증 화면이 %s 다시 하라고 바로 알린다',
+    async (retryAfter, when) => {
+      mocks.signup.mockResolvedValue({ kind: 'ok' });
+      mocks.requestVerification.mockResolvedValue({
+        kind: 'error',
+        reason: 'rate_limited',
+        ...(retryAfter === undefined ? {} : { retryAfter }),
+      });
+      render(
+        <MemoryRouter initialEntries={['/beta/signup']}>
+          <Routes>
+            <Route path="/beta/signup" element={<EmailSignupPage />} />
+            <Route
+              path="/beta/verify-email"
+              element={<EmailVerificationPage submitTarget="synthetic" />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      );
+      fill({});
+      fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        `가입 요청은 접수됐지만 인증번호를 아직 보내지 못했어요. 요청이 많아 잠시 제한됐어요. ${when} 다시 시도해 주세요.`,
+      );
+      expect(mocks.requestVerification).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    [{ limited: true, retryAfter: 120 }, 60_000, /약 1분 뒤/],
+    [{ limited: true, retryAfter: 120 }, 120_000, /요청 결과를 확인하지 못했어요/],
+    [{ limited: true, retryAfter: '120' }, 0, /잠시 뒤 다시 시도/],
+    [{ limited: true, retryAfter: 1e9 }, 0, /잠시 뒤 다시 시도/],
+    [{ limited: 'yes', retryAfter: 120 }, 0, /요청 결과를 확인하지 못했어요/],
+  ])('넘겨받은 제한 정보 %j는 형식과 지난 시간(%sms)을 확인해 쓴다', (extra, passed, copy) => {
+    const at = 1_000_000;
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: '/beta/verify-email',
+            state: { loginId: LOGIN_ID, initialSend: { outcome: 'failed', at, ...extra } },
+          },
+        ]}
+      >
+        <EmailVerificationPage submitTarget="synthetic" now={() => at + passed} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(copy);
+  });
 
   it('가입이 실패하면 인증번호 요청을 보내지 않는다', async () => {
     mocks.signup.mockResolvedValueOnce({ kind: 'error', reason: 'invalid_input' });
@@ -314,6 +396,9 @@ describe('가입 화면 → 인증 화면: 대문자 아이디를 그대로 이�
       loginId: 'Alice.Dev',
       email: EMAIL,
       password: PASSWORD,
+      ageConfirmed: true,
+      termsAgreed: true,
+      termsVersion: '1.0',
     });
     expect(mocks.requestVerification.mock.calls).toEqual([['Alice.Dev']]);
     expect(locations.at(-1)?.state).toMatchObject({ loginId: 'Alice.Dev' });

@@ -6,6 +6,7 @@ import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { GoogleLoginButton } from '@/components/beta/GoogleLoginButton';
 import { PasswordInput } from '@/components/beta/PasswordInput';
 import { SIGNUP_AGE_ID, SIGNUP_TERMS_ID, SignupNotice } from '@/components/beta/SignupNotice';
+import { TermsChangedNotice } from '@/components/beta/TermsChangedNotice';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
 import { Input } from '@/components/ui/input';
 import { DEVAI_LOGIN_ID_PATTERN, DEVAI_SIGNUP_RULES } from '@/constants/devai-auth';
@@ -13,8 +14,10 @@ import { V01_FEATURE_AVAILABILITY } from '@/constants/availability';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { SIGNUP_LEAD } from '@/constants/signup-notice';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
+import { TERMS_VERSION } from '@/constants/terms-version';
 import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
+import { rateLimitedText } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
 import type { SignupInput } from '@/lib/devai-auth/client';
 import type { InitialVerificationSend } from '@/pages/beta/emailVerificationHandoff';
@@ -29,14 +32,21 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SIGNUP_TARGET: string | null =
   SIGNUP_OPEN && devAiAuth.isAvailable() ? 'devai-auth:signup' : null;
 
-type SignupReason = 'invalid' | 'rate_limited' | 'network' | 'failed';
+type SignupReason =
+  'invalid' | 'consent_required' | 'terms_changed' | 'closed' | 'rate_limited' | 'failed';
 
 // 가입 성공 뒤 첫 인증번호 요청. 응답이 실패하거나 예외가 나도 가입 결과는 바꾸지 않는다.
 // 시각은 응답을 받은 뒤에 찍는다(서버 발급 이후 기준으로 재발송 잠금을 세기 위해).
 async function requestFirstVerification(loginId: string): Promise<InitialVerificationSend> {
   try {
     const result = await devAiAuth.requestEmailVerification(loginId);
-    return { outcome: result.kind === 'ok' ? 'accepted' : 'failed', at: Date.now() };
+    const at = Date.now();
+    if (result.kind === 'ok') return { outcome: 'accepted', at };
+    if (result.kind === 'error' && result.reason === 'rate_limited') {
+      const { retryAfter } = result;
+      return { outcome: 'failed', at, limited: true, ...(retryAfter && { retryAfter }) };
+    }
+    return { outcome: 'failed', at };
   } catch {
     return { outcome: 'failed', at: Date.now() };
   }
@@ -100,6 +110,9 @@ function SignupForm({
 }) {
   const navigate = useNavigate();
   const [reason, setReason] = useState<SignupReason | null>(null);
+  const [retryAfter, setRetryAfter] = useState<number | undefined>(undefined);
+  const [attempted, setAttempted] = useState(false);
+  const [termsAgreed, setTermsAgreed] = useState(false);
   const submittedLoginId = useRef('');
   const firstSend = useRef<InitialVerificationSend | null>(null);
 
@@ -116,10 +129,22 @@ function SignupForm({
     if (result.kind === 'unavailable') return 'failed';
     switch (result.reason) {
       case 'network':
-      case 'temporarily_unavailable':
         return 'network';
+      case 'temporarily_unavailable':
+        setReason('closed');
+        return 'failed';
+      case 'consent_required':
+        setReason('consent_required');
+        return 'failed';
+      case 'terms_changed':
+        // 이 화면의 약관은 예전 것이다. 예전 약관에 한 동의를 그대로 다시 보내지 않게 해제한다.
+        setTermsAgreed(false);
+        setAttempted(false);
+        setReason('terms_changed');
+        return 'failed';
       case 'rate_limited':
         setReason('rate_limited');
+        setRetryAfter(result.retryAfter);
         return 'failed';
       case 'invalid_input':
         setReason('invalid');
@@ -135,10 +160,8 @@ function SignupForm({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  // 필수 확인 2개. 처음에는 해제 상태이고, 화면 안에서만 쓴다(서버로 보내거나 저장하지 않는다).
+  // 필수 확인 2개(연령, 위의 약관). 처음에는 해제 상태이고, 이용자가 직접 켠 값만 약관 버전과 함께 가입 요청에 싣는다.
   const [ageConfirmed, setAgeConfirmed] = useState(false);
-  const [termsAgreed, setTermsAgreed] = useState(false);
-  const [attempted, setAttempted] = useState(false);
 
   const loginIdOk = DEVAI_LOGIN_ID_PATTERN.test(loginId.trim());
   const emailOk = EMAIL_PATTERN.test(email.trim());
@@ -177,7 +200,14 @@ function SignupForm({
       document.getElementById(firstInvalid[1])?.focus();
       return;
     }
-    void run({ loginId: loginId.trim(), email: email.trim(), password });
+    void run({
+      loginId: loginId.trim(),
+      email: email.trim(),
+      password,
+      ageConfirmed,
+      termsAgreed,
+      termsVersion: TERMS_VERSION,
+    });
   }
 
   const loginIdError = attempted && !loginIdOk;
@@ -348,9 +378,20 @@ function SignupForm({
           입력한 내용을 다시 확인해 주세요. 아이디·이메일 형식과 비밀번호 조건을 확인해 주세요.
         </p>
       ) : null}
+      {phase === 'failed' && reason === 'consent_required' ? (
+        <p className="beta-alert beta-alert-danger" role="alert">
+          만 14세 이상 확인과 이용약관 동의가 필요해요. 두 항목을 확인하고 다시 눌러 주세요.
+        </p>
+      ) : null}
+      {phase === 'failed' && reason === 'terms_changed' ? <TermsChangedNotice /> : null}
+      {phase === 'failed' && reason === 'closed' ? (
+        <p className="beta-alert beta-alert-warn" role="alert">
+          지금은 가입을 처리할 수 없어요. 잠시 뒤 다시 시도해 주세요.
+        </p>
+      ) : null}
       {phase === 'failed' && reason === 'rate_limited' ? (
         <p className="beta-alert beta-alert-warn" role="alert">
-          요청이 많아 잠시 제한됐어요. 잠시 뒤 다시 시도해 주세요.
+          {rateLimitedText(retryAfter)}
         </p>
       ) : null}
       {phase === 'failed' && (reason === 'failed' || reason === null) ? (

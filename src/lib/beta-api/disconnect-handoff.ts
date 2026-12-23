@@ -5,6 +5,7 @@
 //  ④ 최상위 이동: {OAUTH_HOST}/disconnect/consume#nonce=..&interactionUid=..  (POST가 아님. 결과 화면은 OAuth 호스트가 맡는다)
 // FE는 "완료"를 표시하지 않는다. 결과를 받지도 않는다. nonce는 ④ 이동 직전 fragment에만 들어가며 어디에도 저장하지 않는다.
 // 운영 상수가 null이거나 기능 플래그가 꺼져 있으면 어떤 이동도 하지 않는다.
+import { readRetryAfter } from '@/lib/beta-api/rate-limit';
 import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
 
 // 기능 플래그. 서버의 해제 기능이 열린 빌드에서만 'true'를 넣는다. 정확히 'true'가 아니면 꺼짐이고 어떤 이동이나 요청도 하지 않는다.
@@ -211,7 +212,14 @@ export type HandoffResult =
   | {
       kind: 'error';
       code:
-        'unauthorized' | 'forbidden' | 'invalid_request' | 'not_found' | 'unavailable' | 'unknown';
+        | 'unauthorized'
+        | 'forbidden'
+        // Google 로그인이 600초를 넘었거나 확인할 수 없다(M.7.6). 토큰을 갱신하지 않고 다시 로그인하게 한다.
+        | 'recent_login_required'
+        | 'invalid_request'
+        | 'not_found'
+        | 'unavailable'
+        | 'unknown';
     }
   | { kind: 'failed' };
 
@@ -223,9 +231,14 @@ const ERROR_CODE_BY_STATUS: Record<number, Extract<HandoffResult, { kind: 'error
   503: 'unavailable',
 };
 
-// 응답 본문의 error 문구는 읽지 않는다(상태 코드로만 분류한다). 본문 내용은 결과에 담지 않는다.
+// 상태 코드로 분류한다. 오류 본문은 403의 고정 코드 하나를 비교할 때만 읽고, 내용은 결과에 담지 않는다.
 export async function classifyHandoffResponse(res: Response | null): Promise<HandoffResult> {
   if (res === null) return { kind: 'failed' };
+  if (res.status === 403) {
+    const denied = (await res.json().catch(() => null)) as { error?: unknown } | null;
+    if (denied?.error === 'RECENT_LOGIN_REQUIRED')
+      return { kind: 'error', code: 'recent_login_required' };
+  }
   if (res.status !== 200) {
     return { kind: 'error', code: ERROR_CODE_BY_STATUS[res.status] ?? 'unknown' };
   }
@@ -472,6 +485,8 @@ export async function resumeDisconnect(
   if (handoff.kind !== 'ok') {
     // ② 503(Wake 대기 등)은 실패 사유를 따로 둬 "진행 중"으로 안내한다. 성공으로 보지 않는다.
     const busy = handoff.kind === 'error' && handoff.code === 'unavailable';
+    if (handoff.kind === 'error' && handoff.code === 'recent_login_required')
+      return { kind: 'failed', reason: 'recent_login_required' };
     return { kind: 'failed', reason: busy ? 'unavailable' : 'handoff_failed' };
   }
 
@@ -491,6 +506,7 @@ export type LoginResult =
   | { kind: 'ok'; accessToken: string }
   | { kind: 'invalid' } // 400·401, 예전 서버의 403 DEV_AI_NOT_GRANTED
   | { kind: 'forbidden' } // 그 밖의 403(CSRF·Origin 거부)
+  | { kind: 'rate_limited'; retryAfter?: number } // 429
   | { kind: 'unavailable' }
   | { kind: 'failed' };
 
@@ -541,6 +557,7 @@ export async function loginForDisconnect(opts: {
       const code = denied?.code ?? denied?.error;
       return { kind: code === 'DEV_AI_NOT_GRANTED' ? 'invalid' : 'forbidden' };
     }
+    if (res.status === 429) return { kind: 'rate_limited', ...readRetryAfter(res) };
     if (res.status === 503) return { kind: 'unavailable' };
     if (res.status !== 200) return { kind: 'failed' };
     let body: unknown;

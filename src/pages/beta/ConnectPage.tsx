@@ -65,26 +65,12 @@ export function ConnectPage() {
         <h2 id="howto-title" className="beta-h3">
           Claude에 연결하는 방법
         </h2>
-        <ul className="beta-list">
-          <li>
-            Claude 웹: 커스텀 커넥터에 서버 주소와 클라이언트 ID를 넣는 방식이 문서상 가능해요. 이
-            Beta에서는 아직 검증하지 않았어요.
-          </li>
-          <li>
-            Claude Code·Codex·ChatGPT: 준비 중이에요. 서버 주소를 직접 등록해도 지금은 연결되지
-            않아요.
-          </li>
-          <li>
-            {SIGNUP_OPEN
-              ? '연결하려면 먼저 가입하고 이메일 인증을 마쳐야 해요.'
-              : '연결하려면 이메일 인증을 마친 계정이 있어야 해요. 새 가입은 준비 중이에요.'}
-          </li>
-        </ul>
+        <p className="beta-note">아래 두 값을 Claude 웹의 커스텀 커넥터에 넣어요.</p>
+        <ClaudeConnectionInfo />
         <ol className="connect-steps">
           <ClaudeConnectorSteps />
         </ol>
         <ClaudeConnectorNotes />
-        <p className="beta-note">서버 오류가 나오면 잠시 뒤 다시 시도해 주세요.</p>
       </section>
 
       <section aria-labelledby="onboard-title" className="beta-panel">
@@ -92,16 +78,10 @@ export function ConnectPage() {
           연결 순서: 등록 → 권한 허용 → 첫 호출
         </h2>
         <ol className="connect-steps">
+          <li>서버 등록: 위 순서대로 Claude 웹에 등록해요. 등록만으로는 연결이 끝나지 않아요.</li>
           <li>
-            서버 등록: 위 순서대로 Claude 웹의 커스텀 커넥터에 아래 서버 주소와 클라이언트 ID를
-            넣어요.
-            <ClaudeConnectionInfo />
-          </li>
-          <li>
-            권한 허용: 허용 범위를 확인하고 허용해요.{' '}
-            <Link className="beta-link" to={BETA_ROUTE_PATHS.oauthConsent}>
-              동의 안내 보기
-            </Link>
+            권한 허용: 허용 범위를 확인하고 허용해요. Claude에서 연결을 누르면 Dev AI 로그인 화면이
+            열리고, 로그인한 뒤 10분 안에 허용해야 해요.
           </li>
           <li>첫 호출 확인: Claude 대화에서 도구가 한 번 호출되면 연결이 끝난 것으로 봐요.</li>
         </ol>
@@ -134,6 +114,10 @@ export function ConnectPage() {
             </tbody>
           </table>
         </div>
+        <p className="beta-note">
+          Claude 웹 연결은 문서로만 확인했고, 이 Beta에서는 아직 검증하지 않았어요. 준비 중인 AI는
+          서버 주소를 직접 등록해도 지금은 연결되지 않아요.
+        </p>
         <p className="beta-note">파일 작업·Hook·Worker·세션 관제는 이 연결에 포함되지 않아요.</p>
       </section>
 
@@ -147,12 +131,6 @@ export function ConnectPage() {
             <li key={text}>{text}</li>
           ))}
         </ul>
-        <div className="beta-state">
-          <strong>등록 완료</strong>
-          <span>설정을 저장한 상태예요. 아직 호출이 확인되지 않았어요.</span>
-          <strong>첫 호출 성공</strong>
-          <span>실제 응답을 받은 뒤에만 표시해요.</span>
-        </div>
       </section>
 
       <ServiceErrorGuidance kind="unavailable" />

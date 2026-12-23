@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { GoogleDisconnectStart } from '@/components/beta/GoogleDisconnectStart';
 import { useServerWait } from '@/components/beta/useServerWait';
 import { CLAUDE_CONNECTORS_URL } from '@/constants/claude-links';
 import { PRIVACY_NOTICE } from '@/constants/public-notice';
@@ -10,6 +11,7 @@ import {
   isDisconnectReady,
   startDisconnect,
 } from '@/lib/beta-api/disconnect-handoff';
+import { clearGoogleDisconnect, googleDisconnectAvailable } from '@/lib/beta-api/google-disconnect';
 import { WAKE_FLOW_ENABLED, createWakeTransport } from '@/lib/beta-api/wake';
 
 type Phase =
@@ -52,6 +54,8 @@ export function DisconnectStartAction() {
 
   // ①을 시작한다. 시작 전에 저장한 키와 시각만 세션에 남고, 실제 이동은 최상위 이동 한 번이다.
   const begin = () => {
+    // 이 버튼은 이메일 이용자의 절차다. 남아 있는 Google 표시를 지워 섞이지 않게 한다.
+    clearGoogleDisconnect();
     const result = startDisconnect(flowDeps(), DISCONNECT_CONFIG, DISCONNECT_CONFIG.clientId ?? '');
     setPhase(result.kind === 'navigating' ? 'navigating' : 'unavailable');
   };
@@ -137,6 +141,15 @@ export function DisconnectStartAction() {
         >
           연결 해제 시작
         </button>
+      ) : null}
+      {googleDisconnectAvailable() ? (
+        <>
+          <p className="beta-note">
+            Google로 가입했다면 Google로 다시 로그인한 뒤 연결을 끊어요. 로그인하고 10분 안에 마쳐야
+            해요.
+          </p>
+          <GoogleDisconnectStart label="Google로 로그인하고 연결 끊기" />
+        </>
       ) : null}
     </div>
   );

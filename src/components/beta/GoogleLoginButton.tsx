@@ -1,4 +1,5 @@
 import googleLogo from '@/assets/google-g-logo.png';
+import { clearGoogleDisconnect } from '@/lib/beta-api/google-disconnect';
 import { buildGoogleStartHref } from '@/lib/beta-api/google-login';
 import type { ConsentEntryParse } from '@/lib/beta-api/consent-entry';
 
@@ -14,7 +15,8 @@ export function GoogleLoginButton({ entry = { kind: 'none' } }: GoogleLoginButto
   const href = buildGoogleStartHref(entry);
   if (href === null) return null;
   return (
-    <a className="google-button" href={href}>
+    // 보통의 로그인이다. 전에 하다 만 연결 해제로 이어지지 않게 표시를 지운다.
+    <a className="google-button" href={href} onClick={clearGoogleDisconnect}>
       <img src={googleLogo} alt="" width={20} height={20} />
       Google로 계속하기
     </a>

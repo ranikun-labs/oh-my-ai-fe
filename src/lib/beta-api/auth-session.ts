@@ -12,32 +12,54 @@ export const DEVAI_LOGIN_TARGET: string | null =
 
 const REASON: Record<DevAiAuthFailure, LoginFailure> = {
   invalid_input: 'invalid_input',
+  // 가입·재설정·Google 가입 확인에서만 오는 응답이다.
+  consent_required: 'failed',
+  terms_changed: 'failed',
+  code_invalid: 'failed',
+  expired: 'failed',
+  email_in_use: 'failed',
   unauthenticated: 'bad_credentials',
   forbidden: 'failed',
   // 로그인 실패 안내는 하나다. 예전 서버의 403 응답도 401과 같게 다룬다(서버·웹 배포 순서와 무관).
   not_granted: 'bad_credentials',
-  rate_limited: 'failed',
+  rate_limited: 'rate_limited',
   temporarily_unavailable: 'failed',
   network: 'network',
   malformed: 'malformed',
   failed: 'failed',
 };
 
-export async function loginViaDevAi(input: LoginInput): Promise<LoginResult> {
-  const result = await devAiAuth.login({ loginId: input.userId, password: input.password });
+// interactionUid는 Claude 연결 요청에서 온 로그인일 때만 넘긴다.
+export async function loginViaDevAi(
+  input: LoginInput,
+  interactionUid?: string,
+): Promise<LoginResult> {
+  const result = await devAiAuth.login({
+    loginId: input.userId,
+    password: input.password,
+    ...(interactionUid !== undefined ? { interactionUid } : {}),
+  });
   if (result.kind === 'unavailable') return { kind: 'unavailable' };
-  if (result.kind === 'error') return { kind: 'error', reason: REASON[result.reason] };
+  if (result.kind === 'error') return { ...result, reason: REASON[result.reason] };
   // Access는 클라이언트 메모리에 있다. 호출자는 토큰 값을 받지 않는다.
   return { kind: 'ok', accessToken: '' };
 }
 
-// 동의 호출이 401을 받았을 때의 복구. 꺼짐: 기존처럼 토큰을 버리고 로그인으로 보낸다. 켜짐: refresh 1회, 실패하면 로그아웃 상태.
-export async function recoverFromUnauthenticated(): Promise<'refreshed' | 'signed_out'> {
+// 동의 호출이 401을 받았을 때의 복구. 꺼짐: 기존처럼 토큰을 버리고 로그인으로 보낸다. 켜짐: refresh 1회, 인증이 거부되면 로그아웃 상태.
+// 요청 과다·서버 장애·응답 유실이면 로그인 상태를 그대로 두고 그 이유를 준다. 호출자는 저절로 다시 부르지 않는다.
+export async function recoverFromUnauthenticated(): Promise<
+  'refreshed' | 'signed_out' | { reason: 'rate_limited' | 'server_busy'; retryAfter?: number }
+> {
   if (!DEVAI_AUTH_ENABLED) {
     clearAccessToken();
     return 'signed_out';
   }
-  return (await devAiAuth.refreshSession()) ? 'refreshed' : 'signed_out';
+  if (await devAiAuth.refreshSession()) return 'refreshed';
+  const issue = devAiAuth.getRefreshIssue();
+  if (issue === null) return 'signed_out';
+  return issue.reason === 'rate_limited'
+    ? { reason: 'rate_limited', retryAfter: issue.retryAfter }
+    : { reason: 'server_busy' };
 }
 
 // 로그아웃. 켜짐: 서버 로그아웃과 로컬 Access 폐기. 꺼짐: 기존 보관소만 비운다. 화면 버튼은 아직 없다(후속).

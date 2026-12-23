@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router';
 
 import { AuthFrame } from '@/components/beta/AuthFrame';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
+import { ConnectCodeStep } from '@/components/beta/ConnectCodeStep';
 import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
 import { devAiConsentTargets } from '@/lib/devai-auth';
@@ -13,11 +14,19 @@ import {
   CONSENT_REDIRECT_ORIGIN,
   CONSENT_TOKEN_URL,
 } from '@/constants/beta-api';
+import { CLAUDE_CONNECTORS_URL } from '@/constants/claude-links';
 import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
-import { isConsentEntry, parseConsentEntry, type ConsentEntry } from '@/lib/beta-api/consent-entry';
+import {
+  buildLoginPath,
+  isConsentEntry,
+  isReauthFor,
+  reauthState,
+  type ConsentEntry,
+} from '@/lib/beta-api/consent-entry';
 import { parseApiOrigin } from '@/lib/beta-api/origin';
 import {
   createConsentApi,
+  isLoginProofFailure,
   needsReentry,
   type BearerProvider,
   type ConsentApi,
@@ -26,6 +35,7 @@ import {
 } from '@/lib/beta-api/consent';
 import { DEVAI_AUTH_ENABLED } from '@/constants/devai-auth-flag';
 import { recoverFromUnauthenticated, signOut } from '@/lib/beta-api/auth-session';
+import { rateLimitedText } from '@/lib/beta-api/rate-limit';
 import { defaultBearerProvider } from '@/lib/beta-api/bearer';
 
 // 서버가 검증한 연결 요청 정보. 값이 없으면(null) 요청 앱·권한을 보여 주지 않고 허용을 막는다.
@@ -45,7 +55,23 @@ export interface ConsentConnection {
   entry?: ConsentEntry;
 }
 
-type ConsentFlow = 'idle' | 'working' | 'sent' | 'denied' | 'login' | { failure: ConsentFailure };
+type ConsentFlow =
+  | 'idle'
+  | 'working'
+  | 'sent'
+  | 'denied'
+  | 'login'
+  | { failure: ConsentFailure; retryAfter?: number };
+
+// 실패 결과를 화면 상태로 바꾼다. 형식이 맞지 않는 성공은 실패로 본다.
+const failedFlow = (result: {
+  kind: string;
+  reason?: ConsentFailure;
+  retryAfter?: number;
+}): ConsentFlow => ({
+  failure: (result.kind === 'error' ? result.reason : undefined) ?? 'failed',
+  retryAfter: result.retryAfter,
+});
 
 interface OAuthConsentPageProps {
   request?: VerifiedConsentRequest | null;
@@ -61,21 +87,6 @@ interface OAuthConsentPageProps {
   getBearer?: BearerProvider;
   // 테스트용 fetch 주입점. 없으면 전역 fetch.
   fetchImpl?: typeof fetch;
-}
-
-// 동의 화면에서 로그인 화면으로 돌아가는 경로. 받은 진입값(scope 포함)만 쿼리로 넘기고, 파서를 통과하지 못하면 쿼리 없이 /login으로 보낸다.
-// 토큰·nonce는 절대 넣지 않는다.
-function buildLoginPath(entry: ConsentEntry): string {
-  const q = new URLSearchParams({
-    clientId: entry.clientId,
-    interactionUid: entry.interactionUid,
-    bindingHash: entry.bindingHash,
-    // scope가 빠지면 로그인 뒤 허용 화면으로 돌아오지 못한다.
-    ...(entry.scope !== undefined ? { scope: entry.scope } : {}),
-  }).toString();
-  return parseConsentEntry(q).kind === 'ok'
-    ? `${BETA_ROUTE_PATHS.login}?${q}`
-    : BETA_ROUTE_PATHS.login;
 }
 
 // G4 동의 토큰 만료(300초)가 이 시간 안으로 다가오면 확정 대신 토큰을 다시 받는다. 제안값이다.
@@ -116,11 +127,16 @@ export function OAuthConsentPage({
   const [tokenReady, setTokenReady] = useState(false);
   const view = devaiDefault ? prepared : request;
   const verified = view !== null;
-  const { confirmUrl, tokenUrl } = consentTargets;
+  const { confirmUrl, tokenUrl, codeRequestUrl, codeConfirmUrl } = consentTargets;
   // consent prop이 없고 기존 제출 경로(submitTarget)도 없으면 로그인 Bearer로 만든 기본 동의 API를 쓴다.
   const defaultApi = useMemo(
-    () => createConsentApi({ targets: { confirmUrl, tokenUrl }, getBearer, fetchImpl }),
-    [confirmUrl, tokenUrl, getBearer, fetchImpl],
+    () =>
+      createConsentApi({
+        targets: { confirmUrl, tokenUrl, codeRequestUrl, codeConfirmUrl },
+        getBearer,
+        fetchImpl,
+      }),
+    [confirmUrl, tokenUrl, codeRequestUrl, codeConfirmUrl, getBearer, fetchImpl],
   );
   const effectiveConsent: ConsentConnection | null =
     consent ?? (submitTarget === null ? { api: defaultApi } : null);
@@ -131,6 +147,8 @@ export function OAuthConsentPage({
   // 두 출처(prop·router state)에 같은 런타임 검증을 적용한다. 검증을 통과한 값만 쓰며, 이 값은 인증 근거가 아니다.
   const propEntry = isConsentEntry(effectiveConsent?.entry) ? effectiveConsent.entry : null;
   const entry = propEntry ?? stateEntry;
+  // 이 연결 요청에서 이미 한 번 다시 로그인하고 돌아왔는지 여부.
+  const reauthenticated = entry !== null && isReauthFor(routerState, entry.interactionUid);
   const [flow, setFlow] = useState<ConsentFlow>('idle');
   const flowInFlight = useRef(false);
   // 연결 정보가 있으면 허용은 서버 동의 API 경로로만 보낸다. 대상이 null이면 준비 중으로 남는다.
@@ -142,7 +160,7 @@ export function OAuthConsentPage({
   const flowDone =
     flow === 'sent' ||
     flow === 'denied' ||
-    (typeof flow === 'object' && needsReentry(flow.failure));
+    (typeof flow === 'object' && (needsReentry(flow.failure) || isLoginProofFailure(flow.failure)));
   // 어떤 허용 경로든 서버 검증 request와 유효한 entry가 모두 있어야 한다.
   // 거부는 주입 연결이 있거나 기본 연결이 준비됐을 때만 서버 없이 화면에서 처리한다.
   const denyViaConsent = consent !== null || consentReady;
@@ -159,7 +177,11 @@ export function OAuthConsentPage({
     !loginNeeded &&
     (flow === 'idle' || flow === 'working');
   // 기다리는 중이거나 로그인이 먼저인 때는 요청이 잘못됐다고 말하지 않는다.
-  const unverifiedWarning = !verified && !loadingRequest && !loginNeeded;
+  const loginProofFailed = typeof flow === 'object' && isLoginProofFailure(flow.failure);
+  // 요청 과다는 잠시 뒤 다시 준비하면 되므로 연결을 처음부터 다시 시작하라고 하지 않는다.
+  const rateLimited = typeof flow === 'object' && flow.failure === 'rate_limited';
+  const unverifiedWarning =
+    !verified && !loadingRequest && !loginNeeded && !loginProofFailed && !rateLimited;
   const allowEnabled =
     verified &&
     allowReady &&
@@ -198,7 +220,12 @@ export function OAuthConsentPage({
     try {
       let issued = await conn.api.issueToken(ref);
       if (issued.kind === 'error' && issued.reason === 'unauthenticated') {
-        if ((await recoverFromUnauthenticated()) === 'refreshed') {
+        const recovered = await recoverFromUnauthenticated();
+        if (typeof recovered === 'object') {
+          setFlow({ failure: recovered.reason, retryAfter: recovered.retryAfter });
+          return;
+        }
+        if (recovered === 'refreshed') {
           issued = await conn.api.issueToken(ref);
         }
         if (issued.kind === 'error' && issued.reason === 'unauthenticated') {
@@ -208,7 +235,7 @@ export function OAuthConsentPage({
         }
       }
       if (issued.kind !== 'issued' || issued.client === undefined) {
-        setFlow({ failure: issued.kind === 'error' ? issued.reason : 'failed' });
+        setFlow(failedFlow(issued));
         return;
       }
       tokenRef.current = {
@@ -288,15 +315,18 @@ export function OAuthConsentPage({
         setFlow(finishWithNonce(result.nonce));
       } else if (result.kind === 'error' && result.reason === 'unauthenticated') {
         // 토큰은 발급 때의 access(jti)에 묶여 있다. 새 토큰을 다시 받고 사용자가 다시 확인한다.
-        if ((await recoverFromUnauthenticated()) === 'refreshed') {
+        const recovered = await recoverFromUnauthenticated();
+        if (recovered === 'refreshed') {
           setPrepared(null);
           await prepareConsent(conn, ids);
+        } else if (typeof recovered === 'object') {
+          setFlow({ failure: recovered.reason, retryAfter: recovered.retryAfter });
         } else {
           await signOut();
           setFlow('login');
         }
       } else {
-        setFlow({ failure: result.kind === 'error' ? result.reason : 'failed' });
+        setFlow(failedFlow(result));
       }
     } catch {
       setFlow({ failure: 'lost' });
@@ -332,7 +362,12 @@ export function OAuthConsentPage({
           setFlow('idle');
           return;
         }
-        if ((await recoverFromUnauthenticated()) === 'refreshed') {
+        const recovered = await recoverFromUnauthenticated();
+        if (typeof recovered === 'object') {
+          setFlow({ failure: recovered.reason, retryAfter: recovered.retryAfter });
+          return;
+        }
+        if (recovered === 'refreshed') {
           result = await conn.api.allow(ref, ids.bindingHash);
         } else {
           signedOut = true;
@@ -351,13 +386,32 @@ export function OAuthConsentPage({
         await signOut();
         setFlow('login');
       } else {
-        setFlow({ failure: result.kind === 'error' ? result.reason : 'failed' });
+        setFlow(failedFlow(result));
       }
     } catch {
       setFlow({ failure: 'lost' });
     } finally {
       flowInFlight.current = false;
     }
+  }
+
+  // Google로 로그인한 이용자의 연결 확인. 끝나면 새 토큰을 받아 앱과 권한을 보여 주고 허용을 따로 묻는다.
+  if (
+    devaiDefault &&
+    effectiveConsent !== null &&
+    entry !== null &&
+    typeof flow === 'object' &&
+    flow.failure === 'connect_confirmation_required'
+  ) {
+    return (
+      <ConnectCodeStep
+        api={effectiveConsent.api}
+        entry={entry}
+        onVerified={() => void reprepare(effectiveConsent, entry)}
+        onFailure={(failure) => setFlow({ failure })}
+        onSignedOut={() => setFlow('login')}
+      />
+    );
   }
 
   return (
@@ -511,14 +565,24 @@ export function OAuthConsentPage({
             <strong>먼저 로그인해 주세요</strong>
           </p>
           <p>로그인 정보가 없거나 만료됐어요. 로그인하면 이 허용 화면으로 돌아와요.</p>
-          <Link className="beta-link" to={buildLoginPath(entry)}>
+          <Link
+            className="beta-link"
+            to={buildLoginPath(entry)}
+            state={reauthenticated ? reauthState(entry) : undefined}
+          >
             로그인하러 가기
           </Link>
         </div>
       ) : null}
-      {typeof flow === 'object' ? <ConsentFailureNotice failure={flow.failure} /> : null}
+      {typeof flow === 'object' && !loginProofFailed ? (
+        <ConsentFailureNotice failure={flow.failure} retryAfter={flow.retryAfter} />
+      ) : null}
+      {typeof flow === 'object' && loginProofFailed && entry !== null ? (
+        <LoginProofNotice failure={flow.failure} entry={entry} reauthenticated={reauthenticated} />
+      ) : null}
       {devaiDefault &&
       typeof flow === 'object' &&
+      !loginProofFailed &&
       flow.failure !== 'not_granted' &&
       flow.failure !== 'approval_pending' &&
       effectiveConsent !== null &&
@@ -540,9 +604,65 @@ export function OAuthConsentPage({
 // 첫 연결이 끝나지 못했을 때의 다음 행동(Owner 결정). 성공하지 않은 연결을 성공처럼 말하지 않는다.
 const RECONNECT_GUIDE = 'Claude로 돌아가 다시 연결해 주세요.';
 
+// 연결용 로그인 확인이 안 됐을 때의 안내. 토큰을 갱신하거나 같은 요청을 다시 보내지 않는다.
+// 다시 로그인은 연결 요청 하나에 한 번만 권한다. 그 뒤에도 거부되면 Claude에서 새로 시작하게 해 같은 안내가 되풀이되지 않게 한다.
+function LoginProofNotice({
+  failure,
+  entry,
+  reauthenticated,
+}: {
+  failure: ConsentFailure;
+  entry: ConsentEntry;
+  reauthenticated: boolean;
+}) {
+  if (failure === 'recent_login_required' && !reauthenticated) {
+    return (
+      <div className="beta-alert beta-alert-warn" role="alert">
+        <p>
+          <strong>다시 로그인해 주세요</strong>
+        </p>
+        <p>
+          연결을 허용하려면 이 연결 요청에서 로그인한 지 10분이 지나지 않아야 해요. 로그인하면 이
+          허용 화면으로 돌아와요.
+        </p>
+        <Link className="beta-link" to={buildLoginPath(entry)} state={reauthState(entry)}>
+          다시 로그인하기
+        </Link>
+      </div>
+    );
+  }
+  return (
+    <div className="beta-alert beta-alert-warn" role="alert">
+      <p>
+        <strong>Claude에서 연결을 다시 시작해 주세요</strong>
+      </p>
+      <p>
+        이 연결 요청은 더 이어갈 수 없어요. 연결은 완료되지 않았어요. Claude의 커넥터 설정에서 Dev
+        AI의 연결(Connect)을 다시 눌러 주세요. Dev AI 웹은 계속 쓸 수 있어요.
+      </p>
+      <a className="beta-link" href={CLAUDE_CONNECTORS_URL} target="_blank" rel="noreferrer">
+        Claude 커넥터 설정 열기(새 탭)
+      </a>
+    </div>
+  );
+}
+
 // 실패 안내. 승인·권한 여부는 서버 응답에 따른 안내만 하고 FE가 판단하지 않는다.
 // 재진입이 필요한 실패는 같은 요청을 다시 보내지 않고, 연결 안내에서 새로 시작하도록 안내한다.
-function ConsentFailureNotice({ failure }: { failure: ConsentFailure }) {
+function ConsentFailureNotice({
+  failure,
+  retryAfter,
+}: {
+  failure: ConsentFailure;
+  retryAfter?: number;
+}) {
+  if (failure === 'rate_limited') {
+    return (
+      <p className="beta-alert beta-alert-warn" role="alert">
+        {rateLimitedText(retryAfter)} 연결은 아직 완료되지 않았어요.
+      </p>
+    );
+  }
   if (failure === 'not_granted') return <AuthStatusGuidance kind="DEV_AI_NOT_GRANTED" />;
   if (failure === 'approval_pending') return <AuthStatusGuidance kind="approval_pending" />;
   if (needsReentry(failure)) {

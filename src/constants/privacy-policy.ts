@@ -1,8 +1,9 @@
 // 개인정보 처리방침 화면 문구의 단일 원본(RPL-626). 화면(PrivacyPolicyPage)은 이 파일만 읽는다.
-// 대괄호 숫자([130] 등)는 법률 검토 전 잠정 기간이다. 법률 검토로 값을 확정한 기록을 남긴 뒤 대괄호를 뺀다. 남아 있으면 초안 표시가 유지되고 가입이 열린 운영 빌드가 실패한다.
+// 대괄호 숫자([130] 등)는 아직 확정하지 않은 기간이다. 값을 확정한 기록을 남긴 뒤 대괄호를 뺀다. 남아 있으면 초안 표시가 유지되고 가입이 열린 운영 빌드가 실패한다.
 // 운영자가 채우는 값은 여기에 적지 않고 legal-owner-fields.ts 한 곳에서 가져온다.
 import {
-  legalFieldNote,
+  LEGAL_BLANK_TEXT,
+  legalFieldCell,
   legalFieldText,
   type LegalOwnerFieldKey,
   type LegalOwnerFields,
@@ -10,6 +11,13 @@ import {
 import { SERVER_LOG_RETENTION } from './legal-periods';
 import { ANALYTICS_NOTICE_TEXT } from './public-notice';
 import type { LegalDocument } from './legal-document';
+
+// 탈퇴한 계정의 번호와 이용 중단 표시를 지우는 기한. 인증 계약의 상한과 같아야 한다.
+const WITHDRAWN_MARK_PERIOD = '100일';
+const WITHDRAWN_MARK_EXCEPTION =
+  '연결 종료가 끝나지 않았거나 백업을 복원한 경우에는 더 걸릴 수 있으며, 끝나는 대로 지웁니다.';
+// 문의 메일은 운영자가 직접 지운다. 메일함과 휴지통에서 모두 지우는 기한이다.
+const INQUIRY_MAIL_PERIOD = '60일';
 
 export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
   const text = (key: LegalOwnerFieldKey) => legalFieldText(fields, key);
@@ -27,20 +35,36 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
         title: '1. 처리하는 정보와 목적',
         blocks: [
           {
+            kind: 'text',
+            text: '아래 목적에 필요한 최소한의 정보만 처리합니다.',
+          },
+          {
             kind: 'table',
             head: ['언제', '정보', '목적', '근거(개인정보 보호법)'],
             rows: [
               [
                 '가입·이용',
-                '아이디, 이메일, 비밀번호(원래 값은 저장하지 않음), 계정 번호, 가입 시각, 계정 상태와 변경 이력',
+                '아이디, 이메일, 비밀번호(원래 값은 저장하지 않음), 계정 번호, 가입 시각, 만 14세 확인과 약관 동의 기록(시각, 보여 준 약관과 안내의 버전), 계정 상태와 변경 이력',
                 '계정 만들기, 본인 확인, 이용 가능 여부 확인',
                 '계약의 체결·이행(제15조 제1항 제4호)',
               ],
               [
-                '이메일 인증',
-                '인증번호(원래 값은 저장하지 않음), 시도·발송 횟수, 인증 시각',
-                '이메일 확인, 무작위 입력과 반복 발송 방지',
+                'Google로 가입·로그인하는 경우',
+                'Google 계정의 이메일과 계정 식별값, 로그인 방법과 시각. Google로 가입한 경우에는 아이디와 비밀번호를 받지 않습니다.',
+                '계정 만들기, 같은 이용자인지 확인, 로그인',
                 '위와 같음',
+              ],
+              [
+                '이메일 인증·비밀번호 재설정',
+                '인증번호와 재설정 코드(원래 값은 저장하지 않음), 시도·발송 횟수, 인증·재설정 시각',
+                '이메일 확인, 비밀번호 변경, 무작위 입력과 반복 발송 방지',
+                '위와 같음',
+              ],
+              [
+                '인증·안내 메일 발송 실패',
+                '반송되거나 스팸으로 신고된 이메일 주소와 그 이유, 시각',
+                '받을 수 없거나 받기를 원하지 않는 주소로 다시 보내지 않기',
+                '정당한 이익(제15조 제1항 제6호)',
               ],
               [
                 '로그인',
@@ -50,7 +74,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
               ],
               [
                 '외부 AI 연결',
-                '계정 번호, 연결한 앱, 허용한 범위와 시각, 연결 정보, 연결 화면을 진행한 기록과 연결 해제 요청 기록',
+                '계정 번호, 연결한 앱, 허용한 범위와 시각, 연결 정보, 연결 화면을 진행한 기록과 연결 해제 요청 기록. Google로 로그인했다면 이메일로 보낸 연결 확인 코드(원래 값은 저장하지 않음)와 시도·발송 횟수',
                 '이용자가 요청한 연결 제공',
                 '위와 같음',
               ],
@@ -62,19 +86,19 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
               ],
               [
                 '서버 요청',
-                '접속 IP, 브라우저 정보, 요청 경로, 이전 페이지 주소, 시각, 처리 결과, 계정 번호나 이를 바꾼 값',
+                '접속 IP, 브라우저 정보, 요청 경로, 이전 페이지 주소, 시각, 처리 결과, 계정 번호나 이를 바꾼 값, 접속 IP를 바꾼 값과 요청 횟수',
                 '장애 확인, 과도한 요청 방지, 서비스 보호',
                 '정당한 이익(제15조 제1항 제6호)',
               ],
               [
                 '운영자의 접근과 권한 변경',
-                '운영자가 데이터 저장소에 접근한 시각과 작업, 대상 계정을 나타내는 값(계정 번호, 아이디, 이메일을 바꾼 값), 운영자의 권한 변경 내용',
+                '운영자가 데이터 저장소에 접근한 시각과 작업, 대상 계정을 나타내는 값(계정 번호, 아이디, 이메일을 바꾼 값, Google 계정 식별값), 운영자의 권한 변경 내용',
                 '운영자의 접근 통제, 기록의 위변조 확인',
-                '정당한 이익(제15조 제1항 제6호)',
+                '법령상 의무(제15조 제1항 제2호, 제29조)',
               ],
               [
                 '문의·권리 행사',
-                '이메일 주소, 문의 내용, 처리 결과',
+                '이메일 주소, 문의 내용, 보낸 답장, 처리 결과',
                 '답변, 본인 확인, 요청 처리',
                 '계약의 이행(제4호), 법령상 의무(제2호)',
               ],
@@ -83,10 +107,11 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
           {
             kind: 'list',
             items: [
-              '가입할 때 이름, 생년월일, 전화번호를 받지 않습니다.',
+              '가입할 때 이름, 생년월일, 전화번호를 입력받지 않습니다.',
+              'Google로 로그인할 때 Google이 이름과 사진을 함께 보낼 수 있지만 저장하지 않습니다.',
               'Dev AI 도구에 보낸 입력과 결과는 처리한 뒤 따로 저장하지 않습니다.',
               '주민등록번호, 비밀번호, 건강 정보 같은 민감한 내용은 도구 입력이나 문의에 넣지 말아 주세요.',
-              '광고나 AI 학습에 쓰지 않습니다.',
+              '운영자는 광고나 AI 학습에 쓰지 않습니다.',
             ],
           },
         ],
@@ -98,28 +123,59 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
             kind: 'table',
             head: ['정보', '기간'],
             rows: [
-              ['계정 정보, 변경 이력, 로그인 기록', '탈퇴하거나 삭제를 요청할 때까지'],
+              [
+                '계정 정보(Google 계정 식별값 포함), 확인·동의 기록, 변경 이력, 로그인 기록',
+                '탈퇴하거나 삭제를 요청할 때까지',
+              ],
               [
                 '이메일 인증을 마치지 않은 가입 정보',
-                '자동으로 삭제되지 않습니다. 삭제를 요청하면 지웁니다. 처리 기록의 계정 번호는 지운 뒤 최대 [40]일 더 남습니다.',
+                '자동으로 삭제되지 않습니다. 삭제를 요청하면 지웁니다. 처리 기록의 계정 번호는 지운 뒤 최대 40일 더 남습니다.',
               ],
               [
                 '연결 화면을 진행한 기록과 연결 해제 요청 기록',
-                '자동으로 삭제되지 않습니다. 계정과 연결된 기록은 탈퇴 처리일부터 [130]일 안에 지웁니다.',
+                `자동으로 삭제되지 않습니다. 계정과 연결된 기록은 탈퇴 처리일부터 ${WITHDRAWN_MARK_PERIOD} 안에 지웁니다. ${WITHDRAWN_MARK_EXCEPTION}`,
               ],
-              ['인증번호와 인증·로그인 시도 횟수', '최대 2일'],
+              [
+                'Google 가입 확인을 마치지 않은 이메일과 계정 식별값',
+                '확인 화면이 열린 때부터 10분 뒤에는 쓸 수 없고, 이후 자동으로 삭제됩니다.',
+              ],
+              [
+                '인증번호·재설정 코드·연결 확인 코드, 시도·발송·요청 횟수(이메일이나 접속 IP를 바꾼 값 포함)',
+                '사용 기한이나 제한 시간이 끝나면 쓸 수 없고, 만들어진 날(횟수는 마지막 시도일)부터 최대 약 2일 뒤 자동 삭제 대상이 됩니다. 실제로 지워지기까지 며칠 더 걸릴 수 있습니다.',
+              ],
+              [
+                '반송되거나 스팸으로 신고된 이메일 주소',
+                '메일 발송 서비스의 수신 거부 목록에 남으며 자동으로 삭제되지 않습니다. 탈퇴를 처리하거나 삭제 요청을 받으면 이 목록도 확인해 지웁니다.',
+              ],
               ['로그인 유지 정보', '로그인한 날부터 최대 약 90일'],
+              [
+                '외부 AI를 연결할 때 만든 로그인 정보',
+                '로그인한 때부터 최대 8시간 뒤에는 쓸 수 없고, 이후 자동으로 삭제됩니다.',
+              ],
               ['외부 AI 연결 정보와 허용 기록', '마지막으로 허용한 날부터 최대 약 90일'],
               [
                 '탈퇴한 계정의 번호와 이용 중단 표시',
-                '탈퇴 처리일부터 [130]일 안에 지웁니다. 백업을 복원했을 때 다시 지우기 위한 처리 기록의 계정 번호는 그 뒤 최대 [40]일 더 남습니다.',
+                `탈퇴 처리일부터 ${WITHDRAWN_MARK_PERIOD} 안에 지웁니다. ${WITHDRAWN_MARK_EXCEPTION} 백업을 복원했을 때 다시 지우기 위한 처리 기록의 계정 번호는 마지막 삭제 뒤 최대 40일 더 남습니다.`,
               ],
               ['접속 IP와 브라우저 정보가 담긴 서버 기록', `최대 ${SERVER_LOG_RETENTION}`],
-              ['운영자가 데이터 저장소에 접근한 기록', '접근한 날부터 [400]일'],
-              ['운영자의 권한 변경 기록', '변경한 날부터 [1100]일'],
-              ['문의 메일', '답변과 이의 처리가 끝난 날부터 [90]일'],
-              ['백업', '원래 정보를 지운 날부터 최대 [35]일'],
+              [
+                '운영자가 데이터 저장소에 접근한 기록',
+                '접근한 날부터 400일. 개인정보의 안전성 확보조치 기준 제8조에 따라 1년 이상 보관해야 합니다.',
+              ],
+              [
+                '운영자의 권한 변경 기록',
+                '변경한 날부터 1,100일. 개인정보의 안전성 확보조치 기준 제5조에 따라 3년 이상 보관해야 합니다.',
+              ],
+              [
+                '문의 메일과 보낸 답장',
+                `답변과 이의 처리가 끝난 날부터 최대 ${INQUIRY_MAIL_PERIOD} 안에 메일함과 휴지통에서 지웁니다. Google의 저장 시스템에서 없어지기까지는 보통 약 2개월, 백업은 최대 6개월이 더 걸릴 수 있다고 Google이 안내합니다.`,
+              ],
+              ['백업', '각 정보를 지운 날부터 최대 35일'],
             ],
+          },
+          {
+            kind: 'text',
+            text: `탈퇴해도 모든 정보가 ${WITHDRAWN_MARK_PERIOD} 안에 지워지는 것은 아닙니다. 운영자의 접근·권한 변경 기록, 문의 메일, 백업처럼 위 표에 기간을 따로 적은 정보는 그 기간을 따릅니다.`,
           },
           {
             kind: 'text',
@@ -136,8 +192,9 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
               '지금은 화면에서 직접 탈퇴하거나 삭제할 수 없습니다. support@ranikunlabs.com으로 요청해 주세요.',
               '가입한 이메일로 본인인지 확인한 뒤 지체 없이 처리합니다.',
               '탈퇴가 처리되면 새로 로그인하거나 외부 AI 연결을 쓸 수 없습니다. 이미 열려 있던 웹 화면의 로그인 정보는 최대 약 30분 뒤 만료됩니다.',
-              '외부 AI 연결 정보와 허용 기록은 2절의 기간이 끝나면 자동으로 지워집니다. 계정 번호와 이용 중단 표시는 탈퇴 처리일부터 [130]일 안에 지웁니다. 백업을 복원했을 때 다시 지우기 위한 처리 기록의 계정 번호는 그 뒤 최대 [40]일 더 남습니다.',
-              '운영자가 데이터 저장소에 접근한 기록에 남은 계정 번호나 아이디는 탈퇴해도 먼저 지우지 않고, 접근한 날부터 [400]일이 지나면 지웁니다.',
+              `이메일, 아이디, 비밀번호 정보 같은 가입 정보는 탈퇴를 처리할 때 먼저 지웁니다. ${WITHDRAWN_MARK_PERIOD}은 계정 번호와 이용 중단 표시, 연결 기록에만 적용합니다.`,
+              `외부 AI 연결 정보와 허용 기록은 2절의 기간이 끝나면 자동으로 지워집니다. 계정 번호와 이용 중단 표시는 탈퇴 처리일부터 ${WITHDRAWN_MARK_PERIOD} 안에 지웁니다. ${WITHDRAWN_MARK_EXCEPTION} 백업을 복원했을 때 다시 지우기 위한 처리 기록의 계정 번호는 마지막 삭제 뒤 최대 40일 더 남습니다.`,
+              '운영자가 데이터 저장소에 접근한 기록에 남은 계정 번호, 아이디, 이메일을 바꾼 값, Google 계정 식별값은 탈퇴해도 먼저 지우지 않고, 접근한 날부터 400일이 지나면 지웁니다.',
               '운영 중인 저장소에서는 복구할 수 없게 지웁니다. 백업에 남은 정보는 복원 목적 외에는 쓰지 않으며 기간이 지나면 없어집니다.',
             ],
           },
@@ -156,16 +213,24 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
                 '계정·로그인·연결 정보, 도구 요청, 서버 기록, 인증 메일',
               ],
               [
-                `Cloudflare, Inc. ${legalFieldNote(fields, 'cloudflareContractName', '계약 명의')}`,
+                text('cloudflareContractName'),
                 '웹 화면 제공과 보호, 문의 메일 전달',
                 '접속 IP, 브라우저 정보, 요청 주소, 문의 메일',
               ],
-              [`${text('mailboxProvider')}`, '문의 메일 보관', '이메일 주소, 문의 내용'],
             ],
           },
           {
             kind: 'text',
             text: '계정·로그인·연결 정보는 AWS 서울 지역에 저장하고, 인증 메일도 서울 지역에서 보냅니다.',
+          },
+          {
+            kind: 'text',
+            text: '이 업체들이 일을 다시 맡긴 업체는 aws.amazon.com/compliance/sub-processors 와 cloudflare.com/gdpr/subprocessors/cloudflare-services 에서 볼 수 있습니다.',
+          },
+          {
+            // 메일 서비스의 종류를 바꾸면 이 문장과 5절의 표를 함께 고친다.
+            kind: 'text',
+            text: `support@ranikunlabs.com으로 온 메일은 Cloudflare가 전달하고, 보낸 답장과 함께 ${text('mailboxProvider')}에 보관합니다. 유료 업무용 서비스가 아닌 무료 Gmail이어서 개인정보 처리를 맡기는 별도 계약은 없으며, Google의 이용약관과 개인정보처리방침이 적용됩니다. Google은 메일 서비스 제공, 스팸·악용 방지, 맞춤 기능 제공을 위해 메일 내용을 자동으로 처리할 수 있습니다.`,
           },
         ],
       },
@@ -174,12 +239,20 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
         blocks: [
           {
             kind: 'table',
-            head: ['항목', 'Cloudflare', '문의 메일함 업체'],
+            head: ['항목', 'Cloudflare', '문의 메일함(Gmail)'],
             rows: [
-              ['정보', '접속 IP, 브라우저 정보, 요청 주소, 문의 메일', '이메일 주소, 문의 내용'],
+              [
+                '정보',
+                '접속 IP, 브라우저 정보, 요청 주소, 문의 메일',
+                '이메일 주소, 문의 내용, 보낸 답장',
+              ],
               [
                 '국가',
-                `미국, 유럽경제지역. 접속 위치에 따라 다른 나라의 서버를 거칠 수 있음 ${legalFieldNote(fields, 'cloudflareCountries', '국가 목록')}`,
+                legalFieldCell(
+                  fields,
+                  'cloudflareCountries',
+                  `미국, 유럽경제지역. 접속 위치에 따라 다른 나라의 서버를 거칠 수 있음 (국가 목록 ${LEGAL_BLANK_TEXT})`,
+                ),
                 `${text('mailboxCountry')}`,
               ],
               [
@@ -187,21 +260,17 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
                 '웹에 접속하거나 메일을 보낼 때 네트워크로 전송',
                 '메일을 보낼 때 네트워크로 전송',
               ],
-              [
-                '받는 곳',
-                'Cloudflare, Inc., privacyquestions@cloudflare.com',
-                `${text('mailboxRecipient')}`,
-              ],
+              ['받는 곳', text('cloudflareRecipient'), `${text('mailboxRecipient')}`],
               [
                 '목적과 기간',
-                `웹 제공·보호, 메일 전달. ${legalFieldNote(fields, 'cloudflareRetention', '보관 기간')}`,
-                '문의 처리. 답변과 이의 처리가 끝난 날부터 [90]일',
+                legalFieldCell(
+                  fields,
+                  'cloudflareRetention',
+                  `웹 제공·보호, 메일 전달. (보관 기간 ${LEGAL_BLANK_TEXT})`,
+                ),
+                `문의 메일과 보낸 답장의 보관과 처리. 답변과 이의 처리가 끝난 날부터 최대 ${INQUIRY_MAIL_PERIOD} 안에 지우며, Google의 시스템에서 없어지는 때는 2절과 같습니다.`,
               ],
-              [
-                '근거',
-                '계약 이행에 필요한 처리위탁·보관(제28조의8 제1항 제3호)',
-                `${text('mailboxTransferBasis')}`,
-              ],
+              ['근거', text('cloudflareTransferBasis'), `${text('mailboxTransferBasis')}`],
               [
                 '거부 방법과 영향',
                 '웹 접속을 중단할 수 있습니다. 이 경우 웹에서 가입하거나 이용할 수 없습니다.',
@@ -219,6 +288,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
             items: [
               '개인정보를 팔거나 광고를 위해 제공하지 않습니다.',
               '이용자가 Claude에 Dev AI를 연결하면, 이용자가 요청한 도구의 결과가 Claude로 전달됩니다. 그 뒤의 처리에는 그 회사의 정책이 적용됩니다.',
+              'Google로 로그인하면 Google 화면으로 이동합니다. Google이 처리하는 정보에는 Google의 정책이 적용됩니다.',
               '외부 AI가 이미 받은 정보는 운영자가 직접 지울 수 없습니다. 그 회사에 요청해 주세요.',
               '법령에 따른 요구가 있으면 근거와 범위를 확인하고 필요한 정보만 제공합니다.',
             ],
@@ -231,7 +301,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
           {
             kind: 'list',
             items: [
-              '열람, 정정, 삭제, 처리 정지를 support@ranikunlabs.com으로 요청할 수 있습니다. 대리인도 요청할 수 있습니다.',
+              '열람, 정정, 삭제, 처리 정지를 support@ranikunlabs.com으로 요청할 수 있습니다. 법정대리인이나 위임을 받은 사람도 요청할 수 있습니다.',
               '요청받은 날부터 10일 안에 결과를 알립니다. 들어줄 수 없으면 같은 기간 안에 이유와 이의제기 방법을 알립니다.',
               '개인정보침해신고센터(118)나 개인정보분쟁조정위원회(1833-6972)에 상담할 수 있습니다.',
             ],
@@ -264,7 +334,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
         blocks: [
           {
             kind: 'text',
-            text: '비밀번호와 인증번호는 원래 값으로 저장하지 않습니다. 브라우저와 서비스 사이의 통신과 계정 정보 저장소를 암호화합니다.',
+            text: '비밀번호, 인증번호, 재설정 코드, 연결 확인 코드는 원래 값으로 저장하지 않습니다. 브라우저와 서비스 사이의 통신과 계정 정보 저장소를 암호화합니다.',
           },
         ],
       },
@@ -272,6 +342,10 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
         title: '11. 개인정보 보호책임자',
         blocks: [
           { kind: 'text', text: 'Ranikun Labs 개인정보 보호 담당 · support@ranikunlabs.com' },
+          {
+            kind: 'text',
+            text: '열람 청구를 포함한 개인정보 요청, 계정 문의, 그 밖의 고객 문의를 모두 이 주소로 받습니다. 이 주소로 보낸 메일은 미국을 비롯한 국외의 Google 서버에 보관될 수 있습니다. 자세한 내용은 5절에 있습니다.',
+          },
         ],
       },
       {

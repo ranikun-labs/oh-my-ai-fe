@@ -21,6 +21,7 @@ import {
 } from '@/constants/legal-owner-fields';
 import { SERVER_LOG_RETENTION } from '@/constants/legal-periods';
 import { buildPrivacyPolicy } from '@/constants/privacy-policy';
+import { GOOGLE_SIGNUP_NOTICE_ITEMS } from '@/constants/signup-notice';
 import { buildTerms } from '@/constants/terms';
 import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
 
@@ -170,8 +171,12 @@ describe('가입이 열린 운영 빌드의 본문 임시 값 검사', () => {
 
 describe('가입 스위치와 빌드 검사', () => {
   const origin = APPROVED_BETA_API_ORIGIN;
-  const run = (signupFlag: unknown, googleFlag: unknown, apiOrigin: string | null) =>
-    findSwitchGateError({ signupFlag, googleFlag, apiOrigin });
+  const run = (
+    signupFlag: unknown,
+    googleFlag: unknown,
+    apiOrigin: string | null,
+    disconnectFlag?: unknown,
+  ) => findSwitchGateError({ signupFlag, googleFlag, disconnectFlag, apiOrigin });
 
   it('가입이 닫힌 빌드는 빈칸과 임시 값이 있어도 통과하고, 열면 막는다', () => {
     const blank = {
@@ -192,6 +197,7 @@ describe('가입 스위치와 빌드 검사', () => {
 
   it('가입 안내의 접속 기록 보관 기간은 처리방침과 같은 값이고, 잠정값이면 함께 막는다', () => {
     const notice = JSON.stringify(SIGNUP_NOTICE_DOCUMENT);
+    for (const item of GOOGLE_SIGNUP_NOTICE_ITEMS) expect(notice).toContain(item.text);
     expect(notice).toContain(`최대 ${SERVER_LOG_RETENTION}`);
     expect(JSON.stringify(buildPrivacyPolicy(FILLED))).toContain(`최대 ${SERVER_LOG_RETENTION}`);
     const error = findLegalGateError({
@@ -209,10 +215,19 @@ describe('가입 스위치와 빌드 검사', () => {
     for (const closed of [undefined, '', 'false', 'TRUE'])
       for (const api of [null, origin])
         expect(run(closed, 'true', api)).toContain('VITE_DEVAI_GOOGLE_LOGIN_ENABLED');
-    expect(run('true', 'true', origin)).toBeNull();
+    expect(run('true', 'true', origin, 'true')).toBeNull();
     expect(run('true', undefined, origin)).toBeNull();
     expect(run(undefined, undefined, origin)).toBeNull();
     expect(run(undefined, undefined, null)).toBeNull();
+  });
+
+  it('Google을 켰는데 연결 해제가 정확히 true가 아니면 막는다', () => {
+    for (const off of [undefined, '', 'false', 'TRUE', 'true ', '1', true])
+      expect(run('true', 'true', origin, off)).toContain('VITE_DEVAI_DISCONNECT_ENABLED');
+    expect(run('true', 'true', origin, 'true')).toBeNull();
+    // Google을 끈 빌드는 해제 스위치와 관계없이 통과한다.
+    expect(run('true', undefined, origin, undefined)).toBeNull();
+    expect(run(undefined, undefined, origin, 'true')).toBeNull();
   });
 });
 
@@ -266,5 +281,28 @@ describe('운영자가 채우는 값', () => {
 
   it('저장소의 값 목록과 이름 목록이 같다', () => {
     expect(Object.keys(LEGAL_OWNER_FIELDS)).toEqual(KEYS);
+  });
+});
+
+describe('Cloudflare 칸', () => {
+  it('값 하나가 칸 전체를 대신한다', () => {
+    const keys = [
+      'cloudflareContractName',
+      'cloudflareCountries',
+      'cloudflareRecipient',
+      'cloudflareRetention',
+      'cloudflareTransferBasis',
+    ] as const;
+    const values = Object.fromEntries(keys.map((key) => [key, `합성 값 ${key}`]));
+    const cells = buildPrivacyPolicy({ ...LEGAL_OWNER_FIELDS, ...values }).sections.flatMap(
+      (section) => section.blocks.flatMap((b) => (b.kind === 'table' ? b.rows.flat() : [])),
+    );
+    for (const key of keys) expect(cells).toContain(`합성 값 ${key}`);
+  });
+
+  it('아직 확정하지 않은 칸만 비어 있어 가입을 여는 빌드를 막는다', () => {
+    expect(listBlankLegalFields(LEGAL_OWNER_FIELDS)).toEqual(['effectiveDate']);
+    expect(listDocumentPlaceholders(buildPrivacyPolicy(LEGAL_OWNER_FIELDS))).toEqual([]);
+    expect(listDocumentPlaceholders(buildTerms(LEGAL_OWNER_FIELDS))).toEqual([]);
   });
 });

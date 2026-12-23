@@ -133,7 +133,7 @@ describe('가입 화면: 안내와 필수 확인', () => {
     expect(screen.getAllByText(/4~32자로 입력해 주세요/)).toHaveLength(1);
   });
 
-  it('둘 다 체크하면 기존 3개 값만 보내고, 확인 값과 입력값을 저장소·주소에 남기지 않는다', async () => {
+  it('둘 다 체크하면 입력 3개와 확인 2개, 약관 버전만 보내고, 그 값을 저장소·주소에 남기지 않는다', async () => {
     localStorage.clear();
     sessionStorage.clear();
     const url = window.location.href;
@@ -146,7 +146,16 @@ describe('가입 화면: 안내와 필수 확인', () => {
     submit();
     await waitFor(() => expect(screen.getByText('verify-screen')).toBeVisible());
     expect(mocks.signup.mock.calls).toEqual([
-      [{ loginId: 'synthetic01', email: 'synthetic01@example.test', password: PASSWORD }],
+      [
+        {
+          loginId: 'synthetic01',
+          email: 'synthetic01@example.test',
+          password: PASSWORD,
+          ageConfirmed: true,
+          termsAgreed: true,
+          termsVersion: '1.0',
+        },
+      ],
     ]);
     expect(localStorage.length + sessionStorage.length).toBe(0);
     expect(window.location.href).toBe(url);

@@ -23,10 +23,14 @@ export const BETA_ROUTE_PATHS = {
   login: '/login',
   // Google 로그인 완료 복귀 화면(서버가 302로 보낸다). 쿼리는 동의 진입값 또는 error 코드뿐이다.
   googleLoginComplete: '/login/google/complete',
+  // Google 신규 가입 확인과 약관 재동의(서버가 302로 보낸다). 쿼리는 result 하나뿐이다.
+  googleSignupConfirm: '/login/google/confirm',
   // 초대받은 사용자의 가입 화면. 초대 수락 뒤 이어지는 화면이라 Beta 경로(/beta/*) 아래에 둔다.
   signup: '/beta/signup',
   // 이메일 인증 코드 입력 화면. 가입 뒤와 미인증 안내에서 이어진다. 계정 식별값(loginId)은 라우터 state로만 받는다.
   emailVerification: '/beta/verify-email',
+  // 비밀번호 재설정. 이메일·코드·비밀번호는 화면 메모리에만 두므로 단계마다 주소를 나누지 않는다.
+  passwordReset: '/password-reset',
   oauthConsent: '/oauth/consent',
   // 개인정보 처리방침과 이용약관. 정적 출력(prerender) 대상이 아니다.
   privacy: '/privacy',
