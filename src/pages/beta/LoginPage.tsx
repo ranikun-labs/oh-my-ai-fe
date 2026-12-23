@@ -20,7 +20,7 @@ import {
   reauthState,
 } from '@/lib/beta-api/consent-entry';
 import { DEVAI_LOGIN_TARGET, loginViaDevAi } from '@/lib/beta-api/auth-session';
-import { googleLoginAvailable } from '@/lib/beta-api/google-login';
+import { googleButtonVisible } from '@/lib/beta-api/google-login';
 import { createLoginApi, type LoginFailure } from '@/lib/beta-api/login';
 import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { clearAccessToken, setAccessToken } from '@/lib/beta-api/session';
@@ -181,7 +181,7 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
       ) : null}
 
       {/* 준비 전 주소에는 진입값이 없다. 그때 누르면 AI 연결이 끊기므로 준비 뒤에만 그린다. */}
-      {pageReady && entry.kind !== 'invalid' && googleLoginAvailable() ? (
+      {pageReady && entry.kind !== 'invalid' && googleButtonVisible() ? (
         <>
           <GoogleLoginButton entry={entry} />
           <p className="auth-or">또는 아이디로 로그인</p>

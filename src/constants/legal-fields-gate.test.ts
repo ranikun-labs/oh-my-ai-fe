@@ -176,7 +176,8 @@ describe('가입 스위치와 빌드 검사', () => {
     googleFlag: unknown,
     apiOrigin: string | null,
     disconnectFlag?: unknown,
-  ) => findSwitchGateError({ signupFlag, googleFlag, disconnectFlag, apiOrigin });
+    googleButtonFlag?: unknown,
+  ) => findSwitchGateError({ signupFlag, googleFlag, googleButtonFlag, disconnectFlag, apiOrigin });
 
   it('가입이 닫힌 빌드는 빈칸과 임시 값이 있어도 통과하고, 열면 막는다', () => {
     const blank = {
@@ -219,6 +220,18 @@ describe('가입 스위치와 빌드 검사', () => {
     expect(run('true', undefined, origin)).toBeNull();
     expect(run(undefined, undefined, origin)).toBeNull();
     expect(run(undefined, undefined, null)).toBeNull();
+  });
+
+  it('Google 화면이 꺼졌는데 버튼만 켜면 막고, 화면만 켜거나 둘 다 켜면 통과한다', () => {
+    for (const off of [undefined, '', 'false', 'TRUE', '1'])
+      expect(run('true', off, origin, 'true', 'true')).toContain(
+        'VITE_DEVAI_GOOGLE_BUTTON_ENABLED',
+      );
+    for (const button of [undefined, '', 'false', 'TRUE', 'true'])
+      expect(run('true', 'true', origin, 'true', button)).toBeNull();
+    // 버튼 스위치가 정확히 true가 아니면 꺼진 것이라 막을 조합이 아니다.
+    for (const button of [undefined, '', 'false', 'TRUE', '1'])
+      expect(run('true', undefined, origin, undefined, button)).toBeNull();
   });
 
   it('Google을 켰는데 연결 해제가 정확히 true가 아니면 막는다', () => {

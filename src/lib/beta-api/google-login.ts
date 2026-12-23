@@ -2,7 +2,10 @@
 // 시작은 최상위 전체 페이지 이동이라 fetch를 쓰지 않는다. 서버가 Google 인증을 마치고 FE 완료 페이지로 되돌려 보낸다.
 // 동의 진입값(G3)이 있으면 같은 쿼리를 그대로 붙여 완료 뒤 동의 화면으로 이어지게 한다. 없으면 웹 로그인이다.
 import { DEVAI_AUTH_ENABLED } from '@/constants/devai-auth-flag';
-import { DEVAI_GOOGLE_LOGIN_ENABLED } from '@/constants/devai-google-flag';
+import {
+  DEVAI_GOOGLE_BUTTON_ENABLED,
+  DEVAI_GOOGLE_LOGIN_ENABLED,
+} from '@/constants/devai-google-flag';
 import {
   parseConsentEntry,
   type ConsentEntry,
@@ -14,13 +17,18 @@ import { APPROVED_BETA_API_ORIGIN, parseApprovedApiOrigin } from '@/lib/beta-api
 export const DEVAI_GOOGLE_START_PATH = '/api/v1/auth/dev-ai/google/start';
 
 // 켜짐 조건 셋 모두: 인증 연결 스위치 ON, Google 스위치 'true', 빌드 Origin이 승인 값과 정확히 같음.
-// 하나라도 아니면 버튼이 보이지 않고 시작 주소도 만들지 않는다.
+// 하나라도 아니면 Google 화면이 모두 준비 중이고 시작 주소도 만들지 않는다.
 export function googleLoginAvailable(): boolean {
   return (
     DEVAI_AUTH_ENABLED &&
     DEVAI_GOOGLE_LOGIN_ENABLED &&
     parseApprovedApiOrigin(import.meta.env.VITE_BETA_API_ORIGIN ?? null) !== null
   );
+}
+
+// 'Google로 계속하기' 버튼과 Google 가입 안내의 표시 조건. Google 화면이 켜져 있고 버튼 스위치도 켜져 있어야 한다.
+export function googleButtonVisible(): boolean {
+  return googleLoginAvailable() && DEVAI_GOOGLE_BUTTON_ENABLED;
 }
 
 function buildEntryQuery(entry: ConsentEntry): string {

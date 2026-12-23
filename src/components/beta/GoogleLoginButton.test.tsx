@@ -8,7 +8,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 
-const flags = vi.hoisted(() => ({ auth: true, google: true }));
+const flags = vi.hoisted(() => ({ auth: true, google: true, button: true }));
 
 vi.mock('@/constants/devai-auth-flag', () => ({
   get DEVAI_AUTH_ENABLED() {
@@ -18,6 +18,9 @@ vi.mock('@/constants/devai-auth-flag', () => ({
 vi.mock('@/constants/devai-google-flag', () => ({
   get DEVAI_GOOGLE_LOGIN_ENABLED() {
     return flags.google;
+  },
+  get DEVAI_GOOGLE_BUTTON_ENABLED() {
+    return flags.button;
   },
 }));
 
@@ -34,6 +37,7 @@ describe('Google로 계속하기 버튼', () => {
   beforeEach(() => {
     flags.auth = true;
     flags.google = true;
+    flags.button = true;
     vi.stubEnv('VITE_BETA_API_ORIGIN', APPROVED_BETA_API_ORIGIN);
   });
   afterEach(() => {
@@ -114,6 +118,20 @@ describe('Google로 계속하기 버튼', () => {
     const { container } = renderSignup();
     expect(container).not.toHaveTextContent('Google');
   });
+
+  it.each(['/', '/login', `/login${ENTRY_SEARCH}`, '/beta/signup'])(
+    '버튼만 끈 빌드의 %s에는 Google 버튼도 안내도 없다',
+    (path) => {
+      flags.button = false;
+      const { container } = render(
+        <MemoryRouter initialEntries={[path]}>
+          <AppRouter />
+        </MemoryRouter>,
+      );
+      expect(container).not.toHaveTextContent('Google');
+      expect(container.querySelector('a[href*="google/start"], .auth-or')).toBeNull();
+    },
+  );
 
   it('스위치가 꺼진 로그인 화면에는 Google 버튼이 없다', () => {
     flags.google = false;

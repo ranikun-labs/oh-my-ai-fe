@@ -19,7 +19,7 @@ import {
   startDisconnect,
 } from '@/lib/beta-api/disconnect-handoff';
 import { readGoogleDisconnect, setGoogleDisconnect } from '@/lib/beta-api/google-disconnect';
-import { googleLoginAvailable } from '@/lib/beta-api/google-login';
+import { googleButtonVisible, googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
 import type { DevAiAuthFailure, GoogleSignupView } from '@/lib/devai-auth/client';
@@ -250,8 +250,10 @@ export function GoogleSignupConfirmPage() {
 
       {stage === 'restart' ? (
         <StopNotice title="Google로 다시 시작해 주세요">
-          확인 시간이 지났거나 이미 처리된 요청이에요. 이미 가입됐다면 Google로 계속하기를 눌러
-          로그인할 수 있어요.
+          확인 시간이 지났거나 이미 처리된 요청이에요.
+          {googleButtonVisible()
+            ? ' 이미 가입됐다면 Google로 계속하기를 눌러 로그인할 수 있어요.'
+            : null}
         </StopNotice>
       ) : null}
       {stage === 'account_changed' ? (
