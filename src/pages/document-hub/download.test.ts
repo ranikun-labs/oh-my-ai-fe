@@ -13,7 +13,9 @@ describe('markdownFileName', () => {
     ['.env', 'env.md'],
     ['끝에 점...', '끝에 점.md'],
     ['CON', '_CON.md'],
-    ['???', '문서.md'],
+    ['???', 'document.md'],
+    ['README.md', 'README.md'],
+    ['할 일.MD ', '할 일.md'],
     ['메모'.normalize('NFD'), '메모.md'],
   ])('turns %j into %j', (title, expected) => {
     expect(markdownFileName(title)).toBe(expected);

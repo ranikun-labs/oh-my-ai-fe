@@ -135,6 +135,15 @@
   cursor: pointer;
 }
 
+.document-hub .dh-text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--beta-touch-min);
+  color: inherit;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+
 .document-hub .beta-alert .dh-text-btn {
   color: inherit;
 }
