@@ -177,15 +177,7 @@ export function InvitePage() {
       titleId="invite-title"
       title="초대 링크 확인"
       lead="이 화면을 여는 것만으로는 초대가 사용되지 않아요. 초대 상태를 확인하기만 해요."
-      above={
-        <>
-          <JourneyStepper current={2} />
-          <p className="beta-state">
-            <strong>현재 상태: {status.label}</strong>
-            다음 행동: {status.next}
-          </p>
-        </>
-      }
+      step={<JourneyStepper current={2} />}
       below={
         <>
           <section aria-labelledby="accept-title" className="auth-subpanel">
@@ -233,6 +225,13 @@ export function InvitePage() {
         </>
       }
     >
+      {/* 수락할 수 있는 정상 상태는 아래 안내와 뜻이 같아 생략한다. 그 밖의 상태는 모두 보인다. */}
+      {acceptReady && outcome === null ? null : (
+        <p className="beta-state">
+          <strong>현재 상태: {status.label}</strong>
+          다음 행동: {status.next}
+        </p>
+      )}
       {outcome !== null ? (
         <p className="beta-alert" role="status">
           수락 결과는 아래에 있어요.

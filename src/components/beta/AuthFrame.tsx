@@ -8,8 +8,8 @@ interface AuthFrameProps {
   // 제목 아래 가운데 정렬로 보이는 소개.
   lead?: ReactNode;
   leadRole?: 'status';
-  // 제목보다 먼저 읽히는 단계·상태 안내.
-  above?: ReactNode;
+  // 제목 바로 아래 한 줄로 보이는 단계.
+  step?: ReactNode;
   // 본문 구역 다음에 오는 안내.
   below?: ReactNode;
   children?: ReactNode;
@@ -21,18 +21,18 @@ export function AuthFrame({
   title,
   lead,
   leadRole,
-  above,
+  step,
   below,
   children,
 }: AuthFrameProps) {
   return (
     <div className="beta-section auth-frame">
-      {above}
       <section aria-labelledby={titleId} className="auth-panel">
         <div className="auth-head">
           <h1 id={titleId} className="beta-h2">
             {title}
           </h1>
+          {step}
           {lead ? (
             <p className="beta-lead" role={leadRole}>
               {lead}

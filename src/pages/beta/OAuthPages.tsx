@@ -353,20 +353,8 @@ export function OAuthConsentPage({
     <AuthFrame
       titleId="consent-title"
       title="연결 허용 요청"
-      above={
-        <>
-          <JourneyStepper current={5} />
-          <p className="beta-state">
-            <strong>
-              현재 상태: {verified ? '요청 정보 확인됨' : '요청 정보를 확인할 수 없어요'}
-            </strong>
-            다음 행동:{' '}
-            {verified
-              ? '요청 내용을 확인하고 허용할지 정해요.'
-              : '연결 안내로 돌아가 AI 연결을 다시 시작해 주세요.'}
-          </p>
-        </>
-      }
+      step={<JourneyStepper current={5} />}
+      lead={verified ? '요청 내용을 확인하고 허용할지 정해요.' : null}
       below={
         devaiDefault ? null : (
           <p className="auth-center" role="status">
@@ -386,6 +374,7 @@ export function OAuthConsentPage({
             <strong>요청 정보를 확인할 수 없어요</strong>
           </p>
           <p>요청 앱과 권한이 확인되기 전에는 허용할 수 없어요.</p>
+          <p>다음 행동: 연결 안내로 돌아가 AI 연결을 다시 시작해 주세요.</p>
         </div>
       )}
 

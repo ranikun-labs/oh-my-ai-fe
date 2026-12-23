@@ -552,51 +552,6 @@ textarea.beta-input {
   border-top: 1px solid var(--beta-line);
 }
 
-.beta-journey {
-  display: grid;
-  gap: var(--beta-space-8);
-  margin-bottom: var(--beta-space-24);
-}
-
-.beta-journey-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--beta-space-8);
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  font-size: 13px;
-  color: var(--beta-secondary);
-}
-
-.beta-journey-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: var(--beta-radius-full);
-  padding: 4px 10px;
-  background: var(--beta-card);
-  border: 1px solid var(--beta-line);
-}
-
-.beta-journey-num {
-  display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  background: var(--product-dark);
-  color: var(--product-lime);
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.beta-journey-current {
-  border-color: var(--product-green);
-  color: var(--beta-strong);
-  font-weight: 700;
-}
-
 .beta-state {
   display: grid;
   gap: var(--beta-space-8);
