@@ -322,10 +322,19 @@ export function EmailVerificationPage({
           <p>
             <strong>이메일 인증이 끝났어요</strong>
           </p>
-          <p>이제 로그인해 주세요. 로그인한 뒤에는 연결 안내에 따라 Claude에 Dev AI를 등록해요.</p>
-          <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.login}>
-            로그인 화면으로
+          <p>
+            이제 평소 쓰는 Claude에 연결하면 돼요. 연결하는 중에 Dev AI 로그인 화면이 열리면 가입할
+            때 정한 아이디와 비밀번호를 써요.
+          </p>
+          <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.connect}>
+            Claude에 연결하기
           </Link>
+          <p>
+            연결은 나중에 할까요?{' '}
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
+              로그인 화면으로
+            </Link>
+          </p>
         </section>
       ) : null}
 

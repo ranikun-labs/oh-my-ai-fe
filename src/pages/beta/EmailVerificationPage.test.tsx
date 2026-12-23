@@ -144,6 +144,10 @@ describe('이메일 인증 화면: 입력과 제출', () => {
     expect(submit).toHaveBeenCalledTimes(1);
     expect(submit.mock.calls[0][1]).toEqual({ loginId: SYNTHETIC_LOGIN_ID, code: SYNTHETIC_CODE });
     expect(screen.queryByLabelText('인증번호 6자리')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Claude에 연결하기' })).toHaveAttribute(
+      'href',
+      '/connect',
+    );
     expect(screen.getByRole('link', { name: '로그인 화면으로' }).getAttribute('href')).toBe(
       '/login',
     );
