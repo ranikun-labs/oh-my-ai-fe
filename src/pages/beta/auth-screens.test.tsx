@@ -815,7 +815,9 @@ describe('LoginPage consent entry query (G3)', () => {
   it('shows no notice for a plain login entry', () => {
     renderWithRouter(<LoginPage submitTarget={null} />, '/login');
     expect(screen.queryByText('연결 요청 정보가 올바르지 않아요')).toBeNull();
-    expect(screen.queryByText(/AI 연결 요청을 받았어요/)).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: '로그인' })).toBeVisible();
+    expect(screen.queryByText(/Claude에 Dev\sAI 연결하기|연결을 허용할지/)).toBeNull();
+    expect(document.querySelector('.login-connect')).toBeNull();
   });
 
   it.each([
@@ -825,15 +827,38 @@ describe('LoginPage consent entry query (G3)', () => {
   ])('rejects %s without a way into the consent flow', (_n, query) => {
     renderWithRouter(<LoginPage submitTarget={null} />, `/login${query}`);
     expect(screen.getByText('연결 요청 정보가 올바르지 않아요')).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: '로그인' })).toBeVisible();
+    expect(document.querySelector('.login-connect')).toBeNull();
     expect(screen.queryByRole('link', { name: '허용 화면으로 이동' })).toBeNull();
   });
 
   it('accepts a valid query, never echoes its values, and keeps submit gated', () => {
     const { container } = renderWithRouter(<LoginPage submitTarget={null} />, `/login${okQuery}`);
-    expect(screen.getByText(/AI 연결 요청을 받았어요/)).toBeVisible();
+    expect(
+      screen.getByRole('heading', { level: 1, name: /^Claude에 Dev\sAI 연결하기$/ }),
+    ).toBeVisible();
+    // 두 이름을 잇는 표시는 장식이라 읽어 주지 않는다.
+    const mark = container.querySelector('.login-connect');
+    expect(mark).toHaveAttribute('aria-hidden', 'true');
+    expect(mark).toHaveTextContent('ClaudeDev AI');
+    // 준비 중이라는 안내는 한 번만 나온다.
+    expect(screen.getAllByText(/준비 중이에요/)).toHaveLength(1);
     expect(screen.queryByRole('link', { name: '허용 화면으로 이동' })).toBeNull();
     expect(container.innerHTML).not.toContain(H);
     expect(container.innerHTML).not.toContain('u1');
     expect(screen.getByRole('button', { name: '로그인 준비 중' })).toBeDisabled();
+  });
+
+  it('says once what happens after login when the request came from Claude', () => {
+    renderWithRouter(
+      <LoginPage submitTarget="https://login.example.test/session" />,
+      `/login${okQuery}`,
+    );
+    expect(
+      screen.getByRole('heading', { level: 1, name: /^Claude에 Dev\sAI 연결하기$/ }),
+    ).toBeVisible();
+    expect(screen.getByText('로그인하면 연결을 허용할지 물어봐요.')).toBeVisible();
+    expect(screen.queryByText(/가입할 때 정한|AI 연결 요청을 받았어요/)).toBeNull();
+    expect(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
   });
 });
