@@ -4,12 +4,14 @@
 export const LEGAL_OWNER_FIELD_LABELS = {
   effectiveDate: '시행일(처리방침·이용약관 공통, YYYY-MM-DD)',
   awsContractEntity: 'Amazon Web Services 계약 법인명',
-  cloudflareContractName: 'Cloudflare 계약 명의',
-  mailboxProvider: '문의 메일함 업체',
-  cloudflareCountries: 'Cloudflare 처리 국가 목록',
+  cloudflareContractName: 'Cloudflare 계약 업체(칸 전체)',
+  mailboxProvider: '문의 메일함 업체와 계정 종류',
+  cloudflareCountries: 'Cloudflare 처리 국가(칸 전체)',
+  cloudflareRecipient: 'Cloudflare 받는 곳과 연락처(칸 전체)',
   mailboxCountry: '문의 메일함 처리 국가',
   mailboxRecipient: '문의 메일함 업체와 연락처',
-  cloudflareRetention: 'Cloudflare 보관 기간',
+  cloudflareRetention: 'Cloudflare 목적과 보관 기간(칸 전체)',
+  cloudflareTransferBasis: 'Cloudflare 처리 근거(칸 전체)',
   mailboxTransferBasis: '문의 메일함 처리 근거',
 } as const;
 
@@ -19,13 +21,22 @@ export type LegalOwnerFields = Record<LegalOwnerFieldKey, string | null>;
 export const LEGAL_OWNER_FIELDS: LegalOwnerFields = {
   effectiveDate: null,
   awsContractEntity: 'Amazon Web Services Korea LLC',
-  cloudflareContractName: null,
-  mailboxProvider: null,
-  cloudflareCountries: null,
-  mailboxCountry: null,
-  mailboxRecipient: null,
-  cloudflareRetention: null,
-  mailboxTransferBasis: null,
+  cloudflareContractName: 'Cloudflare, Inc.',
+  mailboxProvider: 'Ranikun Labs 업무 전용 Gmail 계정',
+  cloudflareCountries:
+    '주로 미국과 유럽경제지역에 저장합니다. Cloudflare 그룹 회사가 있는 영국, 싱가포르, 호주, 독일, 포르투갈, 프랑스, 일본, 캐나다, 네덜란드, 아랍에미리트, 인도, 멕시코, 말레이시아, 스웨덴, 스위스에서도 지원 업무를 위해 처리될 수 있습니다. 접속 위치에 따라 그 밖의 나라에 있는 서버를 거칠 수 있습니다.',
+  cloudflareRecipient:
+    'Cloudflare, Inc. (101 Townsend St., San Francisco, CA 94107, USA), dpo@cloudflare.com',
+  mailboxCountry:
+    '미국을 비롯해 Google 서버가 있는 나라. Google은 전 세계에 서버를 두고 있어 저장하는 나라를 하나로 정해 알릴 수 없습니다.',
+  mailboxRecipient:
+    'Google LLC (1600 Amphitheatre Parkway, Mountain View, CA 94043, USA), googlekrsupport@google.com',
+  cloudflareRetention:
+    '웹 제공·보호, 메일 전달. Cloudflare와의 이용계약이 끝나거나, 맡긴 일에 더 이상 필요하지 않게 되는 때 중 먼저 오는 날까지',
+  cloudflareTransferBasis:
+    '계약 이행에 필요한 처리위탁·보관이며, 이 처리방침에 공개합니다(개인정보 보호법 제28조의8 제1항 제3호 가목).',
+  mailboxTransferBasis:
+    '이용계약에 따라 문의에 답하고 요청을 처리하는 데 필요한 보관이며, 이 처리방침에 공개합니다(개인정보 보호법 제28조의8 제1항 제3호 가목).',
 };
 
 // 방문 통계(Cloudflare Web Analytics) 문구 스위치. 실제 설정과 같게 둔다.
@@ -68,13 +79,13 @@ export function listBlankLegalFields(fields: LegalOwnerFields): LegalOwnerFieldK
   );
 }
 
-// 다른 말 뒤에 이어 쓰는 칸. 비어 있으면 무엇을 확인 중인지 함께 보인다.
-export function legalFieldNote(
+// 값 하나가 칸 전체를 대신한다. 비어 있는 동안에만 지금 아는 내용(whileBlank)을 보인다. 다른 문장과 이어 붙이지 않아 말이 겹치지 않는다.
+export function legalFieldCell(
   fields: LegalOwnerFields,
   key: LegalOwnerFieldKey,
-  what: string,
+  whileBlank: string,
 ): string {
-  return isUnfilled(fields, key) ? `(${what} ${LEGAL_BLANK_TEXT})` : legalFieldText(fields, key);
+  return isUnfilled(fields, key) ? whileBlank : legalFieldText(fields, key);
 }
 
 export function legalFieldText(fields: LegalOwnerFields, key: LegalOwnerFieldKey): string {
