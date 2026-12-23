@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { GoogleDisconnectStart } from '@/components/beta/GoogleDisconnectStart';
 import { buildConnectSectionPath } from '@/constants/routes';
 import { clearGoogleDisconnect } from '@/lib/beta-api/google-disconnect';
-import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
+import { rateLimitTextOf, TEMPORARY_TEXT } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
 
 interface GoogleDisconnectConfirmProps {
@@ -15,7 +15,7 @@ interface GoogleDisconnectConfirmProps {
 // session/refresh는 한 번만 부른다. 가린 이메일이 없으면 Google 로그인이 아니거나 확인할 수 없는 것이므로 진행하지 않는다.
 export function GoogleDisconnectConfirm({ onAccess }: GoogleDisconnectConfirmProps) {
   const [account, setAccount] = useState<string | null | undefined>(undefined);
-  const [limited, setLimited] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const started = useRef(false);
 
@@ -25,7 +25,7 @@ export function GoogleDisconnectConfirm({ onAccess }: GoogleDisconnectConfirmPro
     devAiAuth.restoreGoogleSession().then(
       (maskedEmail) => {
         const issue = maskedEmail === null ? devAiAuth.getRefreshIssue() : null;
-        setLimited(issue === null ? null : rateLimitTextOf(issue));
+        setNotice(issue === null ? null : (rateLimitTextOf(issue) ?? TEMPORARY_TEXT));
         setAccount(maskedEmail);
       },
       () => setAccount(null),
@@ -38,7 +38,7 @@ export function GoogleDisconnectConfirm({ onAccess }: GoogleDisconnectConfirmPro
         Google 계정을 확인하고 있어요. 잠시만 기다려 주세요.
       </p>
     );
-  if (account === null) return <GoogleRelogin limited={limited} />;
+  if (account === null) return <GoogleRelogin notice={notice} />;
   return (
     <>
       <p className="beta-alert" role="status">
@@ -67,8 +67,8 @@ export function GoogleDisconnectConfirm({ onAccess }: GoogleDisconnectConfirmPro
 }
 
 // 새 Google 로그인이 필요할 때의 안내. 갱신이나 같은 요청을 되풀이하지 않는다.
-// 요청 과다로 확인하지 못했으면 언제 다시 할지도 함께 알린다.
-export function GoogleRelogin({ limited = null }: { limited?: string | null }) {
+// 요청 과다나 일시적인 문제로 확인하지 못했으면 그 안내(notice)도 함께 보인다.
+export function GoogleRelogin({ notice = null }: { notice?: string | null }) {
   return (
     <>
       <div className="beta-alert beta-alert-warn" role="alert">
@@ -79,7 +79,7 @@ export function GoogleRelogin({ limited = null }: { limited?: string | null }) {
           연결은 아직 끊기지 않았어요. 연결을 끊으려면 Google로 로그인한 지 10분이 지나지 않아야
           해요.
         </p>
-        {limited !== null ? <p>{limited}</p> : null}
+        {notice !== null ? <p>{notice}</p> : null}
       </div>
       <GoogleDisconnectStart label="Google로 로그인하고 다시 시작" />
       <CancelLink />

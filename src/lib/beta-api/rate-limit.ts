@@ -5,8 +5,15 @@ const MAX_SECONDS = 24 * 60 * 60;
 export function readRetryAfter(res: Response): { retryAfter?: number } {
   const raw = res.headers?.get('Retry-After')?.trim() ?? '';
   const seconds = /^\d{1,6}$/.test(raw) ? Number(raw) : 0;
-  return seconds > 0 && seconds <= MAX_SECONDS ? { retryAfter: seconds } : {};
+  return isRetryAfter(seconds) ? { retryAfter: seconds } : {};
 }
+
+export function isRetryAfter(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) > 0 && (value as number) <= MAX_SECONDS;
+}
+
+// 확인이 요청 과다가 아닌 이유(서버 장애·응답 유실)로 잠시 안 될 때.
+export const TEMPORARY_TEXT = '일시적인 문제일 수 있어요. 잠시 뒤 다시 시도해 주세요.';
 
 export function rateLimitedText(retryAfter?: number): string {
   const when = retryAfter === undefined ? '잠시 뒤' : `약 ${Math.ceil(retryAfter / 60)}분 뒤`;

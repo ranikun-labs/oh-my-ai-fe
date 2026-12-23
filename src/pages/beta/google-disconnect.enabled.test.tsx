@@ -101,6 +101,31 @@ describe('Google 이용자의 연결 해제', () => {
     expect(sessionStorage.getItem(GOOGLE_DISCONNECT_STORAGE_KEY)).toBeNull();
   });
 
+  it.each([
+    [429, /요청이 많아 잠시 제한됐어요. 잠시 뒤/],
+    [503, /일시적인 문제일 수 있어요. 잠시 뒤 다시 시도해 주세요./],
+    [401, null],
+  ])('계정 확인이 %s이면 두 화면 모두 알맞은 이유만 더한다', async (status, copy) => {
+    for (const screenName of ['complete', 'return']) {
+      server({ refresh: [status, {}] });
+      if (screenName === 'complete') {
+        mark('login');
+        await open('/login/google/complete');
+      } else {
+        session();
+        mark('google');
+        await openReturn();
+      }
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('Google로 다시 로그인해 주세요');
+      if (copy === null) expect(alert).not.toHaveTextContent('잠시 뒤');
+      else expect(alert).toHaveTextContent(copy);
+      expect(paths()).toEqual(['/session/refresh']);
+      cleanup();
+      sessionStorage.clear();
+    }
+  });
+
   it('새 로그인 뒤 계정을 보여 주고, 눌러야 해제를 시작한다', async () => {
     mark('login');
     await open('/login/google/complete');

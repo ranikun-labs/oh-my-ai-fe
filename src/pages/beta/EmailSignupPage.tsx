@@ -40,7 +40,13 @@ type SignupReason =
 async function requestFirstVerification(loginId: string): Promise<InitialVerificationSend> {
   try {
     const result = await devAiAuth.requestEmailVerification(loginId);
-    return { outcome: result.kind === 'ok' ? 'accepted' : 'failed', at: Date.now() };
+    const at = Date.now();
+    if (result.kind === 'ok') return { outcome: 'accepted', at };
+    if (result.kind === 'error' && result.reason === 'rate_limited') {
+      const { retryAfter } = result;
+      return { outcome: 'failed', at, limited: true, ...(retryAfter && { retryAfter }) };
+    }
+    return { outcome: 'failed', at };
   } catch {
     return { outcome: 'failed', at: Date.now() };
   }

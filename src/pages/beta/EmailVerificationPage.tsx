@@ -13,7 +13,7 @@ import { DEVAI_EMAIL_VERIFICATION, DEVAI_LOGIN_ID_PATTERN } from '@/constants/de
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { PRIVACY_NOTICE } from '@/constants/public-notice';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
-import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
+import { rateLimitedText, rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
 import type { DevAiAuthResult } from '@/lib/devai-auth/client';
 import { readInitialVerificationSend } from '@/pages/beta/emailVerificationHandoff';
@@ -122,6 +122,15 @@ export function EmailVerificationPage({
           0,
           DEVAI_EMAIL_VERIFICATION.resendWaitSeconds - Math.floor((tick - resentAt) / 1000),
         );
+  // 가입 직후 요청이 제한됐을 때의 안내. 새로고침해도 남은 시간으로 알리고, 시간이 지났으면 보통의 실패 안내로 바꾼다.
+  const firstLimitLeft =
+    initialSend?.retryAfter === undefined
+      ? undefined
+      : initialSend.retryAfter - Math.floor((tick - initialSend.at) / 1000);
+  const firstLimited =
+    initialSend?.limited === true && (firstLimitLeft === undefined || firstLimitLeft > 0)
+      ? rateLimitedText(firstLimitLeft)
+      : null;
   const expiryMs = DEVAI_EMAIL_VERIFICATION.codeValidMinutes * 60 * 1000;
   const expired = tick - sentAt >= expiryMs;
   const resendLocked =
@@ -281,8 +290,9 @@ export function EmailVerificationPage({
       ) : null}
       {initialSend?.outcome === 'failed' && resendPhase === 'idle' && phase !== 'done' ? (
         <p className="beta-alert beta-alert-warn" role="alert">
-          요청 결과를 확인하지 못했어요. 메일이 오지 않으면 아래 ‘인증번호 다시 받기’ 버튼으로 다시
-          받아 주세요.
+          {firstLimited !== null
+            ? `가입은 됐지만 인증번호를 아직 보내지 못했어요. ${firstLimited} 그때 아래 ‘인증번호 다시 받기’ 버튼을 눌러 주세요.`
+            : '요청 결과를 확인하지 못했어요. 메일이 오지 않으면 아래 ‘인증번호 다시 받기’ 버튼으로 다시 받아 주세요.'}
         </p>
       ) : null}
       {expired && phase !== 'done' ? (
