@@ -2,6 +2,13 @@
 // 꺼짐으로 고정한다. 켜짐 경로는 devai-auth-flow.enabled.test.tsx·consent-entry.scope.test.ts가 따로 시험한다.
 vi.mock('@/constants/devai-auth-flag', () => ({ DEVAI_AUTH_ENABLED: false }));
 
+// 허용 화면의 "직접 끊을 수 있어요"는 해제 기능을 켠 빌드에서만 나온다. 두 빌드를 시험마다 고른다.
+const disconnect = vi.hoisted(() => ({ ready: false }));
+vi.mock('@/lib/beta-api/disconnect-handoff', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/beta-api/disconnect-handoff')>()),
+  isDisconnectReady: () => disconnect.ready,
+}));
+
 import type { ReactElement } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -332,7 +339,26 @@ describe('/oauth/consent', () => {
     expect(screen.getByText(/보낸 글은 Dev AI 서버로 전달돼요/)).toBeVisible();
     expect(screen.queryByText(/권한 허용$/)).toBeNull();
     const allow = screen.getByRole('button', { name: /^허용하기/ });
-    expect(allow).toHaveAccessibleDescription('허용하면 이 요청 앱이 위 권한만 쓰게 돼요.');
+    expect(allow).toHaveAccessibleDescription(
+      '한 번 허용하면 최대 90일 동안 이어지고, 30일 동안 쓰지 않으면 끊겨요. 허용하면 이 요청 앱이 위 권한만 쓰게 돼요.',
+    );
+  });
+
+  it.each([
+    [true, ' 언제든 직접 끊을 수 있어요.'],
+    [false, ''],
+  ])('says how long the connection lasts (direct disconnect on: %s)', (ready, ending) => {
+    disconnect.ready = ready;
+    try {
+      show({ appName: 'Claude (claude.ai)', permissions: ['mcp:read'] });
+    } finally {
+      disconnect.ready = false;
+    }
+    const period = document.getElementById('consent-period')!;
+    expect(period).toBeVisible();
+    expect(period.textContent).toBe(
+      `한 번 허용하면 최대 90일 동안 이어지고, 30일 동안 쓰지 않으면 끊겨요.${ending}`,
+    );
   });
 
   it.each(['Claude (claude.ai.example.test)', 'claude', 'Claude '])(
@@ -372,6 +398,7 @@ describe('/oauth/consent', () => {
     expect(mark()).toBeNull();
     expect(scopeItems()).toEqual([]);
     expect(screen.queryByText('요청 앱')).toBeNull();
+    expect(screen.queryByText(/30일|90일/)).toBeNull();
   });
 
   it('submits one allow decision once when the request is verified, the entry is valid and the target exists', () => {

@@ -7,7 +7,7 @@ import { ConnectCodeStep } from '@/components/beta/ConnectCodeStep';
 import { ConnectMark } from '@/components/beta/ConnectMark';
 import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
-import { devAiConsentTargets } from '@/lib/devai-auth';
+import { devAiAuth, devAiConsentTargets } from '@/lib/devai-auth';
 import {
   BETA_ORIGINS,
   CONSENT_CONFIRM_URL,
@@ -37,6 +37,7 @@ import {
 } from '@/lib/beta-api/consent';
 import { DEVAI_AUTH_ENABLED } from '@/constants/devai-auth-flag';
 import { recoverFromUnauthenticated, signOut } from '@/lib/beta-api/auth-session';
+import { DISCONNECT_CONFIG, isDisconnectReady } from '@/lib/beta-api/disconnect-handoff';
 import { rateLimitedText } from '@/lib/beta-api/rate-limit';
 import { defaultBearerProvider } from '@/lib/beta-api/bearer';
 
@@ -45,6 +46,8 @@ import { defaultBearerProvider } from '@/lib/beta-api/bearer';
 export interface VerifiedConsentRequest {
   appName: string;
   permissions: readonly string[];
+  // 허용하면 연결될 계정의 가린 표시. 확인할 수 없으면 없다(추측해서 채우지 않는다).
+  account?: string | null;
 }
 
 export type ConsentDecision = 'allow' | 'deny';
@@ -249,6 +252,8 @@ export function OAuthConsentPage({
       setPrepared({
         appName: issued.client.name,
         permissions: issued.client.scopes.split(' '),
+        // 확정은 이 토큰을 받은 로그인으로만 보낸다. 그래서 같은 로그인의 계정만 보인다.
+        account: devAiAuth.getAccountLabel(issued.issuedWith),
       });
       setFlow('idle');
     } catch {
@@ -450,6 +455,12 @@ export function OAuthConsentPage({
           <dl className="beta-kv consent-app">
             <dt>요청 앱</dt>
             <dd>{view.appName}</dd>
+            {view.account && !loginNeeded ? (
+              <>
+                <dt>로그인한 계정</dt>
+                <dd>{view.account}</dd>
+              </>
+            ) : null}
           </dl>
           <ConsentScope permissions={view.permissions} />
         </>
@@ -495,7 +506,13 @@ export function OAuthConsentPage({
           type="button"
           className="beta-btn beta-btn-primary"
           disabled={!allowEnabled}
-          aria-describedby={verified || unverifiedWarning ? 'consent-note' : undefined}
+          aria-describedby={
+            verified
+              ? 'consent-period consent-note'
+              : unverifiedWarning
+                ? 'consent-note'
+                : undefined
+          }
           onClick={() => {
             if (!verified || entry === null) return;
             if (effectiveConsent !== null && devaiDefault) {
@@ -629,10 +646,15 @@ function ConsentScope({ permissions }: { permissions: readonly string[] }) {
       <div className="consent-limits">
         <p className="beta-note">
           Dev AI는 안내만 해요. 파일이나 코드를 바꾸지 못하고, 수정과 실행은 연결한 AI가 해요.
+          {known.includes('mcp:read')
+            ? ' 절차를 찾거나 검사할 때 보낸 글은 Dev AI 서버로 전달돼요.'
+            : null}
         </p>
-        {known.includes('mcp:read') ? (
-          <p className="beta-note">절차를 찾거나 검사할 때 보낸 글은 Dev AI 서버로 전달돼요.</p>
-        ) : null}
+        {/* 연결이 이어지는 기간은 인증 계약의 값이다. 직접 끊기는 해제 기능을 켠 빌드에서만 말한다. */}
+        <p id="consent-period" className="beta-note">
+          한 번 허용하면 최대 90일 동안 이어지고, 30일 동안 쓰지 않으면 끊겨요.
+          {isDisconnectReady(DISCONNECT_CONFIG) ? ' 언제든 직접 끊을 수 있어요.' : null}
+        </p>
       </div>
     </>
   );

@@ -240,7 +240,7 @@
 .auth-frame .consent-app {
   grid-template-columns: max-content auto;
   justify-content: center;
-  gap: var(--beta-space-8);
+  gap: 2px var(--beta-space-8);
   margin-top: calc(var(--beta-space-16) * -1);
 }
 
@@ -325,5 +325,10 @@
 @media (max-width: 720px) {
   .auth-frame {
     padding: var(--beta-space-32) 0;
+  }
+
+  /* 확인할 내용이 많은 허용 화면은 위쪽을 줄여 버튼이 첫 화면에 보이게 한다. */
+  .auth-frame:has(.consent-app) {
+    padding-top: var(--beta-space-16);
   }
 }
