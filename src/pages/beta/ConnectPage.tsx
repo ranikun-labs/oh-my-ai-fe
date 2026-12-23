@@ -21,6 +21,16 @@ import { DISCONNECT_CONFIG, isDisconnectReady } from '@/lib/beta-api/disconnect-
 
 const DISCONNECT_READY = isDisconnectReady(DISCONNECT_CONFIG);
 const CLAUDE_READY = V01_FEATURE_AVAILABILITY === 'available';
+const CONNECTION_STATUS = CLAUDE_READY
+  ? 'Claude 웹 연결 사용 가능'
+  : MCP_CONNECTION_INFO
+    ? '연결 정보 공개 · 연결은 확인 중'
+    : '연결 준비 중';
+const CONNECTION_STAGE = CLAUDE_READY
+  ? ''
+  : MCP_CONNECTION_INFO
+    ? ' 아직 연결을 확인하는 단계예요.'
+    : ' V0.1 출시 예정이에요.';
 
 const AVAILABILITY_LABEL: Record<FeatureAvailability | 'unconfirmed', string> = {
   available: '사용 가능',
@@ -41,7 +51,7 @@ export function ConnectPage() {
     <div className="beta-section">
       <section aria-labelledby="connect-title" className="beta-panel">
         <p className="beta-state">
-          <strong>현재 상태: {CLAUDE_READY ? 'Claude 웹 연결 사용 가능' : '연결 준비 중'}</strong>
+          <strong>현재 상태: {CONNECTION_STATUS}</strong>
           다음 행동:{' '}
           {SIGNUP_OPEN
             ? '가입하고 이메일 인증을 마친 뒤 로그인하고, Claude에 등록해요.'
@@ -53,7 +63,7 @@ export function ConnectPage() {
         </h1>
         <p className="beta-lead">
           이메일 인증을 마친 계정으로 Dev AI 도구를 Claude에서 연결해요.
-          {CLAUDE_READY ? '' : ' V0.1 출시 예정이에요.'}
+          {CONNECTION_STAGE}
         </p>
         <p className="beta-scope">{CLIENT_SCOPE_TEXT}</p>
         <p className="beta-note">

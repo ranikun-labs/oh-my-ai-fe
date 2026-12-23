@@ -170,6 +170,23 @@ test('연결 화면은 MCP 주소를 보이고, 해제 버튼 대신 지금 할 
   await expect(section).not.toContainText(/요청해 주세요|이용 자격/);
 });
 
+test('주소만 넣은 빌드는 어떤 안내 화면에서도 Claude 웹을 쓸 수 있다고 말하지 않는다', async ({
+  page,
+}) => {
+  for (const [path, notice] of [
+    ['/', '무료 오픈 베타 준비 중. Claude 웹부터 지원할 예정'],
+    ['/guide', '세 기능은 V0.1 출시 예정이에요.'],
+    ['/connect', '연결 정보 공개 · 연결은 확인 중'],
+    ['/beta/signup', '가입은 준비 중이에요.'],
+  ]) {
+    await page.goto(path);
+    await expect(page.locator('main')).toContainText(notice);
+    await expect(page.locator('main')).not.toContainText(
+      /Claude 웹에서 사용 가능|Claude 웹 연결 사용 가능|연결하면 쓸 수 있어요|Claude 웹에 연결해 쓸 수/,
+    );
+  }
+});
+
 test('처리방침과 약관은 시행일이 있는 확정본이고 초안이나 대괄호 표시가 없다', async ({ page }) => {
   for (const path of ['/privacy', '/terms']) {
     await page.goto(path);
