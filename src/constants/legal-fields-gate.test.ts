@@ -1,9 +1,12 @@
 import {
   E2E_MOCK_MODE,
   E2E_MOCK_OUT_DIR,
+  E2E_MOCK_SSR_OUT_DIR,
   findGoogleGateError,
   findLegalGateError,
 } from '../../scripts/legal-fields-gate';
+import packageJson from '../../package.json?raw';
+import prerenderScript from '../../scripts/prerender.mjs?raw';
 import { GOOGLE_SIGNUP_ENFORCED_BY_SERVER } from '@/constants/google-server-check';
 import {
   LEGAL_OWNER_FIELDS,
@@ -89,9 +92,23 @@ describe('가입이 열린 운영 빌드의 빈칸 검사', () => {
     const run = (mode: string, outDir: string) =>
       findLegalGateError({ ...base, mode, outDir, fields });
     expect(run(E2E_MOCK_MODE, E2E_MOCK_OUT_DIR)).toBeNull();
+    expect(run(E2E_MOCK_MODE, E2E_MOCK_SSR_OUT_DIR)).toBeNull();
     expect(run(E2E_MOCK_MODE, 'dist')).not.toBeNull();
+    expect(run(E2E_MOCK_MODE, 'dist-ssr')).not.toBeNull();
     expect(run(E2E_MOCK_MODE, `${E2E_MOCK_OUT_DIR}/../../../dist`)).not.toBeNull();
     expect(run('production', E2E_MOCK_OUT_DIR)).not.toBeNull();
+  });
+});
+
+describe('화면 시험용 빌드 명령', () => {
+  it('정해진 임시 폴더만 쓰고 dist를 건드리지 않는다', () => {
+    const command = (JSON.parse(packageJson) as { scripts: Record<string, string> }).scripts[
+      'build:e2e-mock'
+    ];
+    const outDirs = Array.from(command.matchAll(/--outDir (\S+)/g), (match) => match[1]);
+    expect(outDirs).toEqual([E2E_MOCK_OUT_DIR, E2E_MOCK_SSR_OUT_DIR]);
+    expect(command).toMatch(/node scripts\/prerender\.mjs --e2e-mock$/);
+    for (const dir of outDirs) expect(prerenderScript).toContain(`e2eMock ? '${dir}'`);
   });
 });
 

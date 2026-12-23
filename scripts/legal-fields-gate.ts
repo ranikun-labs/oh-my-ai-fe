@@ -19,6 +19,8 @@ import { parseApprovedApiOrigin } from '../src/lib/beta-api/origin';
 // 배포 폴더(dist)로는 이 예외를 쓸 수 없다.
 export const E2E_MOCK_MODE = 'e2e-mock';
 export const E2E_MOCK_OUT_DIR = 'node_modules/.cache/devai-e2e-mock';
+// 미리 만든 HTML을 그리는 중간 결과물. prerender.mjs가 쓰고 바로 지운다.
+export const E2E_MOCK_SSR_OUT_DIR = 'node_modules/.cache/devai-e2e-mock-ssr';
 
 export interface LegalGateInput {
   apiOrigin: string | null;
@@ -31,7 +33,10 @@ export interface LegalGateInput {
 
 function isMockBuild({ mode, root, outDir }: Pick<LegalGateInput, 'mode' | 'root' | 'outDir'>) {
   return (
-    mode === E2E_MOCK_MODE && path.resolve(root, outDir) === path.resolve(root, E2E_MOCK_OUT_DIR)
+    mode === E2E_MOCK_MODE &&
+    [E2E_MOCK_OUT_DIR, E2E_MOCK_SSR_OUT_DIR].some(
+      (allowed) => path.resolve(root, outDir) === path.resolve(root, allowed),
+    )
   );
 }
 

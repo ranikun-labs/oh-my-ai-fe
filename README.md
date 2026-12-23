@@ -128,6 +128,20 @@ corepack pnpm verify:full
 
 Playwright covers 375 px, 480 px, and a centered 480 px app frame in a 1024 px viewport.
 
+To test the screens with sign-up open, build into the temporary folder and point Playwright at it. The API is mocked,
+and the build cannot be written to `dist/`. The default `pnpm test:e2e` still covers the closed build.
+
+```sh
+export VITE_BETA_API_ORIGIN=https://api.devai.ranikunlabs.com
+export VITE_OAUTH_ISSUER_ORIGIN=https://oauth.devai.ranikunlabs.com
+export DEVAI_E2E_OUT_DIR=node_modules/.cache/devai-e2e-mock DEVAI_MOCK_E2E=1
+corepack pnpm build:e2e-mock && corepack pnpm test:e2e
+
+# with "Continue with Google" turned on
+export VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true DEVAI_GOOGLE_MOCK_E2E=1
+corepack pnpm build:e2e-mock && corepack pnpm test:e2e
+```
+
 ## Provenance
 
 This repository uses a clean initial history. It selectively extracts reusable structure from a

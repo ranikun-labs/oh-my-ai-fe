@@ -140,7 +140,7 @@ test('every home link opens a real page without a page error', async ({ page }) 
   const external: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('request', (request) => {
-    if (!request.url().startsWith('http://127.0.0.1:4173/')) external.push(request.url());
+    if (!request.url().startsWith('http://127.0.0.1:')) external.push(request.url());
   });
   const common: [string, string, RegExp][] = [
     ['header', '사용 가이드', /\/guide$/],

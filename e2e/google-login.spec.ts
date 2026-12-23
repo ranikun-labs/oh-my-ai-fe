@@ -28,7 +28,7 @@ test.use({
 });
 
 async function applyDeployHeaders(page: Page) {
-  await page.route('http://127.0.0.1:4173/**', async (route) => {
+  await page.route('http://127.0.0.1:*/**', async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, headers: { ...response.headers(), ...DEPLOY_HEADERS } });
   });
@@ -171,7 +171,7 @@ test.describe('Google 스위치를 끈 빌드', () => {
   test('버튼과 시작 주소가 없고, 완료 주소로 들어와도 요청하지 않는다', async ({ page }) => {
     const external: string[] = [];
     page.on('request', (request) => {
-      if (!request.url().startsWith('http://127.0.0.1:4173/')) external.push(request.url());
+      if (!request.url().startsWith('http://127.0.0.1:')) external.push(request.url());
     });
     for (const path of ['/login/', `/login/?${ENTRY}`, '/beta/signup']) {
       await page.goto(path);

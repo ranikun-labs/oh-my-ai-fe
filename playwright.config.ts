@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
-const port = 4173;
+// 빌드 여러 개를 동시에 시험할 때만 포트를 바꾼다.
+const port = Number(process.env.DEVAI_E2E_PORT ?? 4173);
 // 가입 열림 시험용 빌드(pnpm build:e2e-mock)를 볼 때만 폴더를 바꾼다. 없으면 dist를 본다.
 const outDir = process.env.DEVAI_E2E_OUT_DIR ?? 'dist';
 

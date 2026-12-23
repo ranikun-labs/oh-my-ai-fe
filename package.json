@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "vite",
     "build:client": "tsc -b && vite build",
-    "build:e2e-mock": "vite build --mode e2e-mock --outDir node_modules/.cache/devai-e2e-mock",
+    "build:e2e-mock": "vite build --mode e2e-mock --outDir node_modules/.cache/devai-e2e-mock && vite build --mode e2e-mock --ssr src/entry-server.tsx --outDir node_modules/.cache/devai-e2e-mock-ssr && node scripts/prerender.mjs --e2e-mock",
     "build:ssr": "vite build --ssr src/entry-server.tsx --outDir dist-ssr",
     "prerender": "node scripts/prerender.mjs",
     "verify:prerender": "node scripts/verify-prerender-output.mjs",
