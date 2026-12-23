@@ -4,6 +4,7 @@
 // URL·storage·로그에 다시 쓰지 않는다.
 
 import { DEVAI_AUTH_ENABLED } from '@/constants/devai-auth-flag';
+import { BETA_ROUTE_PATHS } from '@/constants/routes';
 
 export interface ConsentEntry {
   clientId: string;
@@ -87,4 +88,32 @@ export function parseConsentEntry(search: string): ConsentEntryParse {
   const scope = params.get('scope');
   if (scope !== null) candidate.scope = scope;
   return isConsentEntry(candidate) ? { kind: 'ok', entry: candidate } : { kind: 'invalid' };
+}
+
+// '다시 로그인' 표시. 같은 연결 요청에서 이미 한 번 다시 로그인했는지만 라우터 state로 넘긴다. 인증 근거로 쓰지 않는다.
+export function reauthState(entry: ConsentEntry): { reauthFor: string } {
+  return { reauthFor: entry.interactionUid };
+}
+
+export function isReauthFor(state: unknown, interactionUid: string): boolean {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    (state as { reauthFor?: unknown }).reauthFor === interactionUid
+  );
+}
+
+// 동의 화면에서 로그인 화면으로 돌아가는 경로. 받은 진입값(scope 포함)만 쿼리로 넘기고, 파서를 통과하지 못하면 쿼리 없이 /login으로 보낸다.
+// 토큰·nonce는 절대 넣지 않는다.
+export function buildLoginPath(entry: ConsentEntry): string {
+  const q = new URLSearchParams({
+    clientId: entry.clientId,
+    interactionUid: entry.interactionUid,
+    bindingHash: entry.bindingHash,
+    // scope가 빠지면 로그인 뒤 허용 화면으로 돌아오지 못한다.
+    ...(entry.scope !== undefined ? { scope: entry.scope } : {}),
+  }).toString();
+  return parseConsentEntry(q).kind === 'ok'
+    ? `${BETA_ROUTE_PATHS.login}?${q}`
+    : BETA_ROUTE_PATHS.login;
 }

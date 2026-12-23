@@ -125,19 +125,21 @@ const ACCOUNT_ROWS: readonly DevAiAvailabilityRow[] =
       ];
 
 export const DEV_AI_AVAILABILITY_ROWS: readonly DevAiAvailabilityRow[] = [
-  {
-    item: '무료 베타 신청',
-    status: BETA_APPLICATION_AVAILABILITY,
-    note:
-      BETA_APPLICATION_AVAILABILITY === 'available'
-        ? '지금 신청을 받고 있어요.'
-        : '접수가 아직 열리지 않아서 신청 내용을 받지 않아요. 가입에는 신청이 필요 없어요.',
-  },
+  // 가입에는 신청이 필요 없다. 신청을 받는 동안에만 줄을 보인다.
+  ...(BETA_APPLICATION_AVAILABILITY === 'available'
+    ? [
+        {
+          item: '무료 베타 신청',
+          status: BETA_APPLICATION_AVAILABILITY,
+          note: '지금 신청을 받고 있어요.',
+        },
+      ]
+    : []),
   ...ACCOUNT_ROWS,
   {
-    item: 'Remote MCP 서버',
+    item: 'Claude 연결',
     status: 'unconfirmed',
-    note: 'Claude에서 실제로 연결되는지 아직 확인하지 않았어요. 오류가 나오면 잠시 뒤 다시 시도해 주세요.',
+    note: 'Claude에서 실제로 연결되는지 아직 확인하지 않았어요.',
   },
 ];
 

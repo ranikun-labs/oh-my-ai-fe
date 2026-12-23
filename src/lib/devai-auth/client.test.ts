@@ -11,6 +11,8 @@ function json(status: number, body?: unknown): Response {
   return new Response(body === undefined ? null : JSON.stringify(body), { status });
 }
 
+const AGREEMENT = { ageConfirmed: true, termsAgreed: true, termsVersion: '1.0' };
+
 function make(fetchImpl: typeof fetch, enabled = true) {
   return createDevAiAuthClient({
     origin: ORIGIN,
@@ -36,7 +38,9 @@ describe('devai auth client: 기본 상태와 가용성', () => {
     expect(await client.login({ loginId: 'synthetic', password: 'pw' })).toEqual({
       kind: 'unavailable',
     });
-    expect(await client.signup({ loginId: 'a', email: 'a@example.test', password: 'p' })).toEqual({
+    expect(
+      await client.signup({ loginId: 'a', email: 'a@example.test', password: 'p', ...AGREEMENT }),
+    ).toEqual({
       kind: 'unavailable',
     });
     expect(await client.logout()).toEqual({ kind: 'unavailable' });
@@ -53,9 +57,9 @@ describe('devai auth client: 기본 상태와 가용성', () => {
         paths: DEVAI_AUTH_PATHS,
         fetchImpl: fetchImpl as unknown as typeof fetch,
       });
-      expect(await client.signup({ loginId: 'a', email: 'a@example.test', password: 'p' })).toEqual(
-        { kind: 'unavailable' },
-      );
+      expect(
+        await client.signup({ loginId: 'a', email: 'a@example.test', password: 'p', ...AGREEMENT }),
+      ).toEqual({ kind: 'unavailable' });
       expect(fetchImpl).not.toHaveBeenCalled();
       expect((await client.login({ loginId: 'a', password: 'p' })).kind).toBe('ok');
       expect((await client.requestEmailVerification('a')).kind).toBe('ok');
@@ -135,11 +139,15 @@ describe('devai auth client: 로그인과 메모리 보관', () => {
 describe('devai auth client: 가입·이메일 인증은 거절을 성공으로 보이지 않는다', () => {
   it('2xx만 ok이고 409는 더 이상 특별 취급하지 않는다(failed)', async () => {
     const ok = make(vi.fn().mockResolvedValue(json(201)) as unknown as typeof fetch);
-    expect(await ok.signup({ loginId: 'a', email: 'a@example.test', password: 'p' })).toEqual({
+    expect(
+      await ok.signup({ loginId: 'a', email: 'a@example.test', password: 'p', ...AGREEMENT }),
+    ).toEqual({
       kind: 'ok',
     });
     const dup = make(vi.fn().mockResolvedValue(json(409)) as unknown as typeof fetch);
-    expect(await dup.signup({ loginId: 'a', email: 'a@example.test', password: 'p' })).toEqual({
+    expect(
+      await dup.signup({ loginId: 'a', email: 'a@example.test', password: 'p', ...AGREEMENT }),
+    ).toEqual({
       kind: 'error',
       reason: 'failed',
     });
@@ -162,7 +170,7 @@ describe('devai auth client: credentials 사용 범위', () => {
           : json(200),
       );
     const client = make(fetchImpl as unknown as typeof fetch);
-    await client.signup({ loginId: 'a', email: 'a@example.test', password: 'p' });
+    await client.signup({ loginId: 'a', email: 'a@example.test', password: 'p', ...AGREEMENT });
     await client.requestEmailVerification('a');
     await client.confirmEmailVerification({ loginId: 'a', code: 'c' });
     await client.login({ loginId: 'a', password: 'p' });
@@ -348,5 +356,203 @@ describe('devai auth client: 이메일 인증 본문은 loginId 계약을 따른
       loginId: 'user01',
       code: '123456',
     });
+  });
+});
+
+describe('devai auth client: 새 서버 계약의 요청과 응답', () => {
+  const bodyOf = (fetchImpl: ReturnType<typeof vi.fn>, index = 0) =>
+    JSON.parse(String((fetchImpl.mock.calls[index]![1] as RequestInit).body)) as unknown;
+  const resetClient = (fetchImpl: typeof fetch, open = true) =>
+    createDevAiAuthClient({
+      origin: ORIGIN,
+      enabled: true,
+      passwordResetOpen: open,
+      paths: DEVAI_AUTH_PATHS,
+      fetchImpl,
+    });
+  const RESET = { email: 'a@example.test', code: '123456', newPassword: 'synthetic-new-1' };
+
+  it('가입은 정한 여섯 필드만 보내고 확인 누락·바뀐 약관을 구분한다', async () => {
+    const input = { loginId: 'a', email: 'a@example.test', password: 'p', ...AGREEMENT };
+    for (const [status, error, reason] of [
+      [400, 'SIGNUP_CONSENT_REQUIRED', 'consent_required'],
+      [400, 'INVALID_REQUEST', 'invalid_input'],
+      [409, 'TERMS_CHANGED', 'terms_changed'],
+      [409, 'OTHER', 'failed'],
+      [503, 'temporarily_unavailable', 'temporarily_unavailable'],
+    ] as const) {
+      const fetchImpl = vi.fn().mockResolvedValue(json(status, { error }));
+      expect(await make(fetchImpl as unknown as typeof fetch).signup(input)).toEqual({
+        kind: 'error',
+        reason,
+      });
+      expect(bodyOf(fetchImpl)).toEqual(input);
+    }
+  });
+
+  it('로그인은 연결 요청에서 온 경우에만 interactionUid를 보낸다', async () => {
+    const fetchImpl = vi.fn(async () => json(200, { accessToken: TOKEN_A }));
+    const client = make(fetchImpl as unknown as typeof fetch);
+    await client.login({ loginId: 'a', password: 'p' });
+    await client.login({ loginId: 'a', password: 'p', interactionUid: 'uid-1' });
+    expect(bodyOf(fetchImpl, 0)).toEqual({ loginId: 'a', password: 'p' });
+    expect(bodyOf(fetchImpl, 1)).toEqual({ loginId: 'a', password: 'p', interactionUid: 'uid-1' });
+  });
+
+  it('재설정이 닫힌 빌드는 요청을 만들지 않는다', async () => {
+    const fetchImpl = vi.fn();
+    const client = resetClient(fetchImpl as unknown as typeof fetch, false);
+    expect(await client.requestPasswordReset(RESET.email)).toEqual({ kind: 'unavailable' });
+    expect(await client.confirmPasswordReset(RESET)).toEqual({ kind: 'unavailable' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('재설정 요청과 확인은 쿠키 없이 정한 필드만 보내고, 성공하면 이 화면의 로그인도 버린다', async () => {
+    const replies = [
+      json(200, { accessToken: TOKEN_A }),
+      json(202, { status: 'accepted' }),
+      json(200, { status: 'password_changed', loginAvailableAfter: 11 }),
+    ];
+    const fetchImpl = vi.fn(async () => replies.shift()!);
+    const client = resetClient(fetchImpl as unknown as typeof fetch);
+    await client.login({ loginId: 'a', password: 'p' });
+    expect(await client.requestPasswordReset(RESET.email)).toEqual({ kind: 'ok' });
+    expect(await client.confirmPasswordReset(RESET)).toEqual({
+      kind: 'ok',
+      loginAvailableAfter: 11,
+    });
+    expect(client.getStatus()).toBe('signed_out');
+    expect(bodyOf(fetchImpl, 1)).toEqual({ email: RESET.email });
+    expect(bodyOf(fetchImpl, 2)).toEqual(RESET);
+    for (const index of [1, 2]) {
+      const [url, init] = fetchImpl.mock.calls[index] as unknown as [string, RequestInit];
+      expect(init.credentials).toBe('omit');
+      expect(url).not.toMatch(/123456|example\.test|synthetic/);
+    }
+  });
+
+  it('재설정 확인의 거절과 알 수 없는 응답을 성공으로 보지 않는다', async () => {
+    for (const [status, body, reason] of [
+      [400, { error: 'INVALID_REQUEST' }, 'invalid_input'],
+      [403, { error: 'CODE_INVALID' }, 'code_invalid'],
+      [403, { error: 'CSRF_INVALID' }, 'forbidden'],
+      [404, {}, 'failed'],
+      [429, { error: 'RATE_LIMITED' }, 'rate_limited'],
+      [503, {}, 'temporarily_unavailable'],
+      [200, {}, 'malformed'],
+      [200, { status: 'password_changed', loginAvailableAfter: '11' }, 'malformed'],
+      [200, { status: 'password_changed', loginAvailableAfter: -1 }, 'malformed'],
+      [200, { status: 'password_changed', loginAvailableAfter: 86400 }, 'malformed'],
+      [202, { status: 'password_changed', loginAvailableAfter: 11 }, 'failed'],
+    ] as const) {
+      const client = resetClient(
+        vi.fn().mockResolvedValue(json(status, body)) as unknown as typeof fetch,
+      );
+      expect(await client.confirmPasswordReset(RESET)).toEqual({ kind: 'error', reason });
+    }
+  });
+});
+
+describe('devai auth client: Google 가입 확인', () => {
+  const VIEW = {
+    kind: 'signup',
+    maskedEmail: 'a***@example.test',
+    termsVersion: '1.0',
+    ageRequired: true,
+    expiresIn: 600,
+  };
+  const ENTRY = {
+    clientId: 'c1',
+    interactionUid: 'u1',
+    bindingHash: 'f'.repeat(64),
+    scope: 'dev-ai.read',
+  };
+  const INPUT = { ageConfirmed: true, termsAgreed: true, termsVersion: '1.0' };
+  function google(replies: Response[], googleOpen = true) {
+    const fetchImpl = vi.fn(async () => replies.shift()!);
+    const client = createDevAiAuthClient({
+      origin: ORIGIN,
+      enabled: true,
+      googleOpen,
+      paths: DEVAI_AUTH_PATHS,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    const call = (i: number) => fetchImpl.mock.calls[i] as unknown as [string, RequestInit];
+    return { client, fetchImpl, call };
+  }
+
+  it('Google이 꺼진 빌드는 요청을 만들지 않는다', async () => {
+    const { client, fetchImpl } = google([], false);
+    expect(await client.getGoogleSignup()).toEqual({ kind: 'unavailable' });
+    expect(await client.confirmGoogleSignup(INPUT)).toEqual({ kind: 'unavailable' });
+    expect(await client.getGoogleDisconnectAccess()).toEqual({ kind: 'unavailable' });
+    expect(await client.restoreSessionFor('a***@example.test')).toBe(false);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('조회는 본문 없는 GET이고, 형식이 다르면 계정을 보여 주지 않는다', async () => {
+    const { client, call } = google([json(200, VIEW), json(200, { ...VIEW, maskedEmail: '' })]);
+    expect(await client.getGoogleSignup()).toEqual({ kind: 'ok', view: VIEW });
+    expect(call(0)[1]).toMatchObject({ method: 'GET', credentials: 'include' });
+    expect(call(0)[1].body).toBeUndefined();
+    expect(await client.getGoogleSignup()).toEqual({ kind: 'error', reason: 'malformed' });
+  });
+
+  it('확정하면 로그인되고, 연결 중이었으면 검사를 통과한 진입값만 돌려준다', async () => {
+    const { client, call } = google([
+      json(200, { accessToken: TOKEN_A, entry: { ...ENTRY, extra: 'x' } }),
+      json(200, { accessToken: TOKEN_A, entry: { ...ENTRY, bindingHash: 'nope' } }),
+    ]);
+    expect(await client.confirmGoogleSignup(INPUT)).toEqual({ kind: 'ok', entry: ENTRY });
+    expect(client.getStatus()).toBe('signed_in');
+    expect(JSON.parse(String(call(0)[1].body))).toEqual(INPUT);
+    expect(call(0)[1].credentials).toBe('include');
+    // 나이 확인 기록이 있는 재동의에서는 그 필드를 보내지 않는다.
+    expect(await client.confirmGoogleSignup({ termsAgreed: true, termsVersion: '1.0' })).toEqual({
+      kind: 'ok',
+    });
+    expect(JSON.parse(String(call(1)[1].body))).toEqual({ termsAgreed: true, termsVersion: '1.0' });
+  });
+
+  it('거절을 서로 구분하고 로그인된 것으로 보지 않는다', async () => {
+    for (const [status, error, reason] of [
+      [400, 'INVALID_REQUEST', 'invalid_input'],
+      [400, 'SIGNUP_CONSENT_REQUIRED', 'consent_required'],
+      [403, 'CSRF_INVALID', 'forbidden'],
+      [403, 'not_granted', 'not_granted'],
+      [409, 'TERMS_CHANGED', 'terms_changed'],
+      [409, 'email_in_use', 'email_in_use'],
+      [409, 'general_error', 'failed'],
+      [410, 'SIGNUP_EXPIRED', 'expired'],
+      [429, 'RATE_LIMITED', 'rate_limited'],
+      [503, 'temporarily_unavailable', 'temporarily_unavailable'],
+      [500, 'GENERAL_FAILURE', 'failed'],
+    ] as const) {
+      const { client } = google([json(status, { error })]);
+      expect(await client.confirmGoogleSignup(INPUT)).toEqual({ kind: 'error', reason });
+      expect(client.getStatus()).toBe('signed_out');
+    }
+  });
+
+  it('이미 처리된 확인은 가린 이메일이 같은 로그인일 때만 끝난 것으로 본다', async () => {
+    for (const [body, ok] of [
+      [{ accessToken: TOKEN_A, maskedEmail: VIEW.maskedEmail }, true],
+      [{ accessToken: TOKEN_A, maskedEmail: 'b***@example.test' }, false],
+      [{ accessToken: TOKEN_A }, false],
+      [{ maskedEmail: VIEW.maskedEmail }, false],
+    ] as const) {
+      const { client, fetchImpl } = google([json(200, body)]);
+      expect(await client.restoreSessionFor(VIEW.maskedEmail)).toBe(ok);
+      expect(client.getStatus()).toBe(ok ? 'signed_in' : 'signed_out');
+      expect(client.getAccessToken()).toBe(ok ? TOKEN_A : null);
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('해제 전용 토큰은 로그인 상태로 저장하지 않는다', async () => {
+    const { client, call } = google([json(200, { accessToken: TOKEN_A })]);
+    expect(await client.getGoogleDisconnectAccess()).toEqual({ kind: 'ok', accessToken: TOKEN_A });
+    expect(client.getStatus()).toBe('signed_out');
+    expect(call(0)[1]).toMatchObject({ method: 'POST', body: '{}', credentials: 'include' });
   });
 });

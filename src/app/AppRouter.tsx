@@ -17,9 +17,11 @@ import { GuidePage } from '@/pages/beta/GuidePage';
 import { InvitePage } from '@/pages/beta/InvitePage';
 import { LoginPage } from '@/pages/beta/LoginPage';
 import { GoogleLoginCompletePage } from '@/pages/beta/GoogleLoginCompletePage';
+import { GoogleSignupConfirmPage } from '@/pages/beta/GoogleSignupConfirmPage';
 import { OAuthConsentPage } from '@/pages/beta/OAuthPages';
 import { EmailSignupPage } from '@/pages/beta/EmailSignupPage';
 import { EmailVerificationPage } from '@/pages/beta/EmailVerificationPage';
+import { PasswordResetPage } from '@/pages/beta/PasswordResetPage';
 import { PrivacyPolicyPage } from '@/pages/beta/PrivacyPolicyPage';
 import { TermsPage } from '@/pages/beta/TermsPage';
 
@@ -47,8 +49,10 @@ export function AppRouter() {
         <Route path={BETA_ROUTE_PATHS.inviteHome} element={<InvitePage />} />
         <Route path={BETA_ROUTE_PATHS.login} element={<LoginPage />} />
         <Route path={BETA_ROUTE_PATHS.googleLoginComplete} element={<GoogleLoginCompletePage />} />
+        <Route path={BETA_ROUTE_PATHS.googleSignupConfirm} element={<GoogleSignupConfirmPage />} />
         <Route path={BETA_ROUTE_PATHS.signup} element={<EmailSignupPage />} />
         <Route path={BETA_ROUTE_PATHS.emailVerification} element={<EmailVerificationPage />} />
+        <Route path={BETA_ROUTE_PATHS.passwordReset} element={<PasswordResetPage />} />
         <Route path={BETA_ROUTE_PATHS.privacy} element={<PrivacyPolicyPage />} />
         <Route path={BETA_ROUTE_PATHS.terms} element={<TermsPage />} />
         <Route

@@ -211,7 +211,14 @@ export type HandoffResult =
   | {
       kind: 'error';
       code:
-        'unauthorized' | 'forbidden' | 'invalid_request' | 'not_found' | 'unavailable' | 'unknown';
+        | 'unauthorized'
+        | 'forbidden'
+        // Google 로그인이 600초를 넘었거나 확인할 수 없다(M.7.6). 토큰을 갱신하지 않고 다시 로그인하게 한다.
+        | 'recent_login_required'
+        | 'invalid_request'
+        | 'not_found'
+        | 'unavailable'
+        | 'unknown';
     }
   | { kind: 'failed' };
 
@@ -223,9 +230,14 @@ const ERROR_CODE_BY_STATUS: Record<number, Extract<HandoffResult, { kind: 'error
   503: 'unavailable',
 };
 
-// 응답 본문의 error 문구는 읽지 않는다(상태 코드로만 분류한다). 본문 내용은 결과에 담지 않는다.
+// 상태 코드로 분류한다. 오류 본문은 403의 고정 코드 하나를 비교할 때만 읽고, 내용은 결과에 담지 않는다.
 export async function classifyHandoffResponse(res: Response | null): Promise<HandoffResult> {
   if (res === null) return { kind: 'failed' };
+  if (res.status === 403) {
+    const denied = (await res.json().catch(() => null)) as { error?: unknown } | null;
+    if (denied?.error === 'RECENT_LOGIN_REQUIRED')
+      return { kind: 'error', code: 'recent_login_required' };
+  }
   if (res.status !== 200) {
     return { kind: 'error', code: ERROR_CODE_BY_STATUS[res.status] ?? 'unknown' };
   }
@@ -472,6 +484,8 @@ export async function resumeDisconnect(
   if (handoff.kind !== 'ok') {
     // ② 503(Wake 대기 등)은 실패 사유를 따로 둬 "진행 중"으로 안내한다. 성공으로 보지 않는다.
     const busy = handoff.kind === 'error' && handoff.code === 'unavailable';
+    if (handoff.kind === 'error' && handoff.code === 'recent_login_required')
+      return { kind: 'failed', reason: 'recent_login_required' };
     return { kind: 'failed', reason: busy ? 'unavailable' : 'handoff_failed' };
   }
 

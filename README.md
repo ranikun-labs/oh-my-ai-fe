@@ -26,6 +26,8 @@ The current product routes are the Dev AI beta pages. They are defined in
 /beta               redirect to /beta/signup while applications are closed (SPA only)
 /connect            connection status and disconnect (pre-rendered)
 /login              login (pre-rendered)
+/login/google/confirm  Google sign-up confirmation, closed unless its switch is on (SPA only)
+/password-reset     password reset, closed unless its switch is on (SPA only)
 /beta/result        application result (SPA only, not pre-rendered)
 /invite             invite link check (SPA only, not pre-rendered)
 /oauth/consent      OAuth consent (SPA only, not pre-rendered)
@@ -145,6 +147,7 @@ and the build cannot be written to `dist/`. The default `pnpm test:e2e` still co
 export VITE_BETA_API_ORIGIN=https://api.devai.ranikunlabs.com
 export VITE_OAUTH_ISSUER_ORIGIN=https://oauth.devai.ranikunlabs.com
 export VITE_DEVAI_SIGNUP_OPEN=true VITE_DEVAI_DISCONNECT_ENABLED=true
+export VITE_DEVAI_PASSWORD_RESET_ENABLED=true
 export DEVAI_E2E_OUT_DIR=node_modules/.cache/devai-e2e-mock DEVAI_MOCK_E2E=1
 corepack pnpm build:e2e-mock && corepack pnpm test:e2e
 

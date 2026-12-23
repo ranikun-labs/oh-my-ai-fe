@@ -18,6 +18,8 @@ const NONCE = 'N'.repeat(43);
 const TARGETS = {
   confirmUrl: `${APPROVED_BETA_API_ORIGIN}/consent/confirm`,
   tokenUrl: `${APPROVED_BETA_API_ORIGIN}/consent/token`,
+  codeRequestUrl: `${APPROVED_BETA_API_ORIGIN}/code/request`,
+  codeConfirmUrl: `${APPROVED_BETA_API_ORIGIN}/code/confirm`,
 };
 const OAUTH = 'https://oauth.example.test';
 const CLIENT_NAME = '합성 클라이언트 앱';
@@ -32,6 +34,8 @@ function makeServer(opts: {
   validBearer: () => string;
   loginTokens?: string[];
   confirmStatus?: () => number;
+  // 동의 API의 거절 응답(상태와 본문). null이면 정상 응답이다.
+  refuse?: (path: string) => [number, unknown] | null;
 }) {
   let logins = 0;
   const calls: { path: string; auth: string | undefined; credentials?: string; body?: unknown }[] =
@@ -58,6 +62,8 @@ function makeServer(opts: {
     }
     if (path === DEVAI_AUTH_PATHS.logout) return json(200);
     if (auth !== `Bearer ${opts.validBearer()}`) return json(401);
+    const refused = opts.refuse?.(path) ?? null;
+    if (refused !== null) return json(refused[0], refused[1]);
     if (path === '/consent/token') {
       return json(200, {
         consentToken: 'ct',
@@ -73,7 +79,7 @@ function makeServer(opts: {
 }
 
 // 동의 화면은 request·consentTargets 없이 기본 연결로 렌더한다(앱 라우터와 같은 조건). 연결 대상은 클라이언트 모듈이 제공한다.
-async function setup(server: ReturnType<typeof makeServer>) {
+async function setup(server: ReturnType<typeof makeServer>, start = '/login') {
   vi.resetModules();
   vi.doMock('@/constants/devai-auth-flag', () => ({ DEVAI_AUTH_ENABLED: true }));
   vi.doMock('@/lib/devai-auth', async () => {
@@ -92,14 +98,16 @@ async function setup(server: ReturnType<typeof makeServer>) {
   const { OAuthConsentPage } = await import('@/pages/beta/OAuthPages');
   const session = await import('@/lib/beta-api/session');
   const navigateTo = vi.fn();
+  const { GoogleLoginCompletePage } = await import('@/pages/beta/GoogleLoginCompletePage');
   render(
     <MemoryRouter
       initialEntries={[
-        { pathname: '/login', search: `?${new URLSearchParams(ENTRY as Record<string, string>)}` },
+        { pathname: start, search: `?${new URLSearchParams(ENTRY as Record<string, string>)}` },
       ]}
     >
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/login/google/complete" element={<GoogleLoginCompletePage available />} />
         <Route
           path="/oauth/consent"
           element={
@@ -439,5 +447,229 @@ describe('동의 화면에서 로그인으로 돌아가는 링크', () => {
     await login();
     expect(await screen.findByText(CLIENT_NAME)).toBeVisible();
     expect(screen.getByRole('button', { name: '허용하기' })).toBeEnabled();
+  });
+});
+
+describe('연결용 로그인 확인 거절', () => {
+  const RECENT = { error: 'RECENT_LOGIN_REQUIRED' };
+  const loginBodies = (s: ReturnType<typeof makeServer>) =>
+    pathCalls(s, DEVAI_AUTH_PATHS.login).map((c) => c.body);
+
+  it('연결 요청에서 온 로그인에는 그 요청의 값을 함께 보낸다', async () => {
+    const server = makeServer({ refreshOk: true, validBearer: () => 'tok-1' });
+    await setup(server);
+    await login();
+    await screen.findByText(CLIENT_NAME);
+    expect(loginBodies(server)).toEqual([
+      { loginId: 'synthetic-user', password: 'synthetic-pw', interactionUid: 'u1' },
+    ]);
+  });
+
+  it('다시 로그인은 한 번만 권하고, 또 거절되면 Claude에서 새로 시작하게 한다', async () => {
+    const server = makeServer({
+      refreshOk: true,
+      validBearer: () => 'tok-1',
+      refuse: (path) => (path === '/consent/token' ? [403, RECENT] : null),
+    });
+    await setup(server);
+    await login();
+    const link = await screen.findByRole('link', { name: '다시 로그인하기' });
+    expect(document.body.textContent).not.toMatch(CONSENT_WARNING);
+    expect(screen.queryByRole('button', { name: '다시 준비하기' })).toBeNull();
+    fireEvent.click(link);
+    await login();
+    expect(await screen.findByText('Claude에서 연결을 다시 시작해 주세요')).toBeVisible();
+    expect(screen.getByText(/Dev AI 웹은 계속 쓸 수 있어요/)).toBeVisible();
+    expect(screen.queryByRole('link', { name: /로그인하/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: '다시 준비하기' })).toBeNull();
+    // 누른 만큼만 요청한다. 갱신이나 자동 재시도가 없다.
+    expect(tokenCalls(server)).toHaveLength(2);
+    expect(loginBodies(server)).toHaveLength(2);
+    expect(pathCalls(server, DEVAI_AUTH_PATHS.refresh)).toHaveLength(0);
+  });
+
+  it('허용을 누른 뒤 시간이 지났다고 거절되면 다시 로그인해 같은 허용 화면으로 돌아와 끝낸다', async () => {
+    let expired = true;
+    const server = makeServer({
+      refreshOk: true,
+      validBearer: () => 'tok-1',
+      refuse: (path) => (path === '/consent/confirm' && expired ? [403, RECENT] : null),
+    });
+    const { navigateTo } = await setup(server);
+    await login();
+    const allow = () => screen.getByRole('button', { name: '허용하기' });
+    await waitFor(() => expect(allow()).toBeEnabled());
+    fireEvent.click(allow());
+    fireEvent.click(await screen.findByRole('link', { name: '다시 로그인하기' }));
+    expired = false;
+    await login();
+    await screen.findByText(CLIENT_NAME);
+    await waitFor(() => expect(allow()).toBeEnabled());
+    fireEvent.click(allow());
+    await waitFor(() => expect(navigateTo).toHaveBeenCalledTimes(1));
+    expect(confirmCalls(server)).toHaveLength(2);
+  });
+
+  it('Google로 로그인하고 돌아왔는데도 거절되면 다시 로그인을 권하지 않고 Claude에서 새로 시작하게 한다', async () => {
+    const server = makeServer({
+      refreshOk: true,
+      validBearer: () => 'tok-2',
+      refuse: (path) => (path === '/consent/token' ? [403, RECENT] : null),
+    });
+    await setup(server, '/login/google/complete');
+    expect(await screen.findByText('Claude에서 연결을 다시 시작해 주세요')).toBeVisible();
+    expect(screen.queryByRole('link', { name: /로그인하/ })).toBeNull();
+    expect(tokenCalls(server)).toHaveLength(1);
+    expect(pathCalls(server, DEVAI_AUTH_PATHS.refresh)).toHaveLength(1);
+  });
+
+  it('409면 다시 로그인을 권하지 않고 Claude에서 새로 시작하게 한다', async () => {
+    const server = makeServer({
+      refreshOk: true,
+      validBearer: () => 'tok-1',
+      refuse: () => [409, { error: 'CONNECT_RESTART_REQUIRED' }],
+    });
+    await setup(server);
+    await login();
+    expect(await screen.findByText('Claude에서 연결을 다시 시작해 주세요')).toBeVisible();
+    expect(screen.queryByRole('link', { name: /로그인하/ })).toBeNull();
+  });
+});
+
+describe('Google 로그인의 연결 확인 코드', () => {
+  const NEEDED = { error: 'RECENT_LOGIN_REQUIRED', reason: 'connect_confirmation_required' };
+  const SENT = { maskedEmail: 'a***@example.test', expiresIn: 300, resendAfter: 60 };
+  type Reply = [number, unknown];
+  // 확인을 마치기 전에는 동의 토큰을 거절한다.
+  async function openStep(code: { request?: Reply; confirm?: Reply; validBearer?: () => string }) {
+    const state = { verified: false, request: code.request ?? [200, SENT], confirm: code.confirm };
+    const server = makeServer({
+      refreshOk: true,
+      validBearer: code.validBearer ?? (() => 'tok-1'),
+      refuse: (path) => {
+        if (path === '/consent/token') return state.verified ? null : [403, NEEDED];
+        const reply: Reply =
+          path === '/code/request'
+            ? (state.request as Reply)
+            : path === '/code/confirm'
+              ? (state.confirm ?? [200, { verified: true }])
+              : [404, {}];
+        if ((reply[1] as { verified?: unknown }).verified === true) state.verified = true;
+        return path.startsWith('/code/') ? reply : null;
+      },
+    });
+    const { navigateTo } = await setup(server);
+    await login();
+    await screen.findByRole('button', { name: '확인 코드 받기' });
+    return { server, state, navigateTo };
+  }
+  const codeCalls = (s: ReturnType<typeof makeServer>) =>
+    s.calls.filter((c) => c.path.startsWith('/code/'));
+  const enter = (value: string) => {
+    fireEvent.change(screen.getByLabelText('확인 코드 6자리'), { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: '코드 확인하기' }));
+  };
+
+  it('누를 때만 메일을 요청하고, 확인한 뒤에도 앱과 권한을 보고 허용을 따로 눌러야 한다', async () => {
+    const { server, navigateTo } = await openStep({});
+    expect(codeCalls(server)).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: '허용하기' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '확인 코드 받기' }));
+    expect(await screen.findByText(/a\*\*\*@example\.test 주소로 코드를 보냈어요/)).toBeVisible();
+    expect(screen.getByRole('button', { name: '새 코드 받기' })).toBeDisabled();
+    enter('12');
+    expect(screen.getByText('메일로 받은 6자리 숫자를 입력해 주세요.')).toBeVisible();
+    expect(codeCalls(server)).toHaveLength(1);
+    enter('123456');
+    const allow = await screen.findByRole('button', { name: '허용하기' });
+    await waitFor(() => expect(allow).toBeEnabled());
+    expect(screen.getByText(CLIENT_NAME)).toBeVisible();
+    expect(confirmCalls(server)).toHaveLength(0);
+    expect(codeCalls(server)).toMatchObject([
+      { path: '/code/request', auth: 'Bearer tok-1', credentials: 'omit' },
+      { path: '/code/confirm', auth: 'Bearer tok-1', credentials: 'omit' },
+    ]);
+    expect(codeCalls(server).map((c) => c.body)).toEqual([
+      { clientId: 'c1', interactionUid: 'u1' },
+      { clientId: 'c1', interactionUid: 'u1', code: '123456' },
+    ]);
+    expect(tokenCalls(server)).toHaveLength(2);
+    fireEvent.click(allow);
+    await waitFor(() => expect(navigateTo).toHaveBeenCalledTimes(1));
+  });
+
+  it('메일 요청의 응답을 못 받아도 받은 코드를 넣거나 새 코드를 받을 수 있다', async () => {
+    const { server } = await openStep({});
+    server.fetchImpl.mockRejectedValueOnce(new TypeError('synthetic'));
+    fireEvent.click(screen.getByRole('button', { name: '확인 코드 받기' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('메일이 왔다면 그 코드를 입력');
+    expect(screen.queryByText(/주소로 코드를 보냈어요/)).toBeNull();
+    expect(screen.queryByRole('button', { name: '확인 코드 받기' })).toBeNull();
+    expect(screen.getByRole('button', { name: '새 코드 받기' })).toBeEnabled();
+    enter('123456');
+    expect(await screen.findByText(CLIENT_NAME)).toBeVisible();
+    expect(codeCalls(server).map((c) => c.path)).toEqual(['/code/confirm']);
+  });
+
+  it('메일을 더 보낼 수 없으면 이미 받은 코드를 넣을 수 있고, 저절로 다시 보내지 않는다', async () => {
+    const { server, state } = await openStep({ request: [429, { error: 'CODE_LIMITED' }] });
+    fireEvent.click(screen.getByRole('button', { name: '확인 코드 받기' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('이미 받은 코드가 있으면 입력');
+    expect(screen.getByLabelText('확인 코드 6자리')).toBeVisible();
+    expect(codeCalls(server)).toHaveLength(1);
+    state.request = [200, SENT];
+    fireEvent.click(screen.getByRole('button', { name: '새 코드 받기' }));
+    expect(await screen.findByText(/주소로 코드를 보냈어요/)).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('이미 확인된 요청이면 코드 없이 허용 화면을 보인다', async () => {
+    const { server } = await openStep({ request: [200, { verified: true }] });
+    fireEvent.click(screen.getByRole('button', { name: '확인 코드 받기' }));
+    expect(await screen.findByText(CLIENT_NAME)).toBeVisible();
+    expect(codeCalls(server)).toHaveLength(1);
+  });
+
+  it.each([
+    [[403, { error: 'CODE_INVALID' }], /코드가 맞지 않거나 더 이상 쓸 수 없어요/],
+    [[429, { error: 'CODE_LIMITED' }], /지금은 코드를 더 받거나 확인할 수 없어요/],
+    [[503, { error: 'unavailable' }], /지금은 처리할 수 없어요/],
+    [[200, { ok: true }], /지금은 처리할 수 없어요/],
+  ] as [Reply, RegExp][])(
+    '코드 확인 실패 %j를 알리고 허용 화면으로 가지 않는다',
+    async (confirm, copy) => {
+      const { server } = await openStep({ confirm });
+      fireEvent.click(screen.getByRole('button', { name: '확인 코드 받기' }));
+      await screen.findByLabelText('확인 코드 6자리');
+      enter('123456');
+      expect(await screen.findByRole('alert')).toHaveTextContent(copy);
+      expect(tokenCalls(server)).toHaveLength(1);
+      expect(screen.queryByRole('button', { name: '허용하기' })).toBeNull();
+    },
+  );
+
+  it.each([
+    [[409, { error: 'CONNECT_RESTART_REQUIRED' }], 'Claude에서 연결을 다시 시작해 주세요'],
+    [[403, { error: 'RECENT_LOGIN_REQUIRED' }], '다시 로그인해 주세요'],
+    [[403, { error: 'DEV_AI_NOT_GRANTED' }], '아직 이용할 수 없어요'],
+  ] as [Reply, string][])(
+    '더 진행할 수 없는 응답 %j면 그에 맞는 안내로 바꾼다',
+    async (request, copy) => {
+      const { server } = await openStep({ request });
+      fireEvent.click(screen.getByRole('button', { name: '확인 코드 받기' }));
+      expect(await screen.findByText(copy)).toBeVisible();
+      expect(screen.queryByRole('button', { name: '확인 코드 받기' })).toBeNull();
+      expect(codeCalls(server)).toHaveLength(1);
+    },
+  );
+
+  it('로그인 정보가 만료됐으면 한 번만 갱신하고 같은 요청을 한 번만 다시 보낸다', async () => {
+    let valid = 'tok-1';
+    const { server } = await openStep({ validBearer: () => valid });
+    valid = 'tok-2';
+    fireEvent.click(screen.getByRole('button', { name: '확인 코드 받기' }));
+    expect(await screen.findByLabelText('확인 코드 6자리')).toBeVisible();
+    expect(codeCalls(server).map((c) => c.auth)).toEqual(['Bearer tok-1', 'Bearer tok-2']);
+    expect(pathCalls(server, DEVAI_AUTH_PATHS.refresh)).toHaveLength(1);
   });
 });

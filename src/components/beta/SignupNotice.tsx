@@ -10,6 +10,10 @@ export const SIGNUP_TERMS_ID = 'signup-terms';
 const LINK_HINT_ID = 'signup-link-hint';
 
 export interface SignupNoticeProps {
+  title?: string;
+  items?: readonly { label: string; text: string }[];
+  // 서버에 나이 확인 기록이 이미 있으면 false다. 이때는 약관만 묻는다.
+  askAge?: boolean;
   ageConfirmed: boolean;
   termsAgreed: boolean;
   ageError: boolean;
@@ -21,6 +25,9 @@ export interface SignupNoticeProps {
 // 가입 버튼 위 안내와 필수 확인란. 처리방침은 동의를 받지 않고 안내만 한다.
 // 링크는 새 탭으로 연다. 같은 탭에서 열면 입력하던 내용이 사라진다.
 export function SignupNotice({
+  title = SIGNUP_NOTICE.title,
+  items = SIGNUP_NOTICE.items,
+  askAge = true,
   ageConfirmed,
   termsAgreed,
   ageError,
@@ -33,10 +40,10 @@ export function SignupNotice({
     <>
       <section aria-labelledby="signup-notice-title" className="signup-notice">
         <h2 id="signup-notice-title" className="beta-label">
-          {SIGNUP_NOTICE.title}
+          {title}
         </h2>
         <ul className="beta-list">
-          {SIGNUP_NOTICE.items.map((item) => (
+          {items.map((item) => (
             <li key={item.label}>
               <strong>{item.label}</strong> {legalDisplayText(item.text)}
             </li>
@@ -58,25 +65,27 @@ export function SignupNotice({
         </span>
       </section>
 
-      <div className="beta-field">
-        <label className="signup-check" htmlFor={SIGNUP_AGE_ID}>
-          <input
-            id={SIGNUP_AGE_ID}
-            type="checkbox"
-            required
-            checked={ageConfirmed}
-            onChange={(event) => onAgeChange(event.target.checked)}
-            aria-invalid={ageError ? true : undefined}
-            aria-describedby={ageError ? 'signup-age-error' : undefined}
-          />
-          <span>{age.label}</span>
-        </label>
-        {ageError ? (
-          <p id="signup-age-error" className="beta-note" role="alert">
-            {age.error}
-          </p>
-        ) : null}
-      </div>
+      {askAge ? (
+        <div className="beta-field">
+          <label className="signup-check" htmlFor={SIGNUP_AGE_ID}>
+            <input
+              id={SIGNUP_AGE_ID}
+              type="checkbox"
+              required
+              checked={ageConfirmed}
+              onChange={(event) => onAgeChange(event.target.checked)}
+              aria-invalid={ageError ? true : undefined}
+              aria-describedby={ageError ? 'signup-age-error' : undefined}
+            />
+            <span>{age.label}</span>
+          </label>
+          {ageError ? (
+            <p id="signup-age-error" className="beta-note" role="alert">
+              {age.error}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="beta-field">
         <label className="signup-check" htmlFor={SIGNUP_TERMS_ID}>

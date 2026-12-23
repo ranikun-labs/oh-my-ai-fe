@@ -12,6 +12,12 @@ export const DEVAI_LOGIN_TARGET: string | null =
 
 const REASON: Record<DevAiAuthFailure, LoginFailure> = {
   invalid_input: 'invalid_input',
+  // 가입·재설정·Google 가입 확인에서만 오는 응답이다.
+  consent_required: 'failed',
+  terms_changed: 'failed',
+  code_invalid: 'failed',
+  expired: 'failed',
+  email_in_use: 'failed',
   unauthenticated: 'bad_credentials',
   forbidden: 'failed',
   // 로그인 실패 안내는 하나다. 예전 서버의 403 응답도 401과 같게 다룬다(서버·웹 배포 순서와 무관).
@@ -23,8 +29,16 @@ const REASON: Record<DevAiAuthFailure, LoginFailure> = {
   failed: 'failed',
 };
 
-export async function loginViaDevAi(input: LoginInput): Promise<LoginResult> {
-  const result = await devAiAuth.login({ loginId: input.userId, password: input.password });
+// interactionUid는 Claude 연결 요청에서 온 로그인일 때만 넘긴다.
+export async function loginViaDevAi(
+  input: LoginInput,
+  interactionUid?: string,
+): Promise<LoginResult> {
+  const result = await devAiAuth.login({
+    loginId: input.userId,
+    password: input.password,
+    ...(interactionUid !== undefined ? { interactionUid } : {}),
+  });
   if (result.kind === 'unavailable') return { kind: 'unavailable' };
   if (result.kind === 'error') return { kind: 'error', reason: REASON[result.reason] };
   // Access는 클라이언트 메모리에 있다. 호출자는 토큰 값을 받지 않는다.

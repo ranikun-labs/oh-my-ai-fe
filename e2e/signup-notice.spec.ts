@@ -92,7 +92,14 @@ for (const width of [320, 390, 1440]) {
 
     await expect(page).toHaveURL(/\/beta\/verify-email$/);
     expect(signups).toHaveLength(1);
-    expect(Object.keys(JSON.parse(signups[0]))).toEqual(['loginId', 'email', 'password']);
+    expect(JSON.parse(signups[0])).toEqual({
+      loginId: 'synthetic01',
+      email: 'synthetic01@example.test',
+      password: PASSWORD,
+      ageConfirmed: true,
+      termsAgreed: true,
+      termsVersion: '1.0',
+    });
     const stored = await page.evaluate(() =>
       JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
     );
