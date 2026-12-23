@@ -13,6 +13,7 @@ import {
 import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS, buildBetaNoticePath, buildConnectSectionPath } from '@/constants/routes';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
+import { DISCONNECT_CONFIG, isDisconnectReady } from '@/lib/beta-api/disconnect-handoff';
 
 // `/guide` Dev AI 사용 가이드. 정적 콘텐츠만 쓴다(CMS·외부 문서 서버 없음).
 // 목차 앵커는 아래 section id와 1:1이다. 기능 상태 문구는 V01_FEATURE_AVAILABILITY 값에 따라 바뀐다(V01_FEATURE_COPY).
@@ -256,8 +257,10 @@ export function GuidePage() {
             <h3 className="beta-h3">2. OAuth 허용</h3>
             <p>
               등록하면 브라우저에 Dev AI 로그인과 권한 확인 화면이 열려요. 내용을 확인하고 허용하면
-              클라이언트가 접근 토큰을 받아요. AI 클라이언트 설정에서 연결을 지울 수 있어요. Dev AI
-              쪽 권한 해제는 준비 중이고, 상태는 “AI 연결” 화면에서 안내해요.
+              클라이언트가 접근 토큰을 받아요. AI 클라이언트 설정에서 연결을 지울 수 있어요.{' '}
+              {isDisconnectReady(DISCONNECT_CONFIG)
+                ? 'Dev AI 쪽 권한은 “AI 연결” 화면에서 끊어요.'
+                : 'Dev AI 쪽 권한 해제는 준비 중이고, 상태는 “AI 연결” 화면에서 안내해요.'}
             </p>
             <h3 className="beta-h3">3. 도구 호출</h3>
             <p>

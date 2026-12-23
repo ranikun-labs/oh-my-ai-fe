@@ -11,6 +11,7 @@ import {
   CLIENT_SUPPORT_ROWS,
   CONNECTION_STATE_GUIDE,
   DEV_AI_AVAILABILITY_ROWS,
+  V01_FEATURE_AVAILABILITY,
   type FeatureAvailability,
 } from '@/constants/availability';
 import { MCP_CONNECTION_INFO } from '@/lib/beta-api/connection-info';
@@ -19,6 +20,7 @@ import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { DISCONNECT_CONFIG, isDisconnectReady } from '@/lib/beta-api/disconnect-handoff';
 
 const DISCONNECT_READY = isDisconnectReady(DISCONNECT_CONFIG);
+const CLAUDE_READY = V01_FEATURE_AVAILABILITY === 'available';
 
 const AVAILABILITY_LABEL: Record<FeatureAvailability | 'unconfirmed', string> = {
   available: '사용 가능',
@@ -39,9 +41,7 @@ export function ConnectPage() {
     <div className="beta-section">
       <section aria-labelledby="connect-title" className="beta-panel">
         <p className="beta-state">
-          <strong>
-            현재 상태: {MCP_CONNECTION_INFO ? '연결 정보 공개 · 연결은 확인 중' : '연결 준비 중'}
-          </strong>
+          <strong>현재 상태: {CLAUDE_READY ? 'Claude 웹 연결 사용 가능' : '연결 준비 중'}</strong>
           다음 행동:{' '}
           {SIGNUP_OPEN
             ? '가입하고 이메일 인증을 마친 뒤 로그인하고, Claude에 등록해요.'
@@ -52,8 +52,8 @@ export function ConnectPage() {
           평소 쓰는 AI에 연결해요
         </h1>
         <p className="beta-lead">
-          이메일 인증을 마친 계정으로 Dev AI 도구를 Claude에서 연결해요.{' '}
-          {MCP_CONNECTION_INFO ? '아직 연결을 확인하는 단계예요.' : 'V0.1 출시 예정이에요.'}
+          이메일 인증을 마친 계정으로 Dev AI 도구를 Claude에서 연결해요.
+          {CLAUDE_READY ? '' : ' V0.1 출시 예정이에요.'}
         </p>
         <p className="beta-scope">{CLIENT_SCOPE_TEXT}</p>
         <p className="beta-note">
@@ -115,8 +115,10 @@ export function ConnectPage() {
           </table>
         </div>
         <p className="beta-note">
-          Claude 웹 연결은 문서로만 확인했고, 이 Beta에서는 아직 검증하지 않았어요. 준비 중인 AI는
-          서버 주소를 직접 등록해도 지금은 연결되지 않아요.
+          {CLAUDE_READY
+            ? ''
+            : 'Claude 웹 연결은 문서로만 확인했고, 이 Beta에서는 아직 검증하지 않았어요. '}
+          준비 중인 AI는 서버 주소를 직접 등록해도 지금은 연결되지 않아요.
         </p>
         <p className="beta-note">파일 작업·Hook·Worker·세션 관제는 이 연결에 포함되지 않아요.</p>
       </section>

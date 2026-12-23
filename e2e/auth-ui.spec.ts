@@ -614,6 +614,29 @@ test('첫 제출 전에는 어떤 입력 화면에도 오류가 없다', async (
   }
 });
 
+test('서버 주소가 있는 빌드는 Claude 웹만 쓸 수 있다고 모든 안내 화면에서 같게 말한다', async ({
+  page,
+}) => {
+  test.skip(!OPEN, '가입이 열린 빌드에서만 돈다.');
+  for (const [path, ready] of [
+    ['/', 'Claude 웹에서 사용 가능, ChatGPT는 준비 중'],
+    ['/guide', '세 기능은 Claude 웹에 연결하면 쓸 수 있어요.'],
+    ['/beta/signup', '계정을 만들면 Claude에 Dev AI를 연결할 수 있어요.'],
+    ['/connect', 'Claude 웹 연결 사용 가능'],
+  ]) {
+    await page.goto(path);
+    await expect(page.locator('main')).toContainText(ready);
+    await expect(page.locator('main')).not.toContainText(
+      /연결은 준비 중|출시 예정|아직 쓸 수 없어요|열릴 때|미검증|확인 안 됨|준비하고 있/,
+    );
+    if (path === '/guide' || path === '/connect') {
+      await expect(page.locator('main')).toContainText(
+        'Claude Code·Codex·ChatGPT는 준비 중이에요.',
+      );
+    }
+  }
+});
+
 test('회원가입은 화면 순서대로 초점이 이동한다', async ({ page }) => {
   test.skip(!OPEN, '가입이 열린 빌드에서만 돈다.');
   await page.goto('/beta/signup');
