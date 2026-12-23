@@ -81,6 +81,7 @@ test('어떤 화면에서도 가입으로 갈 수 없고, 로그인 화면의 �
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.locator('a[href^="/beta/signup"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /가입/ })).toHaveCount(0);
+    if (path === '/login') await expect.poll(() => checks.length).toBe(1);
   }
   await expect(page.locator('main')).toContainText('가입은 준비 중이에요');
   await expect(page.locator('main').locator('form, input, button')).toHaveCount(0);
