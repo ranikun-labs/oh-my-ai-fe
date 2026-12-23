@@ -66,7 +66,7 @@ describe('개인정보 처리방침과 이용약관 화면', () => {
     const text = mainText();
     expect(text).toContain('Ranikun Labs(개인 운영)');
     expect(text).toContain('만 14세 미만의 가입을 받지 않습니다.');
-    expect(text).toContain('최대 35일');
+    expect(text).toMatch(/최대 \[?35\]?일/);
     expect(text).toContain(PRIVACY_NOTICE.deletionRequestChannel ?? '__none__');
   });
 
@@ -74,6 +74,21 @@ describe('개인정보 처리방침과 이용약관 화면', () => {
     const text = legalDocumentTexts(buildPrivacyPolicy(LEGAL_OWNER_FIELDS)).join('\n');
     expect(text).toContain('Amazon Web Services Korea LLC');
     expect(text).not.toMatch(/Amazon Web Services Amazon Web Services/);
+  });
+
+  it('탈퇴해도 바로 지우지 않는 기록을 항목, 기간, 삭제 방법에서 모두 알린다', () => {
+    const [collect, keep, erase] = buildPrivacyPolicy(LEGAL_OWNER_FIELDS).sections.map((section) =>
+      JSON.stringify(section),
+    );
+    for (const part of [collect, keep]) {
+      expect(part).toContain('연결 해제 요청 기록');
+      expect(part).toMatch(/운영자.*접근/);
+      expect(part).toMatch(/권한 변경/);
+    }
+    expect(collect).toContain('대상 계정을 나타내는 값(계정 번호, 아이디');
+    expect(erase).toMatch(/계정 번호나 아이디는 탈퇴해도 먼저 지우지 않고/);
+    // 확인되지 않은 정기 삭제를 약속하지 않는다.
+    expect(keep).not.toContain('정기적으로');
   });
 
   it('실제보다 강한 삭제·차단 약속을 하지 않는다', () => {

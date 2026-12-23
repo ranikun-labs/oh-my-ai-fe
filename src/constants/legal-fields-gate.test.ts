@@ -129,6 +129,13 @@ describe('가입이 열린 운영 빌드의 본문 임시 값 검사', () => {
       '[확인 필요]',
       '[미정]',
       '[TBD]',
+      '[약 130]일',
+      '[]',
+      '최대 130]일',
+      '최대 [130일',
+      '【130】일',
+      '〔130〕일',
+      '﹝130﹞일',
     ]) {
       expect(run([withText(bad)]), bad).toContain('[legal-placeholders]');
     }
@@ -145,6 +152,7 @@ describe('가입이 열린 운영 빌드의 본문 임시 값 검사', () => {
       const broken = structuredClone(documents.map(confirmed));
       broken[index].sections.at(-1)!.blocks.push({ kind: 'text', text: '최대 [130]일' });
       expect(run(broken)).toContain(`${doc.title}: [130]`);
+      expect(run(broken)).toContain('법률 검토로 값을 확정한 기록을 남긴 뒤');
     }
   });
 

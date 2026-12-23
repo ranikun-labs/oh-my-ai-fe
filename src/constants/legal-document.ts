@@ -16,8 +16,8 @@ export interface LegalDocument {
   sections: LegalSection[];
 }
 
-// 확정 전 임시 값 표시: `[130]`, `[40일]`, `[확인: 값]`, `[미정]` 등. 대괄호가 남아 있으면 확정본이 아니다.
-const PLACEHOLDER = /\[(?:\d|확인|미정|준비중|tbd|todo)[^\]]*\]?/gi;
+// 확정 전 임시 값은 대괄호로 표시한다(`[130]`, `[확인: 값]`). 본문에는 다른 용도로 대괄호를 쓰지 않으므로 하나라도 있으면 확정본이 아니다.
+const PLACEHOLDER = /[[【〔][^\]】〕]*[\]】〕]?|[\]】〕]/g;
 const INVISIBLE = /[\s\p{C}\p{Default_Ignorable_Code_Point}]/gu;
 
 export function legalDocumentTexts(doc: LegalDocument): string[] {
