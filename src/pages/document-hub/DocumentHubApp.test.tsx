@@ -68,7 +68,7 @@ describe('document hub screens', () => {
     type('내용', '안녕');
     press('저장하기');
     expect(await screen.findByRole('heading', { level: 1, name: '첫 글' })).toBeVisible();
-    expect(screen.getByRole('status')).toHaveTextContent('저장했어요.');
+    expect(screen.getByText('저장했어요.')).toHaveAttribute('role', 'status');
     expect(await client.listCategories()).toMatchObject({
       value: { items: [{ name: '내 문서', documentCount: 1 }] },
     });
@@ -127,6 +127,64 @@ describe('document hub screens', () => {
     expect(screen.getByLabelText('제목')).not.toHaveAttribute('readonly');
     expect(screen.getByLabelText('내용')).not.toHaveAttribute('readonly');
     expect(screen.getByLabelText('카테고리')).toBeEnabled();
+  });
+
+  it('previews the text and keeps what was written', async () => {
+    open(createMockDocumentHub('normal'), '/documents/new');
+    const text = await screen.findByLabelText('내용');
+    press('미리보기');
+    expect(screen.getByRole('region', { name: '미리보기' })).toHaveTextContent(
+      '아직 내용이 없어요',
+    );
+    press('이어서 쓰기');
+    type('내용', '## 큰 제목\n\n- [ ] 할 일');
+    press('미리보기');
+    expect(await screen.findByRole('heading', { level: 3, name: '큰 제목' })).toBeVisible();
+    expect(screen.getByRole('checkbox')).toBeDisabled();
+    expect(text).not.toBeVisible();
+    press('이어서 쓰기');
+    expect(screen.getByLabelText('내용')).toBe(text);
+    expect(text).toBeVisible();
+    expect(text).toHaveValue('## 큰 제목\n\n- [ ] 할 일');
+  });
+
+  it('unlocks and explains when saving throws', async () => {
+    const real = createMockDocumentHub('normal');
+    const createDocument = vi.fn(real.createDocument).mockRejectedValueOnce(new Error('x'));
+    open({ ...real, createDocument }, '/documents/new');
+    await screen.findByLabelText('제목');
+    type('제목', '예외');
+    press('저장하기');
+    expect(await screen.findByRole('alert')).toHaveTextContent('지금은 연결이 어려워요');
+    expect(screen.getByLabelText('제목')).not.toHaveAttribute('readonly');
+    press('저장하기');
+    await screen.findByRole('heading', { level: 1, name: '예외' });
+    expect(createDocument.mock.calls[1][1]).toBe(createDocument.mock.calls[0][1]);
+  });
+
+  it('unlocks and explains when deleting or a category change throws', async () => {
+    const real = createMockDocumentHub('normal');
+    const failing = () => Promise.reject(new Error('x'));
+    open({ ...real, deleteDocument: failing, createCategory: failing });
+    await screen.findByText('1월 고객 설문 정리');
+    press('카테고리 관리');
+    type('새 카테고리', '레시피');
+    press('만들기');
+    expect(await screen.findByRole('alert')).toHaveTextContent('지금은 연결이 어려워요');
+    expect(screen.getByRole('button', { name: '만들기' })).toBeEnabled();
+    press('닫기');
+    await follow(/주간 회의 메모/);
+    await screen.findByRole('heading', { level: 1, name: '주간 회의 메모' });
+    press('삭제');
+    press('삭제하기');
+    expect(await screen.findByRole('alert')).toHaveTextContent('지금은 연결이 어려워요');
+    expect(screen.getByRole('button', { name: '삭제하기' })).toBeEnabled();
+  });
+
+  it('shows a retry screen when loading throws', async () => {
+    const real = createMockDocumentHub('normal');
+    open({ ...real, getUsage: () => Promise.reject(new Error('x')) });
+    expect(await screen.findByRole('heading', { name: '불러오지 못했어요' })).toBeVisible();
   });
 
   it('really creates a category again after the same name was deleted', async () => {

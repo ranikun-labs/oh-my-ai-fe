@@ -284,6 +284,67 @@
   white-space: pre-wrap;
 }
 
+.document-hub .dh-body blockquote {
+  display: grid;
+  gap: var(--beta-space-8);
+  margin: 0;
+  padding-left: var(--beta-space-16);
+  border-left: 3px solid var(--beta-line);
+  color: var(--beta-secondary);
+}
+
+.document-hub .dh-body hr {
+  margin: var(--beta-space-8) 0;
+  border: 0;
+  border-top: 1px solid var(--beta-line);
+}
+
+.document-hub .dh-body .dh-table {
+  overflow-x: auto;
+}
+
+.document-hub .dh-body table {
+  border-collapse: collapse;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* 휴대폰에서 칸이 한 글자씩 접히지 않게 하고, 넘치면 표만 옆으로 넘긴다. */
+.document-hub .dh-body th,
+.document-hub .dh-body td {
+  min-width: 96px;
+  padding: var(--beta-space-8) var(--beta-space-12);
+  border-bottom: 1px solid var(--beta-line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: normal;
+}
+
+.document-hub .dh-body th {
+  font-weight: 600;
+  color: var(--beta-strong);
+  background: var(--product-paper);
+}
+
+.document-hub .dh-body .dh-task {
+  display: flex;
+  gap: var(--beta-space-8);
+  margin-left: calc(var(--beta-space-24) * -1);
+}
+
+.document-hub .dh-body .dh-task > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.document-hub .dh-body .dh-task input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 6px;
+  accent-color: var(--beta-accent);
+}
+
 .document-hub .dh-body ul,
 .document-hub .dh-body ol {
   display: grid;
@@ -331,6 +392,16 @@
 
 .document-hub .dh-editor {
   gap: var(--beta-space-20);
+}
+
+.document-hub .dh-content-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.document-hub [hidden] {
+  display: none;
 }
 
 .document-hub .dh-content {

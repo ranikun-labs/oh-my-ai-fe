@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 
+import { safely } from '@/lib/document-hub/safely';
 import type {
   Category,
   DocumentHubClient,
@@ -47,7 +48,7 @@ export function CategoryDialog(props: CategoryDialogProps) {
     if (busy) return false;
     setBusy(true);
     setError(null);
-    const result = await work();
+    const result = await safely(work);
     setBusy(false);
     if (result.ok) {
       onChanged();

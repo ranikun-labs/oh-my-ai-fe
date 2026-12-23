@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 
 import { buildDocumentCreatePath, buildDocumentPath } from '@/constants/routes';
+import { safely } from '@/lib/document-hub/safely';
 import type { DocumentHubClient, DocumentSummary, HubResult } from '@/lib/document-hub/types';
 
 import { CategoryDialog } from './CategoryDialog';
@@ -93,11 +94,13 @@ export function HubMainPage({ client }: { client: DocumentHubClient }) {
   async function loadMore() {
     if (first === null || cursor === null || moreState === 'busy') return;
     setMoreState('busy');
-    const next = await client.listDocuments({
-      categoryId: categoryId || undefined,
-      q: q || undefined,
-      cursor,
-    });
+    const next = await safely(() =>
+      client.listDocuments({
+        categoryId: categoryId || undefined,
+        q: q || undefined,
+        cursor,
+      }),
+    );
     setMoreState(next.ok ? 'idle' : 'failed');
     if (next.ok)
       setMore({
