@@ -291,7 +291,7 @@ export function EmailVerificationPage({
       {initialSend?.outcome === 'failed' && resendPhase === 'idle' && phase !== 'done' ? (
         <p className="beta-alert beta-alert-warn" role="alert">
           {firstLimited !== null
-            ? `가입은 됐지만 인증번호를 아직 보내지 못했어요. ${firstLimited} 그때 아래 ‘인증번호 다시 받기’ 버튼을 눌러 주세요.`
+            ? `가입 요청은 접수됐지만 인증번호를 아직 보내지 못했어요. ${firstLimited} 그때 아래 ‘인증번호 다시 받기’ 버튼을 눌러 주세요.`
             : '요청 결과를 확인하지 못했어요. 메일이 오지 않으면 아래 ‘인증번호 다시 받기’ 버튼으로 다시 받아 주세요.'}
         </p>
       ) : null}
