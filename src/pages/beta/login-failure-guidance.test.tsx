@@ -68,7 +68,12 @@ function VerifyProbe() {
 
 function open(path: string, respond: () => Promise<Response>) {
   const fetchSpy = vi.fn(respond);
-  vi.stubGlobal('fetch', fetchSpy);
+  // `/login`을 열 때의 남은 로그인 확인은 거절하고, 시험할 로그인 요청만 센다.
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+    url.endsWith('/session/refresh')
+      ? json(400)()
+      : (fetchSpy as (...args: unknown[]) => Promise<Response>)(url, init),
+  );
   if (path === '/oauth/disconnect') {
     window.sessionStorage.setItem(
       SESSION_KEY,

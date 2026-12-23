@@ -5,6 +5,7 @@ import { AuthFrame } from '@/components/beta/AuthFrame';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { GoogleDisconnectStart } from '@/components/beta/GoogleDisconnectStart';
 import { GoogleRelogin } from '@/components/beta/GoogleDisconnectConfirm';
+import { SignedInPanel } from '@/components/beta/SignedInPanel';
 import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { parseConsentEntry, reauthState } from '@/lib/beta-api/consent-entry';
@@ -118,16 +119,13 @@ export function GoogleLoginCompletePage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  if (outcome === 'signed_in') return <SignedInPanel />;
+
   return (
     <AuthFrame titleId="google-complete-title" title="Google 로그인">
       {outcome === 'checking' ? (
         <p className="auth-center" role="status">
           로그인을 확인하고 있어요. 잠시만 기다려 주세요.
-        </p>
-      ) : null}
-      {outcome === 'signed_in' ? (
-        <p className="auth-center" role="status">
-          로그인했어요. 연결을 이어가려면 AI 앱에서 연결을 처음부터 다시 시작해 주세요.
         </p>
       ) : null}
       {outcome === 'disconnect' ? <DisconnectNext account={account} /> : null}

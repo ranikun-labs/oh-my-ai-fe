@@ -15,11 +15,21 @@ test.use({
 });
 
 // 서버를 흉내 낸다. 인증을 마치기 전에는 로그인을 거절한다. 불린 경로를 순서대로 돌려준다.
-async function mockServer(page: Page, verified: boolean, resend: 202 | 403 | 503 = 202) {
+// 로그인 화면을 열 때의 남은 로그인 확인은 거절하고 checks에 따로 센다.
+async function mockServer(
+  page: Page,
+  verified: boolean,
+  resend: 202 | 403 | 503 = 202,
+  checks: string[] = [],
+) {
   const paths: string[] = [];
   let done = verified;
   await page.route(`${API}/**`, async (route) => {
     const path = new URL(route.request().url()).pathname.replace('/api/v1/auth/dev-ai', '');
+    if (path === '/session/refresh') {
+      checks.push(path);
+      return route.fulfill({ status: 400, contentType: 'application/json', body: '{}' });
+    }
     paths.push(path);
     const reply = (status: number, body: string) =>
       route.fulfill({ status, contentType: 'application/json', body });
@@ -61,17 +71,22 @@ async function resendAndVerify(page: Page) {
   await expect(page.locator('main')).toContainText('로그인했어요');
 }
 
-test('어떤 화면에서도 가입으로 갈 수 없고 서버 요청이 없다', async ({ page }) => {
-  const paths = await mockServer(page, true);
+test('어떤 화면에서도 가입으로 갈 수 없고, 로그인 화면의 남은 로그인 확인 말고는 서버 요청이 없다', async ({
+  page,
+}) => {
+  const checks: string[] = [];
+  const paths = await mockServer(page, true, 202, checks);
   for (const path of ['/', '/guide', '/connect', '/login', '/beta', '/beta/signup']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.locator('a[href^="/beta/signup"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /가입/ })).toHaveCount(0);
+    if (path === '/login') await expect.poll(() => checks.length).toBe(1);
   }
   await expect(page.locator('main')).toContainText('가입은 준비 중이에요');
   await expect(page.locator('main').locator('form, input, button')).toHaveCount(0);
   expect(paths).toEqual([]);
+  expect(checks).toEqual(['/session/refresh']);
 });
 
 test('인증을 못 마친 이용자가 로그인 실패 뒤 인증을 끝내고 로그인한다', async ({ page }) => {

@@ -62,7 +62,8 @@ export async function recoverFromUnauthenticated(): Promise<
     : { reason: 'server_busy' };
 }
 
-// 로그아웃. 켜짐: 서버 로그아웃과 로컬 Access 폐기. 꺼짐: 기존 보관소만 비운다. 화면 버튼은 아직 없다(후속).
+// 동의 화면이 거절된 로그인을 버릴 때 쓴다. 켜짐: 서버 로그아웃과 로컬 Access 폐기. 꺼짐: 기존 보관소만 비운다.
+// 이용자가 누르는 로그아웃은 결과를 알려야 하므로 signed-in.ts의 logOut을 쓴다.
 export async function signOut(): Promise<void> {
   if (DEVAI_AUTH_ENABLED) await devAiAuth.logout();
   clearAccessToken();

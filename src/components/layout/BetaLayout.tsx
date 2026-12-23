@@ -8,12 +8,15 @@ import { LOGIN_AVAILABILITY } from '@/constants/availability';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
+import { useSignedIn } from '@/lib/beta-api/signed-in';
 import { HomeFooter, PublicNotice } from '@/components/beta/PublicNotice';
 
 // Dev AI 공개 홈페이지 공통 셸. 외부 저장소·설치 안내로 가는 링크는 두지 않는다.
 export function BetaLayout() {
   // Dev AI 로그인 클라이언트를 쓸 수 있으면(스위치 ON + 승인 Origin) 로그인 입구를 링크로 보인다. 아니면 기존 '준비 중' 표시를 그대로 둔다.
   const devAiLoginReady = DEVAI_LOGIN_TARGET !== null;
+  // 이 탭의 메모리 상태만 본다. 화면을 열 때마다 서버에 묻지 않는다.
+  const signedIn = useSignedIn();
   const loginPreparing = LOGIN_AVAILABILITY === 'preparing' && !devAiLoginReady;
   // 전문 개인정보 고지(수집 항목·보관 기간·동의 맥락)는 신청 화면에만 둔다. 다른 화면은 홈과 같은 바닥글을 쓴다.
   const { pathname, hash } = useLocation();
@@ -67,11 +70,11 @@ export function BetaLayout() {
           ) : null}
           {devAiLoginReady ? (
             <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
-              로그인
+              {signedIn ? '내 계정' : '로그인'}
             </Link>
           ) : null}
-          {/* 가입 입구. 가입할 수 없으면 신청을 대신 요구하지 않고 준비 중만 알린다. 좁은 화면에서는 숨고 홈의 버튼이 맡는다. 홈은 본문의 첫 버튼이 맡는다. */}
-          {home ? null : SIGNUP_OPEN ? (
+          {/* 가입 입구. 가입할 수 없으면 신청을 대신 요구하지 않고 준비 중만 알린다. 좁은 화면에서는 숨고 홈의 버튼이 맡는다. 홈은 본문의 첫 버튼이 맡는다. 로그인한 사람에게는 가입을 권하지 않는다. */}
+          {home || (SIGNUP_OPEN && signedIn) ? null : SIGNUP_OPEN ? (
             <Link className="beta-btn beta-btn-primary beta-nav-apply" to={BETA_ROUTE_PATHS.signup}>
               회원가입
             </Link>
