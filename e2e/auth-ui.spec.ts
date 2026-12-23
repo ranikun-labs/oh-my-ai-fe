@@ -181,7 +181,7 @@ const SCREENS: Screen[] = [
   {
     name: 'login-from-claude',
     when: 'login',
-    see: /AI 연결 요청을 받았어요/,
+    see: '로그인하면 연결을 허용할지 물어봐요.',
     open: (page) => page.goto(`/login${ENTRY}`),
   },
   {

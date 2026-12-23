@@ -59,6 +59,17 @@ const FAILURE_MESSAGE: Partial<Record<LoginFailure, string>> = {
   failed: '로그인을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
 };
 
+// 두 이름을 잇는 장식. 뜻은 제목이 전하므로 읽어 주지 않는다. 제목 위에 보이는 순서는 auth-frame.css가 정한다.
+function ConnectMark() {
+  return (
+    <div className="login-connect" aria-hidden="true">
+      <span>Claude</span>
+      <i />
+      <span>Dev AI</span>
+    </div>
+  );
+}
+
 // `/login` 가입·로그인 입구. 제출 경로가 정해지기 전에는 입력은 받되 제출은 '준비 중'으로 막는다.
 // 로그인 성공 시 access token은 메모리(session.ts)에만 두고, 유효한 G3 진입값이 있으면 동의 화면으로 넘긴다.
 export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginPageProps = {}) {
@@ -130,18 +141,26 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
     void run({ userId: userId.trim(), password });
   }
 
+  // Claude에서 연결하려고 넘어온 화면이면 무엇을 어디에 연결하는지 먼저 보인다. 연결을 받는 앱은 Claude뿐이다.
+  const connecting = entry.kind === 'ok';
+  const lead = connecting
+    ? ready
+      ? '로그인하면 연결을 허용할지 물어봐요.'
+      : '아직 준비 중이에요. 로그인이 열리면 이 화면에서 연결할 수 있어요.'
+    : ready
+      ? '가입할 때 정한 아이디와 비밀번호로 로그인해 주세요.'
+      : '계정 가입과 로그인은 공용 계정 서비스에서 처리해요. 이 화면은 그곳으로 가는 입구예요.';
+
   return (
     <AuthFrame
       titleId="login-title"
-      title="로그인"
-      lead={
-        ready
-          ? '가입할 때 정한 아이디와 비밀번호로 로그인해 주세요.'
-          : '계정 가입과 로그인은 공용 계정 서비스에서 처리해요. 이 화면은 그곳으로 가는 입구예요.'
-      }
+      // 좁은 화면에서 'Dev AI'가 두 줄로 갈라지지 않게 붙임 공백을 쓴다.
+      title={connecting ? 'Claude에 Dev\u00a0AI 연결하기' : '로그인'}
+      step={connecting ? <ConnectMark /> : null}
+      lead={lead}
       below={
         <>
-          {ready ? null : (
+          {ready || connecting ? null : (
             <p className="auth-center" role="status">
               아직 연결 준비 중이에요. 연결이 열리면 이 화면에서 로그인할 수 있어요.
             </p>
@@ -171,13 +190,6 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
           </p>
           <p>AI 앱에서 연결을 처음부터 다시 시작해 주세요.</p>
         </div>
-      ) : null}
-      {entry.kind === 'ok' ? (
-        <p className="auth-center" role="status">
-          {ready
-            ? 'AI 연결 요청을 받았어요. 로그인하면 이어서 연결 허용 화면으로 안내해요.'
-            : 'AI 연결 요청을 받았어요. 로그인이 열리면 이어서 연결 허용 화면으로 안내해요.'}
-        </p>
       ) : null}
 
       {/* 준비 전 주소에는 진입값이 없다. 그때 누르면 AI 연결이 끊기므로 준비 뒤에만 그린다. */}
