@@ -7,7 +7,9 @@ export function RequestExamples({ requests }: { requests: readonly string[] }) {
   const copy = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setNotice('복사했어요. Dev AI를 연결한 Claude의 새 대화에 붙여 넣어 보내 주세요.');
+      setNotice(
+        `“${text}” 문장을 복사했어요. Dev AI를 연결한 Claude의 새 대화에 붙여 넣어 보내 주세요.`,
+      );
     } catch {
       setNotice('복사가 안 됐어요. 문장을 직접 선택해 복사해 주세요.');
     }

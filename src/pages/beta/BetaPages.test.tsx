@@ -225,6 +225,10 @@ describe('beta landing readiness states', () => {
       '연결 해제',
     ]);
     const allow = container.querySelector('section#allow')!;
+    // 연결을 누르다 가입한 사람은 등록을 이미 마쳤다.
+    expect(container.querySelector('section#add')).toHaveTextContent(
+      '이미 등록했다면 Claude에서 연결(Connect)을 다시 눌러요.',
+    );
     expect(allow).toHaveTextContent('등록만으로는 연결이 끝나지 않아요.');
     expect(allow).toHaveTextContent('요청 앱과 허용 범위를 확인하고 허용해요.');
     expect(allow).toHaveTextContent('로그인한 뒤 10분 안에 허용해야 해요.');
@@ -239,7 +243,11 @@ describe('beta landing readiness states', () => {
   });
 
   it('copies the first request, which the home page also shows, and reports a failure honestly', async () => {
-    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error());
+    const writeText = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error());
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     try {
       const { container } = renderAt('/connect');
@@ -247,12 +255,17 @@ describe('beta landing readiness states', () => {
         (el) => el.textContent!,
       );
       expect(requests).toHaveLength(3);
-      fireEvent.click(screen.getByRole('button', { name: `“${requests[0]}” 복사` }));
-      expect(
-        await screen.findByText(/^복사했어요\. Dev AI를 연결한 Claude의 새 대화/),
-      ).toBeVisible();
-      expect(writeText).toHaveBeenLastCalledWith(requests[0]);
-      fireEvent.click(screen.getByRole('button', { name: `“${requests[1]}” 복사` }));
+      // 알림에 문장이 들어 있어 두 번째 복사도 알림이 바뀐다.
+      for (const text of requests.slice(0, 2)) {
+        fireEvent.click(screen.getByRole('button', { name: `“${text}” 복사` }));
+        expect(
+          await screen.findByText(
+            `“${text}” 문장을 복사했어요. Dev AI를 연결한 Claude의 새 대화에 붙여 넣어 보내 주세요.`,
+          ),
+        ).toBeVisible();
+        expect(writeText).toHaveBeenLastCalledWith(text);
+      }
+      fireEvent.click(screen.getByRole('button', { name: `“${requests[2]}” 복사` }));
       expect(await screen.findByText(/^복사가 안 됐어요/)).toBeVisible();
       cleanup();
       const home = renderAt('/').container.textContent;
