@@ -424,3 +424,20 @@ describe('동의 화면: 요청 정보를 기다리는 동안', () => {
     expect(tokenCalls(server)).toBe(1);
   });
 });
+
+describe('동의 화면에서 로그인으로 돌아가는 링크', () => {
+  it('scope까지 넘겨 다시 로그인하면 같은 허용 화면으로 돌아온다', async () => {
+    let valid = 'expired-elsewhere';
+    const server = makeServer({ refreshOk: false, validBearer: () => valid });
+    await setup(server);
+    await login();
+    const link = await screen.findByRole('link', { name: '로그인하러 가기' });
+    const query = new URL(link.getAttribute('href')!, 'https://fe.example.test').searchParams;
+    expect(Object.fromEntries(query)).toEqual(ENTRY);
+    valid = 'tok-1';
+    fireEvent.click(link);
+    await login();
+    expect(await screen.findByText(CLIENT_NAME)).toBeVisible();
+    expect(screen.getByRole('button', { name: '허용하기' })).toBeEnabled();
+  });
+});
