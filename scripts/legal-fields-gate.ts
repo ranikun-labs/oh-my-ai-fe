@@ -14,7 +14,7 @@ import {
   type LegalOwnerFields,
 } from '../src/constants/legal-owner-fields';
 import { buildPrivacyPolicy } from '../src/constants/privacy-policy';
-import { SIGNUP_NOTICE } from '../src/constants/signup-notice';
+import { GOOGLE_SIGNUP_NOTICE_ITEMS, SIGNUP_NOTICE } from '../src/constants/signup-notice';
 import {
   isSignupRequested,
   needsLegalNotice,
@@ -29,11 +29,16 @@ export const E2E_MOCK_OUT_DIR = 'node_modules/.cache/devai-e2e-mock';
 // 미리 만든 HTML을 그리는 중간 결과물. prerender.mjs가 쓰고 바로 지운다.
 export const E2E_MOCK_SSR_OUT_DIR = 'node_modules/.cache/devai-e2e-mock-ssr';
 
-// 가입 화면의 안내도 처리방침과 같은 기간을 쓰므로 함께 검사한다.
+// 가입 화면의 안내도 처리방침과 같은 기간을 쓰므로 함께 검사한다. Google로 가입할 때의 안내도 넣는다.
 export const SIGNUP_NOTICE_DOCUMENT: LegalDocument = {
   title: '가입 전 안내',
   meta: '',
-  intro: [{ kind: 'list', items: SIGNUP_NOTICE.items.map((item) => item.text) }],
+  intro: [
+    {
+      kind: 'list',
+      items: [...SIGNUP_NOTICE.items, ...GOOGLE_SIGNUP_NOTICE_ITEMS].map((item) => item.text),
+    },
+  ],
   sections: [],
 };
 

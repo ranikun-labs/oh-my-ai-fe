@@ -6,12 +6,13 @@ import {
   type LegalOwnerFields,
 } from './legal-owner-fields';
 import type { LegalDocument } from './legal-document';
+import { TERMS_VERSION } from './terms-version';
 
 export function buildTerms(fields: LegalOwnerFields): LegalDocument {
   const text = (key: LegalOwnerFieldKey) => legalFieldText(fields, key);
   return {
     title: 'Dev AI 이용약관',
-    meta: `시행일: ${text('effectiveDate')} · 버전 1.0`,
+    meta: `시행일: ${text('effectiveDate')} · 버전 ${TERMS_VERSION}`,
     intro: [],
     sections: [
       {
@@ -41,7 +42,7 @@ export function buildTerms(fields: LegalOwnerFields): LegalDocument {
         blocks: [
           {
             kind: 'text',
-            text: '① 만 14세 이상인 사람이 약관에 동의하고 가입한 뒤 이메일 인증을 마치면 계약이 성립합니다.',
+            text: '① 만 14세 이상인 사람이 약관에 동의하고 가입한 뒤 이메일 인증 또는 Google 계정 확인을 마치면 계약이 성립합니다.',
           },
           {
             kind: 'text',

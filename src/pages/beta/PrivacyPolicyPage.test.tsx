@@ -94,9 +94,53 @@ describe('개인정보 처리방침과 이용약관 화면', () => {
       expect(part).toMatch(/권한 변경/);
     }
     expect(collect).toContain('대상 계정을 나타내는 값(계정 번호, 아이디');
-    expect(erase).toMatch(/계정 번호나 아이디는 탈퇴해도 먼저 지우지 않고/);
+    for (const part of [collect, erase])
+      expect(part).toMatch(/계정 번호, 아이디, 이메일을 바꾼 값, Google 계정 식별값/);
+    expect(erase).toContain('탈퇴해도 먼저 지우지 않고');
     // 확인되지 않은 정기 삭제를 약속하지 않는다.
     expect(keep).not.toContain('정기적으로');
+  });
+
+  it('반송·신고된 주소가 남는 곳과 지우는 때, 문의 메일함의 실제 구조를 알린다', () => {
+    const text = legalDocumentTexts(buildPrivacyPolicy(LEGAL_OWNER_FIELDS)).join('\n');
+    expect(text).toContain('수신 거부 목록에 남으며 자동으로 삭제되지 않습니다');
+    expect(text).toContain('최대 약 2일 뒤 자동 삭제 대상이 됩니다');
+    expect(text).toContain('Cloudflare가 전달하고');
+    expect(text).toContain('Ranikun Labs 업무 전용 Gmail 계정에 보관합니다');
+    expect(text).toContain('무료 Gmail이어서 개인정보 처리를 맡기는 별도 계약은 없으며');
+    expect(text).toContain('국외의 Google 서버에 보관될 수 있습니다');
+    expect(text).not.toMatch(/개인용|Workspace/);
+    // 연락처는 하나다. 실제 전달받는 메일함 주소는 공개하지 않는다.
+    const contacts = PAGES.flatMap(([, doc]) => legalDocumentTexts(doc)).join('\n');
+    expect(contacts).not.toMatch(/@gmail\.com/);
+    expect(new Set(contacts.match(/[\w.]+@ranikunlabs\.com/g))).toEqual(
+      new Set(['support@ranikunlabs.com']),
+    );
+  });
+
+  it('탈퇴 뒤 기한의 예외, 연결할 때의 로그인 정보, 보낸 답장의 보관을 알린다', () => {
+    const [collect, keep, erase, , abroad] = buildPrivacyPolicy(LEGAL_OWNER_FIELDS).sections.map(
+      (section) => JSON.stringify(section),
+    );
+    for (const part of [keep, erase])
+      expect(part).toContain('연결 종료가 끝나지 않았거나 백업을 복원한 경우에는');
+    expect(keep).toContain('최대 8시간 뒤에는 쓸 수 없고');
+    for (const part of [collect, keep, abroad]) expect(part).toContain('보낸 답장');
+    expect(abroad).toContain('개인정보 보호법 제28조의8');
+    expect(collect).toContain('Google로 가입한 경우에는 아이디와 비밀번호를 받지 않습니다.');
+  });
+
+  it('탈퇴 뒤 100일을 모든 정보의 삭제 기한으로 읽히게 하지 않는다', () => {
+    const [, keep, erase] = buildPrivacyPolicy(LEGAL_OWNER_FIELDS).sections.map((section) =>
+      JSON.stringify(section),
+    );
+    expect(keep).toContain('탈퇴해도 모든 정보가 100일 안에 지워지는 것은 아닙니다.');
+    expect(keep).toContain('각 정보를 지운 날부터 최대 35일');
+    for (const part of [keep, erase]) {
+      expect(part).toContain('탈퇴 처리일부터 100일 안에 지웁니다.');
+      expect(part).toContain('마지막 삭제 뒤 최대 40일 더 남습니다.');
+      expect(part).not.toContain('130');
+    }
   });
 
   it('실제보다 강한 삭제·차단 약속을 하지 않는다', () => {
