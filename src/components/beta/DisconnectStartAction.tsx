@@ -35,19 +35,17 @@ export function DisconnectStartAction() {
     return (
       <div className="beta-state">
         <strong>지금 할 수 있는 방법</strong>
-        <ol className="connect-steps">
-          <li>
-            Claude의 커넥터 설정에서 Dev AI를 찾아 제거해요.{' '}
-            <a className="beta-link" href={CLAUDE_CONNECTORS_URL} target="_blank" rel="noreferrer">
-              Claude 커넥터 설정 열기(새 탭)
-            </a>
-          </li>
-          <li>
-            Dev AI에 허용한 권한까지 끊으려면 {PRIVACY_NOTICE.generalContactChannel}으로 요청해
-            주세요. 이때는 Dev AI 이용 자격도 함께 멈춰요.
-          </li>
-        </ol>
+        <p>
+          Claude의 커넥터 설정에서 Dev AI를 찾아 제거해요.{' '}
+          <a className="beta-link" href={CLAUDE_CONNECTORS_URL} target="_blank" rel="noreferrer">
+            Claude 커넥터 설정 열기(새 탭)
+          </a>
+        </p>
         <p>Claude에서 제거해도 Dev AI에 허용한 권한이 바로 없어지지는 않아요.</p>
+        <p>
+          Dev AI 권한을 직접 끊는 기능은 준비 중이에요. 궁금한 점은{' '}
+          {PRIVACY_NOTICE.generalContactChannel}으로 문의해 주세요.
+        </p>
       </div>
     );
   }

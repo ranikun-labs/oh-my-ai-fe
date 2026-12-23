@@ -65,7 +65,10 @@ export function LegalDocumentView({ id, document: doc, draft }: LegalDocumentVie
         <h1 id={`${id}-title`} className="beta-h2">
           {doc.title}
         </h1>
-        <p className="beta-note">{doc.meta}</p>
+        <p className="beta-note">
+          {doc.meta}
+          {draft ? '(초안)' : ''}
+        </p>
         {doc.intro.map((block, index) => (
           <Block key={index} block={block} label={doc.title} />
         ))}

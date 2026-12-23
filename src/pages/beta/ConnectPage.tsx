@@ -203,17 +203,16 @@ export function ConnectPage() {
           </dd>
           <dt>Dev AI 권한 폐기</dt>
           <dd>
-            Dev AI 서버에서 허용한 권한을 폐기하는 절차예요.{' '}
             {DISCONNECT_READY
-              ? '아래 버튼으로 시작해요.'
-              : '이 화면에서는 아직 할 수 없어요(준비 중). 문의로 요청해 주세요.'}
+              ? 'Dev AI 서버에서 허용한 권한을 폐기하는 절차예요. 아래 버튼으로 시작해요.'
+              : 'Dev AI 권한을 직접 끊는 기능은 준비 중이에요. 궁금한 점은 문의해 주세요.'}
           </dd>
         </dl>
         <p className="beta-note">
-          재연결: 연결이 끊기면 설정을 다시 등록해요.{' '}
+          재연결: Claude에서 지운 뒤 다시 쓰려면{' '}
           {MCP_CONNECTION_INFO
-            ? '재연결할 때도 같은 계정으로 로그인해요.'
-            : '재연결도 로그인 연결이 열린 뒤 가능해요.'}
+            ? 'Dev AI를 다시 등록하고 같은 계정으로 로그인해요.'
+            : '로그인 연결이 열린 뒤 Dev AI를 다시 등록해요.'}
         </p>
         {DISCONNECT_READY ? (
           <p className="beta-note">

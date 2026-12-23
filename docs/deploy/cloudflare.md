@@ -45,6 +45,7 @@
 | 로그인·연결만 | `VITE_BETA_API_ORIGIN`, `VITE_MCP_SERVER_URL`, `VITE_OAUTH_ISSUER_ORIGIN` | 이미 가입한 사람의 로그인·이메일 인증·Claude 연결. 가입은 준비 중이고 가입 요청을 보내지 않는다 | 통과. 처리방침·이용약관은 초안 표시로 나온다       |
 | 가입 공개     | 위 3개 + `VITE_DEVAI_SIGNUP_OPEN=true`                                    | 위 전부 + 새 가입                                                                               | 처리방침·이용약관에 빈칸이나 임시 값이 있으면 실패 |
 
+- 로그인·연결만 여는 빌드는 승격 전에 `DEVAI_LOGIN_ONLY_E2E=1 pnpm test:e2e`로 확인한다(가짜 API, 실제 서버를 부르지 않는다). 이 값을 빼면 이 빌드 전용 시험을 건너뛴다. 전체 명령은 README의 Verification에 있다.
 - 막는 조합: `VITE_DEVAI_SIGNUP_OPEN=true`인데 승인된 API 주소가 없으면 실패한다. 가입이 닫힌 채 `VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true`여도 실패한다(Google 로그인이 새 가입으로 이어질 수 있다).
 - 연결 해제 시작 버튼은 `VITE_DEVAI_DISCONNECT_ENABLED=true`일 때만 나온다. 서버의 해제 기능이 열린 뒤에만 넣는다. 끄면 Claude에서 커넥터를 제거하는 방법과 문의 주소를 안내한다.
 - 로그인·연결에 쓰는 세 변수의 뜻은 아래와 같다.

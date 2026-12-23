@@ -61,6 +61,7 @@ describe('개인정보 처리방침과 이용약관 화면', () => {
         ? blanks.includes('effectiveDate')
         : blanks.length > 0 || VISIT_STATISTICS_ENABLED === null);
     expect(draft !== null).toBe(expected);
+    expect(within(main()).queryByText(/버전 1\.0\(초안\)$/) !== null).toBe(expected);
   });
 
   it('확정본이면 초안 표시가 없다', () => {
