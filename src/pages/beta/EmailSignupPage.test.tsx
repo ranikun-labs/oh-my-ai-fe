@@ -211,7 +211,6 @@ describe('가입 화면: 첫 인증번호 자동 요청', () => {
 
   it.each([
     ['network 응답', { kind: 'error', reason: 'network' }],
-    ['rate_limited 응답', { kind: 'error', reason: 'rate_limited' }],
     ['서버 500 응답', { kind: 'error', reason: 'failed' }],
     ['요청 자체가 던진 오류', new Error('boom')],
   ])(
@@ -231,6 +230,61 @@ describe('가입 화면: 첫 인증번호 자동 요청', () => {
       });
     },
   );
+
+  it.each([
+    [90, '약 2분 뒤'],
+    [undefined, '잠시 뒤'],
+  ])(
+    '첫 인증번호 요청이 제한되면(%s초) 인증 화면이 %s 다시 하라고 바로 알린다',
+    async (retryAfter, when) => {
+      mocks.signup.mockResolvedValue({ kind: 'ok' });
+      mocks.requestVerification.mockResolvedValue({
+        kind: 'error',
+        reason: 'rate_limited',
+        ...(retryAfter === undefined ? {} : { retryAfter }),
+      });
+      render(
+        <MemoryRouter initialEntries={['/beta/signup']}>
+          <Routes>
+            <Route path="/beta/signup" element={<EmailSignupPage />} />
+            <Route
+              path="/beta/verify-email"
+              element={<EmailVerificationPage submitTarget="synthetic" />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      );
+      fill({});
+      fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        `가입은 됐지만 인증번호를 아직 보내지 못했어요. 요청이 많아 잠시 제한됐어요. ${when} 다시 시도해 주세요.`,
+      );
+      expect(mocks.requestVerification).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    [{ limited: true, retryAfter: 120 }, 60_000, /약 1분 뒤/],
+    [{ limited: true, retryAfter: 120 }, 120_000, /요청 결과를 확인하지 못했어요/],
+    [{ limited: true, retryAfter: '120' }, 0, /잠시 뒤 다시 시도/],
+    [{ limited: true, retryAfter: 1e9 }, 0, /잠시 뒤 다시 시도/],
+    [{ limited: 'yes', retryAfter: 120 }, 0, /요청 결과를 확인하지 못했어요/],
+  ])('넘겨받은 제한 정보 %j는 형식과 지난 시간(%sms)을 확인해 쓴다', (extra, passed, copy) => {
+    const at = 1_000_000;
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: '/beta/verify-email',
+            state: { loginId: LOGIN_ID, initialSend: { outcome: 'failed', at, ...extra } },
+          },
+        ]}
+      >
+        <EmailVerificationPage submitTarget="synthetic" now={() => at + passed} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(copy);
+  });
 
   it('가입이 실패하면 인증번호 요청을 보내지 않는다', async () => {
     mocks.signup.mockResolvedValueOnce({ kind: 'error', reason: 'invalid_input' });

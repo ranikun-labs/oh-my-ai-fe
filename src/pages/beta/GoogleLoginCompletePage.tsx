@@ -16,7 +16,7 @@ import {
   setGoogleDisconnect,
 } from '@/lib/beta-api/google-disconnect';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
-import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
+import { rateLimitTextOf, TEMPORARY_TEXT } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
 
 type Outcome =
@@ -69,7 +69,7 @@ export function GoogleLoginCompletePage({
   // 연결을 끊으려고 새로 로그인하고 돌아온 경우인지. 로그인이 실패·취소되면 이어 가지 않는다.
   const [disconnecting] = useState(() => readGoogleDisconnect() === 'login');
   const [account, setAccount] = useState('');
-  const [limited, setLimited] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   function check() {
     const rest = new URLSearchParams(location.search).toString();
@@ -78,7 +78,7 @@ export function GoogleLoginCompletePage({
       devAiAuth.restoreGoogleSession().then(
         (maskedEmail) => {
           const issue = maskedEmail === null ? devAiAuth.getRefreshIssue() : null;
-          setLimited(issue === null ? null : rateLimitTextOf(issue));
+          setNotice(issue === null ? null : (rateLimitTextOf(issue) ?? TEMPORARY_TEXT));
           setAccount(maskedEmail ?? '');
           setOutcome(maskedEmail === null ? 'disconnect_unknown' : 'disconnect');
         },
@@ -91,7 +91,7 @@ export function GoogleLoginCompletePage({
         if (!ok) {
           // 확인이 잠시 안 되는 것이면 로그인에 실패했다고 말하지 않고, 누를 때만 다시 확인한다.
           const issue = devAiAuth.getRefreshIssue();
-          setLimited(issue === null ? null : rateLimitTextOf(issue));
+          setNotice(issue === null ? null : (rateLimitTextOf(issue) ?? TEMPORARY_TEXT));
           setOutcome(issue === null ? 'error' : 'later');
           return;
         }
@@ -131,19 +131,19 @@ export function GoogleLoginCompletePage({
         </p>
       ) : null}
       {outcome === 'disconnect' ? <DisconnectNext account={account} /> : null}
-      {outcome === 'disconnect_unknown' ? <GoogleRelogin limited={limited} /> : null}
+      {outcome === 'disconnect_unknown' ? <GoogleRelogin notice={notice} /> : null}
       {outcome === 'later' ? (
         <div className="beta-alert beta-alert-warn" role="alert">
           <p>
             <strong>로그인을 아직 확인하지 못했어요</strong>
           </p>
-          <p>{limited ?? '일시적인 문제일 수 있어요. 잠시 뒤 다시 시도해 주세요.'}</p>
+          <p>{notice}</p>
           <button
             type="button"
             className="beta-btn beta-btn-second"
             onClick={() => {
               setOutcome('checking');
-              setLimited(null);
+              setNotice(null);
               check();
             }}
           >
