@@ -86,6 +86,11 @@
   margin-top: calc(var(--beta-space-48) * -1);
 }
 
+/* 그림의 여백이 화면 끝을 넘어도 가로로 밀리지 않는다. */
+.beta-landing:has(.look-art) {
+  overflow-x: clip;
+}
+
 @media (max-width: 899px) {
   /* 연결 안내의 목차는 진한 면에 이어 붙는다. */
   .look-connect .look-top {
@@ -151,14 +156,20 @@
     font-size: 34px;
   }
 
+  /* 파일은 그림자가 다 사라질 만큼 여백이 있다. 여백은 음수 바깥 여백으로 빼서 그림 크기와 자리를 지킨다.
+     840은 그림, 1140은 여백까지의 폭이다. */
   .guide-look .look-top > .look-art {
+    --look-art: calc(100% + clamp(16px, 50vw - 544px, 120px));
+
     display: block;
     grid-column: 2;
     grid-row: 1 / span 4;
     align-self: center;
-    /* 본문 폭 밖으로 나가되 화면 끝은 넘지 않는다. */
-    width: calc(100% + clamp(16px, 50vw - 544px, 120px));
+    width: calc(var(--look-art) * 1140 / 840);
     max-width: none;
     height: auto;
+    margin: calc(var(--look-art) * -140 / 840) 0 calc(var(--look-art) * -140 / 840)
+      calc(var(--look-art) * -150 / 840);
+    pointer-events: none;
   }
 }
