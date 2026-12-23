@@ -60,18 +60,29 @@ describe('beta notice: trailing slash, hash target, and links', () => {
     },
   );
 
-  it.each(['/', '/guide', '/connect', '/login', '/beta/signup', '/oauth/consent', '/privacy'])(
-    'the footer on %s shows contact, privacy policy, and terms exactly once',
-    (path) => {
-      renderAt(path);
-      const footer = within(screen.getByRole('contentinfo'));
-      expect(footer.getAllByRole('link').map((el) => el.getAttribute('href'))).toEqual([
-        '/privacy',
-        '/terms',
-      ]);
-      expect(footer.getAllByText('support@ranikunlabs.com')).toHaveLength(1);
-    },
-  );
+  it.each([
+    '/',
+    '/guide',
+    '/connect',
+    '/login',
+    '/login/google/complete',
+    '/beta/signup',
+    '/beta/verify-email',
+    '/beta/result',
+    '/oauth/consent',
+    '/oauth/disconnect',
+    '/invite',
+    '/privacy',
+    '/terms',
+  ])('the footer on %s shows contact, privacy policy, and terms exactly once', (path) => {
+    renderAt(path);
+    const footer = within(screen.getByRole('contentinfo'));
+    expect(footer.getAllByRole('link').map((el) => el.getAttribute('href'))).toEqual([
+      '/privacy',
+      '/terms',
+    ]);
+    expect(footer.getAllByText('support@ranikunlabs.com')).toHaveLength(1);
+  });
 
   it.each(['/', '/guide', '/connect'])('the footer on %s opens the privacy policy', (path) => {
     renderAt(path);

@@ -367,6 +367,14 @@ for (const screen of SCREENS) {
     test.skip(!shouldRun(screen.when), '이 빌드에는 없는 화면이다.');
     await screen.open(page);
     await expect(page.locator('main').getByText(screen.see).first()).toBeVisible();
+    const footer = page.locator('footer');
+    await expect(footer).toContainText('support@ranikunlabs.com');
+    const links = footer.getByRole('link');
+    await expect(links).toHaveText(['개인정보 처리방침', '이용약관']);
+    expect(await links.evaluateAll((els) => els.map((el) => el.getAttribute('href')))).toEqual([
+      '/privacy',
+      '/terms',
+    ]);
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
@@ -450,6 +458,129 @@ test('글자를 200%로 키워도 바닥글이 넘치지 않는다', async ({ pa
       );
       expect(outside, `${path} ${width}px`).toBe(0);
     }
+  }
+});
+
+// 글자를 키우는 두 가지 방법. 'browser'는 브라우저 기본 글자 크기, 'text'는 휴대폰의 글자 크기처럼 화면의 모든 글자를 키운다.
+async function enlargeText(page: Page, mode: 'none' | 'browser' | 'text') {
+  if (mode === 'browser')
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  if (mode === 'text')
+    await page.evaluate(() => {
+      const all = Array.from(document.querySelectorAll<HTMLElement>('body, body *'));
+      const sizes = all.map((el) => parseFloat(getComputedStyle(el).fontSize));
+      all.forEach((el, i) => el.style.setProperty('font-size', `${sizes[i] * 2}px`, 'important'));
+    });
+}
+
+for (const mode of ['none', 'browser', 'text'] as const) {
+  test(`머리글의 이름과 메뉴가 겹치거나 잘리지 않는다 (글자 확대: ${mode})`, async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'desktop-1024', '폭은 시험 안에서 바꾼다. 한 번만 돈다.');
+    for (const path of ['/', '/login', '/beta/signup', '/beta/verify-email', '/oauth/consent']) {
+      for (const width of [320, 360, 390, 430]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(path);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await enlargeText(page, mode);
+        const problems = await page.evaluate(() => {
+          const found: string[] = [];
+          const screenWidth = document.documentElement.clientWidth;
+          if (document.documentElement.scrollWidth > screenWidth) found.push('가로 넘침');
+          const items = Array.from(document.querySelectorAll('header nav > *'))
+            .filter((el) => el.getClientRects().length > 0)
+            .map((el) => {
+              // 상자가 줄어도 글자는 밖으로 나올 수 있어 실제 글자 영역과 합쳐 잰다.
+              const text = document.createRange();
+              text.selectNodeContents(el);
+              const [box, ink] = [el.getBoundingClientRect(), text.getBoundingClientRect()];
+              return {
+                name: el.textContent!.trim(),
+                left: Math.min(box.left, ink.left),
+                right: Math.max(box.right, ink.right),
+                top: Math.min(box.top, ink.top),
+                bottom: Math.max(box.bottom, ink.bottom),
+              };
+            });
+          const title = document.querySelector('h1')!.getBoundingClientRect();
+          items.forEach((one, i) => {
+            if (one.left < -0.5 || one.right > screenWidth + 0.5) found.push(`잘림 ${one.name}`);
+            if (one.bottom > title.top + 0.5) found.push(`제목과 겹침 ${one.name}`);
+            for (const other of items.slice(i + 1)) {
+              const x = Math.min(one.right, other.right) - Math.max(one.left, other.left);
+              const y = Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top);
+              if (x > 0.5 && y > 0.5) found.push(`겹침 ${one.name} / ${other.name}`);
+            }
+          });
+          if (items.length < 4) found.push('메뉴가 숨음');
+          return found;
+        });
+        expect.soft(problems, `${path} ${width}px`).toEqual([]);
+      }
+    }
+  });
+}
+
+test('가입 전 안내는 확인란 문구와 같은 크기의 본문 글자이고, 크게 키워도 잘리지 않는다', async ({
+  page,
+}) => {
+  for (const mode of ['none', 'browser', 'text'] as const) {
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/beta/signup');
+      const items = page.locator('.signup-notice li');
+      await expect(items).toHaveCount(4);
+      if (mode === 'none') {
+        const look = (selector: string) =>
+          page.locator(selector).evaluateAll((els) =>
+            els.map((el) => {
+              const style = getComputedStyle(el);
+              return `${style.fontSize} ${style.color}`;
+            }),
+          );
+        const [check] = await look('label[for="signup-age"]');
+        expect(await look('.signup-notice li')).toEqual([check, check, check, check]);
+        expect((await look('#signup-login-id-hint'))[0]).not.toBe(check);
+      }
+      await enlargeText(page, mode);
+      const outside = await page
+        .locator('.signup-notice *, .signup-check, .signup-check *')
+        .evaluateAll((els) =>
+          els
+            .filter((el) => {
+              const box = el.getBoundingClientRect();
+              const inline = getComputedStyle(el).display === 'inline';
+              return (
+                box.left < -0.5 ||
+                box.right > document.documentElement.clientWidth + 0.5 ||
+                (!inline && el.scrollWidth > el.clientWidth + 1)
+              );
+            })
+            .map((el) => el.textContent),
+        );
+      expect(outside, `${mode} ${width}px`).toEqual([]);
+    }
+  }
+});
+
+test('가입 화면과 바닥글의 처리방침·이용약관 링크가 실제 문서를 연다', async ({
+  page,
+  context,
+}) => {
+  const documents = [
+    ['개인정보 처리방침 자세히 보기', '개인정보 처리방침', '개인정보 처리방침'],
+    ['이용약관', '이용약관', '이용약관'],
+  ];
+  for (const [inForm, inFooter, title] of documents) {
+    await page.goto('/beta/signup');
+    const opened = context.waitForEvent('page');
+    await page.locator('main').getByRole('link', { name: inForm, exact: true }).click();
+    const tab = await opened;
+    await expect(tab.getByRole('heading', { level: 1 })).toContainText(title);
+    await tab.close();
+    await page.locator('footer').getByRole('link', { name: inFooter, exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(title);
   }
 });
 

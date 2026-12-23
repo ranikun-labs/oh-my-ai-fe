@@ -92,6 +92,7 @@
 
 .beta-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--beta-space-8);
   max-width: 1120px;
@@ -475,10 +476,9 @@ textarea.beta-input {
     padding: 0 var(--beta-space-20);
   }
 
-  /* 모바일 헤더는 한 줄(로고·가이드·AI 연결·로그인)이다. 신청 CTA는 헤더에서 숨기고 본문 CTA로 대신한다. */
+  /* 모바일 헤더는 한 줄(로고·가이드·AI 연결·로그인)이다. 글자를 키우거나 폭이 모자라면 겹치지 않고 다음 줄로 내린다. 신청 CTA는 헤더에서 숨기고 본문 CTA로 대신한다. */
   .beta-nav {
-    flex-wrap: nowrap;
-    gap: var(--beta-space-4, 4px);
+    gap: 0 var(--beta-space-4, 4px);
     padding: var(--beta-space-8) var(--beta-space-20);
   }
 
@@ -488,7 +488,7 @@ textarea.beta-input {
 
   .beta-nav .beta-link {
     padding: 0 var(--beta-space-8);
-    font-size: 14px;
+    font-size: 0.875rem;
     white-space: nowrap;
   }
 
