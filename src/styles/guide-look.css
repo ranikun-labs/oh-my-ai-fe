@@ -409,12 +409,17 @@
     padding: var(--beta-space-24) 0 0;
   }
 
+  /* 링크의 누르는 높이 44px은 그대로 두고, 위아래 빈 곳만 줄인다. */
+  .look-connect .look-top > .beta-note:has(> .beta-link) {
+    margin-block: calc(var(--beta-space-8) * -1);
+  }
+
   .look-connect .beta-toc {
     margin-top: 0;
   }
 
   .look-connect .look-now {
-    gap: var(--beta-space-12);
+    gap: var(--beta-space-8);
     margin-top: var(--beta-space-16);
     padding-top: var(--beta-space-20);
   }

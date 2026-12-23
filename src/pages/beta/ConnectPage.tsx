@@ -94,7 +94,8 @@ export function ConnectPage() {
           다음 행동:{' '}
           {SIGNUP_OPEN
             ? '이메일 인증을 마친 계정이 있으면 아래 1번부터 이어서 해요.'
-            : '가입은 준비 중이에요. 이메일 인증을 마친 계정이 있으면 아래 1번부터 이어서 해요.'}
+            : '가입은 준비 중이에요. 이메일 인증을 마친 계정이 있으면 아래 1번부터 이어서 해요.'}{' '}
+          이미 등록했다면 Claude에서 연결(Connect)을 다시 눌러요.
         </p>
         <p className="beta-scope">{CLIENT_SCOPE_TEXT}</p>
         <p className="beta-note">
@@ -122,7 +123,6 @@ export function ConnectPage() {
             <ol className="connect-steps">
               <ClaudeConnectorSteps button />
             </ol>
-            <p>이미 등록했다면 Claude에서 연결(Connect)을 다시 눌러요.</p>
             <ClaudeConnectorNotes />
           </section>
 

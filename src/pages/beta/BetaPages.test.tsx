@@ -240,9 +240,10 @@ describe('beta landing readiness states', () => {
     for (const id of toc) expect(container.querySelector(`section#${id}`)).not.toBeNull();
     const allow = container.querySelector('section#allow')!;
     // 연결을 누르다 가입한 사람은 등록을 이미 마쳤다.
-    expect(container.querySelector('section#add')).toHaveTextContent(
-      '이미 등록했다면 Claude에서 연결(Connect)을 다시 눌러요.',
-    );
+    // 다시 등록하지 않게 순서보다 먼저, 맨 위 다음 행동에서 한 번만 알린다.
+    const registered = '이미 등록했다면 Claude에서 연결(Connect)을 다시 눌러요.';
+    expect(container.querySelector('.look-state')).toHaveTextContent(registered);
+    expect(container.textContent!.split(registered)).toHaveLength(2);
     expect(allow).toHaveTextContent('등록만으로는 연결이 끝나지 않아요.');
     expect(allow).toHaveTextContent('요청 앱과 허용 범위를 확인하고 허용해요.');
     expect(allow).toHaveTextContent('로그인한 뒤 10분 안에 허용해야 해요.');
