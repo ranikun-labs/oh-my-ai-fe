@@ -372,10 +372,27 @@
 }
 
 .guide-look .beta-toc-summary {
-  padding: 0;
+  justify-content: space-between;
+  padding: 0 4px 0 0;
   border: 0;
   border-bottom: 1px solid var(--beta-line);
   border-radius: 0;
+}
+
+/* 여닫는 표시. 접히면 아래, 펼치면 위를 가리킨다. 접힘 상태는 details가 화면 낭독기에 알린다. */
+.guide-look .beta-toc-summary::after {
+  content: '';
+  flex: none;
+  width: 0.5em;
+  height: 0.5em;
+  margin: 0 4px;
+  border: solid currentcolor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-25%) rotate(45deg);
+}
+
+.guide-look .beta-toc-details[open] > .beta-toc-summary::after {
+  transform: translateY(25%) rotate(225deg);
 }
 
 @media (min-width: 900px) {
