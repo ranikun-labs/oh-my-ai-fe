@@ -13,6 +13,7 @@ vi.mock('@/lib/devai-auth', async () => {
     }),
   };
 });
+vi.mock('@/constants/signup-open', () => ({ SIGNUP_OPEN: true }));
 vi.mock('@/lib/beta-api/google-login', () => ({
   googleLoginAvailable: () => true,
   googleButtonVisible: () => true,
@@ -53,6 +54,9 @@ async function open(path: string) {
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 const menu = () =>
   screen.getByRole('navigation', { name: '주요 메뉴' }).querySelector('a[href="/login"]')
+    ?.textContent;
+const signupInMenu = () =>
+  screen.getByRole('navigation', { name: '주요 메뉴' }).querySelector('a[href="/beta/signup"]')
     ?.textContent;
 const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
 const type = (name: string, value: string, inputType?: string) =>
@@ -197,6 +201,27 @@ describe('로그인된 화면', () => {
       cleanup();
     }
     expect(calls).toEqual([]);
+  });
+});
+
+describe('메뉴의 회원가입', () => {
+  it('로그인하면 빠지고, 로그아웃하면 다시 보인다', async () => {
+    await open('/guide');
+    expect(signupInMenu()).toBe('회원가입');
+    await act(async () => {
+      await devAiAuth.login({ loginId: 'synthetic01', password: 'synthetic-pw' });
+    });
+    expect(signupInMenu()).toBeUndefined();
+    expect(menu()).toBe('내 계정');
+    fireEvent.click(screen.getByRole('link', { name: '내 계정' }));
+    await settle();
+    replies.logout = reply(503);
+    await press('로그아웃');
+    expect(signupInMenu()).toBeUndefined();
+    replies.logout = reply(200);
+    await press('로그아웃');
+    expect(signupInMenu()).toBe('회원가입');
+    expect(menu()).toBe('로그인');
   });
 });
 

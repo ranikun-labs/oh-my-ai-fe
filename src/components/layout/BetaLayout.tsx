@@ -73,8 +73,8 @@ export function BetaLayout() {
               {signedIn ? '내 계정' : '로그인'}
             </Link>
           ) : null}
-          {/* 가입 입구. 가입할 수 없으면 신청을 대신 요구하지 않고 준비 중만 알린다. 좁은 화면에서는 숨고 홈의 버튼이 맡는다. 홈은 본문의 첫 버튼이 맡는다. */}
-          {home ? null : SIGNUP_OPEN ? (
+          {/* 가입 입구. 가입할 수 없으면 신청을 대신 요구하지 않고 준비 중만 알린다. 좁은 화면에서는 숨고 홈의 버튼이 맡는다. 홈은 본문의 첫 버튼이 맡는다. 로그인한 사람에게는 가입을 권하지 않는다. */}
+          {home || (SIGNUP_OPEN && signedIn) ? null : SIGNUP_OPEN ? (
             <Link className="beta-btn beta-btn-primary beta-nav-apply" to={BETA_ROUTE_PATHS.signup}>
               회원가입
             </Link>

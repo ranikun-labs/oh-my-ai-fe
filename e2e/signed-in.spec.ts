@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
 const LOGIN_READY = env?.DEVAI_MOCK_E2E === '1' || env?.DEVAI_LOGIN_ONLY_E2E === '1';
+const SIGNUP_READY = env?.DEVAI_MOCK_E2E === '1';
 const API = 'https://api.devai.ranikunlabs.com';
 
 test.skip(!LOGIN_READY, '로그인이 되는 빌드에서만 돈다.');
@@ -62,6 +63,10 @@ test('로그인하면 다음 할 일이 보이고, 새로 고쳐도 남고, 로�
   await expect(title).toHaveText('로그인했어요');
   await expect(menu).toHaveText('내 계정');
   await expectFits(page, 'signed-in');
+  // 1280 폭. 가입을 연 빌드는 로그인하면 회원가입이 빠지고, 닫은 빌드는 준비 중 표시가 그대로다.
+  const signup = page.locator('header .beta-nav-apply');
+  if (SIGNUP_READY) await expect(signup).toHaveCount(0);
+  else await expect(signup).toHaveText('가입 준비 중');
 
   await page.reload();
   await expect(title).toHaveText('로그인했어요');
@@ -79,6 +84,7 @@ test('로그인하면 다음 할 일이 보이고, 새로 고쳐도 남고, 로�
   await expect(title).toHaveText('로그아웃했어요');
   await expect(menu).toHaveText('로그인');
   await expectFits(page, 'signed-out');
+  await expect(signup).toHaveText(SIGNUP_READY ? '회원가입' : '가입 준비 중');
 
   await page.reload();
   await expect(page.getByLabel('아이디', { exact: true })).toBeEnabled();
