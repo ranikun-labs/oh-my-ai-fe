@@ -1,5 +1,5 @@
 // 홈(`/`)에서 실제 상태에 따라 달라지는 문구의 단일 원본(RPL-519). 상태와 무관한 문구는 화면 파일에 둔다.
-// 실제 Claude 웹 연결 시험을 통과하면 availability.ts의 V01_FEATURE_AVAILABILITY 한 값만 'available'로 바꾼다.
+// 어느 문구를 쓸지는 availability.ts의 V01_FEATURE_AVAILABILITY 한 값이 정한다.
 // 연결 확인 전 문구는 대체안이며 Owner 승인 전이다.
 import type { FeatureAvailability } from '@/constants/availability';
 

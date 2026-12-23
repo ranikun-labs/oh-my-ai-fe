@@ -61,7 +61,7 @@
 | `VITE_DEVAI_GOOGLE_LOGIN_ENABLED`   | `true`                                  | 버튼 스위치와 함께 쓰면 빌드 실패                      |
 | `VITE_DEVAI_GOOGLE_BUTTON_ENABLED`  | `true`                                  | Google 화면은 동작하고 버튼만 숨는다                   |
 
-서버의 가입, Google, 연결 해제, 비밀번호 재설정을 먼저 켜고 확인한 뒤 이 빌드를 승격한다. 서버 약관 목록의 버전과 시행일은 `src/constants/terms-version.ts`, `src/constants/legal-owner-fields.ts`의 `effectiveDate`와 같아야 하고, 서버 개인정보 고지의 버전은 처리방침에 적힌 버전과 같아야 한다. 시행일 전(한국 시각 0시 기준)에는 서버가 가입을 받지 않는다.
+서버의 가입, Google, 연결 해제, 비밀번호 재설정을 먼저 켜고 확인한 뒤 이 빌드를 승격한다. 서버 주소를 넣은 빌드는 홈·가이드·가입·연결 화면에서 Claude 웹을 '사용 가능'으로 안내한다. 지정 계정으로 실제 Claude 웹 연결 시험을 통과한 뒤에만 `main`에 병합한다. 서버 약관 목록의 버전과 시행일은 `src/constants/terms-version.ts`, `src/constants/legal-owner-fields.ts`의 `effectiveDate`와 같아야 하고, 서버 개인정보 고지의 버전은 처리방침에 적힌 버전과 같아야 한다. 시행일 전(한국 시각 0시 기준)에는 서버가 가입을 받지 않는다.
 
 되돌리거나 일부만 닫을 때:
 
