@@ -80,7 +80,7 @@ describe('login api: contract', () => {
     [400, 'invalid_input'],
     [401, 'bad_credentials'],
     [500, 'server'],
-    [429, 'failed'],
+    [429, 'rate_limited'],
     [503, 'failed'],
     [423, 'failed'],
   ])('maps status %i to %s without reading the server message', async (status, reason) => {

@@ -31,6 +31,8 @@ function json(status: number, body?: unknown): Response {
 // 서버 대역: 로그인은 tok-1, refresh는 tok-2를 준다. 동의 API는 현재 유효한 토큰(validBearer)만 받는다.
 function makeServer(opts: {
   refreshOk: boolean;
+  // refresh의 응답을 바꾼다. 없으면 refreshOk를 따른다.
+  refresh?: () => Response | Promise<Response>;
   validBearer: () => string;
   loginTokens?: string[];
   confirmStatus?: () => number;
@@ -56,6 +58,7 @@ function makeServer(opts: {
       return json(200, { accessToken: token });
     }
     if (path === DEVAI_AUTH_PATHS.refresh) {
+      if (opts.refresh) return opts.refresh();
       return opts.refreshOk
         ? json(200, { accessToken: 'tok-2' })
         : json(400, { error: 'invalid_grant' });
@@ -536,6 +539,92 @@ describe('연결용 로그인 확인 거절', () => {
   });
 });
 
+const tooMany = (value?: string) =>
+  new Response('{"error":"RATE_LIMITED"}', {
+    status: 429,
+    headers: value === undefined ? {} : { 'Retry-After': value },
+  });
+
+describe('요청 과다와 잠시 안 되는 갱신', () => {
+  it.each([
+    ['120', '약 2분 뒤'],
+    [undefined, '잠시 뒤'],
+    ['-1', '잠시 뒤'],
+  ])(
+    '동의 준비가 429(Retry-After %s)면 %s라고 알리고, 누를 때만 다시 준비한다',
+    async (value, when) => {
+      const server = makeServer({ refreshOk: true, validBearer: () => 'tok-1' });
+      const release = holdPath(server, '/consent/token');
+      await setup(server);
+      await login();
+      release(tooMany(value));
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        `요청이 많아 잠시 제한됐어요. ${when} 다시 시도해 주세요.`,
+      );
+      expect(document.body.textContent).not.toMatch(CONSENT_WARNING);
+      expect(screen.getByRole('button', { name: '허용하기' })).toBeDisabled();
+      expect(tokenCalls(server)).toHaveLength(1);
+      expect(pathCalls(server, DEVAI_AUTH_PATHS.refresh)).toHaveLength(0);
+      expect(screen.getByRole('button', { name: '다시 준비하기' })).toBeEnabled();
+    },
+  );
+
+  it.each([
+    ['429', () => tooMany('61'), /약 2분 뒤 다시 시도해 주세요/],
+    ['503', () => json(503), /잠시/],
+    ['네트워크 실패', () => Promise.reject(new TypeError('synthetic')), /잠시/],
+  ])(
+    '동의 중 갱신이 %s면 로그아웃하지 않고, 다시 누르면 이어진다',
+    async (_name, refresh, copy) => {
+      let broken = true;
+      const server = makeServer({
+        refreshOk: true,
+        validBearer: () => 'tok-2',
+        refresh: () => (broken ? refresh() : json(200, { accessToken: 'tok-2' })),
+      });
+      await setup(server);
+      await login();
+      expect(await screen.findByRole('button', { name: '다시 준비하기' })).toBeEnabled();
+      expect(document.body).toHaveTextContent(copy);
+      expect(pathCalls(server, DEVAI_AUTH_PATHS.logout)).toHaveLength(0);
+      expect(pathCalls(server, DEVAI_AUTH_PATHS.refresh)).toHaveLength(1);
+      expect(tokenCalls(server)).toHaveLength(1);
+      expect(screen.queryByRole('link', { name: /로그인하/ })).toBeNull();
+      broken = false;
+      fireEvent.click(screen.getByRole('button', { name: '다시 준비하기' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: '허용하기' })).toBeEnabled());
+    },
+  );
+
+  it('갱신이 401이면 로그아웃하고 다시 로그인하게 한다', async () => {
+    const server = makeServer({
+      refreshOk: false,
+      validBearer: () => 'tok-9',
+      refresh: () => json(401),
+    });
+    await setup(server);
+    await login();
+    await waitFor(() => expect(pathCalls(server, DEVAI_AUTH_PATHS.logout)).toHaveLength(1));
+    expect(tokenCalls(server)).toHaveLength(1);
+  });
+
+  it('Google 로그인 완료 확인이 429면 실패라고 하지 않고, 누를 때만 다시 확인한다', async () => {
+    let limited = true;
+    const server = makeServer({
+      refreshOk: true,
+      validBearer: () => 'tok-2',
+      refresh: () => (limited ? tooMany('300') : json(200, { accessToken: 'tok-2' })),
+    });
+    await setup(server, '/login/google/complete');
+    expect(await screen.findByRole('alert')).toHaveTextContent('약 5분 뒤 다시 시도해 주세요');
+    expect(screen.queryByText('Google 로그인을 마치지 못했어요')).toBeNull();
+    expect(pathCalls(server, DEVAI_AUTH_PATHS.refresh)).toHaveLength(1);
+    limited = false;
+    fireEvent.click(screen.getByRole('button', { name: '다시 확인하기' }));
+    expect(await screen.findByText(CLIENT_NAME)).toBeVisible();
+  });
+});
+
 describe('Google 로그인의 연결 확인 코드', () => {
   const NEEDED = { error: 'RECENT_LOGIN_REQUIRED', reason: 'connect_confirmation_required' };
   const SENT = { maskedEmail: 'a***@example.test', expiresIn: 300, resendAfter: 60 };
@@ -633,6 +722,7 @@ describe('Google 로그인의 연결 확인 코드', () => {
   it.each([
     [[403, { error: 'CODE_INVALID' }], /코드가 맞지 않거나 더 이상 쓸 수 없어요/],
     [[429, { error: 'CODE_LIMITED' }], /지금은 코드를 더 받거나 확인할 수 없어요/],
+    [[429, { error: 'RATE_LIMITED' }], /요청이 많아 잠시 제한됐어요. 잠시 뒤/],
     [[503, { error: 'unavailable' }], /지금은 처리할 수 없어요/],
     [[200, { ok: true }], /지금은 처리할 수 없어요/],
   ] as [Reply, RegExp][])(

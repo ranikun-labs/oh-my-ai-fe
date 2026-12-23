@@ -35,6 +35,7 @@ import {
 } from '@/lib/beta-api/consent';
 import { DEVAI_AUTH_ENABLED } from '@/constants/devai-auth-flag';
 import { recoverFromUnauthenticated, signOut } from '@/lib/beta-api/auth-session';
+import { rateLimitedText } from '@/lib/beta-api/rate-limit';
 import { defaultBearerProvider } from '@/lib/beta-api/bearer';
 
 // 서버가 검증한 연결 요청 정보. 값이 없으면(null) 요청 앱·권한을 보여 주지 않고 허용을 막는다.
@@ -54,7 +55,23 @@ export interface ConsentConnection {
   entry?: ConsentEntry;
 }
 
-type ConsentFlow = 'idle' | 'working' | 'sent' | 'denied' | 'login' | { failure: ConsentFailure };
+type ConsentFlow =
+  | 'idle'
+  | 'working'
+  | 'sent'
+  | 'denied'
+  | 'login'
+  | { failure: ConsentFailure; retryAfter?: number };
+
+// 실패 결과를 화면 상태로 바꾼다. 형식이 맞지 않는 성공은 실패로 본다.
+const failedFlow = (result: {
+  kind: string;
+  reason?: ConsentFailure;
+  retryAfter?: number;
+}): ConsentFlow => ({
+  failure: (result.kind === 'error' ? result.reason : undefined) ?? 'failed',
+  retryAfter: result.retryAfter,
+});
 
 interface OAuthConsentPageProps {
   request?: VerifiedConsentRequest | null;
@@ -161,7 +178,10 @@ export function OAuthConsentPage({
     (flow === 'idle' || flow === 'working');
   // 기다리는 중이거나 로그인이 먼저인 때는 요청이 잘못됐다고 말하지 않는다.
   const loginProofFailed = typeof flow === 'object' && isLoginProofFailure(flow.failure);
-  const unverifiedWarning = !verified && !loadingRequest && !loginNeeded && !loginProofFailed;
+  // 요청 과다는 잠시 뒤 다시 준비하면 되므로 연결을 처음부터 다시 시작하라고 하지 않는다.
+  const rateLimited = typeof flow === 'object' && flow.failure === 'rate_limited';
+  const unverifiedWarning =
+    !verified && !loadingRequest && !loginNeeded && !loginProofFailed && !rateLimited;
   const allowEnabled =
     verified &&
     allowReady &&
@@ -200,7 +220,12 @@ export function OAuthConsentPage({
     try {
       let issued = await conn.api.issueToken(ref);
       if (issued.kind === 'error' && issued.reason === 'unauthenticated') {
-        if ((await recoverFromUnauthenticated()) === 'refreshed') {
+        const recovered = await recoverFromUnauthenticated();
+        if (typeof recovered === 'object') {
+          setFlow({ failure: recovered.reason, retryAfter: recovered.retryAfter });
+          return;
+        }
+        if (recovered === 'refreshed') {
           issued = await conn.api.issueToken(ref);
         }
         if (issued.kind === 'error' && issued.reason === 'unauthenticated') {
@@ -210,7 +235,7 @@ export function OAuthConsentPage({
         }
       }
       if (issued.kind !== 'issued' || issued.client === undefined) {
-        setFlow({ failure: issued.kind === 'error' ? issued.reason : 'failed' });
+        setFlow(failedFlow(issued));
         return;
       }
       tokenRef.current = {
@@ -290,15 +315,18 @@ export function OAuthConsentPage({
         setFlow(finishWithNonce(result.nonce));
       } else if (result.kind === 'error' && result.reason === 'unauthenticated') {
         // 토큰은 발급 때의 access(jti)에 묶여 있다. 새 토큰을 다시 받고 사용자가 다시 확인한다.
-        if ((await recoverFromUnauthenticated()) === 'refreshed') {
+        const recovered = await recoverFromUnauthenticated();
+        if (recovered === 'refreshed') {
           setPrepared(null);
           await prepareConsent(conn, ids);
+        } else if (typeof recovered === 'object') {
+          setFlow({ failure: recovered.reason, retryAfter: recovered.retryAfter });
         } else {
           await signOut();
           setFlow('login');
         }
       } else {
-        setFlow({ failure: result.kind === 'error' ? result.reason : 'failed' });
+        setFlow(failedFlow(result));
       }
     } catch {
       setFlow({ failure: 'lost' });
@@ -334,7 +362,12 @@ export function OAuthConsentPage({
           setFlow('idle');
           return;
         }
-        if ((await recoverFromUnauthenticated()) === 'refreshed') {
+        const recovered = await recoverFromUnauthenticated();
+        if (typeof recovered === 'object') {
+          setFlow({ failure: recovered.reason, retryAfter: recovered.retryAfter });
+          return;
+        }
+        if (recovered === 'refreshed') {
           result = await conn.api.allow(ref, ids.bindingHash);
         } else {
           signedOut = true;
@@ -353,7 +386,7 @@ export function OAuthConsentPage({
         await signOut();
         setFlow('login');
       } else {
-        setFlow({ failure: result.kind === 'error' ? result.reason : 'failed' });
+        setFlow(failedFlow(result));
       }
     } catch {
       setFlow({ failure: 'lost' });
@@ -542,7 +575,7 @@ export function OAuthConsentPage({
         </div>
       ) : null}
       {typeof flow === 'object' && !loginProofFailed ? (
-        <ConsentFailureNotice failure={flow.failure} />
+        <ConsentFailureNotice failure={flow.failure} retryAfter={flow.retryAfter} />
       ) : null}
       {typeof flow === 'object' && loginProofFailed && entry !== null ? (
         <LoginProofNotice failure={flow.failure} entry={entry} reauthenticated={reauthenticated} />
@@ -616,7 +649,20 @@ function LoginProofNotice({
 
 // 실패 안내. 승인·권한 여부는 서버 응답에 따른 안내만 하고 FE가 판단하지 않는다.
 // 재진입이 필요한 실패는 같은 요청을 다시 보내지 않고, 연결 안내에서 새로 시작하도록 안내한다.
-function ConsentFailureNotice({ failure }: { failure: ConsentFailure }) {
+function ConsentFailureNotice({
+  failure,
+  retryAfter,
+}: {
+  failure: ConsentFailure;
+  retryAfter?: number;
+}) {
+  if (failure === 'rate_limited') {
+    return (
+      <p className="beta-alert beta-alert-warn" role="alert">
+        {rateLimitedText(retryAfter)} 연결은 아직 완료되지 않았어요.
+      </p>
+    );
+  }
   if (failure === 'not_granted') return <AuthStatusGuidance kind="DEV_AI_NOT_GRANTED" />;
   if (failure === 'approval_pending') return <AuthStatusGuidance kind="approval_pending" />;
   if (needsReentry(failure)) {

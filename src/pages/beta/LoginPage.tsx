@@ -22,6 +22,7 @@ import {
 import { DEVAI_LOGIN_TARGET, loginViaDevAi } from '@/lib/beta-api/auth-session';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { createLoginApi, type LoginFailure } from '@/lib/beta-api/login';
+import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { clearAccessToken, setAccessToken } from '@/lib/beta-api/session';
 import { verifyLinkState } from '@/pages/beta/emailVerificationHandoff';
 
@@ -65,6 +66,7 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
   const [password, setPassword] = useState('');
   const [missing, setMissing] = useState<'userId' | 'password' | null>(null);
   const [failure, setFailure] = useState<LoginFailure | null>(null);
+  const [limited, setLimited] = useState<string | null>(null);
   const pageReady = usePageReady();
   const { search, state: routerState } = useLocation();
   // G3 진입 쿼리 검사. 값은 화면에 보이지 않고, 통과한 값만 라우터 state로 동의 화면에 넘긴다.
@@ -72,6 +74,7 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
   const entry = parseConsentEntry(pageReady ? search : '');
   const gatedSubmit: SubmitFn<LoginInput> = async (target, input) => {
     setFailure(null);
+    setLimited(null);
     // 새 로그인을 시작하면 이전 토큰을 먼저 버린다. 실패·유실 뒤에 옛 Bearer가 남아 쓰이지 않게 한다.
     clearAccessToken();
     if (submit !== undefined) {
@@ -92,6 +95,7 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
     if (result.kind === 'unavailable') return 'failed';
     if (result.reason === 'network') return 'network';
     setFailure(result.reason);
+    setLimited(rateLimitTextOf(result));
     return 'failed';
   };
   const { phase, run, ready, busy } = useGatedSubmit<LoginInput>(submitTarget, gatedSubmit);
@@ -255,7 +259,9 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
       ) : null}
       {phase === 'failed' ? (
         <p className="beta-alert beta-alert-danger" role="alert">
-          {(failure !== null ? FAILURE_MESSAGE[failure] : undefined) ?? LOGIN_FAILED_NOTICE}
+          {limited ??
+            (failure !== null ? FAILURE_MESSAGE[failure] : undefined) ??
+            LOGIN_FAILED_NOTICE}
         </p>
       ) : null}
       {phase === 'done' && entry.kind !== 'ok' ? (

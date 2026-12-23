@@ -17,6 +17,7 @@ import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { TERMS_VERSION } from '@/constants/terms-version';
 import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
+import { rateLimitedText } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
 import type { SignupInput } from '@/lib/devai-auth/client';
 import type { InitialVerificationSend } from '@/pages/beta/emailVerificationHandoff';
@@ -103,6 +104,7 @@ function SignupForm({
 }) {
   const navigate = useNavigate();
   const [reason, setReason] = useState<SignupReason | null>(null);
+  const [retryAfter, setRetryAfter] = useState<number | undefined>(undefined);
   const [attempted, setAttempted] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState(false);
   const submittedLoginId = useRef('');
@@ -136,6 +138,7 @@ function SignupForm({
         return 'failed';
       case 'rate_limited':
         setReason('rate_limited');
+        setRetryAfter(result.retryAfter);
         return 'failed';
       case 'invalid_input':
         setReason('invalid');
@@ -382,7 +385,7 @@ function SignupForm({
       ) : null}
       {phase === 'failed' && reason === 'rate_limited' ? (
         <p className="beta-alert beta-alert-warn" role="alert">
-          요청이 많아 잠시 제한됐어요. 잠시 뒤 다시 시도해 주세요.
+          {rateLimitedText(retryAfter)}
         </p>
       ) : null}
       {phase === 'failed' && (reason === 'failed' || reason === null) ? (

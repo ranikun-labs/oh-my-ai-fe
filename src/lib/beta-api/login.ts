@@ -7,6 +7,7 @@
 // 서버 message 원문은 읽지 않는다. 화면 문구는 호출자가 reason으로 FE에서 정한다.
 // refreshToken은 응답에 있어도 읽지 않고 버린다(/refresh는 CORS 차단이라 쓸 수 없다). 만료되면 재로그인한다.
 import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
+import { readRetryAfter } from '@/lib/beta-api/rate-limit';
 
 export interface LoginInput {
   userId: string;
@@ -19,12 +20,13 @@ export type LoginFailure =
   | 'server' // 500
   | 'malformed' // 200인데 본문이 계약과 다름
   | 'network' // 응답 유실·네트워크 오류
-  | 'failed'; // 429·503·잠금 등 그 밖 모든 상태
+  | 'rate_limited' // 429
+  | 'failed'; // 503·잠금 등 그 밖 모든 상태
 
 export type LoginResult =
   | { kind: 'ok'; accessToken: string }
   | { kind: 'unavailable' }
-  | { kind: 'error'; reason: LoginFailure };
+  | { kind: 'error'; reason: LoginFailure; retryAfter?: number };
 
 // 승인 Origin과 정확히 같은 https 주소만 허용한다. 그 밖의 값은 null(호출 안 함).
 export function parseLoginUrl(value: string | null): string | null {
@@ -89,6 +91,8 @@ export function createLoginApi(config: LoginApiConfig) {
       } catch {
         return { kind: 'error', reason: 'network' };
       }
+      if (res.status === 429)
+        return { kind: 'error', reason: 'rate_limited', ...readRetryAfter(res) };
       if (res.status !== 200) return { kind: 'error', reason: classify(res.status) };
       let body: unknown;
       try {

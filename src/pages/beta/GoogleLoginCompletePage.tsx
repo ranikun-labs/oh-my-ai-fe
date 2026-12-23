@@ -16,11 +16,13 @@ import {
   setGoogleDisconnect,
 } from '@/lib/beta-api/google-disconnect';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
+import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
 
 type Outcome =
   | 'checking'
   | 'signed_in'
+  | 'later'
   | 'disconnect'
   | 'disconnect_unknown'
   | 'email_in_use'
@@ -67,17 +69,16 @@ export function GoogleLoginCompletePage({
   // 연결을 끊으려고 새로 로그인하고 돌아온 경우인지. 로그인이 실패·취소되면 이어 가지 않는다.
   const [disconnecting] = useState(() => readGoogleDisconnect() === 'login');
   const [account, setAccount] = useState('');
+  const [limited, setLimited] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    if (disconnecting) clearGoogleDisconnect();
-    if (outcome !== 'checking') return;
+  function check() {
     const rest = new URLSearchParams(location.search).toString();
     const parsed = parseConsentEntry(rest === '' ? '' : `?${rest}`);
     if (disconnecting && parsed.kind === 'none') {
       devAiAuth.restoreGoogleSession().then(
         (maskedEmail) => {
+          const issue = maskedEmail === null ? devAiAuth.getRefreshIssue() : null;
+          setLimited(issue === null ? null : rateLimitTextOf(issue));
           setAccount(maskedEmail ?? '');
           setOutcome(maskedEmail === null ? 'disconnect_unknown' : 'disconnect');
         },
@@ -88,7 +89,10 @@ export function GoogleLoginCompletePage({
     restore().then(
       (ok) => {
         if (!ok) {
-          setOutcome('error');
+          // 확인이 잠시 안 되는 것이면 로그인에 실패했다고 말하지 않고, 누를 때만 다시 확인한다.
+          const issue = devAiAuth.getRefreshIssue();
+          setLimited(issue === null ? null : rateLimitTextOf(issue));
+          setOutcome(issue === null ? 'error' : 'later');
           return;
         }
         if (parsed.kind === 'ok') {
@@ -103,6 +107,13 @@ export function GoogleLoginCompletePage({
       },
       () => setOutcome('error'),
     );
+  }
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    if (disconnecting) clearGoogleDisconnect();
+    if (outcome === 'checking') check();
     // 완료 쿼리는 마운트 시 한 번만 읽는다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -120,7 +131,26 @@ export function GoogleLoginCompletePage({
         </p>
       ) : null}
       {outcome === 'disconnect' ? <DisconnectNext account={account} /> : null}
-      {outcome === 'disconnect_unknown' ? <GoogleRelogin /> : null}
+      {outcome === 'disconnect_unknown' ? <GoogleRelogin limited={limited} /> : null}
+      {outcome === 'later' ? (
+        <div className="beta-alert beta-alert-warn" role="alert">
+          <p>
+            <strong>로그인을 아직 확인하지 못했어요</strong>
+          </p>
+          <p>{limited ?? '일시적인 문제일 수 있어요. 잠시 뒤 다시 시도해 주세요.'}</p>
+          <button
+            type="button"
+            className="beta-btn beta-btn-second"
+            onClick={() => {
+              setOutcome('checking');
+              setLimited(null);
+              check();
+            }}
+          >
+            다시 확인하기
+          </button>
+        </div>
+      ) : null}
       {disconnecting && ['email_in_use', 'not_granted', 'error'].includes(outcome) ? (
         <p className="beta-alert beta-alert-warn" role="status">
           연결은 끊기지 않았어요.{' '}

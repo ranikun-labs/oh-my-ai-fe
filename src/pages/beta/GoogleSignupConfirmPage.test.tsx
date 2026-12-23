@@ -3,6 +3,7 @@ const mocks = vi.hoisted(() => ({
   view: vi.fn(),
   confirm: vi.fn(),
   restore: vi.fn(),
+  issue: vi.fn(),
   start: vi.fn(),
   available: true,
   disconnectReady: false,
@@ -13,6 +14,7 @@ vi.mock('@/lib/devai-auth', () => ({
     getGoogleSignup: mocks.view,
     confirmGoogleSignup: mocks.confirm,
     restoreSessionFor: mocks.restore,
+    getRefreshIssue: mocks.issue,
   },
 }));
 vi.mock('@/lib/beta-api/google-login', () => ({
@@ -86,6 +88,21 @@ describe('Google 가입 확인', () => {
     mocks.view.mockResolvedValue(ok());
     mocks.confirm.mockResolvedValue({ kind: 'ok' });
     mocks.restore.mockResolvedValue(false);
+    mocks.issue.mockReset().mockReturnValue(null);
+  });
+
+  it.each([
+    [{ kind: 'error', reason: 'rate_limited', retryAfter: 90 }, /약 2분 뒤 다시 시도해 주세요/],
+    [{ kind: 'error', reason: 'network' }, /지금은 처리할 수 없어요/],
+  ])('이미 끝났는지 잠시 확인할 수 없으면(%j) 처음부터 하라고 하지 않는다', async (issue, copy) => {
+    await open();
+    mocks.confirm.mockResolvedValue(error('expired'));
+    mocks.issue.mockReturnValue(issue);
+    await agreeAndPress();
+    expect(screen.getByRole('alert')).toHaveTextContent(copy);
+    expect(screen.queryByText('Google로 다시 시작해 주세요')).toBeNull();
+    expect(screen.getByRole('button', { name: '가입하기' })).toBeEnabled();
+    expect(mocks.restore).toHaveBeenCalledTimes(1);
   });
 
   it('꺼진 빌드와 모르는 결과값은 조회하지 않는다', async () => {
