@@ -28,6 +28,8 @@ interface SaveOptions {
   asNew?: boolean;
   // 넣을 카테고리를 먼저 마련한다. 이 시간도 저장의 상한에 든다.
   category?: () => Promise<HubResult<string>>;
+  // 아직 저장을 바라는지. 거짓이 되면 새 쓰기를 시작하지 않는다. 이미 떠난 요청은 되돌리지 못한다.
+  wanted?: () => boolean;
 }
 
 type Saved = HubResult<DocumentSummary>;
@@ -75,6 +77,8 @@ export function createDocumentSaver(
       if (!listed.ok) return listed;
       for (const item of listed.value.items) {
         // 두 기기의 시계가 조금 달라도 되게 한 시간 여유를 둔다.
+        // 이 화면이 보낸 글만 찾는다. AI가 저장한 같은 글은 내 것이 아니다.
+        if (item.source !== 'web') continue;
         if (item.title !== draft.title || item.sizeBytes !== bytes) continue;
         if (Date.parse(item.createdAt) < since - 3_600_000) continue;
         const found = await safely(() => client.getDocument(item.id));
@@ -171,7 +175,7 @@ export function createDocumentSaver(
       round += 1;
       const mine = round;
       let late = false;
-      const alive = () => !late && mine === round;
+      const alive = () => !late && mine === round && (options.wanted?.() ?? true);
       let timer: ReturnType<typeof setTimeout> | undefined;
       const cut = new Promise<Saved>((resolve) => {
         timer = setTimeout(() => {

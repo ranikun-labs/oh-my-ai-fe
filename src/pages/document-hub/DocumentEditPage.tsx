@@ -141,6 +141,8 @@ function Editor({ current, first, onReload }: EditorProps) {
   const guard = useLeaveGuard(dirty);
 
   function leave() {
+    // 버린 글로 새 쓰기를 시작하지 않는다.
+    here.current = false;
     guard.leave();
     // 저장됐을 수도 있는 글이 목록에 보이게 한다.
     if (unsure && !kept) refresh();
@@ -185,10 +187,15 @@ function Editor({ current, first, onReload }: EditorProps) {
     setCopied(null);
     setResumeNote(null);
     const saved = await safely(() =>
-      saver.save({ title, categoryId, content }, { asNew, category: ensureCategory }),
+      saver.save(
+        { title, categoryId, content },
+        { asNew, category: ensureCategory, wanted: () => here.current },
+      ),
     );
     setBusy(false);
     if (!saved.ok) {
+      // 떠난 뒤라도 앞 요청은 저장됐을 수 있으니 목록을 새로 읽는다.
+      if (!here.current) return refresh();
       setError(saved.error);
       setUnsure(saver.unsure());
       // 묻는 창이 열린 사이 실패했으면 창을 닫고 까닭을 보인다.

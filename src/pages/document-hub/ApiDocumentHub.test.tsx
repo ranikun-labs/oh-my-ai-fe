@@ -47,6 +47,8 @@ function fakeServer() {
     refreshOpen: true,
     // 다음 쓰기는 반영하되 답을 잃는다.
     loseNextWrite: false,
+    // 값이 있으면 다음 쓰기의 답을 이것이 끝날 때까지 미룬다.
+    holdNextWrite: null as Promise<void> | null,
     calls: [] as string[],
   };
   let issued = 0;
@@ -69,6 +71,11 @@ function fakeServer() {
     if (state.loseNextWrite && method !== 'GET') {
       state.loseNextWrite = false;
       throw new TypeError('connection lost');
+    }
+    if (state.holdNextWrite && method !== 'GET') {
+      const hold = state.holdNextWrite;
+      state.holdNextWrite = null;
+      await hold;
     }
     return result.ok
       ? json(method === 'POST' ? 201 : 200, result.value)
@@ -227,6 +234,40 @@ describe('document hub screens on the api', () => {
     expect(await screen.findByText('저장했어요.')).toBeVisible();
     expect(screen.getByText('고친 글', { selector: '.dh-body p' })).toBeVisible();
     expect(await hubs.a.getUsage()).toMatchObject({ value: { documentCount: 2 } });
+  });
+
+  it.each([
+    ['새 문서', '/documents/new', 'POST /documents'],
+    ['있던 문서', '/documents/:last/edit', 'PATCH /documents/'],
+  ])('starts no new write after I discard the text: %s', async (_, path, resent) => {
+    const { state, hubs } = await open(path, 1);
+    await screen.findByLabelText('내용');
+    type('제목', '확인할 글');
+    type('내용', '앞서 보낸 글');
+    state.loseNextWrite = true;
+    press('저장하기');
+    await screen.findByText(/저장됐는지 확인하지 못했어요/);
+    type('내용', '버린 글');
+    let release = () => {};
+    state.holdNextWrite = new Promise((resolve) => (release = resolve));
+    state.calls.length = 0;
+    press('저장하기');
+    await waitFor(() => expect(state.holdNextWrite).toBeNull());
+    press('취소');
+    press('버리고 나가기');
+    await waitFor(() => expect(screen.queryByLabelText('내용')).toBeNull());
+    await act(async () => {
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    // 이미 떠난 확인 요청 하나뿐이다.
+    const writes = state.calls.filter((call) => !call.startsWith('GET'));
+    expect(writes).toEqual([expect.stringContaining(resent)]);
+    const listed = await hubs.a.listDocuments({ limit: 50 });
+    const ids = listed.ok ? listed.value.items.map((item) => item.id) : [];
+    const contents = await Promise.all(ids.map((id) => hubs.a.getDocument(id)));
+    expect(contents.map((found) => found.ok && found.value.content)).toContain('앞서 보낸 글');
+    expect(contents.map((found) => found.ok && found.value.content)).not.toContain('버린 글');
   });
 
   it('does not call my own lost save a conflict', async () => {

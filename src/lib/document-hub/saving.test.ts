@@ -145,6 +145,52 @@ describe('응답을 못 받은 새 문서', () => {
   );
 });
 
+it('카테고리를 마련하는 사이 떠났으면 문서를 만들지 않는다', async () => {
+  const { saver, sent, draft } = await start();
+  let here = true;
+  const result = await saver.save(draft('버린 글'), {
+    category: async () => {
+      here = false;
+      return { ok: true, value: draft('').categoryId };
+    },
+    wanted: () => here,
+  });
+  expect(result.ok).toBe(false);
+  expect(sent).toEqual([]);
+  expect(saver.unsure()).toBe(false);
+});
+
+it('AI가 저장한 같은 글을 내가 보낸 것으로 보지 않는다', async () => {
+  const { real, draft } = await start();
+  let clock = Date.now();
+  const listDocuments: DocumentHubClient['listDocuments'] = async (query) => {
+    const listed = await real.listDocuments(query);
+    if (!listed.ok) return listed;
+    const items = listed.value.items.map((item) => ({ ...item, source: 'mcp' as const }));
+    return { ok: true, value: { ...listed.value, items } };
+  };
+  await real.createDocument(draft('같은 글'), 'ai');
+  let lost = true;
+  const saver = createDocumentSaver(
+    {
+      ...real,
+      listDocuments,
+      createDocument: async (...args) => {
+        if (!lost) return real.createDocument(...args);
+        lost = false;
+        return { ok: false, error: 'TEMPORARILY_UNAVAILABLE' };
+      },
+    },
+    null,
+    { now: () => clock },
+  );
+  await saver.save(draft('같은 글'));
+  clock += KEY_LIFE_MS;
+  expect((await saver.save(draft('고친 글'))).ok).toBe(true);
+  const listed = await real.listDocuments({ limit: 50 });
+  expect(listed.ok && listed.value.items).toHaveLength(2);
+});
+
 describe('응답을 못 받은 수정', () => {
   it('저장됐는데 답만 잃었으면, 고친 글을 새 버전으로 이어 저장한다', async () => {
     const { saver, losses, draft, all } = await start({ existing: true });
