@@ -160,12 +160,14 @@ describe('Dev AI home footer', () => {
     const footer = screen.getByRole('contentinfo');
     for (const text of [
       MARKETING_USE_TEXT,
-      ANALYTICS_NOTICE_TEXT as string,
+      ...(ANALYTICS_NOTICE_TEXT === null ? [] : [ANALYTICS_NOTICE_TEXT]),
       'support@ranikunlabs.com',
     ]) {
       expect(footer).toHaveTextContent(text);
       expect(container.textContent!.split(text)).toHaveLength(2);
     }
+    // 통계를 쓰지 않으면(null) 통계 문장이 남지 않는다.
+    expect(/방문 통계/.test(footer.textContent!)).toBe(ANALYTICS_NOTICE_TEXT !== null);
     expect(within(footer).getByRole('link', { name: '개인정보 처리방침' })).toHaveAttribute(
       'href',
       BETA_ROUTE_PATHS.privacy,
