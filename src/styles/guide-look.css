@@ -233,7 +233,9 @@
 }
 
 .look-first .beta-req {
-  font-size: 19px;
+  font-size: 27px;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
   font-weight: 700;
 }
 
@@ -395,6 +397,29 @@
   transform: translateY(25%) rotate(225deg);
 }
 
+/* 휴대폰의 연결 안내: 첫 버튼이 첫 화면(375x812)에 들어오게 사이를 좁힌다. */
+@media (max-width: 899px) {
+  .look-connect.guide-look {
+    gap: 0;
+    padding-top: 0;
+  }
+
+  .look-connect .look-top {
+    gap: var(--beta-space-8);
+    padding: var(--beta-space-24) 0 0;
+  }
+
+  .look-connect .beta-toc {
+    margin-top: 0;
+  }
+
+  .look-connect .look-now {
+    gap: var(--beta-space-12);
+    margin-top: var(--beta-space-16);
+    padding-top: var(--beta-space-20);
+  }
+}
+
 @media (min-width: 900px) {
   .guide-look .beta-doc {
     gap: 0 var(--beta-space-48);
@@ -407,6 +432,14 @@
   .guide-look .look-now {
     margin-inline: 0;
     padding: var(--beta-space-40);
+  }
+
+  .guide-look .look-now > h2 {
+    font-size: 40px;
+  }
+
+  .look-first .beta-req {
+    font-size: 34px;
   }
 
   /* 큰 숫자를 왼쪽에 세우고 제목과 내용은 한 줄로 맞춘다. */

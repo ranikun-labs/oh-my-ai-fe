@@ -278,6 +278,10 @@ describe('beta landing readiness states', () => {
           ),
         ).toBeVisible();
         expect(writeText).toHaveBeenLastCalledWith(text);
+        // 방금 누른 버튼 하나만 글자가 바뀐다.
+        const done = screen.getAllByText('복사됨');
+        expect(done).toHaveLength(1);
+        expect(done[0]).toHaveAccessibleName(`“${text}” 복사`);
       }
       fireEvent.click(screen.getByRole('button', { name: `“${requests[2]}” 복사` }));
       expect(await screen.findByText(/^복사가 안 됐어요/)).toBeVisible();
