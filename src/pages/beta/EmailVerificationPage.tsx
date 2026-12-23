@@ -13,6 +13,7 @@ import { DEVAI_EMAIL_VERIFICATION, DEVAI_LOGIN_ID_PATTERN } from '@/constants/de
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { PRIVACY_NOTICE } from '@/constants/public-notice';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
+import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
 import type { DevAiAuthResult } from '@/lib/devai-auth/client';
 import { readInitialVerificationSend } from '@/pages/beta/emailVerificationHandoff';
@@ -45,26 +46,20 @@ interface EmailVerificationPageProps {
   now?: () => number;
 }
 
-// 클라이언트 결과를 화면 상태로 바꾼다. 2xx만 성공이다. 제한·서버 오류는 네트워크 안내로 묶는다.
+// 클라이언트 결과를 화면 상태로 바꾼다. 2xx만 성공이다. 서버 오류는 네트워크 안내로 묶는다.
 function toOutcome(result: DevAiAuthResult): SubmitOutcome {
   if (result.kind === 'ok') return 'done';
   if (result.kind === 'error') {
     const reason = result.reason;
-    if (reason === 'network' || reason === 'temporarily_unavailable' || reason === 'rate_limited') {
-      return 'network';
-    }
+    if (reason === 'network' || reason === 'temporarily_unavailable') return 'network';
   }
   return 'failed';
-}
-
-async function defaultResend(loginId: string): Promise<SubmitOutcome> {
-  return toOutcome(await devAiAuth.requestEmailVerification(loginId));
 }
 
 export function EmailVerificationPage({
   submitTarget = VERIFY_TARGET,
   submit,
-  resend = defaultResend,
+  resend,
   now = Date.now,
 }: EmailVerificationPageProps = {}) {
   const location = useLocation();
@@ -83,9 +78,24 @@ export function EmailVerificationPage({
   // 가입 직후 첫 요청 결과. 없거나 형식·시각이 맞지 않으면 null이고, 그때는 발송 여부를 말하지 않는다.
   const initialSend = readInitialVerificationSend(location.state, now());
 
+  // 요청 과다(429) 안내. 인증번호가 틀렸거나 연결이 끊긴 것으로 말하지 않는다.
+  const [confirmLimited, setConfirmLimited] = useState<string | null>(null);
+  const [resendLimited, setResendLimited] = useState<string | null>(null);
   const confirmSubmit: SubmitFn<ConfirmInput> =
     submit ??
-    (async (_target, input) => toOutcome(await devAiAuth.confirmEmailVerification(input)));
+    (async (_target, input) => {
+      setConfirmLimited(null);
+      const result = await devAiAuth.confirmEmailVerification(input);
+      setConfirmLimited(rateLimitTextOf(result));
+      return toOutcome(result);
+    });
+  const sendAgain =
+    resend ??
+    (async (target: string) => {
+      const result = await devAiAuth.requestEmailVerification(target);
+      setResendLimited(rateLimitTextOf(result));
+      return toOutcome(result);
+    });
   const { phase, run, ready, busy } = useGatedSubmit<ConfirmInput>(submitTarget, confirmSubmit);
 
   const [code, setCode] = useState('');
@@ -151,7 +161,8 @@ export function EmailVerificationPage({
     setLoginIdAttempted(true);
     if (resendLocked) return;
     setResendPhase('sending');
-    const outcome = await resend(loginId).catch((): SubmitOutcome => 'network');
+    setResendLimited(null);
+    const outcome = await sendAgain(loginId).catch((): SubmitOutcome => 'network');
     // 응답 전에 이 화면을 떠났으면 늦은 응답으로 상태를 바꾸거나 인증 화면으로 되돌리지 않는다(d1).
     if (!mounted.current) return;
     if (outcome === 'done') {
@@ -286,8 +297,8 @@ export function EmailVerificationPage({
       ) : null}
       {phase === 'failed' ? (
         <p className="beta-alert beta-alert-danger" role="alert">
-          인증번호가 맞지 않거나 만료됐을 수 있어요. 메일의 가장 최근 인증번호를 다시 확인해 주세요.
-          계속 안 되면 새 인증번호를 받아 주세요.
+          {confirmLimited ??
+            '인증번호가 맞지 않거나 만료됐을 수 있어요. 메일의 가장 최근 인증번호를 다시 확인해 주세요. 계속 안 되면 새 인증번호를 받아 주세요.'}
         </p>
       ) : null}
       {phase === 'network' ? <AuthStatusGuidance kind="error" /> : null}
@@ -328,7 +339,7 @@ export function EmailVerificationPage({
               : resendPhase === 'accepted'
                 ? '요청을 접수했어요. 계정 정보가 맞다면 인증번호 메일이 발송돼요. 메일함(스팸함 포함)을 확인해 주세요.'
                 : resendPhase === 'network' || resendPhase === 'failed'
-                  ? RESEND_FAILED
+                  ? (resendLimited ?? RESEND_FAILED)
                   : ''}
           </p>
           {cooldownLeft > 0 ? (

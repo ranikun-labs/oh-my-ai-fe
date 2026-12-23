@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { recoverFromUnauthenticated, signOut } from '@/lib/beta-api/auth-session';
 import type { ConnectCodeResult, ConsentApi, ConsentFailure } from '@/lib/beta-api/consent';
 import type { ConsentEntry } from '@/lib/beta-api/consent-entry';
+import { rateLimitedText, rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { useSecondsLeft } from '@/lib/useSecondsLeft';
 
 const CODE_PATTERN = /^\d{6}$/;
@@ -76,7 +77,13 @@ export function ConnectCodeStep({
       let result = await call();
       // 로그인 정보가 만료됐으면 한 번만 갱신하고 같은 요청을 한 번만 다시 보낸다. 거절된 요청은 메일을 보내지 않았다.
       if (result.kind === 'error' && result.reason === 'unauthenticated') {
-        if ((await recoverFromUnauthenticated()) === 'refreshed') result = await call();
+        const recovered = await recoverFromUnauthenticated();
+        if (typeof recovered === 'object') {
+          const limited = recovered.reason === 'rate_limited';
+          setMessage(limited ? rateLimitedText(recovered.retryAfter) : LATER);
+          return;
+        }
+        if (recovered === 'refreshed') result = await call();
         if (result.kind === 'error' && result.reason === 'unauthenticated') {
           await signOut();
           onSignedOut();
@@ -106,7 +113,7 @@ export function ConnectCodeStep({
         }
         const guide = requesting ? REQUEST_MESSAGES[reason] : undefined;
         if (guide !== undefined) setMayHaveCode(true);
-        setMessage(guide ?? MESSAGES[reason] ?? LATER);
+        setMessage(rateLimitTextOf(result) ?? guide ?? MESSAGES[reason] ?? LATER);
       }
     } finally {
       inFlight.current = false;

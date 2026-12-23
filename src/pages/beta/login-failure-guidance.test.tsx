@@ -185,7 +185,7 @@ const offline = () => Promise.reject(new TypeError('offline'));
 
 describe('다른 실패 안내는 그대로이고 인증 링크는 똑같이 보인다', () => {
   it.each([
-    ['/login', '429', json(429), '로그인을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.'],
+    ['/login', '429', json(429), /^요청이 많아 잠시 제한됐어요\. 잠시 뒤/],
     ['/login', '503', json(503), '로그인을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.'],
     ['/login', '네트워크 오류', offline, '요청을 처리하지 못했어요'],
     [
@@ -194,7 +194,7 @@ describe('다른 실패 안내는 그대로이고 인증 링크는 똑같이 보
       json(403, { error: 'CSRF_INVALID' }),
       '로그인을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
     ],
-    ['/oauth/disconnect', '429', json(429), '요청을 처리하지 못했어요. 다시 시도해 주세요.'],
+    ['/oauth/disconnect', '429', json(429), /^요청이 많아 잠시 제한됐어요\. 잠시 뒤/],
     ['/oauth/disconnect', '503', json(503), '진행 중이에요. 잠시 후 로그인부터 다시 해 주세요.'],
     [
       '/oauth/disconnect',

@@ -28,6 +28,7 @@ import {
   type StartResult,
 } from '@/lib/beta-api/disconnect-handoff';
 import { readGoogleDisconnect } from '@/lib/beta-api/google-disconnect';
+import { rateLimitedText } from '@/lib/beta-api/rate-limit';
 import { WAKE_FLOW_ENABLED, createWakeTransport } from '@/lib/beta-api/wake';
 import { verifyLinkState } from '@/pages/beta/emailVerificationHandoff';
 
@@ -273,6 +274,11 @@ export function DisconnectReturnPage() {
       });
       if (login.kind !== 'ok') {
         setBusy(false);
+        // 요청 과다는 서버가 깨어 있다는 뜻이다. 기다리지 않고 언제 다시 할지 알린다.
+        if (login.kind === 'rate_limited') {
+          setMessage(rateLimitedText(login.retryAfter));
+          return;
+        }
         // 503·5xx·네트워크 실패는 서버가 아직 깨어나는 중일 수 있다. 준비를 기다린 뒤에만 다시 로그인을 안내한다.
         // 잘못된 아이디·비밀번호는 기다리지 않는다. 비밀번호는 저장하지 않고 다시 보내지도 않는다.
         if (login.kind !== 'invalid' && login.kind !== 'forbidden' && wakeTransport() !== null) {

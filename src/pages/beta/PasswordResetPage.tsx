@@ -8,6 +8,7 @@ import { DEVAI_PASSWORD_RESET, DEVAI_SIGNUP_RULES } from '@/constants/devai-auth
 import { PASSWORD_RESET_OPEN } from '@/constants/password-reset-open';
 import { PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
 import { useSecondsLeft } from '@/lib/useSecondsLeft';
 
@@ -22,7 +23,6 @@ const ACCEPTED =
 const EFFECT =
   '비밀번호를 바꾸면 모든 기기에서 로그아웃되고, 연결한 Claude도 끊겨요. Claude는 새 비밀번호로 로그인한 뒤 다시 연결해야 해요.';
 const LATER = '지금은 처리할 수 없어요. 잠시 뒤 다시 시도해 주세요.';
-const LIMITED = '요청이 많아 잠시 제한됐어요. 잠시 뒤 다시 시도해 주세요.';
 const CHECK_EMAIL = '이메일 주소를 확인해 주세요.';
 const CODE_REJECTED =
   '코드가 맞지 않거나 더 이상 쓸 수 없어요. 가장 최근 메일의 코드를 확인하거나 새 코드를 받아 주세요.';
@@ -106,8 +106,7 @@ function PasswordResetFlow() {
       }
       const reason = result.kind === 'error' ? result.reason : 'failed';
       setMessage({
-        text:
-          reason === 'invalid_input' ? CHECK_EMAIL : reason === 'rate_limited' ? LIMITED : LATER,
+        text: reason === 'invalid_input' ? CHECK_EMAIL : (rateLimitTextOf(result) ?? LATER),
       });
     });
 
@@ -137,9 +136,6 @@ function PasswordResetFlow() {
         case 'invalid_input':
           setMessage({ text: '입력한 이메일, 코드, 새 비밀번호를 다시 확인해 주세요.' });
           return;
-        case 'rate_limited':
-          setMessage({ text: LIMITED });
-          return;
         case 'network':
         case 'malformed':
           // 서버에서는 이미 바뀌었을 수 있다. 실패라고 단정하지 않는다.
@@ -149,7 +145,7 @@ function PasswordResetFlow() {
           });
           return;
         default:
-          setMessage({ text: LATER });
+          setMessage({ text: rateLimitTextOf(result) ?? LATER });
       }
     });
 

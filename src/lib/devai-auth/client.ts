@@ -6,7 +6,7 @@
 // - credentials: 'include'는 세션 쿠키가 오가는 login·refresh·logout 요청에만 쓴다. 가입·이메일 인증 요청은 'omit'이다.
 //   (login은 응답으로 refresh 쿠키를 심어야 하므로 포함한다. 세션 경로 3개가 서버 CORS credentials 허용 대상이다.)
 // - 보호된 요청이 401이면 refresh를 1회 하고 원 요청을 1회만 재시도한다. 동시에 여러 요청이 401이어도 refresh는 한 번만 보낸다.
-// - refresh가 실패하면 Access를 버리고 로그아웃 상태로 돌린다. 성공하지 않은 가입·로그인을 성공으로 돌려주지 않는다.
+// - 서버가 인증을 거부한 refresh만 Access를 버리고 로그아웃 상태로 돌린다. 요청 과다·서버 장애·응답 유실은 로그인 상태를 그대로 두고 저절로 다시 보내지 않는다. 성공하지 않은 가입·로그인을 성공으로 돌려주지 않는다.
 // - 서버 message·본문 원문은 읽지 않는다. 비밀번호·토큰은 로그에 남기지 않는다.
 // - 응답 본문 필드명(accessToken 위치, 가입·인증 요청 필드)은 계약에 확정되지 않았다(UNKNOWN). 아래 값은 작성자 가정이며 서버 확정 뒤 맞춘다.
 import {
@@ -15,6 +15,7 @@ import {
 } from '@/constants/devai-auth';
 import { isConsentEntry, type ConsentEntry } from '@/lib/beta-api/consent-entry';
 import { parseApprovedApiOrigin } from '@/lib/beta-api/origin';
+import { readRetryAfter } from '@/lib/beta-api/rate-limit';
 
 export interface DevAiAuthPaths {
   signup: string;
@@ -64,8 +65,14 @@ export type DevAiAuthFailure =
   | 'malformed' // 성공인데 본문이 계약과 다름
   | 'failed'; // 그 밖 모든 상태
 
-export type DevAiAuthResult =
-  { kind: 'ok' } | { kind: 'unavailable' } | { kind: 'error'; reason: DevAiAuthFailure };
+export interface DevAiAuthError {
+  kind: 'error';
+  reason: DevAiAuthFailure;
+  // rate_limited이고 서버가 알려 준 때만 있다(초).
+  retryAfter?: number;
+}
+
+export type DevAiAuthResult = { kind: 'ok' } | { kind: 'unavailable' } | DevAiAuthError;
 
 export type DevAiAuthStatus = 'signed_out' | 'signed_in';
 
@@ -94,9 +101,7 @@ export interface PasswordResetConfirmInput {
 
 export type PasswordResetConfirmResult =
   // loginAvailableAfter: 새 비밀번호로 로그인할 수 있을 때까지의 초.
-  | { kind: 'ok'; loginAvailableAfter: number }
-  | { kind: 'unavailable' }
-  | { kind: 'error'; reason: DevAiAuthFailure };
+  { kind: 'ok'; loginAvailableAfter: number } | { kind: 'unavailable' } | DevAiAuthError;
 
 // 확인을 기다리는 Google 가입 또는 약관 재동의. 이메일은 서버가 가린 값만 온다.
 export interface GoogleSignupView {
@@ -108,9 +113,7 @@ export interface GoogleSignupView {
 }
 
 export type GoogleSignupViewResult =
-  | { kind: 'ok'; view: GoogleSignupView }
-  | { kind: 'unavailable' }
-  | { kind: 'error'; reason: DevAiAuthFailure };
+  { kind: 'ok'; view: GoogleSignupView } | { kind: 'unavailable' } | DevAiAuthError;
 
 export interface GoogleSignupConfirmInput {
   // 서버가 나이 확인을 요구할 때만 넣는다.
@@ -123,13 +126,11 @@ export type GoogleSignupConfirmResult =
   // entry는 Claude 연결 중이었을 때만 있다.
   | { kind: 'ok'; entry?: ConsentEntry }
   | { kind: 'unavailable' }
-  | { kind: 'error'; reason: DevAiAuthFailure; entry?: ConsentEntry };
+  | (DevAiAuthError & { entry?: ConsentEntry });
 
 export type DisconnectAccessResult =
   // 연결 해제 요청에만 쓰는 토큰이다. 로그인 상태로 저장하지 않는다.
-  | { kind: 'ok'; accessToken: string }
-  | { kind: 'unavailable' }
-  | { kind: 'error'; reason: DevAiAuthFailure };
+  { kind: 'ok'; accessToken: string } | { kind: 'unavailable' } | DevAiAuthError;
 
 export interface EmailVerificationConfirmInput {
   // 서버 계약(§3.10.a·부록 J): 인증 요청·확인 본문은 loginId로 계정을 찾는다. email 필드는 보내지 않는다(서버가 모르는 필드는 400).
@@ -216,8 +217,13 @@ function failureOf(status: number, body: unknown): DevAiAuthFailure {
   return 'failed';
 }
 
-const classify = async (res: Response): Promise<DevAiAuthFailure> =>
-  failureOf(res.status, await readJson(res));
+function errorFrom(res: Response, body: unknown): DevAiAuthError {
+  const reason = failureOf(res.status, body);
+  return { kind: 'error', reason, ...(reason === 'rate_limited' ? readRetryAfter(res) : {}) };
+}
+
+const errorOf = async (res: Response): Promise<DevAiAuthError> =>
+  errorFrom(res, await readJson(res));
 
 export function createDevAiAuthClient(config: DevAiAuthConfig) {
   // 승인 Origin과 정확히 같고 스위치가 ON일 때만 요청 주소가 생긴다.
@@ -228,6 +234,8 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
   let refreshing: Promise<boolean> | null = null;
   // 마지막으로 성공한 refresh 응답의 가린 이메일(Google 로그인에만 있다). 같은 계정인지 견줄 때만 쓴다.
   let restoredEmail: unknown = null;
+  // 마지막 refresh가 인증 거부가 아닌 이유로 끝났으면 그 이유. 화면이 '로그아웃됨'과 '잠시 안 됨'을 구분할 때만 쓴다.
+  let refreshIssue: DevAiAuthError | null = null;
   // 세대 카운터. login 성공·logout 때마다 올린다. 늦게 도착한 refresh 결과가 그 뒤의 상태를 덮어쓰지 못하게 한다.
   let epoch = 0;
   const listeners = new Set<(status: DevAiAuthStatus) => void>();
@@ -239,6 +247,8 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
   function setAccess(value: string | null): void {
     const before = status();
     accessToken = value;
+    // 로그인·로그아웃이 정해졌으면 예전 갱신 실패를 남기지 않는다.
+    refreshIssue = null;
     if (before !== status()) listeners.forEach((listener) => listener(status()));
   }
 
@@ -282,7 +292,7 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
     if (!res) return { kind: 'error', reason: 'network' };
     // 2xx만 성공이다. 서버가 거절했는데 성공으로 보이게 하지 않는다.
     if (res.status >= 200 && res.status < 300) return { kind: 'ok' };
-    return { kind: 'error', reason: await classify(res) };
+    return await errorOf(res);
   }
 
   // 실제 refresh 요청. 여러 탭이 같은 refresh 쿠키를 쓰므로 Web Locks가 있으면 탭 사이 요청을 직렬화한다.
@@ -301,17 +311,23 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
   function refreshOnce(): Promise<boolean> {
     if (refreshing) return refreshing;
     const startedEpoch = epoch;
+    refreshIssue = null;
     const promise: Promise<boolean> = (async () => {
       const res = await requestRefresh();
-      const body = res && res.status >= 200 && res.status < 300 ? await readJson(res) : null;
-      const token = readAccessToken(body);
+      const success = res !== null && res.status >= 200 && res.status < 300;
+      const body = res === null ? null : await readJson(res);
+      const token = success ? readAccessToken(body) : null;
       if (epoch !== startedEpoch) return false;
       if (token !== null) {
         restoredEmail = (body as { maskedEmail?: unknown }).maskedEmail;
         setAccess(token);
         return true;
       }
-      setAccess(null);
+      // 4xx는 서버의 인증 거부다. 429와 5xx, 응답 유실은 로그인이 끝났다는 뜻이 아니다.
+      if (res !== null && res.status >= 400 && res.status < 500 && res.status !== 429)
+        setAccess(null);
+      else if (res === null) refreshIssue = { kind: 'error', reason: 'network' };
+      else refreshIssue = success ? { kind: 'error', reason: 'malformed' } : errorFrom(res, body);
       return false;
     })().finally(() => {
       if (refreshing === promise) refreshing = null;
@@ -322,10 +338,12 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
 
   return {
     isAvailable: (): boolean => base !== null,
-    // 401 복구 지점. refresh를 1회(동시 호출은 묶음) 하고, 실패하면 로그아웃 상태로 돌린다. 성공 여부만 돌려준다.
+    // 401 복구 지점. refresh를 1회(동시 호출은 묶음) 하고 성공 여부를 돌려준다. 실패했으면 getRefreshIssue로 로그아웃인지 잠시 안 되는 것인지 가린다.
     // 이미 로그아웃 상태(Access 없음)면 refresh를 시작하지 않는다. 로그아웃 뒤 늦게 온 401이 로그인 상태를 되살리지 못하게 한다.
     refreshSession: (): Promise<boolean> =>
       base === null || accessToken === null ? Promise.resolve(false) : refreshOnce(),
+    // 마지막 refresh가 요청 과다·서버 장애·응답 유실로 끝났으면 그 이유. 성공했거나 인증이 거부됐으면 null이다.
+    getRefreshIssue: (): DevAiAuthError | null => refreshIssue,
     // Google 로그인 완료 페이지용. 새로고침 뒤처럼 메모리 Access가 없어도 서버 refresh 쿠키로 Access를 받는다.
     // 성공하면 같은 클라이언트 메모리에 Access가 들어가므로 동의 화면의 Bearer 공급이 그대로 쓴다.
     restoreSession: (): Promise<boolean> =>
@@ -362,7 +380,7 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
         credentials: 'include',
       });
       if (!res) return { kind: 'error', reason: 'network' };
-      if (res.status !== 200) return { kind: 'error', reason: await classify(res) };
+      if (res.status !== 200) return await errorOf(res);
       const view = readGoogleView(await readJson(res));
       return view === null ? { kind: 'error', reason: 'malformed' } : { kind: 'ok', view };
     },
@@ -380,8 +398,7 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
       });
       if (!res) return { kind: 'error', reason: 'network' };
       const body = await readJson(res);
-      if (res.status !== 200)
-        return { kind: 'error', reason: failureOf(res.status, body), ...readEntry(body) };
+      if (res.status !== 200) return { ...errorFrom(res, body), ...readEntry(body) };
       const token = readAccessToken(body);
       if (token === null) return { kind: 'error', reason: 'malformed' };
       epoch += 1;
@@ -394,7 +411,7 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
       if (!base || config.googleOpen !== true) return { kind: 'unavailable' };
       const res = await send(config.paths.googleDisconnectAccess, { credentials: 'include' });
       if (!res) return { kind: 'error', reason: 'network' };
-      if (res.status !== 200) return { kind: 'error', reason: await classify(res) };
+      if (res.status !== 200) return await errorOf(res);
       const token = readAccessToken(await readJson(res));
       return token === null
         ? { kind: 'error', reason: 'malformed' }
@@ -440,7 +457,7 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
         credentials: 'omit',
       });
       if (!res) return { kind: 'error', reason: 'network' };
-      if (res.status !== 200) return { kind: 'error', reason: await classify(res) };
+      if (res.status !== 200) return await errorOf(res);
       const body = (await readJson(res)) as {
         status?: unknown;
         loginAvailableAfter?: unknown;
@@ -482,7 +499,7 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
       });
       if (!res) return { kind: 'error', reason: 'network' };
       if (res.status < 200 || res.status >= 300) {
-        return { kind: 'error', reason: await classify(res) };
+        return await errorOf(res);
       }
       const token = readAccessToken(await readJson(res));
       if (token === null) return { kind: 'error', reason: 'malformed' };
@@ -522,7 +539,7 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
       setAccess(null);
       if (!res) return { kind: 'error', reason: 'network' };
       if (res.status >= 200 && res.status < 300) return { kind: 'ok' };
-      return { kind: 'error', reason: await classify(res) };
+      return await errorOf(res);
     },
 
     // 보호된 API 호출. path는 승인 Origin 기준 상대 경로만 받아 토큰이 다른 호스트로 새지 않게 한다.

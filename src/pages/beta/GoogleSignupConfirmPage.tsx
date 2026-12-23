@@ -20,6 +20,7 @@ import {
 } from '@/lib/beta-api/disconnect-handoff';
 import { readGoogleDisconnect, setGoogleDisconnect } from '@/lib/beta-api/google-disconnect';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
+import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
 import type { DevAiAuthFailure, GoogleSignupView } from '@/lib/devai-auth/client';
 
@@ -42,7 +43,6 @@ const RESULTS: readonly (string | null)[] = ['signup_confirm', 'terms_confirm'];
 const FORM_MESSAGE: Partial<Record<DevAiAuthFailure, string>> = {
   consent_required: '필요한 확인이 빠졌어요. 확인란을 모두 확인하고 다시 눌러 주세요.',
   invalid_input: '확인 내용을 처리하지 못했어요. 확인란을 다시 확인하고 눌러 주세요.',
-  rate_limited: '요청이 많아 잠시 제한됐어요. 잠시 뒤 다시 시도해 주세요.',
   network: '응답을 받지 못했어요. 이미 처리됐을 수 있어요. 다시 눌러 확인해 주세요.',
   malformed: '응답을 확인하지 못했어요. 이미 처리됐을 수 있어요. 다시 눌러 확인해 주세요.',
 };
@@ -65,6 +65,7 @@ export function GoogleSignupConfirmPage() {
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [loadLimited, setLoadLimited] = useState<string | null>(null);
   const [loginEntry, setLoginEntry] = useState<ConsentEntry | null>(null);
   const inFlight = useRef(false);
   const started = useRef(false);
@@ -78,6 +79,7 @@ export function GoogleSignupConfirmPage() {
       setStage(result.view.termsVersion === TERMS_VERSION ? 'form' : 'terms_changed');
       return;
     }
+    setLoadLimited(rateLimitTextOf(result));
     const reason = result.kind === 'error' ? result.reason : 'failed';
     setStage(reason === 'expired' || reason === 'forbidden' ? 'restart' : 'load_failed');
   }
@@ -92,7 +94,11 @@ export function GoogleSignupConfirmPage() {
 
   // 이미 처리됐을 때(두 번 누름, 응답 유실). 화면에 보인 계정과 같은 로그인일 때만 끝난 것으로 본다.
   async function finishExpired(shown: GoogleSignupView) {
-    setStage((await devAiAuth.restoreSessionFor(shown.maskedEmail)) ? 'signed_in' : 'restart');
+    if (await devAiAuth.restoreSessionFor(shown.maskedEmail)) return setStage('signed_in');
+    // 확인이 잠시 안 되는 것이면 끝났다고 말하지 않고 다시 누르게 한다.
+    const issue = devAiAuth.getRefreshIssue();
+    if (issue !== null) return setMessage(rateLimitTextOf(issue) ?? LATER);
+    return setStage('restart');
   }
 
   async function confirm(shown: GoogleSignupView) {
@@ -100,12 +106,7 @@ export function GoogleSignupConfirmPage() {
     const latest = await devAiAuth.getGoogleSignup();
     if (latest.kind === 'error' && latest.reason === 'expired') return finishExpired(shown);
     if (latest.kind === 'error' && latest.reason === 'forbidden') return setStage('restart');
-    if (latest.kind !== 'ok')
-      return setMessage(
-        latest.kind === 'error' && latest.reason === 'rate_limited'
-          ? FORM_MESSAGE.rate_limited!
-          : LATER,
-      );
+    if (latest.kind !== 'ok') return setMessage(rateLimitTextOf(latest) ?? LATER);
     const now = latest.view;
     if (
       now.maskedEmail !== shown.maskedEmail ||
@@ -144,7 +145,7 @@ export function GoogleSignupConfirmPage() {
       case 'failed':
         return setStage('error');
       default:
-        return setMessage(FORM_MESSAGE[reason] ?? LATER);
+        return setMessage(rateLimitTextOf(result) ?? FORM_MESSAGE[reason] ?? LATER);
     }
   }
 
@@ -288,7 +289,7 @@ export function GoogleSignupConfirmPage() {
           <p>
             <strong>Google 계정을 확인하지 못했어요</strong>
           </p>
-          <p>일시적인 문제일 수 있어요. 잠시 뒤 다시 시도해 주세요.</p>
+          <p>{loadLimited ?? '일시적인 문제일 수 있어요. 잠시 뒤 다시 시도해 주세요.'}</p>
           <button type="button" className="beta-btn beta-btn-second" onClick={() => void load()}>
             다시 확인하기
           </button>

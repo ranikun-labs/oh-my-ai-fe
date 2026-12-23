@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
+import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
 
 const EXPIRED =
@@ -33,7 +34,7 @@ export function GoogleTermsDisconnect({ disabled, onAccess }: GoogleTermsDisconn
         const retry =
           pending.kind === 'error' &&
           ['network', 'rate_limited', 'temporarily_unavailable', 'failed'].includes(pending.reason);
-        setMessage(retry ? LATER : EXPIRED);
+        setMessage(rateLimitTextOf(pending) ?? (retry ? LATER : EXPIRED));
         return;
       }
       // 처음 누르면 계정을 보여 준다. 보여 준 계정과 달라졌으면 새 계정을 다시 보여 준다.
@@ -46,7 +47,8 @@ export function GoogleTermsDisconnect({ disabled, onAccess }: GoogleTermsDisconn
         await onAccess(access.accessToken);
         return;
       }
-      setMessage(access.kind === 'error' && access.reason === 'expired' ? EXPIRED : LATER);
+      const expired = access.kind === 'error' && access.reason === 'expired';
+      setMessage(rateLimitTextOf(access) ?? (expired ? EXPIRED : LATER));
     } finally {
       inFlight.current = false;
       setBusy(false);

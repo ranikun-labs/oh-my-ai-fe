@@ -5,6 +5,7 @@
 //  ④ 최상위 이동: {OAUTH_HOST}/disconnect/consume#nonce=..&interactionUid=..  (POST가 아님. 결과 화면은 OAuth 호스트가 맡는다)
 // FE는 "완료"를 표시하지 않는다. 결과를 받지도 않는다. nonce는 ④ 이동 직전 fragment에만 들어가며 어디에도 저장하지 않는다.
 // 운영 상수가 null이거나 기능 플래그가 꺼져 있으면 어떤 이동도 하지 않는다.
+import { readRetryAfter } from '@/lib/beta-api/rate-limit';
 import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
 
 // 기능 플래그. 서버의 해제 기능이 열린 빌드에서만 'true'를 넣는다. 정확히 'true'가 아니면 꺼짐이고 어떤 이동이나 요청도 하지 않는다.
@@ -505,6 +506,7 @@ export type LoginResult =
   | { kind: 'ok'; accessToken: string }
   | { kind: 'invalid' } // 400·401, 예전 서버의 403 DEV_AI_NOT_GRANTED
   | { kind: 'forbidden' } // 그 밖의 403(CSRF·Origin 거부)
+  | { kind: 'rate_limited'; retryAfter?: number } // 429
   | { kind: 'unavailable' }
   | { kind: 'failed' };
 
@@ -555,6 +557,7 @@ export async function loginForDisconnect(opts: {
       const code = denied?.code ?? denied?.error;
       return { kind: code === 'DEV_AI_NOT_GRANTED' ? 'invalid' : 'forbidden' };
     }
+    if (res.status === 429) return { kind: 'rate_limited', ...readRetryAfter(res) };
     if (res.status === 503) return { kind: 'unavailable' };
     if (res.status !== 200) return { kind: 'failed' };
     let body: unknown;

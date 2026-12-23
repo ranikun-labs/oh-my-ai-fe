@@ -311,17 +311,45 @@ describe('devai auth client: 401 refresh', () => {
     ).toHaveLength(1);
   });
 
-  it('refresh 응답이 네트워크 오류여도 로그아웃 상태가 된다', async () => {
-    const fetchImpl = vi.fn().mockImplementation(async (url: string) => {
+  // 서버가 인증을 거부한 때만 로그아웃이다. 어느 경우든 refresh는 한 번만 보내고 원 요청을 되풀이하지 않는다.
+  const limited = (value?: string) =>
+    new Response('{"error":"RATE_LIMITED"}', {
+      status: 429,
+      headers: value === undefined ? {} : { 'Retry-After': value },
+    });
+  it.each([
+    ['429 값 있음', () => limited('61'), 'signed_in', { reason: 'rate_limited', retryAfter: 61 }],
+    ['429 값 없음', () => limited(), 'signed_in', { reason: 'rate_limited' }],
+    ['429 이상값', () => limited('soon'), 'signed_in', { reason: 'rate_limited' }],
+    ['503', () => json(503), 'signed_in', { reason: 'temporarily_unavailable' }],
+    ['500', () => json(500), 'signed_in', { reason: 'failed' }],
+    ['네트워크 실패', () => Promise.reject(new TypeError('x')), 'signed_in', { reason: 'network' }],
+    ['400', () => json(400, { error: 'invalid_grant' }), 'signed_out', null],
+    ['401', () => json(401), 'signed_out', null],
+    ['403', () => json(403), 'signed_out', null],
+  ] as const)('refresh 응답 %s이면 상태는 %s', async (_name, respond, status, issue) => {
+    const calls: string[] = [];
+    const fetchImpl = vi.fn(async (url: RequestInfo | URL) => {
       const path = String(url).replace(ORIGIN, '');
+      calls.push(path);
       if (path === DEVAI_AUTH_PATHS.login) return json(200, { accessToken: TOKEN_A });
-      if (path === DEVAI_AUTH_PATHS.refresh) throw new TypeError('network');
+      if (path === DEVAI_AUTH_PATHS.refresh) return respond();
       return json(401);
     });
     const client = make(fetchImpl as unknown as typeof fetch);
     await client.login({ loginId: 'a', password: 'p' });
     expect(await client.authorizedPost('/api/v1/dev-ai/synthetic')).toBeNull();
+    expect(client.getStatus()).toBe(status);
+    expect(client.getRefreshIssue()).toEqual(issue === null ? null : { kind: 'error', ...issue });
+    expect(calls).toEqual([
+      DEVAI_AUTH_PATHS.login,
+      '/api/v1/dev-ai/synthetic',
+      DEVAI_AUTH_PATHS.refresh,
+    ]);
+    // 로그아웃하면 예전 실패를 남기지 않는다.
+    await client.logout();
     expect(client.getStatus()).toBe('signed_out');
+    expect(client.getRefreshIssue()).toBeNull();
   });
 });
 
