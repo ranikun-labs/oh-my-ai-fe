@@ -1,8 +1,10 @@
 import {
   E2E_MOCK_MODE,
   E2E_MOCK_OUT_DIR,
+  findGoogleGateError,
   findLegalGateError,
 } from '../../scripts/legal-fields-gate';
+import { GOOGLE_SIGNUP_ENFORCED_BY_SERVER } from '@/constants/google-server-check';
 import {
   LEGAL_OWNER_FIELDS,
   LEGAL_OWNER_FIELD_LABELS,
@@ -90,6 +92,28 @@ describe('가입이 열린 운영 빌드의 빈칸 검사', () => {
     expect(run(E2E_MOCK_MODE, 'dist')).not.toBeNull();
     expect(run(E2E_MOCK_MODE, `${E2E_MOCK_OUT_DIR}/../../../dist`)).not.toBeNull();
     expect(run('production', E2E_MOCK_OUT_DIR)).not.toBeNull();
+  });
+});
+
+describe('Google을 켠 운영 빌드의 서버 강제 검사', () => {
+  const run = (googleFlag: unknown, mode = 'production', outDir = 'dist', serverEnforced = false) =>
+    findGoogleGateError({ googleFlag, mode, outDir, serverEnforced, root: '/r' });
+
+  it('기본값은 잠김이고, 켠 운영 빌드를 막는다', () => {
+    expect(GOOGLE_SIGNUP_ENFORCED_BY_SERVER).toBe(false);
+    expect(run('true')).toContain('VITE_DEVAI_GOOGLE_LOGIN_ENABLED');
+    expect(run('true', 'production', 'dist', true)).toBeNull();
+  });
+
+  it('화면이 꺼짐으로 보는 값은 통과한다', () => {
+    for (const off of [undefined, '', 'false', 'TRUE', '1']) expect(run(off)).toBeNull();
+  });
+
+  it('시험용 예외는 정해진 모드와 임시 폴더가 함께 맞을 때만 적용한다', () => {
+    expect(run('true', E2E_MOCK_MODE, E2E_MOCK_OUT_DIR)).toBeNull();
+    expect(run('true', E2E_MOCK_MODE, 'dist')).not.toBeNull();
+    expect(run('true', E2E_MOCK_MODE, `${E2E_MOCK_OUT_DIR}/../../../dist`)).not.toBeNull();
+    expect(run('true', 'production', E2E_MOCK_OUT_DIR)).not.toBeNull();
   });
 });
 
