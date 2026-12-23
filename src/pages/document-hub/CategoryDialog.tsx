@@ -9,7 +9,7 @@ import type {
 
 import { errorText } from './copy';
 import { HubDialog } from './parts';
-import { useIdempotencyKey } from './useIdempotencyKey';
+import { useIdempotentSend } from './useIdempotentSend';
 
 interface CategoryDialogProps {
   client: DocumentHubClient;
@@ -30,7 +30,7 @@ export function CategoryDialog(props: CategoryDialogProps) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DocumentHubErrorCode | null>(null);
-  const keyFor = useIdempotencyKey();
+  const sendOnce = useIdempotentSend();
 
   const waiting = busy || refreshing;
   // 항상 최신 목록에서 찾는다. 그사이 사라졌으면 목록 단계로 보인다.
@@ -71,7 +71,7 @@ export function CategoryDialog(props: CategoryDialogProps) {
     void run<Category>(() =>
       target
         ? client.renameCategory(target.id, value, target.version)
-        : client.createCategory(value, keyFor({ name: value })),
+        : sendOnce({ name: value }, (key) => client.createCategory(value, key)),
     );
   }
 

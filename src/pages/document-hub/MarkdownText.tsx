@@ -42,13 +42,15 @@ function inline(text: string): ReactNode[] {
   return out;
 }
 
+// 표시 뒤 공백 하나만 정규식이 읽고 나머지는 trim이 지운다. 공백이 아주 많은 줄에서도 되돌아가며 다시 찾지 않는다.
+const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/;
 const FENCE = /^\s*```/;
-const HEADING = /^(#{1,6})\s+(.*)$/;
-const BULLET = /^\s*[-*]\s+(.*)$/;
-const NUMBER = /^\s*(\d{1,9})[.)]\s+(.*)$/;
+const HEADING = /^(#{1,6})\s(.*)$/s;
+const BULLET = /^\s*[-*]\s(.*)$/s;
+const NUMBER = /^\s*(\d{1,9})[.)]\s(.*)$/s;
 
 function blocks(source: string): ReactNode[] {
-  const lines = source.split(/\r?\n/);
+  const lines = source.split(LINE_BREAK);
   const out: ReactNode[] = [];
   let i = 0;
   const isText = (line: string) =>
@@ -72,12 +74,12 @@ function blocks(source: string): ReactNode[] {
     } else if (heading) {
       // 문서 제목이 h1이므로 본문 제목은 h2부터 시작한다.
       const Tag = (['h2', 'h3', 'h4'] as const)[Math.min(heading[1].length, 3) - 1];
-      out.push(<Tag key={start}>{inline(heading[2])}</Tag>);
+      out.push(<Tag key={start}>{inline(heading[2].trim())}</Tag>);
       i += 1;
     } else if (BULLET.test(line)) {
       const items: string[] = [];
       for (let m = BULLET.exec(line); m; m = i < lines.length ? BULLET.exec(lines[i]) : null) {
-        items.push(m[1]);
+        items.push(m[1].trim());
         i += 1;
       }
       out.push(
@@ -91,7 +93,7 @@ function blocks(source: string): ReactNode[] {
       const items: string[] = [];
       const first = Number(NUMBER.exec(line)![1]);
       for (let m = NUMBER.exec(line); m; m = i < lines.length ? NUMBER.exec(lines[i]) : null) {
-        items.push(m[2]);
+        items.push(m[2].trim());
         i += 1;
       }
       out.push(

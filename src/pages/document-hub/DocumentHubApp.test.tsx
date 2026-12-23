@@ -105,6 +105,63 @@ describe('document hub screens', () => {
     expect(screen.queryByRole('link', { name: '새 문서' })).toBeNull();
   });
 
+  it('locks the fields while saving and unlocks them after a failure', async () => {
+    const real = createMockDocumentHub('normal');
+    let finish = () => {};
+    const createDocument: DocumentHubClient['createDocument'] = () =>
+      new Promise((resolve) => {
+        finish = () => resolve({ ok: false, error: 'TEMPORARILY_UNAVAILABLE' });
+      });
+    open({ ...real, createDocument }, '/documents/new');
+    await screen.findByLabelText('제목');
+    type('제목', '저장 중');
+    press('저장하기');
+    await screen.findByRole('button', { name: '저장하고 있어요' });
+    expect(screen.getByLabelText('제목')).toHaveAttribute('readonly');
+    expect(screen.getByLabelText('내용')).toHaveAttribute('readonly');
+    expect(screen.getByLabelText('카테고리')).toBeDisabled();
+    await waitFor(() => {
+      finish();
+      expect(screen.getByRole('alert')).toBeVisible();
+    });
+    expect(screen.getByLabelText('제목')).not.toHaveAttribute('readonly');
+    expect(screen.getByLabelText('내용')).not.toHaveAttribute('readonly');
+    expect(screen.getByLabelText('카테고리')).toBeEnabled();
+  });
+
+  it('really creates a category again after the same name was deleted', async () => {
+    const { client } = start('normal');
+    await screen.findByText('1월 고객 설문 정리');
+    press('카테고리 관리');
+    type('새 카테고리', '레시피');
+    press('만들기');
+    fireEvent.click(await screen.findByRole('button', { name: '레시피 삭제' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: '삭제하기' })).toBeEnabled());
+    press('삭제하기');
+    await screen.findByLabelText('새 카테고리');
+    await waitFor(() => expect(screen.queryByRole('button', { name: '레시피 삭제' })).toBeNull());
+    type('새 카테고리', '레시피');
+    press('만들기');
+    expect(await screen.findByRole('button', { name: '레시피 삭제' })).toBeVisible();
+    expect(await client.getUsage()).toMatchObject({ value: { categoryCount: 5 } });
+  });
+
+  it('retries a failed category with the same key', async () => {
+    const real = createMockDocumentHub('normal');
+    const createCategory = vi
+      .fn(real.createCategory)
+      .mockResolvedValueOnce({ ok: false, error: 'TEMPORARILY_UNAVAILABLE' });
+    open({ ...real, createCategory });
+    await screen.findByText('1월 고객 설문 정리');
+    press('카테고리 관리');
+    type('새 카테고리', '레시피');
+    press('만들기');
+    await screen.findByRole('alert');
+    press('만들기');
+    await screen.findByRole('button', { name: '레시피 삭제' });
+    expect(createCategory.mock.calls[1][1]).toBe(createCategory.mock.calls[0][1]);
+  });
+
   it('keeps the text when a save runs out of storage', async () => {
     open(createMockDocumentHub('full'), '/documents/new');
     await screen.findByLabelText('제목');

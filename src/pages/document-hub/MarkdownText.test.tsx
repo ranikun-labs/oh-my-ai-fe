@@ -32,6 +32,23 @@ describe('MarkdownText', () => {
     expect(links[0]).toHaveAttribute('rel', expect.stringContaining('noopener'));
   });
 
+  it.each(['# ', '- ', '1. '])('stays fast on %j with 100,000 spaces and U+2028', (mark) => {
+    const started = performance.now();
+    render(<MarkdownText source={`${mark}${' '.repeat(100_000)}가\u2028나`} />);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it('starts a new line at every line separator', () => {
+    render(<MarkdownText source={'# 하나\r\n# 둘\r# 셋\u2028# 넷\u2029# 다섯'} />);
+    expect(screen.getAllByRole('heading').map((item) => item.textContent)).toEqual([
+      '하나',
+      '둘',
+      '셋',
+      '넷',
+      '다섯',
+    ]);
+  });
+
   it('stays fast on a long hostile line', () => {
     const started = performance.now();
     render(<MarkdownText source={'['.repeat(100_000) + '\n' + '**a'.repeat(30_000)} />);

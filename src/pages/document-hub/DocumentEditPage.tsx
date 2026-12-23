@@ -13,7 +13,7 @@ import type {
 
 import { DEFAULT_CATEGORY_NAME, errorText } from './copy';
 import { HubDialog, HubFailure, HubLoading } from './parts';
-import { useIdempotencyKey } from './useIdempotencyKey';
+import { useIdempotentSend } from './useIdempotentSend';
 import { useLeaveGuard } from './useLeaveGuard';
 import { useLoad } from './useLoad';
 
@@ -73,7 +73,7 @@ function Editor({ client, categories, current, onReload }: EditorProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DocumentHubErrorCode | null>(null);
   const [copied, setCopied] = useState<'done' | 'failed' | null>(null);
-  const keyFor = useIdempotencyKey();
+  const sendOnce = useIdempotentSend();
 
   const titleMissing = attempted && title.trim() === '';
   const dirty =
@@ -87,9 +87,8 @@ function Editor({ client, categories, current, onReload }: EditorProps) {
   // 카테고리가 하나도 없으면 '내 문서'를 만든다. 그사이 다른 곳에서 만들었으면 그것을 쓴다.
   async function ensureCategory(): Promise<HubResult<string>> {
     if (categoryId) return { ok: true, value: categoryId };
-    const made = await client.createCategory(
-      DEFAULT_CATEGORY_NAME,
-      keyFor({ name: DEFAULT_CATEGORY_NAME }),
+    const made = await sendOnce({ name: DEFAULT_CATEGORY_NAME }, (key) =>
+      client.createCategory(DEFAULT_CATEGORY_NAME, key),
     );
     if (made.ok) {
       setCategoryId(made.value.id);
@@ -121,7 +120,7 @@ function Editor({ client, categories, current, onReload }: EditorProps) {
       const draft = { title: title.trim(), categoryId: category.value, content };
       saved =
         current === null || asNew
-          ? await client.createDocument(draft, keyFor(draft))
+          ? await sendOnce(draft, (key) => client.createDocument(draft, key))
           : await client.updateDocument(current.document.id, {
               ...draft,
               expectedVersion: current.document.version,
@@ -174,6 +173,8 @@ function Editor({ client, categories, current, onReload }: EditorProps) {
           maxLength={200}
           autoComplete="off"
           value={title}
+          // 저장하는 동안 더 쓴 글은 저장되지 않으므로 끝날 때까지 잠근다.
+          readOnly={busy}
           aria-invalid={titleMissing || undefined}
           aria-describedby={titleMissing ? 'dh-title-error' : undefined}
           onChange={(event) => setTitle(event.target.value)}
@@ -194,6 +195,7 @@ function Editor({ client, categories, current, onReload }: EditorProps) {
             id="dh-category"
             className="beta-input"
             value={categoryId}
+            disabled={busy}
             onChange={(event) => setCategoryId(event.target.value)}
           >
             {categories.map((category) => (
@@ -219,6 +221,7 @@ function Editor({ client, categories, current, onReload }: EditorProps) {
           className="beta-input dh-content"
           aria-describedby="dh-content-help"
           value={content}
+          readOnly={busy}
           onChange={(event) => setContent(event.target.value)}
         />
         <p id="dh-content-help" className="beta-note">
