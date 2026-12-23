@@ -8,6 +8,7 @@ import {
 import packageJson from '../../package.json?raw';
 import prerenderScript from '../../scripts/prerender.mjs?raw';
 import { GOOGLE_SIGNUP_ENFORCED_BY_SERVER } from '@/constants/google-server-check';
+import { listDocumentPlaceholders, type LegalDocument } from '@/constants/legal-document';
 import {
   LEGAL_OWNER_FIELDS,
   LEGAL_OWNER_FIELD_LABELS,
@@ -30,7 +31,11 @@ const base = {
   mode: 'production',
   root: '/r',
   visitStatistics: false as boolean | null,
+  documents: [buildTerms(FILLED)] as LegalDocument[],
 };
+// 문서의 모든 글에서 대괄호를 뺀 확정본.
+const confirmed = (doc: LegalDocument) =>
+  JSON.parse(JSON.stringify(doc).replace(/\[(\d+)\](?=일)/g, '$1')) as LegalDocument;
 
 describe('가입이 열린 운영 빌드의 빈칸 검사', () => {
   it.each(KEYS)('%s 한 칸만 비어도 막고 그 칸 이름을 알려 준다', (key) => {
@@ -97,6 +102,56 @@ describe('가입이 열린 운영 빌드의 빈칸 검사', () => {
     expect(run(E2E_MOCK_MODE, 'dist-ssr')).not.toBeNull();
     expect(run(E2E_MOCK_MODE, `${E2E_MOCK_OUT_DIR}/../../../dist`)).not.toBeNull();
     expect(run('production', E2E_MOCK_OUT_DIR)).not.toBeNull();
+  });
+});
+
+describe('가입이 열린 운영 빌드의 본문 임시 값 검사', () => {
+  const run = (documents: LegalDocument[], over = {}) =>
+    findLegalGateError({ ...base, outDir: 'dist', fields: FILLED, documents, ...over });
+  const withText = (text: string): LegalDocument => ({
+    title: '합성 문서',
+    meta: '',
+    intro: [],
+    sections: [
+      { title: '1', blocks: [{ kind: 'table', head: ['기간'], rows: [['계정', text]] }] },
+      { title: '2', blocks: [{ kind: 'list', items: ['확정된 문장'] }] },
+    ],
+  });
+
+  it('임시 값을 넣으면 막고 빼면 통과한다', () => {
+    for (const bad of [
+      '최대 [130]일',
+      '최대 [ 130 ]일',
+      '최대 [130일]',
+      '최대 ［１３０］일',
+      '최대 [\u200b130]일',
+      '[확인: 업체]',
+      '[확인 필요]',
+      '[미정]',
+      '[TBD]',
+    ]) {
+      expect(run([withText(bad)]), bad).toContain('[legal-placeholders]');
+    }
+    for (const good of ['최대 130일', '제15조(동의) 제1항 제4호', '확인한 뒤 처리합니다'])
+      expect(run([withText(good)]), good).toBeNull();
+  });
+
+  it('처리방침과 이용약관은 대괄호를 뺀 확정본만 통과한다', () => {
+    const documents = [buildPrivacyPolicy(FILLED), buildTerms(FILLED)];
+    expect(run(documents.map(confirmed))).toBeNull();
+    const left = documents.flatMap(listDocumentPlaceholders);
+    expect(run(documents) !== null).toBe(left.length > 0);
+    for (const [index, doc] of documents.map(confirmed).entries()) {
+      const broken = structuredClone(documents.map(confirmed));
+      broken[index].sections.at(-1)!.blocks.push({ kind: 'text', text: '최대 [130]일' });
+      expect(run(broken)).toContain(`${doc.title}: [130]`);
+    }
+  });
+
+  it('가입이 닫힌 빌드와 시험용 빌드는 통과한다', () => {
+    const documents = [withText('최대 [130]일')];
+    expect(run(documents, { apiOrigin: null })).toBeNull();
+    expect(run(documents, { mode: E2E_MOCK_MODE, outDir: E2E_MOCK_OUT_DIR })).toBeNull();
   });
 });
 
