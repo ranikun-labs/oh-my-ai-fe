@@ -70,6 +70,12 @@ describe('개인정보 처리방침과 이용약관 화면', () => {
     expect(text).toContain(PRIVACY_NOTICE.deletionRequestChannel ?? '__none__');
   });
 
+  it('업체 이름을 같은 칸에 두 번 쓰지 않는다', () => {
+    const text = legalDocumentTexts(buildPrivacyPolicy(LEGAL_OWNER_FIELDS)).join('\n');
+    expect(text).toContain('Amazon Web Services Korea LLC');
+    expect(text).not.toMatch(/Amazon Web Services Amazon Web Services/);
+  });
+
   it('실제보다 강한 삭제·차단 약속을 하지 않는다', () => {
     const text = PAGES.flatMap(([, doc]) => legalDocumentTexts(doc)).join('\n');
     expect(text).not.toMatch(/즉시|곧바로|완전히|영구 삭제|모든 접속|바로 (삭제|차단|되돌)/);
