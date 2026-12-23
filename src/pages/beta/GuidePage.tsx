@@ -74,7 +74,14 @@ export function GuidePage() {
           <RequestExamples requests={FIRST_REQUESTS.slice(0, 1)} />
         </div>
         {/* 장식 그림이라 낭독하지 않는다. 좁은 화면에서는 숨기고 받지도 않는다. */}
-        <img className="look-art" src="/guide/devai-welcome.svg" alt="" loading="lazy" />
+        <img
+          className="look-art"
+          src="/guide/devai-welcome.svg"
+          width={1140}
+          height={630}
+          alt=""
+          loading="lazy"
+        />
       </div>
 
       <div className="beta-doc">
