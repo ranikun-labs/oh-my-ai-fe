@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 
 import { AuthFrame } from '@/components/beta/AuthFrame';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
+import { ConnectMark } from '@/components/beta/ConnectMark';
 import { GoogleLoginButton } from '@/components/beta/GoogleLoginButton';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
 import { PasswordInput } from '@/components/beta/PasswordInput';
@@ -58,17 +59,6 @@ const FAILURE_MESSAGE: Partial<Record<LoginFailure, string>> = {
   malformed: '로그인을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
   failed: '로그인을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
 };
-
-// 두 이름을 잇는 장식. 뜻은 제목이 전하므로 읽어 주지 않는다. 제목 위에 보이는 순서는 auth-frame.css가 정한다.
-function ConnectMark() {
-  return (
-    <div className="login-connect" aria-hidden="true">
-      <span>Claude</span>
-      <i />
-      <span>Dev AI</span>
-    </div>
-  );
-}
 
 // `/login` 가입·로그인 입구. 제출 경로가 정해지기 전에는 입력은 받되 제출은 '준비 중'으로 막는다.
 // 로그인 성공 시 access token은 메모리(session.ts)에만 두고, 유효한 G3 진입값이 있으면 동의 화면으로 넘긴다.
@@ -156,8 +146,10 @@ export function LoginPage({ submitTarget = defaultSubmitTarget, submit }: LoginP
       titleId="login-title"
       // 좁은 화면에서 'Dev AI'가 두 줄로 갈라지지 않게 붙임 공백을 쓴다.
       title={connecting ? 'Claude에 Dev\u00a0AI 연결하기' : '로그인'}
-      step={connecting ? <ConnectMark /> : null}
+      step={connecting ? <ConnectMark app="Claude" /> : null}
       lead={lead}
+      // 화면이 준비된 뒤 연결 안내로 바뀌는 것을 읽어 주도록 처음부터 알림 구역으로 둔다.
+      leadRole="status"
       below={
         <>
           {ready || connecting ? null : (

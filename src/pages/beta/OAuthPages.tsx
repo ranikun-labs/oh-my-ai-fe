@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router';
 import { AuthFrame } from '@/components/beta/AuthFrame';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { ConnectCodeStep } from '@/components/beta/ConnectCodeStep';
+import { ConnectMark } from '@/components/beta/ConnectMark';
 import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
 import { devAiConsentTargets } from '@/lib/devai-auth';
@@ -15,6 +16,7 @@ import {
   CONSENT_TOKEN_URL,
 } from '@/constants/beta-api';
 import { CLAUDE_CONNECTORS_URL } from '@/constants/claude-links';
+import { markAppName, permissionMeaning, shortAppName } from '@/constants/consent-permissions';
 import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
 import {
   buildLoginPath,
@@ -417,9 +419,15 @@ export function OAuthConsentPage({
   return (
     <AuthFrame
       titleId="consent-title"
-      title="연결 허용 요청"
-      step={<JourneyStepper current={5} />}
-      lead={verified ? '요청 내용을 확인하고 허용할지 정해요.' : null}
+      title={
+        verified
+          ? `${shortAppName(view.appName)}에서 Dev\u00a0AI를 사용하도록 허용할까요?`
+          : '연결 허용 요청'
+      }
+      // 확인된 요청에는 앞 단계를 본 적 없는 사람이 오므로 단계 대신 무엇을 연결하는지 보인다.
+      step={
+        verified ? <ConnectMark app={markAppName(view.appName)} /> : <JourneyStepper current={5} />
+      }
       below={
         devaiDefault ? null : (
           <p className="auth-center" role="status">
@@ -428,16 +436,23 @@ export function OAuthConsentPage({
         )
       }
     >
-      {verified ? (
-        <dl className="beta-kv">
-          <dt>요청 앱</dt>
-          <dd>{view.appName}</dd>
-        </dl>
-      ) : null}
-      {loadingRequest ? (
-        <p className="beta-alert" role="status">
-          요청 정보를 불러오고 있어요. 처음에는 10초 넘게 걸릴 수 있어요.
+      {/* 기다리는 동안의 안내와, 확인이 끝나 제목이 바뀐 것을 같은 알림 구역에서 읽어 준다. 끝난 뒤의 문장은 화면에 보이지 않는다. */}
+      {loadingRequest || verified ? (
+        <p className={loadingRequest ? 'beta-alert' : 'beta-sr-only'} role="status">
+          {loadingRequest
+            ? '요청 정보를 불러오고 있어요. 처음에는 10초 넘게 걸릴 수 있어요.'
+            : '요청 정보를 확인했어요. 내용을 보고 허용할지 정해 주세요.'}
         </p>
+      ) : null}
+      {verified ? (
+        <>
+          {/* 서버가 확인한 이름과 도메인을 그대로 보인다. 다른 앱의 사칭을 알아보는 단서다. */}
+          <dl className="beta-kv consent-app">
+            <dt>요청 앱</dt>
+            <dd>{view.appName}</dd>
+          </dl>
+          <ConsentScope permissions={view.permissions} />
+        </>
       ) : null}
       {unverifiedWarning ? (
         <div className="beta-alert beta-alert-warn" role="status">
@@ -449,41 +464,31 @@ export function OAuthConsentPage({
         </div>
       ) : null}
 
-      {/* 허용 범위와 허용하지 않는 범위를 나눠 보인다. 검증 전에는 권한 목록을 만들지 않는다. */}
-      <div className="beta-scope-grid">
-        {verified || unverifiedWarning ? (
-          <section className="beta-scope-block" aria-labelledby="consent-allow-title">
-            <h2 id="consent-allow-title" className="beta-h3">
-              허용하면 주는 범위
-            </h2>
-            {verified ? (
-              view.permissions.length > 0 ? (
-                <ul className="beta-list">
-                  {view.permissions.map((permission) => (
-                    <li key={permission}>{permission}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="beta-note">요청된 권한이 없어요.</p>
-              )
-            ) : (
+      {/* 검증 전에는 권한 목록을 만들지 않는다. */}
+      {verified ? null : (
+        <div className="beta-scope-grid">
+          {unverifiedWarning ? (
+            <section className="beta-scope-block" aria-labelledby="consent-allow-title">
+              <h2 id="consent-allow-title" className="beta-h3">
+                허용하면 주는 범위
+              </h2>
               <p className="beta-note">요청 권한을 확인할 수 없어 표시하지 않아요.</p>
-            )}
+            </section>
+          ) : null}
+          <section className="beta-scope-block" aria-labelledby="consent-deny-title">
+            <h2 id="consent-deny-title" className="beta-h3">
+              허용해도 주지 않는 범위
+            </h2>
+            <ul className="beta-list">
+              <li>요청에 없는 권한은 포함되지 않아요.</li>
+              <li>
+                Dev AI 도구는 안내만 돌려줘요. 코드 수정·명령 실행은 연결한 AI가 하고, 이 허용으로
+                생기지 않아요.
+              </li>
+            </ul>
           </section>
-        ) : null}
-        <section className="beta-scope-block" aria-labelledby="consent-deny-title">
-          <h2 id="consent-deny-title" className="beta-h3">
-            허용해도 주지 않는 범위
-          </h2>
-          <ul className="beta-list">
-            <li>요청에 없는 권한은 포함되지 않아요.</li>
-            <li>
-              Dev AI 도구는 안내만 돌려줘요. 코드 수정·명령 실행은 연결한 AI가 하고, 이 허용으로
-              생기지 않아요.
-            </li>
-          </ul>
-        </section>
-      </div>
+        </div>
+      )}
 
       <div className="beta-row">
         <button
@@ -525,7 +530,7 @@ export function OAuthConsentPage({
       {verified || unverifiedWarning ? (
         <p id="consent-note" className="beta-note">
           {verified
-            ? '허용하면 이 요청 앱이 위 권한을 쓰게 돼요.'
+            ? '허용하면 이 요청 앱이 위 권한만 쓰게 돼요.'
             : '요청 정보가 확인되기 전에는 허용 버튼이 켜지지 않아요.'}
         </p>
       ) : null}
@@ -598,6 +603,38 @@ export function OAuthConsentPage({
         </button>
       ) : null}
     </AuthFrame>
+  );
+}
+
+// 확인된 요청의 권한. 아는 권한은 할 수 있는 일로 풀고 원래 이름도 남긴다. 모르는 권한은 이름 그대로 보인다.
+function ConsentScope({ permissions }: { permissions: readonly string[] }) {
+  const known = permissions.filter((permission) => permissionMeaning(permission) !== null);
+  return (
+    <>
+      <section className="consent-scope" aria-labelledby="consent-allow-title">
+        <h2 id="consent-allow-title">허용하면 할 수 있는 일</h2>
+        {permissions.length > 0 ? (
+          <ul className="consent-list">
+            {permissions.flatMap((permission) =>
+              (permissionMeaning(permission) ?? [permission]).map((text) => (
+                <li key={`${permission} ${text}`}>{text}</li>
+              )),
+            )}
+          </ul>
+        ) : (
+          <p className="beta-note">요청된 권한이 없어요.</p>
+        )}
+        {known.length > 0 ? <p className="beta-note">권한 이름: {known.join(', ')}</p> : null}
+      </section>
+      <div className="consent-limits">
+        <p className="beta-note">
+          Dev AI는 안내만 해요. 파일이나 코드를 바꾸지 못하고, 수정과 실행은 연결한 AI가 해요.
+        </p>
+        {known.includes('mcp:read') ? (
+          <p className="beta-note">절차를 찾거나 검사할 때 보낸 글은 Dev AI 서버로 전달돼요.</p>
+        ) : null}
+      </div>
+    </>
   );
 }
 

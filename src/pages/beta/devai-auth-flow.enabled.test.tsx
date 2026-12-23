@@ -377,11 +377,17 @@ describe('동의 화면: 요청 정보를 기다리는 동안', () => {
     await login();
     await screen.findByText(LOADING);
     expectOnlyLoading();
+    expect(screen.getByRole('heading', { level: 1, name: '연결 허용 요청' })).toBeVisible();
+    expect(document.querySelector('.connect-mark')).toBeNull();
+    const live = screen.getByRole('status');
     release();
     expect(await screen.findByText(CLIENT_NAME)).toBeVisible();
     expect(screen.getByRole('button', { name: '허용하기' })).toBeEnabled();
     expect(screen.queryByText(LOADING)).toBeNull();
     expect(tokenCalls(server)).toBe(1);
+    // 바뀐 제목을 읽어 주도록 기다릴 때와 같은 알림 구역의 글만 바뀐다.
+    expect(screen.getByRole('status')).toBe(live);
+    expect(live).toHaveTextContent('요청 정보를 확인했어요. 내용을 보고 허용할지 정해 주세요.');
   });
 
   it.each([
