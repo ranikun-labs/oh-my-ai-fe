@@ -246,7 +246,7 @@ describe('document hub screens on the api', () => {
       '저장됐는지 확인하지 못했어요. 쓴 글은 이 화면에 그대로 있어요.',
     );
     expect(alert).toHaveTextContent(
-      '잠시 뒤 이 화면에서 다시 저장해 주세요. 이미 저장됐는지 먼저 확인해요.',
+      '잠시 뒤 이 화면에서 다시 저장해 주세요. 이미 저장됐는지는 Dev AI가 먼저 확인해요.',
     );
     press('취소');
     expect(screen.getByRole('dialog')).toHaveTextContent(

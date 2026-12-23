@@ -354,7 +354,7 @@ function Editor({ current, first, onReload }: EditorProps) {
             <>
               <p>
                 {unsure && error === 'TEMPORARILY_UNAVAILABLE'
-                  ? '잠시 뒤 이 화면에서 다시 저장해 주세요. 이미 저장됐는지 먼저 확인해요.'
+                  ? '잠시 뒤 이 화면에서 다시 저장해 주세요. 이미 저장됐는지는 Dev AI가 먼저 확인해요.'
                   : errorText(error)}
               </p>
               {/* 여기서 다시 저장할 수 없는 까닭이면 글을 챙겨 갈 길을 준다. */}
