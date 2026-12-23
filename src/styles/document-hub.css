@@ -1,0 +1,430 @@
+/* 문서 허브 배치(RPL-633). 색·간격·모서리는 beta-landing.css의 토큰만 쓴다. 버튼·입력칸·안내 상자는 기존 부품이다. */
+.document-hub {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--beta-space-20);
+  padding: var(--beta-space-32) 0 var(--beta-space-48);
+  overflow-wrap: anywhere;
+}
+
+.document-hub .dh-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--beta-space-16);
+}
+
+.document-hub .dh-sub,
+.document-hub .dh-order {
+  font-size: 15px;
+  color: var(--beta-secondary);
+}
+
+.document-hub .dh-order {
+  font-size: 13px;
+}
+
+.document-hub .dh-head .dh-sub {
+  margin-top: 4px;
+}
+
+.document-hub .dh-layout,
+.document-hub .dh-side,
+.document-hub .dh-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--beta-space-16);
+}
+
+.document-hub .dh-side {
+  gap: var(--beta-space-12);
+}
+
+.document-hub .dh-usage {
+  display: grid;
+  gap: var(--beta-space-8);
+  font-size: 14px;
+  color: var(--beta-secondary);
+}
+
+.document-hub .dh-usage p {
+  display: flex;
+  justify-content: space-between;
+}
+
+.document-hub .dh-usage strong {
+  color: var(--beta-strong);
+}
+
+.document-hub .dh-meter {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--beta-radius-full);
+  background: var(--beta-line);
+}
+
+.document-hub .dh-meter span {
+  display: block;
+  height: 100%;
+  background: var(--beta-accent);
+}
+
+.document-hub .dh-meter[data-state='near_limit'] span {
+  background: var(--beta-warning-fg);
+}
+
+.document-hub .dh-meter[data-state='full'] span {
+  background: var(--beta-danger-fg);
+}
+
+/* 휴대폰은 한 줄로 밀어 보고, 넓은 화면은 옆에 세로로 둔다. */
+.document-hub .dh-categories {
+  display: flex;
+  gap: var(--beta-space-8);
+  overflow-x: auto;
+  margin: 0 calc(var(--beta-space-20) * -1);
+  padding: 4px var(--beta-space-20);
+  scrollbar-width: none;
+}
+
+.document-hub .dh-categories button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  max-width: 100%;
+  min-height: var(--beta-touch-min);
+  padding: 0 var(--beta-space-16);
+  border: 0;
+  border-radius: var(--beta-radius-full);
+  background: var(--beta-card);
+  color: var(--beta-strong);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.document-hub .dh-categories button span,
+.document-hub .dh-manage-name span {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--beta-secondary);
+}
+
+.document-hub .dh-categories button[aria-pressed='true'] {
+  background: var(--beta-accent);
+  color: var(--beta-accent-on);
+}
+
+.document-hub .dh-categories button[aria-pressed='true'] span {
+  color: inherit;
+}
+
+.document-hub .dh-text-btn {
+  justify-self: start;
+  min-height: var(--beta-touch-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--beta-accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.document-hub .beta-alert .dh-text-btn {
+  color: inherit;
+}
+
+.document-hub .dh-text-danger {
+  color: var(--beta-danger-fg);
+}
+
+.document-hub .dh-btn-danger:not([disabled]) {
+  border-radius: var(--beta-radius-full);
+  background: var(--beta-danger-fg);
+  color: var(--beta-accent-on);
+}
+
+.document-hub .dh-list {
+  border-radius: var(--beta-radius-card);
+  background: var(--beta-card);
+  overflow: hidden;
+}
+
+.document-hub .dh-list li + li {
+  border-top: 1px solid var(--beta-line);
+}
+
+.document-hub .dh-list a {
+  display: grid;
+  gap: 4px;
+  padding: var(--beta-space-16) var(--beta-space-20);
+  color: inherit;
+  text-decoration: none;
+}
+
+.document-hub .dh-list a:hover {
+  background: var(--beta-violet-soft);
+}
+
+.document-hub .dh-list a:focus-visible {
+  outline-offset: -2px;
+}
+
+.document-hub .dh-list strong {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--beta-strong);
+}
+
+.document-hub .dh-list span {
+  font-size: 14px;
+  color: var(--beta-secondary);
+}
+
+.document-hub .dh-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--beta-space-12);
+  padding: var(--beta-space-48) var(--beta-space-20);
+  border-radius: var(--beta-radius-card);
+  background: var(--beta-card);
+  color: var(--beta-secondary);
+  text-align: center;
+}
+
+.document-hub .dh-loading {
+  display: grid;
+  gap: var(--beta-space-12);
+}
+
+.document-hub .dh-loading-row {
+  height: 72px;
+  border-radius: var(--beta-radius-card);
+  background: var(--beta-card);
+}
+
+.document-hub .dh-back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--beta-touch-min);
+  color: var(--beta-secondary);
+  text-decoration: none;
+}
+
+.document-hub .dh-doc,
+.document-hub .dh-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--beta-space-16);
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.document-hub .dh-tools,
+.document-hub .dh-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--beta-space-8);
+}
+
+.document-hub .dh-inline {
+  gap: 0 var(--beta-space-16);
+}
+
+.document-hub .dh-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--beta-space-16);
+  padding: var(--beta-space-24) var(--beta-space-20);
+  border-radius: var(--beta-radius-card);
+  background: var(--beta-card);
+  font-size: 17px;
+  line-height: 1.75;
+}
+
+.document-hub .dh-body h2,
+.document-hub .dh-body h3,
+.document-hub .dh-body h4 {
+  line-height: 1.4;
+  font-weight: 700;
+  color: var(--beta-strong);
+}
+
+.document-hub .dh-body h2 {
+  font-size: 22px;
+}
+
+.document-hub .dh-body h3 {
+  font-size: 19px;
+}
+
+.document-hub .dh-body h4 {
+  font-size: 17px;
+}
+
+.document-hub .dh-body p {
+  white-space: pre-wrap;
+}
+
+.document-hub .dh-body ul,
+.document-hub .dh-body ol {
+  display: grid;
+  gap: 4px;
+  padding-left: var(--beta-space-24);
+}
+
+.document-hub .dh-body ul {
+  list-style: disc;
+}
+
+.document-hub .dh-body ol {
+  list-style: decimal;
+}
+
+.document-hub .dh-body a {
+  color: var(--beta-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.document-hub .dh-body code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--product-paper);
+  font-size: 0.9em;
+}
+
+.document-hub .dh-body pre {
+  overflow-x: auto;
+  padding: var(--beta-space-16);
+  border-radius: var(--beta-radius-control);
+  background: var(--product-paper);
+  line-height: 1.6;
+}
+
+.document-hub .dh-body pre code {
+  padding: 0;
+}
+
+.document-hub .dh-form {
+  display: grid;
+  gap: var(--beta-space-12);
+}
+
+.document-hub .dh-editor {
+  gap: var(--beta-space-20);
+}
+
+.document-hub .dh-content {
+  min-height: 40dvh;
+  line-height: 1.7;
+}
+
+.document-hub .dh-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--beta-space-8);
+}
+
+.document-hub .dh-dialog {
+  width: min(440px, calc(100vw - 40px));
+  max-height: calc(100dvh - 40px);
+  margin: auto;
+  padding: var(--beta-space-24);
+  overflow-y: auto;
+  border: 0;
+  border-radius: var(--beta-radius-sheet);
+  background: var(--beta-card);
+  color: var(--beta-body);
+}
+
+.document-hub .dh-dialog[open] {
+  display: grid;
+  gap: var(--beta-space-16);
+}
+
+.document-hub .dh-dialog::backdrop {
+  background: var(--product-dark);
+  opacity: 0.45;
+}
+
+.document-hub .dh-dialog .beta-btn-second {
+  background: var(--beta-neutral-bg);
+  box-shadow: none;
+}
+
+.document-hub .dh-manage li {
+  display: flex;
+  align-items: center;
+  gap: var(--beta-space-16);
+  border-bottom: 1px solid var(--beta-line);
+}
+
+.document-hub .dh-manage-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.document-hub .dh-choices {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.document-hub .dh-choices label {
+  display: flex;
+  align-items: center;
+  gap: var(--beta-space-12);
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.document-hub .dh-choices input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--beta-accent);
+}
+
+@media (max-width: 899px) {
+  .document-hub .dh-actions .beta-btn {
+    flex: 1;
+  }
+}
+
+@media (min-width: 900px) {
+  .document-hub .dh-layout {
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: var(--beta-space-40);
+  }
+
+  .document-hub .dh-categories {
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .document-hub .dh-categories button {
+    border-radius: var(--beta-radius-control);
+    background: none;
+  }
+
+  .document-hub .dh-body {
+    padding: var(--beta-space-32);
+  }
+}

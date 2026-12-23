@@ -37,6 +37,23 @@ export const BETA_ROUTE_PATHS = {
   terms: '/terms',
 } as const;
 
+// 문서 허브(RPL-633). 스위치(document-hub-open.ts)가 켜진 빌드에서만 라우터에 등록한다.
+export const DOCUMENT_HUB_PATHS = {
+  home: '/documents',
+  create: '/documents/new',
+  read: '/documents/:documentId',
+  edit: '/documents/:documentId/edit',
+} as const;
+
+// 카테고리를 보던 중이면 새 문서도 그 카테고리로 시작한다.
+export const buildDocumentCreatePath = (categoryId: string) =>
+  categoryId
+    ? `${DOCUMENT_HUB_PATHS.create}?category=${encodeURIComponent(categoryId)}`
+    : DOCUMENT_HUB_PATHS.create;
+export const buildDocumentPath = (id: string) =>
+  `${DOCUMENT_HUB_PATHS.home}/${encodeURIComponent(id)}`;
+export const buildDocumentEditPath = (id: string) => `${buildDocumentPath(id)}/edit`;
+
 // 합쳐진 예전 경로. 이 주소로 들어오면 /connect의 해당 섹션으로 보낸다.
 export const BETA_LEGACY_ROUTE_PATHS = {
   status: '/status',
