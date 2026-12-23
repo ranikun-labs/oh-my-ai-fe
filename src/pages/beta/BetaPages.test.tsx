@@ -224,6 +224,20 @@ describe('beta landing readiness states', () => {
       '서비스 가용성',
       '연결 해제',
     ]);
+    // 목차의 모든 항목이 같은 화면의 구역으로 간다.
+    const toc = Array.from(container.querySelectorAll('nav[aria-label="연결 안내 목차"] a'), (a) =>
+      a.getAttribute('href')!.slice(1),
+    );
+    expect(toc).toEqual([
+      'add',
+      'allow',
+      'ask',
+      'trouble',
+      'clients',
+      'availability',
+      'disconnect',
+    ]);
+    for (const id of toc) expect(container.querySelector(`section#${id}`)).not.toBeNull();
     const allow = container.querySelector('section#allow')!;
     // 연결을 누르다 가입한 사람은 등록을 이미 마쳤다.
     expect(container.querySelector('section#add')).toHaveTextContent(

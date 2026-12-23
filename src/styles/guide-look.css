@@ -1,0 +1,426 @@
+/*
+ * 사용 가이드와 연결 안내의 모양(RPL-644). 두 화면의 바깥 요소에 붙은 .guide-look 안에서만 적용된다.
+ * 출처: ranikun-labs/design-system 4d0d804efb9ecc25ce58ee926e2612e848257820 docs/proposals/2026-12-ds-v2/first-run-depth/
+ * 내용의 성격마다 모양이 다르다. 순서는 번호와 세로선, 복사할 값은 회색 면, 요청 예시는 말풍선, 찾아볼 내용은 줄이다.
+ * 색과 간격은 있는 토큰만, 글자 크기는 다른 화면에 이미 있는 단계만 쓴다. 그림자는 쓰지 않는다.
+ */
+.guide-look,
+.look-top {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* 글자를 키워도 긴 낱말이 잘리지 않고 줄을 바꾼다. */
+.look-top {
+  overflow-wrap: anywhere;
+}
+
+/* 탭 내용과 해제 버튼 묶음도 다른 구역과 같은 간격을 쓴다. */
+.guide-look [role='tabpanel']:not([hidden]),
+#disconnect > div {
+  display: grid;
+  gap: var(--beta-space-16);
+}
+
+.guide-look .beta-doc {
+  gap: 0;
+  padding-bottom: 0;
+}
+
+.guide-look .beta-doc-body {
+  gap: 0;
+}
+
+.guide-look .beta-panel {
+  border-top: 0;
+  padding: var(--beta-space-48) 0 0;
+  gap: var(--beta-space-16);
+}
+
+.guide-look .beta-panel > .beta-h3 {
+  margin-top: var(--beta-space-16);
+}
+
+.guide-look .beta-panel > p,
+.guide-look .beta-faq dd,
+.guide-look .beta-faq + p {
+  max-width: 42em;
+}
+
+/* 버튼은 떠 있지 않으므로 그림자 대신 선으로 구분한다. */
+.guide-look .beta-btn {
+  width: fit-content;
+  padding-block: var(--beta-space-8);
+  white-space: normal;
+}
+
+.guide-look .beta-btn-second:not([disabled]) {
+  background: none;
+  border: 1px solid var(--beta-input-line);
+  box-shadow: none;
+}
+
+/* 맨 위: 제목과 지금 상태 */
+.look-state {
+  display: grid;
+  gap: 4px;
+}
+
+.look-first {
+  display: grid;
+  gap: var(--beta-space-8);
+  margin-top: var(--beta-space-12);
+}
+
+/* 연결 안내의 주인공: 지금 할 단계 하나만 흰 면에 둔다. */
+.guide-look .look-now {
+  background: var(--beta-card);
+  border-radius: var(--beta-radius-sheet);
+  margin: var(--beta-space-24) calc(var(--beta-space-8) * -1) 0;
+  padding: var(--beta-space-24) var(--beta-space-20) var(--beta-space-32);
+}
+
+.look-now > h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--beta-space-12);
+}
+
+/* 글자를 키우면 숫자가 제목 위로 올라가 낱말이 끊기지 않는다. */
+.look-now > h2 > span:last-child {
+  flex: 1 1 5em;
+  min-width: 0;
+}
+
+.look-now .look-num {
+  display: grid;
+  place-content: center;
+  grid-auto-flow: column;
+  width: 1.65em;
+  height: 1.65em;
+  border-radius: var(--beta-radius-card);
+  background: var(--beta-violet-soft);
+  color: var(--product-dark);
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.look-dot {
+  font-size: 0;
+}
+
+/* 다음 단계: 상자 없이 큰 숫자 */
+.look-next .look-num {
+  display: block;
+  margin-bottom: var(--beta-space-8);
+  color: var(--product-green);
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 800;
+}
+
+/* 순서: 번호를 세로선으로 잇는다. 번호 원, 본문 자리, 선이 글자 크기를 함께 따른다. */
+.guide-look .connect-steps {
+  gap: 0;
+}
+
+.guide-look .connect-steps > li {
+  padding: 0 0 var(--beta-space-24) 2.5em;
+}
+
+.guide-look .connect-steps > li:last-child {
+  padding-bottom: 0;
+}
+
+.guide-look .connect-steps > li::before {
+  width: 2em;
+  height: 2em;
+  font-size: 0.875em;
+  background: var(--product-green);
+  color: var(--beta-accent-on);
+}
+
+.guide-look .connect-steps > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: calc(1.75em + 6px);
+  bottom: 6px;
+  left: calc(0.875em - 1px);
+  width: 2px;
+  background: var(--product-line);
+}
+
+/* 문장 안의 44px 링크가 그 줄만 벌리지 않게 링크를 제 줄에 둔다. */
+.guide-look .connect-steps > li > .beta-link {
+  display: flex;
+  width: fit-content;
+}
+
+.guide-look .look-go {
+  display: flex;
+  margin-top: var(--beta-space-12);
+  text-align: center;
+}
+
+/* 복사할 값: 눌린 회색 면 */
+.look-value {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--beta-space-8);
+  max-width: 42em;
+  margin-top: var(--beta-space-12);
+  padding: var(--beta-space-8) var(--beta-space-8) var(--beta-space-8) var(--beta-space-16);
+  border-radius: var(--beta-radius-control);
+  background: var(--beta-neutral-bg);
+}
+
+.look-value .beta-label {
+  grid-column: 1;
+}
+
+.look-value code {
+  grid-column: 1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.92em;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.look-value .look-copy {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  background: var(--beta-card);
+}
+
+.look-copy {
+  min-width: 64px;
+  min-height: var(--beta-touch-min);
+  padding: 0 var(--beta-space-12);
+  border: 0;
+  border-radius: var(--beta-radius-control);
+  background: none;
+  color: var(--beta-accent);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* 요청 예시: 홈과 같은 말풍선 */
+.look-asks {
+  display: grid;
+  gap: var(--beta-space-12);
+}
+
+.look-ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--beta-space-8);
+}
+
+.guide-look .beta-req {
+  width: fit-content;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 4px 22px 22px 22px;
+  background: var(--beta-violet-soft);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.look-first .beta-req {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+/* 찾아보는 내용이 모이는 옅은 초록 면. 이 면에서는 기본 선이 거의 보이지 않아 더 진한 선을 쓴다. */
+.guide-look .look-zone {
+  --beta-line: var(--product-on-dark-muted);
+
+  margin: var(--beta-space-48) calc(var(--beta-space-20) * -1) 0;
+  padding: var(--beta-space-40) var(--beta-space-20);
+  background: var(--beta-violet-soft);
+}
+
+.look-zone > .beta-panel:first-child {
+  padding-top: 0;
+}
+
+.look-zone .beta-req {
+  background: var(--beta-card);
+}
+
+/* 목록, 자주 묻는 것, 표: 줄 */
+.look-lines,
+.guide-look .beta-faq {
+  margin: 0;
+  padding: 0;
+  border-top: 2px solid var(--product-ink);
+  list-style: none;
+}
+
+.look-lines > li,
+.look-trouble,
+.guide-look .beta-faq dd {
+  padding-bottom: var(--beta-space-16);
+  border-bottom: 1px solid var(--beta-line);
+}
+
+.look-lines > li,
+.look-trouble {
+  padding-top: var(--beta-space-16);
+  color: var(--beta-secondary);
+}
+
+.look-lines strong,
+.look-trouble strong {
+  display: block;
+  color: var(--beta-strong);
+}
+
+.look-trouble ul {
+  display: grid;
+  gap: 4px;
+  max-width: 42em;
+  padding: 0;
+  list-style: none;
+}
+
+#trouble > h2 + .look-trouble {
+  border-top: 2px solid var(--product-ink);
+}
+
+#trouble {
+  gap: 0;
+}
+
+#trouble > h2 {
+  margin-bottom: var(--beta-space-16);
+}
+
+.guide-look .beta-faq dt {
+  margin: 0;
+  padding-top: var(--beta-space-16);
+}
+
+.guide-look .beta-faq dd {
+  max-width: none;
+  color: var(--beta-secondary);
+}
+
+.guide-look .beta-table thead th {
+  border-bottom: 2px solid var(--product-ink);
+}
+
+.guide-look .beta-table th,
+.guide-look .beta-table td {
+  padding-left: 0;
+}
+
+.guide-look .beta-feature-list {
+  gap: 0;
+}
+
+.guide-look .beta-feature-row {
+  display: grid;
+  gap: var(--beta-space-16);
+  padding: var(--beta-space-24) 0;
+  border-top: 1px solid var(--beta-line);
+}
+
+.guide-look .beta-feature-row > div {
+  display: grid;
+  align-content: start;
+  gap: var(--beta-space-8);
+  min-width: 0;
+}
+
+/* 꼭 알아야 할 주의: 이 한 종류만 쓴다. 느낌표 원은 글자 크기를 따라 커진다. */
+.look-warn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--beta-space-12);
+  max-width: 42em;
+  padding: var(--beta-space-12) var(--beta-space-16);
+  border-radius: var(--beta-radius-control);
+  background: var(--beta-warning-bg);
+  color: var(--beta-warning-fg);
+  font-weight: 600;
+}
+
+.look-warn::before {
+  content: '!';
+  display: grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  border-radius: var(--beta-radius-full);
+  background: var(--beta-warning-fg);
+  color: var(--beta-accent-on);
+  font-size: 0.875em;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.guide-look .beta-toc {
+  margin-top: var(--beta-space-24);
+}
+
+.guide-look .beta-toc-summary {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--beta-line);
+  border-radius: 0;
+}
+
+@media (min-width: 900px) {
+  .guide-look .beta-doc {
+    gap: 0 var(--beta-space-48);
+  }
+
+  .guide-look .beta-toc {
+    margin-top: var(--beta-space-48);
+  }
+
+  .guide-look .look-now {
+    margin-inline: 0;
+    padding: var(--beta-space-40);
+  }
+
+  /* 큰 숫자를 왼쪽에 세우고 제목과 내용은 한 줄로 맞춘다. */
+  .guide-look .look-next {
+    --look-num: 64px;
+
+    position: relative;
+    padding-left: 96px;
+  }
+
+  .look-next .look-num {
+    position: absolute;
+    left: 0;
+    margin: 0;
+    font-size: var(--look-num);
+    line-height: 0.8;
+  }
+
+  .guide-look .look-zone {
+    margin-inline: 0;
+    padding: var(--beta-space-40);
+    border-radius: var(--beta-radius-sheet);
+  }
+
+  .look-ask {
+    grid-template-columns: minmax(0, max-content) auto;
+    justify-content: start;
+  }
+
+  .guide-look .beta-feature-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--beta-space-40);
+  }
+}
