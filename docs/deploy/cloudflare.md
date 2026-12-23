@@ -42,7 +42,7 @@
   - `VITE_BETA_API_ORIGIN`: 가입·이메일 인증·로그인·동의 API. 비면 모두 준비 중이다. 이 값을 넣은 빌드는 `src/constants/legal-owner-fields.ts`에 빈칸이 있으면 실패한다(`scripts/legal-fields-gate.ts`). 가입이 닫힌 빌드는 빈칸이 있어도 통과하지만, 빈칸이 남은 동안에는 닫힌 빌드도 운영에 올리지 않는다. 화면 시험만 할 때는 배포 폴더를 쓰지 않는 `pnpm build:e2e-mock`을 쓴다.
   - `VITE_MCP_SERVER_URL`: 연결 화면의 서버 주소. 비면 서버 주소와 클라이언트 ID가 모두 준비 중이고 복사할 수 없다.
   - `VITE_OAUTH_ISSUER_ORIGIN`: 동의 확정 뒤 Claude로 돌아가는 이동 주소(`OAuthPages.tsx`의 `finishWithNonce`). 비면 서버 확정까지 끝난 뒤 이동하지 못하고 실패하므로 실제 OAuth 시험 전에 반드시 넣는다.
-- 나머지는 출시 빌드에 필요 없다. `VITE_LOGIN_URL`, `VITE_LOGIN_ENABLED`, `VITE_CONSENT_TOKEN_URL`, `VITE_CONSENT_CONFIRM_URL`은 Dev AI 인증이 꺼진 이전 경로용이고, `VITE_APP_ORIGIN`은 아직 쓰는 화면이 없다. `VITE_DEVAI_GOOGLE_LOGIN_ENABLED`는 Google 로그인을 켤 때만 `true`로 넣는다.
+- 나머지는 출시 빌드에 필요 없다. `VITE_LOGIN_URL`, `VITE_LOGIN_ENABLED`, `VITE_CONSENT_TOKEN_URL`, `VITE_CONSENT_CONFIRM_URL`은 Dev AI 인증이 꺼진 이전 경로용이고, `VITE_APP_ORIGIN`은 아직 쓰는 화면이 없다. `VITE_DEVAI_GOOGLE_LOGIN_ENABLED`는 Google 로그인을 켤 때만 `true`로 넣는다. 서버가 Google 신규 가입의 만 14세 확인과 약관 동의를 강제하기 전에는 `src/constants/google-server-check.ts`가 잠겨 있어 `true`를 넣은 운영 빌드가 실패한다.
 - Production 브랜치: `main` 유지. Preview Builds와 Version URL은 OFF다.
 - 배포 방식은 `versions upload`로 확정했다(Owner 결정). Git 연동 Deploy command는 `pnpm dlx wrangler@4.173.1 versions upload`다. `main` 병합은 Worker 버전을 등록만 하고 운영에 반영하지 않는다.
 - 사전 확인은 `pnpm dlx wrangler@4.173.1 deploy --dry-run`이다(인증 없이 설정만 확인).

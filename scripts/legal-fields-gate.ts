@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { Plugin } from 'vite';
 
 import { DEVAI_AUTH_ENABLED } from '../src/constants/devai-auth-flag';
+import { GOOGLE_SIGNUP_ENFORCED_BY_SERVER } from '../src/constants/google-server-check';
 import {
   LEGAL_OWNER_FIELDS,
   LEGAL_OWNER_FIELD_LABELS,
@@ -28,13 +29,27 @@ export interface LegalGateInput {
   visitStatistics: boolean | null;
 }
 
+function isMockBuild({ mode, root, outDir }: Pick<LegalGateInput, 'mode' | 'root' | 'outDir'>) {
+  return (
+    mode === E2E_MOCK_MODE && path.resolve(root, outDir) === path.resolve(root, E2E_MOCK_OUT_DIR)
+  );
+}
+
+export interface GoogleGateInput extends Pick<LegalGateInput, 'mode' | 'root' | 'outDir'> {
+  googleFlag: unknown;
+  serverEnforced: boolean;
+}
+
+// Google 신규 가입의 연령·약관 확인을 서버가 강제하기 전에는 Google을 켠 운영 빌드를 막는다(RPL-557).
+export function findGoogleGateError(input: GoogleGateInput): string | null {
+  if (input.googleFlag !== 'true' || input.serverEnforced || isMockBuild(input)) return null;
+  return '[google-gate] 서버가 Google 신규 가입의 만 14세 확인과 약관 동의를 아직 강제하지 않아 VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true로 운영 빌드를 만들 수 없습니다. 서버 강제를 확인한 뒤 src/constants/google-server-check.ts를 바꾸세요.';
+}
+
 export function findLegalGateError(input: LegalGateInput): string | null {
   const signupOpen = DEVAI_AUTH_ENABLED && parseApprovedApiOrigin(input.apiOrigin) !== null;
   if (!signupOpen) return null;
-  const isMockBuild =
-    input.mode === E2E_MOCK_MODE &&
-    path.resolve(input.root, input.outDir) === path.resolve(input.root, E2E_MOCK_OUT_DIR);
-  if (isMockBuild) return null;
+  if (isMockBuild(input)) return null;
   const blanks = listBlankLegalFields(input.fields);
   const names = blanks.map((key) => `- ${key}: ${LEGAL_OWNER_FIELD_LABELS[key]}`);
   if (input.visitStatistics === null)
@@ -49,6 +64,14 @@ export function legalFieldsGate(): Plugin {
     apply: 'build',
     configResolved(config) {
       const env: Record<string, unknown> = config.env;
+      const googleError = findGoogleGateError({
+        googleFlag: env.VITE_DEVAI_GOOGLE_LOGIN_ENABLED,
+        serverEnforced: GOOGLE_SIGNUP_ENFORCED_BY_SERVER,
+        mode: config.mode,
+        root: config.root,
+        outDir: config.build.outDir,
+      });
+      if (googleError !== null) throw new Error(googleError);
       const origin = env.VITE_BETA_API_ORIGIN;
       const error = findLegalGateError({
         apiOrigin: typeof origin === 'string' ? origin : null,
