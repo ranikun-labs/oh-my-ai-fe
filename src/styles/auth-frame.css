@@ -93,9 +93,15 @@
   border-top: 1px solid var(--beta-line);
 }
 
-.auth-frame .signup-notice {
-  font-size: 14px;
-  color: var(--beta-secondary);
+/* 필수 고지는 회색 도움말과 달리 확인란 문구와 같은 본문 글자로 보인다. */
+.auth-frame .signup-notice,
+.auth-frame .signup-notice .beta-label {
+  font-size: 1rem;
+  color: var(--beta-body);
+}
+
+.auth-frame .signup-notice .beta-list {
+  gap: var(--beta-space-12);
 }
 
 /* 확인란 두 줄은 누르는 높이(44px)를 지키면서 한 묶음으로 보이게 붙인다. */
