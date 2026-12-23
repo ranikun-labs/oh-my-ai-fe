@@ -123,6 +123,32 @@ afterEach(() => {
   vi.resetModules();
 });
 
+const LOADING = '요청 정보를 불러오고 있어요. 처음에는 10초 넘게 걸릴 수 있어요.';
+const CONSENT_WARNING =
+  /요청 정보를 확인할 수 없어요|요청 권한을 확인할 수 없어|요청 정보가 확인되기 전에는|다시 시작해 주세요/;
+
+// 지정한 경로의 응답만 붙잡아 둔다. release를 부르면 원래 응답(또는 넘긴 응답)을 준다.
+function holdPath(server: ReturnType<typeof makeServer>, path: string) {
+  const original = server.fetchImpl.getMockImplementation()!;
+  let release: (response?: Response | Error) => void = () => {};
+  const gate = new Promise<Response | Error | undefined>((resolve) => (release = resolve));
+  server.fetchImpl.mockImplementation(async (url, init) => {
+    if (!String(url).endsWith(path)) return original(url, init);
+    const held = await gate;
+    const real = await original(url, init);
+    if (held instanceof Error) throw held;
+    return held ?? real;
+  });
+  return (response?: Response | Error) => release(response);
+}
+
+function expectOnlyLoading() {
+  expect(screen.getByRole('status')).toHaveTextContent(LOADING);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(document.body.textContent).not.toMatch(CONSENT_WARNING);
+  expect(screen.getByRole('button', { name: '허용하기' })).toBeDisabled();
+}
+
 async function login() {
   fireEvent.change(screen.getByLabelText('아이디'), { target: { value: 'synthetic-user' } });
   fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: 'synthetic-pw' } });
@@ -324,5 +350,77 @@ describe('플래그 꺼짐(기본): 동의 화면은 지금처럼 준비 중이�
     expect(screen.getByRole('button', { name: '허용하기 · 준비 중' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '거부하기 · 준비 중' })).toBeDisabled();
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe('동의 화면: 요청 정보를 기다리는 동안', () => {
+  const okServer = (extra: Partial<Parameters<typeof makeServer>[0]> = {}) =>
+    makeServer({ refreshOk: true, validBearer: () => 'tok-1', ...extra });
+  const tokenCalls = (server: ReturnType<typeof makeServer>) =>
+    server.calls.filter((call) => call.path === '/consent/token').length;
+
+  it('늦은 첫 응답을 기다리는 동안 안내 하나만 보이고, 응답이 오면 허용할 수 있다', async () => {
+    const server = okServer();
+    const release = holdPath(server, '/consent/token');
+    await setup(server);
+    await login();
+    await screen.findByText(LOADING);
+    expectOnlyLoading();
+    release();
+    expect(await screen.findByText(CLIENT_NAME)).toBeVisible();
+    expect(screen.getByRole('button', { name: '허용하기' })).toBeEnabled();
+    expect(screen.queryByText(LOADING)).toBeNull();
+    expect(tokenCalls(server)).toBe(1);
+  });
+
+  it.each([
+    ['네트워크 오류', () => new Error('synthetic network failure')],
+    ['서버 오류', () => json(500, { error: 'GENERAL_FAILURE' })],
+    ['만료', () => json(410, { error: 'EXPIRED' })],
+  ])('%s로 끝나면 대기 안내 대신 경고를 보이고 다시 보내지 않는다', async (_name, reply) => {
+    const server = okServer();
+    const release = holdPath(server, '/consent/token');
+    await setup(server);
+    await login();
+    await screen.findByText(LOADING);
+    release(reply());
+    expect(await screen.findByText('요청 정보를 확인할 수 없어요')).toBeVisible();
+    expect(screen.getByText('허용 요청을 끝내지 못했어요')).toBeVisible();
+    expect(screen.queryByText(LOADING)).toBeNull();
+    expect(screen.getByRole('button', { name: '허용하기' })).toBeDisabled();
+    expect(tokenCalls(server)).toBe(1);
+  });
+
+  it('다시 준비하기를 누른 뒤에도 기다리는 동안에는 안내 하나만 보인다', async () => {
+    const server = okServer({ confirmStatus: () => 500 });
+    await setup(server);
+    await login();
+    await screen.findByText(CLIENT_NAME);
+    fireEvent.click(screen.getByRole('button', { name: '허용하기' }));
+    const retry = await screen.findByRole('button', { name: '다시 준비하기' });
+    const release = holdPath(server, '/consent/token');
+    fireEvent.click(retry);
+    await screen.findByText(LOADING);
+    expectOnlyLoading();
+    release();
+    await waitFor(() => expect(screen.getByRole('button', { name: '허용하기' })).toBeEnabled());
+    expect(tokenCalls(server)).toBe(2);
+  });
+
+  it('로그인 정보를 갱신하는 동안에도 안내 하나만 보이고, 갱신하지 못하면 로그인 안내만 남는다', async () => {
+    const server = okServer({ refreshOk: false, validBearer: () => 'expired-elsewhere' });
+    const release = holdPath(server, DEVAI_AUTH_PATHS.refresh);
+    await setup(server);
+    await login();
+    await waitFor(() => expect(tokenCalls(server)).toBe(1));
+    await screen.findByText(LOADING);
+    expectOnlyLoading();
+    release();
+    expect(await screen.findByText('먼저 로그인해 주세요')).toBeVisible();
+    expect(screen.queryByText(LOADING)).toBeNull();
+    expect(document.body.textContent).not.toMatch(CONSENT_WARNING);
+    expect(screen.queryAllByRole('status')).toHaveLength(0);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(tokenCalls(server)).toBe(1);
   });
 });
