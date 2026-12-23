@@ -209,6 +209,17 @@ const SCREENS: Screen[] = [
     open: (page) => page.goto('/login/google/complete?error=general_error'),
   },
   { name: 'consent-invalid', see: '연결 허용 요청', open: (page) => page.goto('/oauth/consent') },
+  {
+    name: 'consent-loading',
+    when: 'open',
+    see: /요청 정보를 불러오고 있어요/,
+    open: async (page) => {
+      await mockApi(page, { '/consent/token': 'hang' });
+      await page.goto(`/login${ENTRY}`);
+      await submitLogin(page);
+      await expect(page).toHaveURL(/\/oauth\/consent$/);
+    },
+  },
   { name: 'consent-request', when: 'open', see: '요청 앱', open: (page) => openConsent(page) },
   {
     name: 'consent-denied',

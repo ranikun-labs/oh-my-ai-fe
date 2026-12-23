@@ -149,6 +149,15 @@ export function OAuthConsentPage({
   // 로그인 Bearer가 없거나 서버가 401로 거절했으면 허용 대신 로그인 안내를 보인다. 동의 API가 준비된 경우에만 해당한다.
   const loginNeeded =
     consentReady && (flow === 'login' || (consent === null && getBearer() === null));
+  // 요청 정보를 기다리는 중인지 여부. 첫 준비, 다시 준비하기, 로그인 정보 갱신이 모두 해당한다. 실패하면 flow가 failure로 바뀌어 끝난다.
+  const loadingRequest =
+    devaiDefault &&
+    !verified &&
+    consentReady &&
+    !loginNeeded &&
+    (flow === 'idle' || flow === 'working');
+  // 기다리는 중이거나 로그인이 먼저인 때는 요청이 잘못됐다고 말하지 않는다.
+  const unverifiedWarning = !verified && !loadingRequest && !loginNeeded;
   const allowEnabled =
     verified &&
     allowReady &&
@@ -368,7 +377,13 @@ export function OAuthConsentPage({
           <dt>요청 앱</dt>
           <dd>{view.appName}</dd>
         </dl>
-      ) : (
+      ) : null}
+      {loadingRequest ? (
+        <p className="beta-alert" role="status">
+          요청 정보를 불러오고 있어요. 처음에는 10초 넘게 걸릴 수 있어요.
+        </p>
+      ) : null}
+      {unverifiedWarning ? (
         <div className="beta-alert beta-alert-warn" role="status">
           <p>
             <strong>요청 정보를 확인할 수 없어요</strong>
@@ -376,28 +391,30 @@ export function OAuthConsentPage({
           <p>요청 앱과 권한이 확인되기 전에는 허용할 수 없어요.</p>
           <p>다음 행동: 연결 안내로 돌아가 AI 연결을 다시 시작해 주세요.</p>
         </div>
-      )}
+      ) : null}
 
       {/* 허용 범위와 허용하지 않는 범위를 나눠 보인다. 검증 전에는 권한 목록을 만들지 않는다. */}
       <div className="beta-scope-grid">
-        <section className="beta-scope-block" aria-labelledby="consent-allow-title">
-          <h2 id="consent-allow-title" className="beta-h3">
-            허용하면 주는 범위
-          </h2>
-          {verified ? (
-            view.permissions.length > 0 ? (
-              <ul className="beta-list">
-                {view.permissions.map((permission) => (
-                  <li key={permission}>{permission}</li>
-                ))}
-              </ul>
+        {verified || unverifiedWarning ? (
+          <section className="beta-scope-block" aria-labelledby="consent-allow-title">
+            <h2 id="consent-allow-title" className="beta-h3">
+              허용하면 주는 범위
+            </h2>
+            {verified ? (
+              view.permissions.length > 0 ? (
+                <ul className="beta-list">
+                  {view.permissions.map((permission) => (
+                    <li key={permission}>{permission}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="beta-note">요청된 권한이 없어요.</p>
+              )
             ) : (
-              <p className="beta-note">요청된 권한이 없어요.</p>
-            )
-          ) : (
-            <p className="beta-note">요청 권한을 확인할 수 없어 표시하지 않아요.</p>
-          )}
-        </section>
+              <p className="beta-note">요청 권한을 확인할 수 없어 표시하지 않아요.</p>
+            )}
+          </section>
+        ) : null}
         <section className="beta-scope-block" aria-labelledby="consent-deny-title">
           <h2 id="consent-deny-title" className="beta-h3">
             허용해도 주지 않는 범위
@@ -417,7 +434,7 @@ export function OAuthConsentPage({
           type="button"
           className="beta-btn beta-btn-primary"
           disabled={!allowEnabled}
-          aria-describedby="consent-note"
+          aria-describedby={verified || unverifiedWarning ? 'consent-note' : undefined}
           onClick={() => {
             if (!verified || entry === null) return;
             if (effectiveConsent !== null && devaiDefault) {
@@ -449,11 +466,13 @@ export function OAuthConsentPage({
           취소하고 연결 안내로 돌아가기
         </Link>
       </div>
-      <p id="consent-note" className="beta-note">
-        {verified
-          ? '허용하면 이 요청 앱이 위 권한을 쓰게 돼요.'
-          : '요청 정보가 확인되기 전에는 허용 버튼이 켜지지 않아요.'}
-      </p>
+      {verified || unverifiedWarning ? (
+        <p id="consent-note" className="beta-note">
+          {verified
+            ? '허용하면 이 요청 앱이 위 권한을 쓰게 돼요.'
+            : '요청 정보가 확인되기 전에는 허용 버튼이 켜지지 않아요.'}
+        </p>
+      ) : null}
 
       {phase === 'submitting' ? (
         <p className="beta-note" role="status">
@@ -467,7 +486,7 @@ export function OAuthConsentPage({
       ) : null}
       {phase === 'expired' ? <AuthStatusGuidance kind="session_expired" /> : null}
       {phase === 'network' ? <AuthStatusGuidance kind="error" /> : null}
-      {flow === 'working' ? (
+      {flow === 'working' && !loadingRequest ? (
         <p className="beta-note" role="status">
           처리 중이에요. 잠시만 기다려 주세요.
         </p>
