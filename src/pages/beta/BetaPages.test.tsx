@@ -120,9 +120,28 @@ describe('beta landing readiness states', () => {
     renderAt('/status');
     expect(screen.getByRole('heading', { name: '평소 쓰는 AI에 연결해요' })).toBeVisible();
     expect(document.getElementById('availability')).not.toBeNull();
-    expect(screen.getByRole('row', { name: /Claude 연결/ })).toBeVisible();
-    expect(screen.getByText(/실시간 상태가 아니에요/)).toBeVisible();
+    const section = document.querySelector<HTMLElement>('section#availability')!;
+    expect(within(section).getByRole('row', { name: /^Claude 웹 / })).toBeVisible();
+    expect(within(section).getByText(/실시간 상태가 아니에요/)).toBeVisible();
   });
+
+  it.each(['clients', 'availability', 'disconnect'])(
+    'scrolls to the section an address with #%s points to',
+    (hash) => {
+      const seen: string[] = [];
+      const original = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function () {
+        seen.push(this.id);
+      };
+      try {
+        renderAt(`/connect#${hash}`);
+      } finally {
+        Element.prototype.scrollIntoView = original;
+      }
+      // 합쳐지기 전의 주소도 같은 표가 있는 곳으로 간다.
+      expect(new Set(seen)).toEqual(new Set([hash === 'clients' ? 'availability' : hash]));
+    },
+  );
 
   it('redirects the old /oauth/disconnect address to the disconnect section of /connect', () => {
     renderAt('/oauth/disconnect');
@@ -205,11 +224,20 @@ describe('beta landing readiness states', () => {
     expect(screen.getByText(/Your own OAuth client/)).toBeVisible();
     expect(screen.getAllByText(/잠시 뒤 다시 시도해 주세요/)[0]).toBeVisible();
     expect(document.body.textContent).not.toMatch(/2분|깨어나|고급 설정/);
-    expect(screen.getByText('준비 중', { selector: 'code' })).toBeVisible();
-    expect(screen.getByRole('button', { name: '주소 복사 · 준비 중' })).toBeDisabled();
+    // 아직 없는 주소를 있는 것처럼 보이지 않는다. 연결 화면은 문장으로, 가이드는 막힌 버튼으로 알린다.
+    expect(document.querySelector('#add')).toHaveTextContent('연결 정보를 준비하고 있어요.');
+    expect(document.querySelector('#add button, #add code')).toBeNull();
     // 연결 요청 없이 허용 화면을 열면 오류 안내만 나온다. 이 화면에서는 그곳으로 보내지 않는다.
     expect(document.querySelector('a[href="/oauth/consent"]')).toBeNull();
     expect(screen.getByText(/Dev AI 도구를 Claude에서 연결해요/)).toBeVisible();
+    // 연결 화면의 문구를 바꿔도 가이드의 문장은 그대로다.
+    cleanup();
+    renderAt('/guide');
+    expect(screen.getByText('준비 중', { selector: 'code' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '주소 복사 · 준비 중' })).toBeDisabled();
+    expect(
+      screen.getByText('추가(Add)한 뒤 연결(Connect)을 누르고, Dev AI에 로그인해 권한을 허용해요.'),
+    ).toBeVisible();
   });
 
   it('goes from registering to allowing to the first request on one screen, with reference below', () => {
@@ -220,32 +248,24 @@ describe('beta landing readiness states', () => {
       '2. 로그인하고 허용해요',
       '3. 첫 질문을 보내요',
       '연결이 안 될 때',
-      '클라이언트 지원 환경',
-      '서비스 가용성',
+      '지원하는 AI',
       '연결 해제',
     ]);
     // 목차의 모든 항목이 같은 화면의 구역으로 간다.
     const toc = Array.from(container.querySelectorAll('nav[aria-label="연결 안내 목차"] a'), (a) =>
       a.getAttribute('href')!.slice(1),
     );
-    expect(toc).toEqual([
-      'add',
-      'allow',
-      'ask',
-      'trouble',
-      'clients',
-      'availability',
-      'disconnect',
-    ]);
+    expect(toc).toEqual(['add', 'allow', 'ask', 'trouble', 'availability', 'disconnect']);
     for (const id of toc) expect(container.querySelector(`section#${id}`)).not.toBeNull();
     const allow = container.querySelector('section#allow')!;
     // 연결을 누르다 가입한 사람은 등록을 이미 마쳤다.
-    // 다시 등록하지 않게 순서보다 먼저, 맨 위 다음 행동에서 한 번만 알린다.
+    // 다시 등록하지 않게 등록 순서보다 먼저, 한 번만 알린다.
     const registered = '이미 등록했다면 Claude에서 연결(Connect)을 다시 눌러요.';
-    expect(container.querySelector('.look-state')).toHaveTextContent(registered);
+    const steps = container.querySelector('#add ol')!;
+    expect(steps.previousElementSibling).toHaveTextContent(registered);
     expect(container.textContent!.split(registered)).toHaveLength(2);
     expect(allow).toHaveTextContent('등록만으로는 연결이 끝나지 않아요.');
-    expect(allow).toHaveTextContent('요청 앱과 허용 범위를 확인하고 허용해요.');
+    expect(allow).toHaveTextContent('요청 앱과 허용 범위를 확인한 뒤 허용해요.');
     expect(allow).toHaveTextContent('로그인한 뒤 10분 안에 허용해야 해요.');
     const ask = container.querySelector('section#ask')!;
     // 아직 쓸 수 없는 빌드에서는 예시가 지금 되는 것처럼 보이지 않게 한다.

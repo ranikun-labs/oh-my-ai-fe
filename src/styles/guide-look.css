@@ -59,12 +59,6 @@
   box-shadow: none;
 }
 
-/* 맨 위: 제목과 지금 상태 */
-.look-state {
-  display: grid;
-  gap: 4px;
-}
-
 .look-first {
   display: grid;
   gap: var(--beta-space-8);
@@ -304,6 +298,10 @@
   margin-bottom: var(--beta-space-16);
 }
 
+.guide-look .beta-faq dd > p + p {
+  margin-top: var(--beta-space-8);
+}
+
 .guide-look .beta-faq dt {
   margin: 0;
   padding-top: var(--beta-space-16);
@@ -410,7 +408,7 @@
   }
 
   /* 링크의 누르는 높이 44px은 그대로 두고, 위아래 빈 곳만 줄인다. */
-  .look-connect .look-top > .beta-note:has(> .beta-link) {
+  .look-connect .look-top > p:has(> .beta-link) {
     margin-block: calc(var(--beta-space-8) * -1);
   }
 

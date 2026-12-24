@@ -9,14 +9,14 @@ import { MCP_CONNECTION_INFO } from '@/lib/beta-api/connection-info';
 // 값이 있는 빌드에서만 단계 안에 값이 보인다.
 const BELOW = MCP_CONNECTION_INFO ? '아래 ' : '';
 
-// button을 켜면 설정 열기 링크를 버튼 모양으로 보인다.
-export function ClaudeConnectorSteps({ button = false }: { button?: boolean }) {
+// 연결 화면은 링크를 버튼으로 보이고, 로그인과 허용은 바로 다음 단계에서 말한다. 가이드의 문장은 그대로다.
+export function ClaudeConnectorSteps({ connectPage = false }: { connectPage?: boolean }) {
   return (
     <>
       <li>
         Claude 웹의 커넥터 설정에서 추가(Add)를 누르고 커스텀 커넥터(Custom connector)를 골라요.{' '}
         <a
-          className={button ? 'beta-btn beta-btn-primary look-go' : 'beta-link'}
+          className={connectPage ? 'beta-btn beta-btn-primary look-go' : 'beta-link'}
           href={CLAUDE_CONNECTORS_URL}
           target="_blank"
           rel="noreferrer"
@@ -27,13 +27,23 @@ export function ClaudeConnectorSteps({ button = false }: { button?: boolean }) {
       <li>
         {BELOW}서버 주소를 넣고 계속(Continue)을 눌러요. 이름을 물으면 “Dev AI”로 적어요.
         {MCP_CONNECTION_INFO ? <ClaudeConnectionInfo only="서버 주소" /> : null}
+        {connectPage && !MCP_CONNECTION_INFO ? (
+          <p className="beta-note">
+            연결 정보를 준비하고 있어요. 준비되면 2번과 3번에 서버 주소와 클라이언트 ID가 함께
+            보여요.
+          </p>
+        ) : null}
       </li>
       <li>
         로그인 방식에서 OAuth를 고르고 “직접 등록한 OAuth 클라이언트(Your own OAuth client)”를
         선택해요. {BELOW}클라이언트 ID를 넣고, 보안 비밀번호(Client Secret) 칸은 비워 둬요.
         {MCP_CONNECTION_INFO ? <ClaudeConnectionInfo only="클라이언트 ID" /> : null}
       </li>
-      <li>추가(Add)한 뒤 연결(Connect)을 누르고, Dev AI에 로그인해 권한을 허용해요.</li>
+      <li>
+        {connectPage
+          ? '추가(Add)한 뒤 연결(Connect)을 눌러요. Dev AI 로그인 화면이 열려요.'
+          : '추가(Add)한 뒤 연결(Connect)을 누르고, Dev AI에 로그인해 권한을 허용해요.'}
+      </li>
     </>
   );
 }
