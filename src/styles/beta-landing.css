@@ -598,32 +598,6 @@ textarea.beta-input {
   color: #e6f2ea;
 }
 
-/* 640px 이하: 가용성 표의 상태와 설명을 세로로 쌓는다. 표 구조는 그대로 두고 행만 블록처럼 배치한다. */
-@media (max-width: 640px) {
-  .beta-avail-table thead {
-    display: none;
-  }
-
-  .beta-avail-table,
-  .beta-avail-table tbody {
-    display: block;
-  }
-
-  .beta-avail-table tr {
-    display: grid;
-    gap: var(--beta-space-8);
-    padding: var(--beta-space-12) 0;
-    border-bottom: 1px solid var(--beta-line);
-  }
-
-  .beta-avail-table th,
-  .beta-avail-table td {
-    display: block;
-    border: 0;
-    padding: 0;
-  }
-}
-
 /* 홈 C안 구성 요소. 색과 radius는 토큰만 쓴다. */
 .beta-band {
   background: var(--product-band);

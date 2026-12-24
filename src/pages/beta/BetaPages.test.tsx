@@ -320,6 +320,10 @@ describe('beta landing readiness states', () => {
     expect(section).not.toBeNull();
     const terms = Array.from(section!.querySelectorAll('dt')).map((dt) => dt.textContent);
     expect(terms).toEqual(['Claude에서 제거', 'Dev AI 권한 폐기']);
+    // 한쪽만 끊고 끝났다고 여기지 않게, 두 방법보다 먼저 한 번만 알린다.
+    const both = '두 곳에서 따로 끊어요. Claude에서 제거해도 Dev AI에 허용한 권한은 남아요.';
+    expect(section!.querySelector('dl')!.previousElementSibling).toHaveTextContent(both);
+    expect(section!.textContent!.split('Claude에서 제거해도')).toHaveLength(2);
     expect(section!.textContent).toMatch(/아래 버튼으로 시작해요/);
     expect(section!.textContent).not.toMatch(/문서 찾기/);
   });
