@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from 'react';
 import { useOutletContext } from 'react-router';
 
+import type { ResumeResult } from '@/lib/document-hub/api-session';
 import type { Category, DocumentHubClient, DocumentHubErrorCode } from '@/lib/document-hub/types';
 
 // 목록 쪽 칸과 읽기·쓰기 칸이 함께 쓰는 상태. HubLayout이 한 벌만 가진다.
@@ -15,6 +16,8 @@ export interface HubContext {
   holdFirst: () => void;
   // 쓰는 사이 로그인이 풀리는 등 볼 수 없게 된 까닭.
   denied: DocumentHubErrorCode | null;
+  // 새 탭에서 다시 로그인한 뒤 이 화면을 이어 가는 길. 없으면 복사만 안내한다.
+  resume: (() => Promise<ResumeResult>) | undefined;
   // PC에서 주소로 고른 문서가 없을 때 대신 보일 첫 글.
   previewId: string | undefined;
   // 고른 카테고리와 찾기 말. 문서 허브 안의 모든 링크에 이어 붙여 뒤로 가도 남게 한다.

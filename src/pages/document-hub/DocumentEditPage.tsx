@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
-import { buildDocumentPath, DOCUMENT_HUB_PATHS } from '@/constants/routes';
+import { BETA_ROUTE_PATHS, buildDocumentPath, DOCUMENT_HUB_PATHS } from '@/constants/routes';
 import { safely } from '@/lib/document-hub/safely';
 import type {
   DocumentHubErrorCode,
@@ -61,7 +61,7 @@ interface EditorProps {
 }
 
 function Editor({ current, first, onReload }: EditorProps) {
-  const { client, categories, search, refresh, endFirst, holdFirst, denied } = useHub();
+  const { client, categories, search, refresh, endFirst, holdFirst, denied, resume } = useHub();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const wanted = categories.find((category) => category.id === params.get('category'));
@@ -99,6 +99,8 @@ function Editor({ current, first, onReload }: EditorProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DocumentHubErrorCode | null>(null);
   const [copied, setCopied] = useState<'done' | 'failed' | null>(null);
+  const [resuming, setResuming] = useState(false);
+  const [resumeNote, setResumeNote] = useState<string | null>(null);
   const sendOnce = useIdempotentSend();
 
   const titleMissing = attempted && title.trim() === '';
@@ -167,6 +169,7 @@ function Editor({ current, first, onReload }: EditorProps) {
     setBusy(true);
     setError(null);
     setCopied(null);
+    setResumeNote(null);
     const saved = await safely(() => send(asNew));
     setBusy(false);
     if (!saved.ok) {
@@ -201,6 +204,48 @@ function Editor({ current, first, onReload }: EditorProps) {
       내 글 복사하기
     </button>
   );
+
+  // 로그인은 탭마다 메모리에만 있다. 새 탭에서 로그인하면 쓰던 화면을 떠나지 않고 이어 갈 수 있다.
+  async function continueSignedIn() {
+    if (resume === undefined || resuming) return;
+    setResuming(true);
+    setResumeNote(null);
+    const result = await resume();
+    if (!here.current) return;
+    setResuming(false);
+    if (result === 'resumed') {
+      setError(null);
+      refresh();
+      setResumeNote('다시 로그인했어요. 저장하기를 눌러 주세요.');
+    } else if (result === 'signed_out') {
+      setResumeNote('아직 로그인되지 않았어요. 새 탭에서 로그인한 뒤 다시 눌러 주세요.');
+    } else if (result === 'unavailable') {
+      setResumeNote(errorText('TEMPORARILY_UNAVAILABLE'));
+    }
+  }
+
+  const signInAgain =
+    resume === undefined ? null : (
+      <>
+        <p>
+          새 탭에서 같은 계정으로 로그인한 뒤 이어서 쓰기를 누르면 저장할 수 있어요. 다른 계정으로
+          로그인하면 이 글은 사라져요.
+        </p>
+        <div className="dh-inline">
+          <a className="dh-text-link" href={BETA_ROUTE_PATHS.login} target="_blank" rel="noopener">
+            새 탭에서 로그인하기
+          </a>
+          <button
+            type="button"
+            className="dh-text-btn"
+            disabled={resuming}
+            onClick={() => void continueSignedIn()}
+          >
+            이어서 쓰기
+          </button>
+        </div>
+      </>
+    );
 
   const alerts = (
     <>
@@ -244,10 +289,16 @@ function Editor({ current, first, onReload }: EditorProps) {
             <>
               <p>{errorText(error)}</p>
               {/* 여기서 다시 저장할 수 없는 까닭이면 글을 챙겨 갈 길을 준다. */}
+              {error === 'UNAUTHENTICATED' ? signInAgain : null}
               {NO_RETRY.includes(error) ? copyButton : null}
             </>
           )}
         </div>
+      ) : null}
+      {resumeNote ? (
+        <p className="beta-note" role="status">
+          {resumeNote}
+        </p>
       ) : null}
       {copied ? (
         <p className="beta-note" role="status">
@@ -260,6 +311,7 @@ function Editor({ current, first, onReload }: EditorProps) {
         <div className="beta-alert beta-alert-danger" role="alert">
           <strong>{errorText(denied)}</strong>
           <p>쓴 글은 이 화면에 그대로 있어요. 나가기 전에 복사해 두세요.</p>
+          {denied === 'UNAUTHENTICATED' ? signInAgain : null}
           {copyButton}
         </div>
       ) : null}

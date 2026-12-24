@@ -2,6 +2,7 @@ import { Route, Routes, useParams } from 'react-router';
 
 import '@/styles/document-hub.css';
 import { DOCUMENT_HUB_PATHS, toRelativeUnder } from '@/constants/routes';
+import type { ResumeResult } from '@/lib/document-hub/api-session';
 import type { DocumentHubClient } from '@/lib/document-hub/types';
 import { BetaNotFoundPage } from '@/pages/beta/BetaNotFoundPage';
 
@@ -29,10 +30,16 @@ function EditRoute() {
   return <DocumentEditPage key={documentId} documentId={documentId} />;
 }
 
-export function DocumentHubApp({ client }: { client: DocumentHubClient }) {
+interface DocumentHubAppProps {
+  client: DocumentHubClient;
+  // 로그인이 풀렸을 때 쓰던 화면을 이어 가는 길. 가짜 자료에는 없다.
+  onResume?: () => Promise<ResumeResult>;
+}
+
+export function DocumentHubApp({ client, onResume }: DocumentHubAppProps) {
   return (
     <Routes>
-      <Route element={<HubLayout client={client} />}>
+      <Route element={<HubLayout client={client} onResume={onResume} />}>
         <Route index element={<HomeRoute />} />
         <Route path={relative(DOCUMENT_HUB_PATHS.create)} element={<DocumentEditPage />} />
         <Route path={relative(DOCUMENT_HUB_PATHS.read)} element={<ReadRoute />} />
