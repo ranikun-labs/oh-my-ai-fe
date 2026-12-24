@@ -216,8 +216,8 @@ main .beta-link {
 }
 
 .beta-status-preparing {
-  color: var(--beta-info-fg);
-  background: var(--beta-info-bg);
+  color: var(--beta-neutral-fg);
+  background: var(--beta-neutral-bg);
 }
 
 .beta-form {
@@ -1093,6 +1093,13 @@ textarea.beta-input {
   max-width: 100%;
   min-height: var(--beta-touch-min);
   overflow-wrap: anywhere;
+}
+
+/* 휴대폰: 문의는 제 줄에, 처리방침과 약관은 다음 한 줄에 함께 둔다. */
+@media (max-width: 640px) {
+  .beta-landing .home-footer li:first-child {
+    flex-basis: 100%;
+  }
 }
 
 .beta-landing .home-footer a {

@@ -36,7 +36,8 @@ export function ClaudeConnectorSteps({ connectPage = false }: { connectPage?: bo
       </li>
       <li>
         로그인 방식에서 OAuth를 고르고 “직접 등록한 OAuth 클라이언트(Your own OAuth client)”를
-        선택해요. {BELOW}클라이언트 ID를 넣고, 보안 비밀번호(Client Secret) 칸은 비워 둬요.
+        선택해요. {BELOW}클라이언트 ID를 넣고, 보안 비밀번호(Client Secret) 칸은 비워 둬요. 서버
+        주소와 클라이언트 ID를 둘 다 넣어야 연결돼요.
         {MCP_CONNECTION_INFO ? <ClaudeConnectionInfo only="클라이언트 ID" /> : null}
       </li>
       <li>
@@ -54,14 +55,9 @@ export function ConnectionPending() {
 
 export function ClaudeConnectorNotes() {
   return (
-    <>
-      <p className="look-warn">
-        서버 주소와 클라이언트 ID를 둘 다 넣어야 연결돼요. 화면 표기는 다를 수 있어요.
-      </p>
-      <p className="beta-note">
-        Claude 무료 계정은 커스텀 커넥터를 1개까지만 추가할 수 있고, 팀·기업 계정은 관리자가 먼저
-        추가해야 해요.
-      </p>
-    </>
+    <p className="beta-note">
+      화면 표기는 다를 수 있어요. Claude 무료 계정은 커스텀 커넥터를 1개까지만 추가할 수 있고,
+      팀·기업 계정은 관리자가 먼저 추가해야 해요.
+    </p>
   );
 }
