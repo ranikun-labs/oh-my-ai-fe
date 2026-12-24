@@ -400,7 +400,7 @@ describe('/oauth/consent', () => {
     });
     expect(scopeItems()).toEqual([
       '내 문서 허브에 새 문서와 새 카테고리를 만듭니다. 고치거나 지울 수는 없습니다',
-      '내 문서 허브의 문서를 찾고 읽고, 사용량을 봅니다',
+      '내 문서 허브의 문서와 카테고리를 찾고 읽고, 사용량을 봅니다',
       '답변 절차와 점검표 가져오기',
       '요청에 맞는 절차 찾기',
       '보고서 형식 검사하기',
@@ -423,6 +423,19 @@ describe('/oauth/consent', () => {
     (permissions, count) => {
       show({ appName: 'Claude', permissions });
       expect(screen.queryAllByText(/카테고리 목록도 읽지 못해요/)).toHaveLength(count);
+    },
+  );
+
+  it.each([
+    [['documents:create'], 1],
+    [['documents:create', 'documents:read', 'mcp:read'], 1],
+    [['documents:read', 'mcp:read'], 0],
+    [['mcp:read'], 0],
+  ])(
+    'says where saved documents are kept only when saving is requested: %j',
+    (permissions, count) => {
+      show({ appName: 'Claude', permissions });
+      expect(screen.queryAllByText(/저장한 문서는 Dev AI 서버에 보관돼요\./)).toHaveLength(count);
     },
   );
 

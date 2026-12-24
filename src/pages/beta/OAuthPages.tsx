@@ -654,6 +654,7 @@ function ConsentScope({ permissions }: { permissions: readonly string[] }) {
           {readsDocuments || createsDocuments
             ? '코드나 내 컴퓨터의 파일을 바꾸지 못하고, 수정과 실행은 연결한 AI가 해요.'
             : 'Dev AI는 안내만 해요. 파일이나 코드를 바꾸지 못하고, 수정과 실행은 연결한 AI가 해요.'}
+          {createsDocuments ? ' 저장한 문서는 Dev AI 서버에 보관돼요.' : null}
           {known.includes('mcp:read')
             ? ' 절차를 찾거나 검사할 때 보낸 글은 Dev AI 서버로 전달돼요.'
             : null}
