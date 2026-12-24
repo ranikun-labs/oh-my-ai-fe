@@ -28,9 +28,9 @@ import '@/styles/guide-look.css';
 import '@/styles/guide-look-dark.css';
 
 const TOC = [
-  { id: 'add', label: '1. Claude에 등록' },
-  { id: 'allow', label: '2. 로그인하고 허용' },
-  { id: 'ask', label: '3. 첫 질문 보내기' },
+  { id: 'add', label: '1단계 Claude에 등록' },
+  { id: 'allow', label: '2단계 로그인하고 허용' },
+  { id: 'ask', label: '3단계 첫 질문 보내기' },
   { id: 'trouble', label: '연결이 안 될 때' },
   { id: 'availability', label: '지원하는 AI' },
   { id: 'disconnect', label: '연결 해제' },
@@ -50,12 +50,12 @@ const SCOPE_TEXT = CLAUDE_READY
   ? '지금은 Claude 웹에서만 연결할 수 있어요. Claude Code·Codex·ChatGPT는 준비 중이에요.'
   : CLIENT_SCOPE_TEXT;
 
-// 단계 숫자. 점은 화면 낭독에만 쓴다.
+// 큰 단계 표시. 안쪽 등록 순서의 번호와 헷갈리지 않게 "단계"를 함께 적는다.
 function StepNumber({ n }: { n: number }) {
   return (
     <span className="look-num">
       {n}
-      <span className="look-dot">. </span>
+      <span className="look-num-unit">단계 </span>
     </span>
   );
 }
@@ -243,17 +243,11 @@ export function ConnectPage() {
               <dt>Dev AI 권한 폐기</dt>
               <dd>
                 {DISCONNECT_READY
-                  ? 'Dev AI 서버에서 허용한 권한을 폐기하는 절차예요. 아래 버튼으로 시작해요.'
+                  ? 'Dev AI 서버에서 허용한 권한을 폐기해요.'
                   : `Dev AI 권한을 직접 끊는 기능은 준비 중이에요. Claude에서 제거해도 Dev AI에 허용한 권한이 바로 없어지지는 않아요. 궁금한 점은 ${PRIVACY_NOTICE.generalContactChannel}으로 문의해 주세요.`}
+                <DisconnectStartAction />
               </dd>
             </dl>
-            {DISCONNECT_READY ? (
-              <p className="look-warn">
-                버튼을 누른 뒤 오류가 나오면 해제가 끝난 것이 아니에요. 허용한 권한이 그대로 남아
-                있어요.
-              </p>
-            ) : null}
-            <DisconnectStartAction />
           </section>
         </div>
       </div>

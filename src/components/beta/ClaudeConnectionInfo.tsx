@@ -80,7 +80,7 @@ export function ClaudeConnectionInfo({
           </button>
         </div>
       ))}
-      <p className="beta-note" role="status">
+      <p className={copied?.ok === false ? 'look-warn' : 'beta-note'} role="status">
         {copied === null
           ? ''
           : copied.ok

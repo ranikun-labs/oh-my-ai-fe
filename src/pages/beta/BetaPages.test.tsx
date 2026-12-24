@@ -244,9 +244,9 @@ describe('beta landing readiness states', () => {
     const { container } = renderAt('/connect');
     const headings = screen.getAllByRole('heading', { level: 2 }).map((el) => el.textContent);
     expect(headings).toEqual([
-      '1. Claude에 등록해요',
-      '2. 로그인하고 허용해요',
-      '3. 첫 질문을 보내요',
+      '1단계 Claude에 등록해요',
+      '2단계 로그인하고 허용해요',
+      '3단계 첫 질문을 보내요',
       '연결이 안 될 때',
       '지원하는 AI',
       '연결 해제',
@@ -305,7 +305,9 @@ describe('beta landing readiness states', () => {
         expect(done[0]).toHaveAccessibleName(`“${text}” 복사`);
       }
       fireEvent.click(screen.getByRole('button', { name: `“${requests[2]}” 복사` }));
-      expect(await screen.findByText(/^복사가 안 됐어요/)).toBeVisible();
+      const failed = await screen.findByText(/^복사가 안 됐어요/);
+      expect(failed).toBeVisible();
+      expect(failed).toHaveClass('look-warn');
       cleanup();
       const home = renderAt('/').container.textContent;
       for (const text of requests) expect(home).toContain(`“${text}”`);
@@ -324,7 +326,19 @@ describe('beta landing readiness states', () => {
     const both = '두 곳에서 따로 끊어요. Claude에서 제거해도 Dev AI에 허용한 권한은 남아요.';
     expect(section!.querySelector('dl')!.previousElementSibling).toHaveTextContent(both);
     expect(section!.textContent!.split('Claude에서 제거해도')).toHaveLength(2);
-    expect(section!.textContent).toMatch(/아래 버튼으로 시작해요/);
+    // 시작 버튼과 실패했을 때의 뜻이 권한 폐기 아래에 함께 있다. 평소 안내는 경고처럼 보이지 않는다.
+    const revoke = section!.querySelectorAll('dd')[1];
+    expect(revoke).toHaveTextContent('Dev AI 서버에서 허용한 권한을 폐기해요.');
+    expect(
+      within(revoke as HTMLElement).getByRole('button', { name: '연결 해제 시작' }),
+    ).toBeEnabled();
+    expect(revoke).toHaveTextContent(
+      '버튼을 누른 뒤 오류가 나오면 해제가 끝난 것이 아니에요. 허용한 권한이 그대로 남아 있어요.',
+    );
+    expect(container.querySelector('#add ol')).toHaveTextContent(
+      '서버 주소와 클라이언트 ID를 둘 다 넣어야 연결돼요.',
+    );
+    expect(container.querySelector('.look-warn')).toBeNull();
     expect(section!.textContent).not.toMatch(/문서 찾기/);
   });
 

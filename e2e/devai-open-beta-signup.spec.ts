@@ -55,7 +55,7 @@ test('가입 → 이메일 인증 → 로그인 → 로그인 실패 안내 (API
   await expect(page.getByText('이메일 인증이 끝났어요')).toBeVisible();
   await page.getByRole('link', { name: 'Claude에 연결하기' }).click();
   await expect(page).toHaveURL(/\/connect$/);
-  await expect(page.getByRole('heading', { name: '3. 첫 질문을 보내요' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '3단계 첫 질문을 보내요' })).toBeVisible();
 
   await page.getByRole('banner').getByRole('link', { name: '로그인', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);

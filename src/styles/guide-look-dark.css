@@ -40,8 +40,8 @@
 }
 
 /* 먼저 권하는 요청만 연두다. */
-#ask .look-ask:first-child .beta-req,
-#general .look-ask:first-child .beta-req {
+#ask .look-ask:first-child,
+#general .look-ask:first-child {
   background: var(--product-lime);
 }
 
@@ -49,6 +49,7 @@
 .look-first .look-ask {
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
+  width: auto;
   gap: var(--beta-space-16);
   padding: var(--beta-space-24);
   border-radius: 4px 28px 28px 28px;
@@ -57,8 +58,6 @@
 
 .look-first .look-ask .beta-req {
   padding: 0;
-  border-radius: 0;
-  background: none;
   font-size: 27px;
   line-height: 1.3;
   letter-spacing: -0.025em;
