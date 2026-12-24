@@ -267,6 +267,18 @@ describe('document hub api: 결과를 모르는 쓰기', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('이미 반영됐는지 읽어 확인하는 시간도 같은 상한에 든다', async () => {
+    const slowConflict: Reply = () =>
+      new Promise((resolve) => setTimeout(() => resolve(failure(409, 'VERSION_CONFLICT')), 200));
+    const { client, calls } = await start({ hub: [lost, slowConflict, never], timeoutMs: 300 });
+    const change = { ...draft, expectedVersion: 1 };
+    await client.updateDocument(ID, change);
+    const started = performance.now();
+    expect((await client.updateDocument(ID, change)).ok).toBe(false);
+    expect(performance.now() - started).toBeLessThan(450);
+    expect(calls).toHaveLength(3);
+  });
+
   it('응답을 못 받은 삭제를 다시 눌러 없다고 오면 지워진 것으로 본다', async () => {
     const gone: Reply = () => failure(404, 'DOCUMENT_NOT_FOUND');
     const { client } = await start({ hub: [lost, gone, gone] });
