@@ -115,6 +115,12 @@ export function createMockDocumentHub(
   let reservedBytes = 0;
   let conflictPending = scenario === 'conflict';
   let lastTime = 0;
+  // 예시 문서와 카테고리는 새로고침해도 번호가 같아야 주소로 다시 열 수 있다. 그 뒤에 만든 것은 무작위다.
+  let seeded: number | null = 0;
+  const newId = () =>
+    seeded === null
+      ? crypto.randomUUID()
+      : `00000000-0000-4000-8000-${String((seeded += 1)).padStart(12, '0')}`;
 
   // 같은 순간에 저장해도 최근 수정 순서가 흔들리지 않게 한다.
   const now = () => {
@@ -123,7 +129,7 @@ export function createMockDocumentHub(
   };
 
   function addCategory(name: string, at: string) {
-    const id = crypto.randomUUID();
+    const id = newId();
     categories.set(id, { id, name, version: 1, createdAt: at, updatedAt: at });
     return id;
   }
@@ -134,7 +140,7 @@ export function createMockDocumentHub(
     at: string,
   ): DocumentSummary {
     const document: DocumentSummary = {
-      id: crypto.randomUUID(),
+      id: newId(),
       title: draft.title,
       categoryId: draft.categoryId,
       sizeBytes: byteLength(draft.title) + byteLength(draft.content),
@@ -164,6 +170,7 @@ export function createMockDocumentHub(
     const share = scenario === 'full' ? 1 : scenario === 'near-limit' ? 0.93 : 0.42;
     reservedBytes = Math.ceil(LIMIT_BYTES * share) - storedBytes();
   }
+  seeded = null;
 
   const withCount = (category: Omit<Category, 'documentCount'>): Category => ({
     ...category,

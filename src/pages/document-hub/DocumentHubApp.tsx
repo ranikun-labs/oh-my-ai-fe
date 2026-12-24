@@ -1,5 +1,4 @@
-import { useEffect } from 'react';
-import { Route, Routes, useLocation, useParams } from 'react-router';
+import { Route, Routes, useParams } from 'react-router';
 
 import '@/styles/document-hub.css';
 import { DOCUMENT_HUB_PATHS, toRelativeUnder } from '@/constants/routes';
@@ -8,39 +7,38 @@ import { BetaNotFoundPage } from '@/pages/beta/BetaNotFoundPage';
 
 import { DocumentEditPage } from './DocumentEditPage';
 import { DocumentReadPage } from './DocumentReadPage';
-import { HubMainPage } from './HubMainPage';
+import { useHub } from './hub-context';
+import { HubLayout } from './HubLayout';
 
 const relative = (path: string) => toRelativeUnder(DOCUMENT_HUB_PATHS.home, path);
 
-function ReadRoute({ client }: { client: DocumentHubClient }) {
-  const { documentId = '' } = useParams();
-  return <DocumentReadPage key={documentId} client={client} documentId={documentId} />;
+// 목록만 연 화면의 옆 칸. 문서가 없으면 첫 글을 쓰고, PC면 첫 글을 보인다. 휴대폰에는 이 칸이 없다.
+function HomeRoute() {
+  const { empty, previewId } = useHub();
+  if (empty) return <DocumentEditPage first />;
+  return previewId ? <DocumentReadPage key={previewId} documentId={previewId} preview /> : null;
 }
 
-function EditRoute({ client }: { client: DocumentHubClient }) {
+function ReadRoute() {
   const { documentId = '' } = useParams();
-  return <DocumentEditPage key={documentId} client={client} documentId={documentId} />;
+  return <DocumentReadPage key={documentId} documentId={documentId} />;
+}
+
+function EditRoute() {
+  const { documentId = '' } = useParams();
+  return <DocumentEditPage key={documentId} documentId={documentId} />;
 }
 
 export function DocumentHubApp({ client }: { client: DocumentHubClient }) {
-  const { pathname } = useLocation();
-  // 목록 아래쪽에서 문서를 열어도 새 화면은 맨 위부터 보인다.
-  useEffect(() => {
-    document.documentElement.scrollTop = 0;
-  }, [pathname]);
-
   return (
-    <div className="document-hub">
-      <Routes>
-        <Route index element={<HubMainPage client={client} />} />
-        <Route
-          path={relative(DOCUMENT_HUB_PATHS.create)}
-          element={<DocumentEditPage client={client} />}
-        />
-        <Route path={relative(DOCUMENT_HUB_PATHS.read)} element={<ReadRoute client={client} />} />
-        <Route path={relative(DOCUMENT_HUB_PATHS.edit)} element={<EditRoute client={client} />} />
-        <Route path="*" element={<BetaNotFoundPage />} />
-      </Routes>
-    </div>
+    <Routes>
+      <Route element={<HubLayout client={client} />}>
+        <Route index element={<HomeRoute />} />
+        <Route path={relative(DOCUMENT_HUB_PATHS.create)} element={<DocumentEditPage />} />
+        <Route path={relative(DOCUMENT_HUB_PATHS.read)} element={<ReadRoute />} />
+        <Route path={relative(DOCUMENT_HUB_PATHS.edit)} element={<EditRoute />} />
+      </Route>
+      <Route path="*" element={<BetaNotFoundPage />} />
+    </Routes>
   );
 }
