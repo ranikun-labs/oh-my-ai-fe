@@ -539,6 +539,40 @@ test.describe('켠 시험용 빌드', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(1500);
   });
 
+  test('저장에 실패하면 초점이 누른 단추에 남는다', async ({ page }) => {
+    await page.goto('/documents?mock=conflict');
+    await page.getByRole('link', { name: /전기 요금/ }).click();
+    await page.getByRole('link', { name: '수정', exact: true }).click();
+    await page.getByLabel('내용').fill('고친 글');
+    const save = page.getByRole('button', { name: '저장하기', exact: true });
+    await save.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('alert')).toContainText('저장하지 못했어요');
+    await expect(save).toBeFocused();
+  });
+
+  test('창 안에서 실패하면 초점이 창에, 창이 닫히면 관리 단추에 남는다', async ({ page }) => {
+    await page.goto('/documents?mock=conflict');
+    await page.getByRole('button', { name: '카테고리 관리' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('새 카테고리').fill('공부');
+    const make = dialog.getByRole('button', { name: '만들기' });
+    await make.focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await expect(make).toBeFocused();
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('link', { name: /전기 요금/ }).click();
+    await page.getByRole('button', { name: '관리', exact: true }).click();
+    await page.getByRole('button', { name: '이동', exact: true }).click();
+    await dialog.getByLabel('여행').check();
+    await dialog.getByRole('button', { name: '옮기기' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('alert')).toContainText('다른 곳에서 먼저 바뀌었어요');
+    await expect(page.getByRole('button', { name: '관리', exact: true })).toBeFocused();
+  });
+
   test('PC에서 처음부터 폭에 맞는 칸으로 불러온다', async ({ page }, info) => {
     oneProject(info.project.name);
     await page.addInitScript(() => {

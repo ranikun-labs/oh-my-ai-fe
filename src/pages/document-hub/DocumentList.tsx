@@ -9,6 +9,7 @@ import { isTyping } from './hub-context';
 import { LatestDocument } from './LatestDocument';
 import { HubFailure, HubLoading } from './parts';
 import type { DocumentPages } from './useDocumentPages';
+import { useReturnFocus } from './useReturnFocus';
 
 const SEARCH_WAIT_MS = 300;
 
@@ -51,6 +52,7 @@ export function DocumentList(props: DocumentListProps) {
     return () => clearTimeout(timer);
   }, [text, q, onSearch]);
 
+  useReturnFocus(pages.moreState === 'busy');
   // 더 보기를 누르면 새로 나온 첫 문서로 초점을 옮긴다. 그사이 다른 칸으로 갔으면 그대로 둔다.
   const focused = useRef<string>(undefined);
   useEffect(() => {
