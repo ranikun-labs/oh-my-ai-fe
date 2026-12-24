@@ -58,16 +58,24 @@ test.describe('켠 시험용 빌드', () => {
     await page.getByRole('button', { name: '저장하기' }).click();
     await expect(page.getByRole('heading', { level: 1, name: '고친 글' })).toBeVisible();
 
+    const menu = page.getByRole('button', { name: '관리', exact: true });
+    await menu.click();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeFocused();
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+    await menu.click();
     await page.getByRole('button', { name: '이동', exact: true }).click();
     await page.getByLabel('여행').check();
     await page.getByRole('button', { name: '옮기기' }).click();
     await expect(page.getByText('문서를 옮겼어요.')).toBeVisible();
 
     const remove = page.getByRole('button', { name: '삭제', exact: true });
+    await menu.click();
     await remove.click();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(remove).toBeFocused();
+    await expect(menu).toBeFocused();
+    await menu.click();
     await remove.click();
     await page.getByRole('button', { name: '삭제하기' }).click();
     await expect(page.getByText('문서를 삭제했어요.')).toBeVisible();
@@ -123,6 +131,7 @@ test.describe('켠 시험용 빌드', () => {
     await page.getByLabel('내용').fill('# 그대로\n<b>글자</b>');
     await page.getByRole('button', { name: '저장하기' }).click();
     const waiting = page.waitForEvent('download');
+    await page.getByRole('button', { name: '관리', exact: true }).click();
     await page.getByRole('button', { name: '파일로 내려받기' }).click();
     const file = await waiting;
     expect(file.suggestedFilename()).toBe('a b 원문.md');
@@ -155,7 +164,7 @@ test.describe('켠 시험용 빌드', () => {
     await page.getByRole('button', { name: '미리보기' }).click();
     await expect(page.getByText('(그림: 그림, https://example.com/a.png)')).toBeVisible();
     await expect(text).toBeHidden();
-    await page.getByRole('button', { name: '이어서 쓰기' }).click();
+    await page.getByRole('button', { name: '쓰기', exact: true }).click();
     await expect(text).toHaveValue(/a\.png/);
     expect(await pageOverflow()).toBeLessThanOrEqual(0);
     expect(outside).toEqual([]);
@@ -171,5 +180,342 @@ test.describe('켠 시험용 빌드', () => {
         await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
       ).toBeLessThanOrEqual(0);
     }
+  });
+
+  // 아래 시험은 폭을 스스로 바꾸므로 한 프로젝트에서만 돈다.
+  const oneProject = (name: string) =>
+    test.skip(name !== 'desktop-1024', '폭을 직접 바꾸는 시험이라 한 번만 돈다.');
+  const overflow = (page: Page) =>
+    page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const boxOf = async (page: Page, selector: string) => {
+    const box = await page.locator(selector).boundingBox();
+    if (!box) throw new Error(`${selector} is not visible`);
+    return box;
+  };
+
+  test('폭에 따라 한 칸, 두 칸, 세 칸으로 보이고 넘치지 않는다', async ({ page }, info) => {
+    oneProject(info.project.name);
+    for (const [width, columns] of [
+      [320, 1],
+      [390, 1],
+      [820, 1],
+      [899, 1],
+      [900, 2],
+      [1199, 2],
+      [1200, 3],
+      [1280, 3],
+    ] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/documents?mock=normal');
+      const list = page.getByRole('region', { name: '문서 목록' });
+      const nav = page.getByRole('navigation', { name: '문서 카테고리' });
+      const picker = page.getByLabel('카테고리 고르기');
+      await expect(list.getByRole('link', { name: /이사 전에/ })).toBeVisible();
+      await expect(picker).toHaveCount(columns < 3 ? 1 : 0);
+      await expect(nav).toHaveCount(columns < 3 ? 0 : 1);
+      await expect(page.getByRole('button', { name: '카테고리 관리' })).toBeVisible();
+      await expect(page.getByText('42% 사용 중')).toBeVisible();
+      await expect(page.locator('.dh-lead')).toHaveCount(columns === 1 ? 1 : 0);
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+      await page.getByRole('link', { name: /전기 요금/ }).click();
+      const title = page.getByRole('heading', { level: 1, name: /전기 요금/ });
+      await expect(title).toBeFocused();
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+      await expect(list).toBeVisible({ visible: columns > 1 });
+      if (columns > 1) {
+        await expect(page.locator('.dh-list [aria-current="page"]')).toContainText('전기 요금');
+        const left = await boxOf(page, '.dh-main');
+        const right = await boxOf(page, '.dh-detail');
+        expect(left.width).toBe(columns === 3 ? 304 : 288);
+        expect(left.x + left.width).toBeLessThanOrEqual(right.x);
+        if (columns === 3) {
+          const side = await boxOf(page, '.dh-side');
+          expect(side.x + side.width).toBeLessThanOrEqual(left.x);
+        }
+      }
+      expect((await boxOf(page, '.dh-body')).width).toBeLessThanOrEqual(672);
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+      await page.getByRole('link', { name: '수정', exact: true }).click();
+      await expect(page.getByRole('heading', { level: 1, name: '문서 수정' })).toBeFocused();
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test('한 칸에서 뒤로 가면 카테고리, 찾기 말, 스크롤 위치가 남는다', async ({ page }, info) => {
+    oneProject(info.project.name);
+    await page.setViewportSize({ width: 390, height: 360 });
+    await page.goto('/documents?mock=normal');
+    const top = () => page.evaluate(() => document.documentElement.scrollTop);
+    const old = page.getByRole('link', { name: /이사 전에 확인할 것/ });
+    await expect(page.locator('.dh-excerpt')).toBeVisible();
+    await old.scrollIntoViewIfNeeded();
+    await expect.poll(top).toBeGreaterThan(100);
+    const kept = await top();
+    await old.click();
+    await expect(page.getByRole('heading', { level: 1, name: /이사 전에/ })).toBeVisible();
+    expect(await top()).toBe(0);
+    await page.goBack();
+    await expect(old).toBeFocused();
+    await expect.poll(top).toBe(kept);
+    await old.click();
+    await page.getByRole('link', { name: '← 문서 목록' }).click();
+    await expect.poll(top).toBe(kept);
+
+    await page.getByLabel('카테고리 고르기').selectOption({ label: '업무 2' });
+    await page.getByLabel('제목으로 찾기').fill('회의');
+    await expect(page).toHaveURL(/q=/);
+    await page.getByRole('link', { name: /주간 회의/ }).click();
+    await page.getByRole('link', { name: '수정', exact: true }).click();
+    await expect(page.getByLabel('내용')).toBeVisible();
+    await page.goBack();
+    await page.goBack();
+    await expect(page.getByLabel('제목으로 찾기')).toHaveValue('회의');
+    await expect(page.getByLabel('카테고리 고르기').locator('option:checked')).toHaveText('업무 2');
+    await expect(page.locator('.dh-list li')).toHaveCount(1);
+  });
+
+  test('PC에서 고르면 오른쪽만 바뀌고, 앞뒤 이동과 주소로 바로 열기가 된다', async ({
+    page,
+  }, info) => {
+    oneProject(info.project.name);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/documents?mock=normal');
+    const title = page.getByRole('heading', { level: 1 });
+    const search = page.getByLabel('제목으로 찾기');
+    // 첫 글이 저절로 보이지만 주소, 방문 기록, 초점은 그대로다.
+    await expect(page.locator('#dh-doc-title')).toHaveText('1월 고객 설문 정리');
+    await expect(title).toHaveText('문서 허브');
+    await expect(page).toHaveURL(/\/documents\?mock=normal$/);
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    const visits = await page.evaluate(() => window.history.length);
+    // 찾기 칸이 새로 만들어지지 않는지 표시를 남겨 확인한다.
+    await search.evaluate((box) => box.setAttribute('data-same', 'yes'));
+    await page.getByRole('link', { name: /전기 요금/ }).click();
+    await expect(title).toHaveText(/전기 요금/);
+    expect(await page.evaluate(() => window.history.length)).toBe(visits + 1);
+    const address = new URL(page.url()).pathname;
+    await page.getByRole('link', { name: /제주 3박/ }).click();
+    await expect(title).toHaveText(/제주 3박/);
+    await page.goBack();
+    await expect(title).toHaveText(/전기 요금/);
+    await page.goForward();
+    await expect(title).toHaveText(/제주 3박/);
+    await expect(search).toHaveAttribute('data-same', 'yes');
+    // 읽는 동안 찾아도 읽던 글은 그대로다.
+    await search.fill('회의');
+    await expect(page.locator('.dh-list li')).toHaveCount(1);
+    await expect(title).toHaveText(/제주 3박/);
+    // 카테고리를 고르면 그 목록으로 가고, 뒤로 가면 읽던 글이다.
+    await search.fill('');
+    await expect(page).not.toHaveURL(/q=/);
+    await page.getByRole('link', { name: /^공부/ }).click();
+    await expect(page.locator('.dh-list li')).toHaveCount(2);
+    await expect(page.locator('#dh-doc-title')).toHaveText(/영어 이메일/);
+    await page.goBack();
+    await expect(title).toHaveText(/제주 3박/);
+
+    await page.goto(`${address}?mock=normal`);
+    await expect(title).toHaveText(/전기 요금/);
+    await expect(page.locator('.dh-list [aria-current="page"]')).toContainText('전기 요금');
+  });
+
+  test('쓰는 동안 폭과 찾기를 바꿔도 글과 커서가 남고, 떠나는 일은 모두 묻는다', async ({
+    page,
+  }, info) => {
+    oneProject(info.project.name);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/documents?mock=normal');
+    await page.getByRole('link', { name: '새 문서' }).click();
+    await expect(page.getByLabel('제목', { exact: true })).toBeFocused();
+    const text = page.getByLabel('내용');
+    const ask = page.getByRole('dialog', { name: '쓰던 글을 버리고 나갈까요?' });
+    await text.fill('쓰던 글이에요');
+    await text.evaluate((box: HTMLTextAreaElement) => box.setSelectionRange(3, 3));
+    for (const width of [1000, 820, 390, 320, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(text).toBeFocused();
+      await expect(text).toBeVisible();
+      await expect(text).toHaveValue('쓰던 글이에요');
+      expect(await text.evaluate((box: HTMLTextAreaElement) => box.selectionStart)).toBe(3);
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+    }
+
+    await page.getByLabel('제목으로 찾기').fill('회의');
+    await expect(page.locator('.dh-list li')).toHaveCount(1);
+    await expect(page).toHaveURL(/q=/);
+    await expect(ask).toHaveCount(0);
+
+    // 주소의 찾기 말이 바뀐 뒤에도 한 번만 묻고 제자리에 남는다.
+    const stays = async (move: () => Promise<unknown>) => {
+      await move();
+      await expect(ask).toBeVisible();
+      const stay = page.getByRole('button', { name: '계속 쓰기' });
+      await expect(stay).toBeFocused();
+      await stay.click();
+      await expect(ask).toHaveCount(0);
+      await expect(page).toHaveURL(/\/documents\/new\?/);
+      await expect(text).toHaveValue('쓰던 글이에요');
+    };
+    await stays(() => page.evaluate(() => window.history.back()));
+    await stays(() => page.getByRole('link', { name: /주간 회의/ }).click());
+    await stays(() => page.getByRole('link', { name: /^업무/ }).click());
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await stays(() => page.getByLabel('카테고리 고르기').selectOption({ index: 1 }));
+    await page.getByRole('link', { name: /주간 회의/ }).click();
+    await page.getByRole('button', { name: '버리고 나가기' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: /주간 회의/ })).toBeVisible();
+    await expect(page.getByLabel('제목으로 찾기')).toHaveValue('회의');
+  });
+
+  test('누르는 크기는 가로와 세로 모두 44px 이상이다', async ({ page }, info) => {
+    oneProject(info.project.name);
+    const small = () =>
+      page
+        .locator('main :is(a, button, select, input, textarea):visible:not(.dh-body *, .dh-jump)')
+        .evaluateAll((nodes) =>
+          nodes
+            .map((node) => ({ box: node.getBoundingClientRect(), name: node.textContent }))
+            .filter(({ box }) => box.width < 43.99 || box.height < 43.99)
+            .map(({ box, name }) => `${name} ${box.width}x${box.height}`),
+        );
+    for (const width of [320, 900, 1200]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/documents?mock=normal');
+      await expect(page.getByRole('link', { name: /이사 전에/ })).toBeVisible();
+      expect(await small()).toEqual([]);
+      await page.getByRole('link', { name: /전기 요금/ }).click();
+      await page.getByRole('button', { name: '관리', exact: true }).click();
+      expect(await small()).toEqual([]);
+      await page.getByRole('link', { name: '수정', exact: true }).click();
+      await expect(page.getByLabel('내용')).toBeVisible();
+      expect(await small()).toEqual([]);
+    }
+  });
+
+  test('쓰는 동안 취소와 저장이 늘 위에 보이고, 표는 잘릴 때만 안내한다', async ({
+    page,
+  }, info) => {
+    oneProject(info.project.name);
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/documents?mock=normal');
+      await page.getByRole('link', { name: /전기 요금/ }).click();
+      const cue = page.getByText('옆으로 밀면 나머지 칸이 보여요.');
+      const table = page.getByRole('region', { name: '표' });
+      await expect(table).toBeVisible();
+      await expect(cue).toHaveCount(width < 900 ? 1 : 0);
+      if (width < 900) {
+        await expect(page.locator('.dh-table')).toHaveAttribute('data-edge', 'more');
+        await table.evaluate((box) => box.scrollTo(box.scrollWidth, 0));
+        await expect(page.locator('.dh-table')).toHaveAttribute('data-edge', 'end');
+      }
+      await page.getByRole('link', { name: '수정', exact: true }).click();
+      const text = page.getByLabel('내용');
+      await text.fill('줄\n'.repeat(80));
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+      const bar = await boxOf(page, '.dh-bar');
+      expect(bar.y).toBeGreaterThanOrEqual(-1);
+      for (const name of ['취소', '저장하기'])
+        await expect(page.getByRole('button', { name, exact: true })).toBeInViewport();
+      // 테두리가 없어도 초점은 보인다.
+      await text.focus();
+      await expect(text).toHaveCSS('outline-style', 'solid');
+      await page.getByLabel('제목', { exact: true }).focus();
+      expect(
+        await page
+          .getByLabel('제목', { exact: true })
+          .evaluate((box) => getComputedStyle(box).boxShadow),
+      ).not.toBe('none');
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.getByRole('button', { name: '취소', exact: true }).click();
+      await page.getByRole('button', { name: '버리고 나가기' }).click();
+    }
+  });
+
+  test('PC에서 목록이 비면 안내는 목록 칸에만 보이고, 연 글은 그대로다', async ({ page }, info) => {
+    oneProject(info.project.name);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/documents?mock=normal');
+    const title = page.locator('#dh-doc-title');
+    await expect(title).toBeVisible();
+    await page.getByLabel('제목으로 찾기').fill('없는 글');
+    await expect(page.locator('.dh-main')).toContainText('찾는 문서가 없어요');
+    await expect(page.locator('#dh-detail')).toHaveText('');
+    await page.getByRole('button', { name: '검색어 지우기' }).click();
+    await page.getByRole('link', { name: /전기 요금/ }).click();
+    await expect(title).toHaveText(/전기 요금/);
+    await page.getByLabel('제목으로 찾기').fill('없는 글');
+    await expect(page.locator('.dh-main')).toContainText('찾는 문서가 없어요');
+    await expect(title).toHaveText(/전기 요금/);
+  });
+
+  test('PC에서 고친 제목과 삭제가 옆 목록에 바로 보인다', async ({ page }, info) => {
+    oneProject(info.project.name);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/documents?mock=normal');
+    await page.getByRole('link', { name: /주간 회의/ }).click();
+    await page.getByRole('link', { name: '수정', exact: true }).click();
+    await page.getByLabel('제목', { exact: true }).fill('고친 회의');
+    await page.getByRole('button', { name: '저장하기' }).click();
+    await expect(page.locator('.dh-list li').first()).toContainText('고친 회의');
+    // 연 글과, 목록만 연 화면에 저절로 보인 글을 차례로 지운다.
+    for (const gone of ['고친 회의', '1월 고객 설문']) {
+      await expect(page.locator('#dh-doc-title')).toContainText(gone);
+      await page.getByRole('button', { name: '관리', exact: true }).click();
+      await page.getByRole('button', { name: '삭제', exact: true }).click();
+      await page.getByRole('button', { name: '삭제하기' }).click();
+      await expect(page.locator('.dh-main')).not.toContainText(gone);
+      await expect(page.locator('#dh-doc-title')).not.toContainText(gone);
+    }
+    await expect(page.locator('#dh-doc-title')).toHaveText(/제주 3박/);
+  });
+
+  test('키보드만으로 세 칸을 오간다', async ({ page }, info) => {
+    oneProject(info.project.name);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/documents?mock=normal');
+    await expect(page.locator('#dh-doc-title')).toBeVisible();
+    const tabTo = async (target: ReturnType<Page['locator']>, limit: number) => {
+      for (let step = 0; step < limit; step += 1) {
+        await page.keyboard.press('Tab');
+        if (await target.evaluate((node) => node === document.activeElement)) return;
+      }
+      throw new Error('Tab으로 닿지 못했다');
+    };
+    const jump = page.getByRole('button', { name: '열린 글로 건너뛰기' });
+    await tabTo(jump, 10);
+    await expect(jump).toHaveCSS('opacity', '1');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#dh-doc-title')).toBeFocused();
+
+    await jump.focus();
+    await tabTo(page.getByRole('link', { name: /^공부/ }), 4);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.dh-list li')).toHaveCount(2);
+    await tabTo(page.getByLabel('제목으로 찾기'), 6);
+    await tabTo(page.getByRole('link', { name: /전기 요금/ }), 2);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: /전기 요금/ })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.getByRole('link', { name: '수정', exact: true })).toBeFocused();
+  });
+
+  test('글자를 두 배로 키우거나 200%로 확대해도 넘치지 않는다', async ({ page }, info) => {
+    oneProject(info.project.name);
+    // 1280px 창을 200%로 확대하면 화면은 640px 폭으로 놓인다.
+    await page.setViewportSize({ width: 640, height: 400 });
+    await page.goto('/documents?mock=normal');
+    await page.getByRole('link', { name: /전기 요금/ }).click();
+    await expect(page.getByRole('link', { name: '← 문서 목록' })).toBeVisible();
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.addStyleTag({ content: 'html{font-size:200%}' });
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await page.getByRole('link', { name: '← 문서 목록' }).click();
+    await expect(page.getByLabel('제목으로 찾기')).toBeVisible();
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
   });
 });

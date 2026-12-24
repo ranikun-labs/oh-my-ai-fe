@@ -1,5 +1,17 @@
 /* 문서 허브 배치(RPL-633). 색·간격·모서리는 beta-landing.css의 토큰만 쓴다. 버튼·입력칸·안내 상자는 기존 부품이다. */
+/* 칸 폭과 글자 값은 아래 --dh-*에 모은다. 칸 수가 바뀌는 기준은 useColumns.ts 한 곳이고, 여기서는 data-columns만 본다. */
 .document-hub {
+  --dh-category-width: 11.5rem;
+  --dh-list-width: 18rem;
+  --dh-reading-width: 672px;
+  --dh-title-size: 1.75rem;
+  --dh-lead-title-size: 1.625rem;
+  --dh-text-size: 1.0625rem;
+  --dh-small-size: 0.875rem;
+  --dh-write-height: 50dvh;
+  --dh-column-end: 140px;
+  --dh-band: var(--beta-violet-soft);
+  --dh-on: var(--beta-bg);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--beta-space-20);
@@ -9,9 +21,10 @@
 
 .document-hub .dh-head {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--beta-space-16);
+  gap: var(--beta-space-12) var(--beta-space-16);
 }
 
 .document-hub .dh-sub,
@@ -24,11 +37,7 @@
   font-size: 13px;
 }
 
-.document-hub .dh-head .dh-sub {
-  margin-top: 4px;
-}
-
-.document-hub .dh-layout,
+.document-hub .dh-detail,
 .document-hub .dh-side,
 .document-hub .dh-main {
   display: grid;
@@ -42,90 +51,76 @@
 }
 
 .document-hub .dh-usage {
-  display: grid;
-  gap: var(--beta-space-8);
-  font-size: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--beta-space-16);
+  font-size: var(--dh-small-size);
   color: var(--beta-secondary);
 }
 
-.document-hub .dh-usage p {
-  display: flex;
-  justify-content: space-between;
-}
-
 .document-hub .dh-usage strong {
-  color: var(--beta-strong);
+  font-weight: 600;
 }
 
-.document-hub .dh-meter {
-  height: 6px;
-  overflow: hidden;
-  border-radius: var(--beta-radius-full);
-  background: var(--beta-line);
-}
-
-.document-hub .dh-meter span {
-  display: block;
-  height: 100%;
-  background: var(--beta-accent);
-}
-
-.document-hub .dh-meter[data-state='near_limit'] span {
-  background: var(--beta-warning-fg);
-}
-
-.document-hub .dh-meter[data-state='full'] span {
-  background: var(--beta-danger-fg);
-}
-
-/* 휴대폰은 한 줄로 밀어 보고, 넓은 화면은 옆에 세로로 둔다. */
 .document-hub .dh-categories {
-  display: flex;
-  gap: var(--beta-space-8);
-  overflow-x: auto;
-  margin: 0 calc(var(--beta-space-20) * -1);
-  padding: 4px var(--beta-space-20);
-  scrollbar-width: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
 }
 
-.document-hub .dh-categories button {
-  flex: none;
-  display: inline-flex;
+.document-hub .dh-categories a {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  max-width: 100%;
   min-height: var(--beta-touch-min);
-  padding: 0 var(--beta-space-16);
-  border: 0;
-  border-radius: var(--beta-radius-full);
-  background: var(--beta-card);
+  padding: 4px var(--beta-space-12);
+  border-radius: var(--beta-radius-control);
   color: var(--beta-strong);
-  font: inherit;
-  font-size: 15px;
   font-weight: 600;
-  text-align: left;
-  cursor: pointer;
+  text-decoration: none;
 }
 
-.document-hub .dh-categories button span,
+.document-hub .dh-categories a:hover {
+  background: var(--beta-card);
+}
+
+.document-hub .dh-categories a span,
 .document-hub .dh-manage-name span {
   font-size: 13px;
   font-weight: 400;
   color: var(--beta-secondary);
 }
 
-.document-hub .dh-categories button[aria-pressed='true'] {
-  background: var(--beta-accent);
-  color: var(--beta-accent-on);
+.document-hub .dh-categories a[aria-current] {
+  background: var(--dh-band);
+  color: var(--beta-accent);
 }
 
-.document-hub .dh-categories button[aria-pressed='true'] span {
-  color: inherit;
+.document-hub .dh-select {
+  justify-self: start;
+  max-width: 100%;
+  min-height: var(--beta-touch-min);
+  padding: 0 var(--beta-space-12);
+  border: 0;
+  border-radius: var(--beta-radius-control);
+  background: var(--dh-band);
+  color: var(--beta-strong);
+  font: inherit;
+  font-weight: 600;
+}
+
+.document-hub .dh-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--beta-space-8);
 }
 
 .document-hub .dh-text-btn {
   justify-self: start;
+  min-width: var(--beta-touch-min);
   min-height: var(--beta-touch-min);
   padding: 0;
   border: 0;
@@ -154,42 +149,66 @@
   color: var(--beta-accent-on);
 }
 
-.document-hub .dh-list {
-  border-radius: var(--beta-radius-card);
-  background: var(--beta-card);
-  overflow: hidden;
-}
-
-.document-hub .dh-list li + li {
-  border-top: 1px solid var(--beta-line);
-}
-
 .document-hub .dh-list a {
   display: grid;
-  gap: 4px;
-  padding: var(--beta-space-16) var(--beta-space-20);
+  gap: 2px;
+  min-height: var(--beta-touch-min);
+  padding: var(--beta-space-12);
+  border-radius: var(--beta-radius-control);
   color: inherit;
   text-decoration: none;
 }
 
 .document-hub .dh-list a:hover {
-  background: var(--beta-violet-soft);
+  background: var(--beta-card);
 }
 
-.document-hub .dh-list a:focus-visible {
-  outline-offset: -2px;
+.document-hub .dh-list a[aria-current] {
+  background: var(--dh-band);
 }
 
 .document-hub .dh-list strong {
-  font-size: 17px;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--dh-text-size);
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.45;
   color: var(--beta-strong);
 }
 
-.document-hub .dh-list span {
-  font-size: 14px;
+.document-hub .dh-list span,
+.document-hub .dh-lead span {
+  font-size: var(--dh-small-size);
   color: var(--beta-secondary);
+}
+
+.document-hub .dh-lead {
+  display: grid;
+  gap: var(--beta-space-12);
+  padding: var(--beta-space-24);
+  border-radius: var(--beta-radius-sheet);
+  background: var(--beta-card);
+  color: inherit;
+  text-decoration: none;
+}
+
+.document-hub .dh-lead strong {
+  font-size: var(--dh-lead-title-size);
+  font-weight: 720;
+  line-height: 1.3;
+  color: var(--beta-strong);
+}
+
+.document-hub .dh-lead .dh-excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: inherit;
+  line-height: 1.7;
+  color: var(--beta-body);
 }
 
 .document-hub .dh-empty {
@@ -215,8 +234,8 @@
 }
 
 .document-hub .dh-back {
-  justify-self: start;
   display: inline-flex;
+  margin-right: auto;
   align-items: center;
   min-height: var(--beta-touch-min);
   color: var(--beta-secondary);
@@ -229,20 +248,65 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--beta-space-16);
   width: 100%;
-  max-width: 720px;
+  max-width: var(--dh-reading-width);
   margin: 0 auto;
 }
 
-.document-hub .dh-tools,
 .document-hub .dh-inline {
   display: flex;
   flex-wrap: wrap;
   gap: var(--beta-space-8);
 }
 
-/* 버튼 그림자가 본문 카드에 붙어 보이지 않게 띄운다. */
-.document-hub .dh-tools {
-  margin-bottom: var(--beta-space-8);
+/* 읽는 동안 늘 위에 남는다. */
+.document-hub .dh-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 6px 0;
+  background: var(--dh-on);
+}
+
+.document-hub .dh-btn-quiet {
+  background: none;
+  color: var(--beta-strong);
+}
+
+.document-hub .dh-menu {
+  position: relative;
+}
+
+.document-hub .dh-menu ul {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: max-content;
+  min-width: 200px;
+  padding: var(--beta-space-8);
+  border: 1px solid var(--beta-line);
+  border-radius: var(--beta-radius-card);
+  background: var(--beta-card);
+}
+
+.document-hub .dh-menu li button {
+  width: 100%;
+  min-height: 48px;
+  padding: 4px var(--beta-space-12);
+  border: 0;
+  border-radius: var(--beta-radius-control);
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.document-hub .dh-menu li button:hover {
+  background: var(--dh-band);
 }
 
 .document-hub .dh-inline {
@@ -250,14 +314,12 @@
 }
 
 .document-hub .dh-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--beta-space-16);
-  padding: var(--beta-space-24) var(--beta-space-20);
-  border-radius: var(--beta-radius-card);
-  background: var(--beta-card);
-  font-size: 17px;
+  font-size: var(--dh-text-size);
   line-height: 1.75;
+}
+
+.document-hub .dh-body > * + * {
+  margin-top: 1.05em;
 }
 
 .document-hub .dh-body h2,
@@ -269,15 +331,33 @@
 }
 
 .document-hub .dh-body h2 {
-  font-size: 22px;
+  font-size: 1.375rem;
 }
 
 .document-hub .dh-body h3 {
-  font-size: 19px;
+  font-size: 1.1875rem;
 }
 
 .document-hub .dh-body h4 {
-  font-size: 17px;
+  font-size: var(--dh-text-size);
+}
+
+.document-hub .dh-body > * + h2 {
+  margin-top: 2.1em;
+}
+
+.document-hub .dh-body > * + h3 {
+  margin-top: 1.7em;
+}
+
+.document-hub .dh-body > * + h4 {
+  margin-top: 1.5em;
+}
+
+.document-hub .dh-body > h2 + *,
+.document-hub .dh-body > h3 + *,
+.document-hub .dh-body > h4 + * {
+  margin-top: 0.6em;
 }
 
 .document-hub .dh-body p {
@@ -287,25 +367,33 @@
 .document-hub .dh-body blockquote {
   display: grid;
   gap: var(--beta-space-8);
-  margin: 0;
-  padding-left: var(--beta-space-16);
+  padding-left: 18px;
   border-left: 3px solid var(--beta-line);
   color: var(--beta-secondary);
 }
 
 .document-hub .dh-body hr {
-  margin: var(--beta-space-8) 0;
   border: 0;
   border-top: 1px solid var(--beta-line);
 }
 
-.document-hub .dh-body .dh-table {
+.document-hub .dh-table-box {
   overflow-x: auto;
 }
 
+.document-hub .dh-table .dh-note {
+  margin-bottom: 4px;
+}
+
+.document-hub .dh-table[data-edge='more'] .dh-table-box:not(:focus-visible) {
+  mask-image: linear-gradient(90deg, black calc(100% - 44px), transparent);
+}
+
 .document-hub .dh-body table {
-  border-collapse: collapse;
-  font-size: 15px;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9375rem;
   line-height: 1.5;
 }
 
@@ -313,7 +401,7 @@
 .document-hub .dh-body th,
 .document-hub .dh-body td {
   min-width: 96px;
-  padding: var(--beta-space-8) var(--beta-space-12);
+  padding: var(--beta-space-12) 14px;
   border-bottom: 1px solid var(--beta-line);
   text-align: left;
   vertical-align: top;
@@ -323,13 +411,21 @@
 .document-hub .dh-body th {
   font-weight: 600;
   color: var(--beta-strong);
-  background: var(--product-paper);
+}
+
+/* 옆으로 넘겨도 어느 줄인지 보이게 첫 칸은 남긴다. */
+.document-hub .dh-body th:first-child,
+.document-hub .dh-body td:first-child {
+  position: sticky;
+  left: 0;
+  padding-left: 0;
+  background: var(--dh-on);
 }
 
 .document-hub .dh-body .dh-task {
   display: flex;
-  gap: var(--beta-space-8);
-  margin-left: calc(var(--beta-space-24) * -1);
+  gap: var(--beta-space-12);
+  margin-left: -1.5em;
 }
 
 .document-hub .dh-body .dh-task > div {
@@ -339,17 +435,18 @@
 
 .document-hub .dh-body .dh-task input {
   flex: none;
-  width: 18px;
-  height: 18px;
-  margin-top: 6px;
+  width: 22px;
+  height: 22px;
+  margin-top: calc((1.75em - 22px) / 2);
+  font-size: inherit;
   accent-color: var(--beta-accent);
 }
 
 .document-hub .dh-body ul,
 .document-hub .dh-body ol {
   display: grid;
-  gap: 4px;
-  padding-left: var(--beta-space-24);
+  gap: 0.4em;
+  padding-left: 1.5em;
 }
 
 .document-hub .dh-body ul {
@@ -369,20 +466,21 @@
 .document-hub .dh-body code {
   padding: 1px 6px;
   border-radius: 6px;
-  background: var(--product-paper);
-  font-size: 0.9em;
+  background: var(--dh-band);
+  font-size: 0.875em;
 }
 
 .document-hub .dh-body pre {
   overflow-x: auto;
-  padding: var(--beta-space-16);
-  border-radius: var(--beta-radius-control);
-  background: var(--product-paper);
-  line-height: 1.6;
+  padding: var(--beta-space-16) var(--beta-space-20);
+  border-radius: var(--beta-radius-card);
+  background: var(--dh-band);
+  line-height: 1.65;
 }
 
 .document-hub .dh-body pre code {
   padding: 0;
+  font-size: 0.9375rem;
 }
 
 .document-hub .dh-form {
@@ -391,22 +489,176 @@
 }
 
 .document-hub .dh-editor {
-  gap: var(--beta-space-20);
+  gap: var(--beta-space-12);
 }
 
-.document-hub .dh-content-head {
+.document-hub .dh-note {
+  font-size: var(--dh-small-size);
+  line-height: 1.6;
+  color: var(--beta-secondary);
+}
+
+.document-hub .dh-field-error {
+  font-size: var(--dh-small-size);
+  font-weight: 600;
+  color: var(--beta-danger-fg);
+}
+
+/* 초점을 받아도 화면에 나타나지 않는 제목. 화면 낭독기만 읽는다. */
+.document-hub .dh-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.document-hub .dh-exit {
+  min-width: var(--beta-touch-min);
+  min-height: var(--beta-touch-min);
+  margin-right: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--beta-secondary);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.document-hub .dh-modes {
   display: flex;
+  margin-right: auto;
+  padding: 4px;
+  border-radius: var(--beta-radius-full);
+  background: var(--dh-band);
+}
+
+.document-hub .dh-modes button {
+  min-height: var(--beta-touch-min);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--beta-radius-full);
+  background: none;
+  color: var(--beta-secondary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.document-hub .dh-modes button[aria-pressed='true'] {
+  background: var(--beta-card);
+  color: var(--beta-strong);
+}
+
+.document-hub .dh-bar-alerts {
+  flex: 0 0 100%;
+  max-height: 50dvh;
+  overflow-y: auto;
+}
+
+.document-hub .dh-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--beta-space-12);
+}
+
+.document-hub .dh-editor[data-first] .dh-sheet {
+  --dh-title-size: 1.375rem;
+  --dh-write-height: 200px;
+  --dh-on: var(--beta-card);
+
+  padding: var(--beta-space-24);
+  border-radius: var(--beta-radius-sheet);
+  background: var(--beta-card);
+}
+
+.document-hub .dh-sheet-end {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: var(--beta-space-12);
 }
 
-.document-hub [hidden] {
-  display: none;
+.document-hub .dh-category {
+  display: flex;
+  align-items: center;
+  gap: var(--beta-space-8);
+  font-size: 0.9375rem;
+  color: var(--beta-secondary);
+}
+
+.document-hub .dh-category label {
+  flex: none;
+  white-space: nowrap;
+}
+
+.document-hub .dh-category select {
+  min-width: 0;
+}
+
+/* 칸 테두리가 없는 대신 글 길이만큼 늘어난다. 늘리지 못하는 브라우저에서는 칸 안에서 넘긴다. */
+.document-hub .dh-title-box,
+.document-hub .dh-content {
+  display: block;
+  field-sizing: content;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--beta-strong);
+  font: inherit;
+  resize: none;
+}
+
+.document-hub .dh-title-box {
+  min-height: var(--beta-touch-min);
+  padding-bottom: var(--beta-space-8);
+  border-bottom: 1px solid var(--beta-secondary);
+  font-size: var(--dh-title-size);
+  font-weight: 720;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
 }
 
 .document-hub .dh-content {
-  min-height: 40dvh;
-  line-height: 1.7;
+  min-height: var(--dh-write-height);
+  color: var(--beta-body);
+  font-size: var(--dh-text-size);
+  line-height: 1.75;
+}
+
+.document-hub .dh-title-box::placeholder,
+.document-hub .dh-content::placeholder {
+  color: var(--beta-secondary);
+  opacity: 1;
+}
+
+.document-hub .dh-title-box:focus-visible {
+  outline: none;
+  border-bottom-color: var(--beta-accent);
+  box-shadow: 0 2px 0 var(--beta-accent);
+}
+
+.document-hub .dh-content:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--beta-accent);
+  outline-offset: 8px;
+}
+
+@supports not (field-sizing: content) {
+  .document-hub .dh-title-box {
+    height: calc(2.6em + var(--beta-space-8));
+  }
+
+  .document-hub .dh-content {
+    height: 60dvh;
+    resize: vertical;
+  }
 }
 
 .document-hub .dh-actions {
@@ -475,36 +727,131 @@
   accent-color: var(--beta-accent);
 }
 
-@media (max-width: 899px) {
-  .document-hub .dh-actions .beta-btn {
-    flex: 1;
+/* 제목은 코드로만 초점을 받는다. 눌러서 고르는 것이 아니라 테두리를 두지 않는다. */
+.document-hub [tabindex='-1']:focus {
+  outline: none;
+}
+
+.document-hub .dh-doc > .beta-h2,
+.document-hub .dh-editor > .beta-h2 {
+  font-size: var(--dh-title-size);
+  line-height: 1.3;
+}
+
+/* 초점을 받을 때만 보인다. */
+.document-hub .dh-jump {
+  position: fixed;
+  top: var(--beta-space-8);
+  left: var(--beta-space-16);
+  z-index: 20;
+  min-height: var(--beta-touch-min);
+  padding: 4px var(--beta-space-16);
+  border: 0;
+  border-radius: var(--beta-radius-control);
+  background: var(--beta-card);
+  color: var(--beta-strong);
+  font: inherit;
+}
+
+.document-hub .dh-jump:not(:focus) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 한 칸 */
+.document-hub[data-columns='1'] {
+  width: 100%;
+  max-width: var(--dh-reading-width);
+  margin: 0 auto;
+}
+
+.document-hub[data-columns='1'] .dh-list a {
+  padding-inline: 0;
+  border-bottom: 1px solid var(--beta-line);
+  border-radius: 0;
+}
+
+.document-hub[data-columns='1'] .dh-actions .beta-btn {
+  flex: 1;
+}
+
+/* 두 칸과 세 칸: 왼쪽 칸만 따로 넘기고 글은 페이지가 넘긴다. */
+.document-hub[data-columns='2'],
+.document-hub[data-columns='3'] {
+  --dh-title-size: 2.125rem;
+
+  grid-template-columns: var(--dh-list-width) minmax(0, 1fr);
+  gap: 0;
+  align-items: start;
+  padding: 0;
+}
+
+.document-hub[data-columns='3'] {
+  --dh-list-width: 19rem;
+
+  grid-template-columns: var(--dh-category-width) var(--dh-list-width) minmax(0, 1fr);
+}
+
+.document-hub:not([data-columns='1']) > .dh-side,
+.document-hub:not([data-columns='1']) > .dh-main {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow-y: auto;
+  padding: var(--beta-space-24) var(--beta-space-12) var(--dh-column-end);
+}
+
+.document-hub:not([data-columns='1']) > .dh-side {
+  padding-right: var(--beta-space-16);
+  padding-left: 4px;
+}
+
+.document-hub:not([data-columns='1']) > .dh-detail {
+  --dh-on: var(--beta-card);
+
+  min-height: 100dvh;
+  padding: var(--beta-space-8) 28px 96px;
+  background: var(--beta-card);
+}
+
+.document-hub:not([data-columns='1']) .dh-back {
+  display: none;
+}
+
+/* 한 칸에서 쓸 때는 화면 전체가 쓰는 종이다. */
+.document-hub[data-columns='1'] .dh-editor:not([data-first]) {
+  --dh-on: var(--beta-card);
+}
+
+.beta-landing:has(.document-hub[data-columns='1'] .dh-editor:not([data-first])) {
+  background: var(--beta-card);
+}
+
+/* 가장 좁은 화면에서 저장하는 동안에는 막대가 두 줄이 되지 않게 한다. */
+@media (max-width: 23.37em) {
+  .document-hub .dh-editor[data-busy] .dh-bar .dh-modes {
+    display: none;
   }
 }
 
-@media (min-width: 900px) {
-  .document-hub .dh-layout {
-    grid-template-columns: 240px minmax(0, 1fr);
-    gap: var(--beta-space-40);
+/* 낮은 화면에서는 막대가 글을 가리지 않게 함께 넘긴다. */
+@media (max-height: 420px) {
+  .document-hub .dh-bar {
+    position: static;
   }
+}
 
-  .document-hub .dh-side {
-    gap: var(--beta-space-24);
-  }
+.document-hub .dh-bar .beta-btn-second {
+  background: var(--dh-band);
+  color: var(--beta-accent);
+  box-shadow: none;
+}
 
-  .document-hub .dh-categories {
-    flex-direction: column;
-    gap: 4px;
-    margin: 0;
-    padding: 0;
-    overflow: visible;
-  }
+.document-hub [hidden] {
+  display: none;
+}
 
-  .document-hub .dh-categories button {
-    border-radius: var(--beta-radius-control);
-    background: none;
-  }
-
-  .document-hub .dh-body {
-    padding: var(--beta-space-32);
-  }
+/* 나란히 둘 때만 공용 머리글과 본문 틀(1120px)을 함께 넓힌다. */
+.beta-landing:has(.document-hub:not([data-columns='1'])) :is(.beta-nav, #beta-main) {
+  max-width: 85rem;
 }
