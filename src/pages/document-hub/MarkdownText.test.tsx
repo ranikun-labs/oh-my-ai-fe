@@ -193,6 +193,16 @@ describe('MarkdownText survives large and hostile text', () => {
     parse.mockRestore();
   });
 
+  // 가드를 통과할 만큼 작은데 분석이 무거운 글이다. 가드에 걸려 분석을 건너뛰면 이 시험은 의미가 없다.
+  // markdown-it 15.1.0에서는 이 입력이 수백 ms 걸렸고, 15.2.1에서는 수십 ms다.
+  it('shows deeply nested pictures and brackets within the time limit', () => {
+    const source = `${'!['.repeat(10)}${'['.repeat(38)}${'a\n'.repeat(48_000)}${']'.repeat(38)}${'](https://example.com/a)'.repeat(10)}`;
+    const started = performance.now();
+    const box = show(source);
+    expect(box.textContent).not.toBe('');
+    expect(performance.now() - started).toBeLessThan(300);
+  });
+
   it('still shows an ordinary document with many pictures', () => {
     const list = `- ![사진](https://example.com/${'a'.repeat(100)}.png)\n`.repeat(100);
     const box = show(`# 사진첩\n\n${list}\n${'가나다라 마바사.\n\n'.repeat(3000)}`);
