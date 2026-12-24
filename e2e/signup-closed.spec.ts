@@ -191,13 +191,13 @@ test('주소만 넣은 빌드는 어떤 안내 화면에서도 Claude 웹을 쓸
   for (const [path, notice] of [
     ['/', '무료 오픈 베타 준비 중. Claude 웹부터 지원할 예정'],
     ['/guide', '세 기능은 V0.1 출시 예정이에요.'],
-    ['/connect', '연결 정보 공개 · 연결은 확인 중'],
+    ['/connect', '연결 정보는 공개했고, 실제로 연결되는지는 아직 확인하고 있어요.'],
     ['/beta/signup', '가입은 준비 중이에요.'],
   ]) {
     await page.goto(path);
     await expect(page.locator('main')).toContainText(notice);
     await expect(page.locator('main')).not.toContainText(
-      /Claude 웹에서 사용 가능|Claude 웹 연결 사용 가능|연결하면 쓸 수 있어요|Claude 웹에 연결해 쓸 수/,
+      /Claude 웹에서 사용 가능|Claude 웹 연결 사용 가능|Claude 웹에서만 연결할 수 있어요|연결하면 쓸 수 있어요|Claude 웹에 연결해 쓸 수/,
     );
   }
 });

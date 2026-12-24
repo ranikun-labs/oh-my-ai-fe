@@ -2,8 +2,6 @@ import { useState } from 'react';
 
 import { GoogleDisconnectStart } from '@/components/beta/GoogleDisconnectStart';
 import { useServerWait } from '@/components/beta/useServerWait';
-import { CLAUDE_CONNECTORS_URL } from '@/constants/claude-links';
-import { PRIVACY_NOTICE } from '@/constants/public-notice';
 import { flowDeps } from '@/lib/beta-api/disconnect-browser';
 import {
   DISCONNECT_CONFIG,
@@ -18,7 +16,7 @@ type Phase =
   'idle' | 'continue' | 'retry' | 'delay' | 'rate_limited' | 'unavailable' | 'navigating';
 
 // 해제 시작 버튼. 준비 확인(ready)과 기동 요청(wake)을 ①(최상위 이동) 전에 끝낸다.
-// 기능 플래그가 꺼져 있거나 해제 설정이 비어 있으면 버튼 대신 지금 할 수 있는 방법을 안내한다(요청 0건).
+// 기능 플래그가 꺼져 있거나 해제 설정이 비어 있으면 아무것도 보이지 않는다(요청 0건). 그때의 안내는 연결 화면이 한다.
 function transportOf() {
   return createWakeTransport({
     fetch: (url, init) => fetch(url, init),
@@ -33,24 +31,7 @@ export function DisconnectStartAction() {
   // 버튼 활성은 해제 설정만 본다. 서버 준비 확인(wake)은 별도 기능이라 이 조건에 넣지 않는다(RPL-447 MAJOR-1).
   const live = isDisconnectReady(DISCONNECT_CONFIG);
 
-  if (!live) {
-    return (
-      <div className="beta-state">
-        <strong>지금 할 수 있는 방법</strong>
-        <p>
-          Claude의 커넥터 설정에서 Dev AI를 찾아 제거해요.{' '}
-          <a className="beta-link" href={CLAUDE_CONNECTORS_URL} target="_blank" rel="noreferrer">
-            Claude 커넥터 설정 열기(새 탭)
-          </a>
-        </p>
-        <p>Claude에서 제거해도 Dev AI에 허용한 권한이 바로 없어지지는 않아요.</p>
-        <p>
-          Dev AI 권한을 직접 끊는 기능은 준비 중이에요. 궁금한 점은{' '}
-          {PRIVACY_NOTICE.generalContactChannel}으로 문의해 주세요.
-        </p>
-      </div>
-    );
-  }
+  if (!live) return null;
 
   // ①을 시작한다. 시작 전에 저장한 키와 시각만 세션에 남고, 실제 이동은 최상위 이동 한 번이다.
   const begin = () => {
