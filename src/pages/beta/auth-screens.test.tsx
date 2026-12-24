@@ -399,8 +399,8 @@ describe('/oauth/consent', () => {
       permissions: ['documents:create', 'documents:read', 'mcp:read', 'documents:delete'],
     });
     expect(scopeItems()).toEqual([
-      '내 문서 허브에 새 문서를 저장합니다. 고치거나 지울 수는 없습니다',
-      '내 문서 허브의 문서를 찾고 읽습니다',
+      '내 문서 허브에 새 문서와 새 카테고리를 만듭니다. 고치거나 지울 수는 없습니다',
+      '내 문서 허브의 문서를 찾고 읽고, 사용량을 봅니다',
       '답변 절차와 점검표 가져오기',
       '요청에 맞는 절차 찾기',
       '보고서 형식 검사하기',
@@ -410,7 +410,7 @@ describe('/oauth/consent', () => {
     // 저장하는 권한이 있는데 안내만 한다고 말하지 않는다.
     expect(limits()).not.toContain('안내만 해요');
     expect(limits()).toContain('수정과 실행은 연결한 AI가 해요.');
-    expect(screen.queryByText(/카테고리/)).toBeNull();
+    expect(screen.queryByText(/카테고리 목록도 읽지 못해요/)).toBeNull();
   });
 
   it.each([
