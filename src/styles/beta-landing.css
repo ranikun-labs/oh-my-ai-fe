@@ -134,8 +134,9 @@ main .beta-link {
   align-items: center;
   justify-content: center;
   min-height: var(--beta-touch-min);
-  padding: 0 var(--beta-space-20);
-  border: 0;
+  /* 선이 있는 버튼과 없는 버튼의 바깥 크기를 같게 하고, 선 두께만큼 여백을 줄여 원래 폭을 지킨다. */
+  padding: 0 calc(var(--beta-space-20) - 1px);
+  border: 1px solid transparent;
   border-radius: var(--beta-radius-control);
   font: inherit;
   font-weight: 700;
@@ -150,20 +151,25 @@ main .beta-link {
   border-radius: var(--beta-radius-full);
 }
 
+/* 보조 버튼은 떠 보이지 않게 그림자 없이 흰 면과 얇은 선으로 구분한다. 선은 흰 면과 바탕 양쪽에 3:1 이상이다. */
 .beta-btn-second {
   background: var(--beta-card);
   color: var(--beta-strong);
+  border-color: var(--beta-input-line);
   border-radius: var(--beta-radius-full);
-  box-shadow:
-    0 1px 2px rgba(25, 31, 40, 0.06),
-    0 6px 18px -8px rgba(23, 37, 32, 0.35);
+  font-size: 1rem;
 }
 
-.beta-btn[disabled] {
+/* 연결 허용 화면의 거부하기. 허용만큼 분명히 보이게 선을 더 진하게 둔다. */
+.beta-btn-second.consent-deny {
+  border-color: var(--product-muted);
+}
+
+.beta-landing .beta-btn[disabled] {
   background: var(--beta-neutral-bg);
   color: var(--beta-tertiary);
   cursor: not-allowed;
-  box-shadow: none;
+  border-color: transparent;
 }
 
 .beta-link-disabled {

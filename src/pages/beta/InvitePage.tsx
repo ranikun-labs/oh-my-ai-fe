@@ -282,7 +282,7 @@ export function InvitePage() {
           <p>지금은 확인 결과를 알 수 없어요. 문의 채널로 알려 주세요.</p>
         </div>
       ) : (
-        <p className="beta-alert beta-alert-warn" role="status">
+        <p className="beta-alert" role="status">
           초대 확인이 아직 열리지 않아서 이 초대가 유효한지 지금은 알 수 없어요.
         </p>
       )}

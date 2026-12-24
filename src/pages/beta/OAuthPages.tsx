@@ -525,7 +525,7 @@ export function OAuthConsentPage({
         </button>
         <button
           type="button"
-          className="beta-btn beta-btn-second"
+          className="beta-btn beta-btn-second consent-deny"
           disabled={
             denyViaConsent
               ? !verified || busy || flow === 'working' || flow === 'denied' || flow === 'sent'
@@ -574,8 +574,9 @@ export function OAuthConsentPage({
           허용 확인을 마쳤어요. 연결을 이어가는 화면으로 이동하고 있어요.
         </p>
       ) : null}
+      {/* 스스로 고른 결과라 경고 색을 쓰지 않는다. */}
       {flow === 'denied' ? (
-        <p className="beta-alert beta-alert-warn" role="status">
+        <p className="beta-alert" role="status">
           허용하지 않기로 했어요. 이 화면에서는 서버에 요청을 보내지 않아요. 이미 진행 중인 연결이
           있는지는 여기서 확인할 수 없어요. 연결은 완료되지 않았어요. 필요하면 Claude로 돌아가 다시
           연결해 주세요.
