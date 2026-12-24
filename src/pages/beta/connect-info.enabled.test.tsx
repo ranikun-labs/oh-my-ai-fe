@@ -58,21 +58,19 @@ describe('connect page with connection info', () => {
   it('stays unverified while sign-up is closed', async () => {
     setSignup(false);
     const text = await connect();
-    expect(text).toContain('연결 정보 공개 · 연결은 확인 중');
-    expect(text).toContain('아직 연결을 확인하는 단계예요.');
+    expect(text).toContain('연결 정보는 공개했고, 실제로 연결되는지는 아직 확인하고 있어요.');
     expect(text).toContain('아직 검증하지 않았어요');
-    expect(text).not.toContain('Claude 웹 연결 사용 가능');
+    expect(text).not.toMatch(/Claude 웹에서만 연결할 수 있어요|가입과 로그인은 지금 할 수/);
     expect(screen.getByRole('row', { name: /^Claude 웹 문서상 가능 · 미검증/ })).toBeVisible();
-    expect(screen.getByRole('row', { name: /^Claude 연결 확인 안 됨/ })).toBeVisible();
   });
 
   it('says only Claude web can be used once sign-up is open', async () => {
     setSignup(true);
     const text = await connect();
-    expect(text).toContain('Claude 웹 연결 사용 가능');
-    expect(text).not.toMatch(/검증하지 않았어요|미검증|확인 안 됨|확인 중|확인하는 단계/);
+    expect(text).toContain('지금은 Claude 웹에서만 연결할 수 있어요.');
+    expect(text).toContain('가입과 로그인은 지금 할 수 있어요.');
+    expect(text).not.toMatch(/검증하지 않았어요|미검증|확인 안 됨|확인 중|확인하고 있어요/);
     expect(screen.getByRole('row', { name: /^Claude 웹 사용 가능/ })).toBeVisible();
-    expect(screen.getByRole('row', { name: /^Claude 연결 사용 가능/ })).toBeVisible();
   });
 
   it.each([

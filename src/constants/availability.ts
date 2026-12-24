@@ -73,8 +73,8 @@ export const CLIENT_SCOPE_TEXT =
 // 로그인은 VITE_LOGIN_ENABLED='true'이고 LOGIN_URL이 승인 호스트 핀을 통과할 때만 열린다(RPL-519). 빌드 env가 비면 'preparing'.
 export const LOGIN_AVAILABILITY: FeatureAvailability = LOGIN_ENABLED ? 'available' : 'preparing';
 
-// 가용성 표의 가입·로그인 상태. 상단 메뉴의 로그인 링크와 같은 조건(Dev AI 인증 스위치 + 승인 Origin)도 함께 본다.
-const ACCOUNT_AVAILABILITY: FeatureAvailability =
+// 연결 화면이 말하는 로그인 상태. 상단 메뉴의 로그인 링크와 같은 조건(Dev AI 인증 스위치 + 승인 Origin)도 함께 본다.
+export const ACCOUNT_AVAILABILITY: FeatureAvailability =
   LOGIN_ENABLED ||
   (DEVAI_AUTH_ENABLED &&
     parseApprovedApiOrigin(import.meta.env.VITE_BETA_API_ORIGIN ?? null) !== null)
@@ -107,60 +107,6 @@ export const CLIENT_SUPPORT_LABEL: Record<ClientSupportStatus, string> = {
   documented: '문서상 가능 · 미검증',
   preparing: '준비 중',
 };
-
-// Dev AI 가용성 표. 실제 상태 API가 없으므로 값은 현재 확인된 사실만 적는다.
-export interface DevAiAvailabilityRow {
-  item: string;
-  status: FeatureAvailability | 'unconfirmed';
-  note: string;
-}
-
-// 로그인만 열린 빌드에서는 '가입·로그인'을 한 줄로 '사용 가능'이라 하면 틀리므로 나눠 적는다.
-const ACCOUNT_ROWS: readonly DevAiAvailabilityRow[] =
-  ACCOUNT_AVAILABILITY === 'available' && !SIGNUP_OPEN
-    ? [
-        {
-          item: '로그인',
-          status: 'available',
-          note: '이미 만든 계정으로 로그인할 수 있어요. 연결하려면 이메일 인증을 마쳐야 해요.',
-        },
-        { item: '가입', status: 'preparing', note: '지금은 새 계정을 만들 수 없어요.' },
-      ]
-    : [
-        {
-          item: '가입·로그인',
-          status: ACCOUNT_AVAILABILITY,
-          note:
-            ACCOUNT_AVAILABILITY === 'available'
-              ? '가입과 로그인을 할 수 있어요. 연결하려면 이메일 인증을 마쳐야 해요.'
-              : '로그인 연결이 아직 준비되지 않았어요.',
-        },
-      ];
-
-export const DEV_AI_AVAILABILITY_ROWS: readonly DevAiAvailabilityRow[] = [
-  // 가입에는 신청이 필요 없다. 신청을 받는 동안에만 줄을 보인다.
-  ...(BETA_APPLICATION_AVAILABILITY === 'available'
-    ? [
-        {
-          item: '무료 베타 신청',
-          status: BETA_APPLICATION_AVAILABILITY,
-          note: '지금 신청을 받고 있어요.',
-        },
-      ]
-    : []),
-  ...ACCOUNT_ROWS,
-  V01_FEATURE_AVAILABILITY === 'available'
-    ? {
-        item: 'Claude 연결',
-        status: 'available',
-        note: 'Claude 웹에 연결해 쓸 수 있어요.',
-      }
-    : {
-        item: 'Claude 연결',
-        status: 'unconfirmed',
-        note: 'Claude에서 실제로 연결되는지 아직 확인하지 않았어요.',
-      },
-];
 
 // 랜딩의 기능 소개 카드(F1~F6)와 제공 구분.
 // 문구 원천은 Confluence 전략 기록이다. 아래 매핑은 Owner 확정 전 임시값이며, 결정은 Owner가 한다.

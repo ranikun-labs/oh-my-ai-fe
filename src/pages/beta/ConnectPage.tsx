@@ -1,25 +1,23 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
 
-import {
-  ClaudeConnectorNotes,
-  ClaudeConnectorSteps,
-  ConnectionPending,
-} from '@/components/beta/ClaudeConnectorSteps';
+import { ClaudeConnectorNotes, ClaudeConnectorSteps } from '@/components/beta/ClaudeConnectorSteps';
 import { DisconnectStartAction } from '@/components/beta/DisconnectStartAction';
 import { PageToc } from '@/components/beta/PageToc';
 import { RequestExamples } from '@/components/beta/RequestExamples';
 import { ServiceErrorGuidance } from '@/components/beta/ServiceErrorGuidance';
 import {
+  ACCOUNT_AVAILABILITY,
+  BETA_APPLICATION_AVAILABILITY,
   CLIENT_SCOPE_TEXT,
   CLIENT_SUPPORT_LABEL,
   CLIENT_SUPPORT_ROWS,
-  DEV_AI_AVAILABILITY_ROWS,
   FIRST_REQUESTS,
   V01_FEATURE_AVAILABILITY,
   V01_FEATURE_COPY,
-  type FeatureAvailability,
 } from '@/constants/availability';
+import { CLAUDE_CONNECTORS_URL } from '@/constants/claude-links';
+import { PRIVACY_NOTICE } from '@/constants/public-notice';
 import { MCP_CONNECTION_INFO } from '@/lib/beta-api/connection-info';
 import { BETA_ROUTE_PATHS, buildGuideSectionPath } from '@/constants/routes';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
@@ -34,29 +32,23 @@ const TOC = [
   { id: 'allow', label: '2. 로그인하고 허용' },
   { id: 'ask', label: '3. 첫 질문 보내기' },
   { id: 'trouble', label: '연결이 안 될 때' },
-  { id: 'clients', label: '클라이언트 지원 환경' },
-  { id: 'availability', label: '서비스 가용성' },
+  { id: 'availability', label: '지원하는 AI' },
   { id: 'disconnect', label: '연결 해제' },
 ] as const;
 
 const DISCONNECT_READY = isDisconnectReady(DISCONNECT_CONFIG);
 const CLAUDE_READY = V01_FEATURE_AVAILABILITY === 'available';
-const CONNECTION_STATUS = CLAUDE_READY
-  ? 'Claude 웹 연결 사용 가능'
-  : MCP_CONNECTION_INFO
-    ? '연결 정보 공개 · 연결은 확인 중'
-    : '연결 준비 중';
+const LOGIN_READY = ACCOUNT_AVAILABILITY === 'available';
+// 지금 연결할 수 있는지. 쓸 수 있는 빌드는 범위 문장이 말하므로 따로 말하지 않는다.
 const CONNECTION_STAGE = CLAUDE_READY
-  ? ''
+  ? null
   : MCP_CONNECTION_INFO
-    ? ' 아직 연결을 확인하는 단계예요.'
-    : ' V0.1 출시 예정이에요.';
-
-const AVAILABILITY_LABEL: Record<FeatureAvailability | 'unconfirmed', string> = {
-  available: '사용 가능',
-  preparing: '준비 중',
-  unconfirmed: '확인 안 됨',
-};
+    ? '연결 정보는 공개했고, 실제로 연결되는지는 아직 확인하고 있어요.'
+    : 'Claude 연결은 준비 중이에요.';
+// 가이드도 쓰는 CLIENT_SCOPE_TEXT는 바꾸지 않는다. 실제로 연결할 수 있는 빌드에서만 이 화면의 문장을 쓴다.
+const SCOPE_TEXT = CLAUDE_READY
+  ? '지금은 Claude 웹에서만 연결할 수 있어요. Claude Code·Codex·ChatGPT는 준비 중이에요.'
+  : CLIENT_SCOPE_TEXT;
 
 // 단계 숫자. 점은 화면 낭독에만 쓴다.
 function StepNumber({ n }: { n: number }) {
@@ -75,7 +67,9 @@ export function ConnectPage() {
   const signedIn = useSignedIn();
   useEffect(() => {
     if (!hash) return;
-    document.getElementById(hash.slice(1))?.scrollIntoView?.();
+    // 합쳐지기 전의 #clients로 온 사람은 같은 표가 있는 곳으로 보낸다.
+    const id = hash === '#clients' ? 'availability' : hash.slice(1);
+    document.getElementById(id)?.scrollIntoView?.();
   }, [hash]);
 
   return (
@@ -85,27 +79,19 @@ export function ConnectPage() {
         <h1 id="connect-title" className="beta-page-title">
           평소 쓰는 AI에 연결해요
         </h1>
-        <p className="beta-lead">
-          이메일 인증을 마친 계정으로 Dev AI 도구를 Claude에서 연결해요.
-          {CONNECTION_STAGE}
-        </p>
-        <p className="look-state">
-          <strong>현재 상태: {CONNECTION_STATUS}</strong>
-          다음 행동:{' '}
-          {SIGNUP_OPEN
-            ? '이메일 인증을 마친 계정이 있으면 아래 1번부터 이어서 해요.'
-            : '가입은 준비 중이에요. 이메일 인증을 마친 계정이 있으면 아래 1번부터 이어서 해요.'}{' '}
-          이미 등록했다면 Claude에서 연결(Connect)을 다시 눌러요.
-        </p>
-        <p className="beta-scope">{CLIENT_SCOPE_TEXT}</p>
-        <p className="beta-note">
-          이 화면은 연결 방법과 상태 설명만 보여줘요. 실제 연결 상태는 아직 확인할 수 없어요.
-        </p>
-        {SIGNUP_OPEN && !signedIn ? (
+        <p className="beta-lead">이메일 인증을 마친 계정으로 Dev AI 도구를 Claude에서 연결해요.</p>
+        {CONNECTION_STAGE ? <p className="beta-scope">{CONNECTION_STAGE}</p> : null}
+        <p className="beta-scope">{SCOPE_TEXT}</p>
+        {LOGIN_READY ? null : <p className="beta-note">가입과 로그인은 준비 중이에요.</p>}
+        {LOGIN_READY && !SIGNUP_OPEN ? (
           <p className="beta-note">
-            아직 계정이 없으신가요?{' '}
+            가입은 준비 중이에요. 지금은 이미 만든 계정으로만 로그인할 수 있어요.
+          </p>
+        ) : null}
+        {SIGNUP_OPEN && !signedIn ? (
+          <p>
             <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
-              회원가입 화면 보기
+              아직 계정이 없다면 회원가입
             </Link>
           </p>
         ) : null}
@@ -119,9 +105,10 @@ export function ConnectPage() {
               <StepNumber n={1} />
               <span>Claude에 등록해요</span>
             </h2>
-            <ConnectionPending />
+            {/* 연결을 누르다 가입한 사람은 이미 등록했다. 다시 등록하지 않게 순서보다 먼저 알린다. */}
+            <p>이미 등록했다면 Claude에서 연결(Connect)을 다시 눌러요.</p>
             <ol className="connect-steps">
-              <ClaudeConnectorSteps button />
+              <ClaudeConnectorSteps connectPage />
             </ol>
             <ClaudeConnectorNotes />
           </section>
@@ -132,9 +119,8 @@ export function ConnectPage() {
               <span>로그인하고 허용해요</span>
             </h2>
             <p>
-              Claude에서 연결을 누르면 Dev AI 로그인 화면이 열려요. 로그인한 뒤 요청 앱과 허용
-              범위를 확인하고 허용해요. 로그인한 뒤 10분 안에 허용해야 해요. 등록만으로는 연결이
-              끝나지 않아요.
+              열린 화면에서 Dev AI에 로그인하고, 요청 앱과 허용 범위를 확인한 뒤 허용해요. 로그인한
+              뒤 10분 안에 허용해야 해요. 등록만으로는 연결이 끝나지 않아요.
             </p>
             {googleButtonVisible() ? (
               <p>
@@ -153,7 +139,10 @@ export function ConnectPage() {
             )}
             <p>Claude로 돌아가 새 대화를 열고, 확인하고 싶은 글과 함께 아래 문장을 보내 보세요.</p>
             <RequestExamples requests={FIRST_REQUESTS} />
-            <p>Claude 대화에서 Dev AI 도구가 한 번 호출되면 연결이 끝난 것으로 봐요.</p>
+            <p>
+              Claude 대화에서 Dev AI 도구가 한 번 호출되면 연결이 끝난 것으로 봐요. 이 화면은 연결
+              방법만 안내하고, 실제 연결 상태는 아직 확인할 수 없어요.
+            </p>
             <p>
               <Link className="beta-link" to={buildGuideSectionPath('general')}>
                 더 많은 요청 예시 보기
@@ -170,9 +159,9 @@ export function ConnectPage() {
               <ServiceErrorGuidance kind="unauthorized" />
             </section>
 
-            <section id="clients" aria-labelledby="support-title" className="beta-panel">
+            <section id="availability" aria-labelledby="support-title" className="beta-panel">
               <h2 id="support-title" className="beta-h2">
-                클라이언트 지원 환경
+                지원하는 AI
               </h2>
               <div style={{ overflowX: 'auto' }}>
                 <table className="beta-table">
@@ -197,49 +186,26 @@ export function ConnectPage() {
                   </tbody>
                 </table>
               </div>
+              {BETA_APPLICATION_AVAILABILITY === 'available' ? (
+                <p className="beta-note">무료 베타 신청은 지금 받고 있어요.</p>
+              ) : null}
+              {SIGNUP_OPEN ? (
+                <p className="beta-note">Dev AI 가입과 로그인은 지금 할 수 있어요.</p>
+              ) : null}
+              {CLAUDE_READY ? null : (
+                <p className="beta-note">
+                  Claude 웹 연결은 문서로만 확인했고, 이 Beta에서는 아직 검증하지 않았어요.
+                </p>
+              )}
               <p className="beta-note">
-                {CLAUDE_READY
-                  ? ''
-                  : 'Claude 웹 연결은 문서로만 확인했고, 이 Beta에서는 아직 검증하지 않았어요. '}
+                여기 적힌 상태는 운영자가 직접 관리하는 값이에요. 실시간 상태가 아니에요.
+              </p>
+              <p className="beta-note">
                 준비 중인 AI는 서버 주소를 직접 등록해도 지금은 연결되지 않아요.
               </p>
               <p className="beta-note">
                 파일 작업·Hook·Worker·세션 관제는 이 연결에 포함되지 않아요.
               </p>
-            </section>
-
-            <section id="availability" aria-labelledby="availability-title" className="beta-panel">
-              <h2 id="availability-title" className="beta-h2">
-                서비스 가용성
-              </h2>
-              <p className="beta-note">
-                이 표는 운영자가 직접 관리하는 값이에요. 실시간 상태가 아니에요.
-              </p>
-              <div style={{ overflowX: 'auto' }}>
-                <table className="beta-table beta-avail-table">
-                  <caption className="beta-sr-only">항목별 가용성 상태</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">항목</th>
-                      <th scope="col">상태</th>
-                      <th scope="col">설명</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {DEV_AI_AVAILABILITY_ROWS.map((row) => (
-                      <tr key={row.item}>
-                        <th scope="row">{row.item}</th>
-                        <td>
-                          <span className={`beta-status beta-status-${row.status}`}>
-                            {AVAILABILITY_LABEL[row.status]}
-                          </span>
-                        </td>
-                        <td>{row.note}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
             </section>
           </div>
           <section id="disconnect" aria-labelledby="disconnect-title" className="beta-panel">
@@ -249,22 +215,35 @@ export function ConnectPage() {
             <dl className="beta-faq">
               <dt>Claude에서 제거</dt>
               <dd>
-                Claude 설정에서 Dev AI를 지우면 Claude가 더 이상 Dev AI 도구를 호출하지 않아요. 이
-                동작은 지금도 직접 할 수 있어요.
+                <p>
+                  Claude 설정에서 Dev AI를 지우면 Claude가 더 이상 Dev AI 도구를 호출하지 않아요. 이
+                  동작은 지금도 직접 할 수 있어요.
+                </p>
+                {DISCONNECT_READY ? null : (
+                  <p>
+                    <a
+                      className="beta-link"
+                      href={CLAUDE_CONNECTORS_URL}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Claude 커넥터 설정 열기(새 탭)
+                    </a>
+                  </p>
+                )}
+                <p>
+                  {MCP_CONNECTION_INFO
+                    ? '다시 쓰려면 Dev AI를 다시 등록하고 같은 계정으로 로그인해요.'
+                    : '다시 쓰려면 로그인 연결이 열린 뒤 Dev AI를 다시 등록해요.'}
+                </p>
               </dd>
               <dt>Dev AI 권한 폐기</dt>
               <dd>
                 {DISCONNECT_READY
                   ? 'Dev AI 서버에서 허용한 권한을 폐기하는 절차예요. 아래 버튼으로 시작해요.'
-                  : 'Dev AI 권한을 직접 끊는 기능은 준비 중이에요. 궁금한 점은 문의해 주세요.'}
+                  : `Dev AI 권한을 직접 끊는 기능은 준비 중이에요. Claude에서 제거해도 Dev AI에 허용한 권한이 바로 없어지지는 않아요. 궁금한 점은 ${PRIVACY_NOTICE.generalContactChannel}으로 문의해 주세요.`}
               </dd>
             </dl>
-            <p className="beta-note">
-              재연결: Claude에서 지운 뒤 다시 쓰려면{' '}
-              {MCP_CONNECTION_INFO
-                ? 'Dev AI를 다시 등록하고 같은 계정으로 로그인해요.'
-                : '로그인 연결이 열린 뒤 Dev AI를 다시 등록해요.'}
-            </p>
             {DISCONNECT_READY ? (
               <p className="look-warn">
                 버튼을 누른 뒤 오류가 나오면 해제가 끝난 것이 아니에요. 허용한 권한이 그대로 남아

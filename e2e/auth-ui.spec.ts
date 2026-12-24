@@ -637,12 +637,12 @@ test('가입을 연 빌드는 Claude 웹만 쓸 수 있다고 모든 안내 화�
     ['/', 'Claude 웹에서 사용 가능, ChatGPT는 준비 중'],
     ['/guide', '세 기능은 Claude 웹에 연결하면 쓸 수 있어요.'],
     ['/beta/signup', '계정을 만들면 Claude에 Dev AI를 연결할 수 있어요.'],
-    ['/connect', 'Claude 웹 연결 사용 가능'],
+    ['/connect', '지금은 Claude 웹에서만 연결할 수 있어요.'],
   ]) {
     await page.goto(path);
     await expect(page.locator('main')).toContainText(ready);
     await expect(page.locator('main')).not.toContainText(
-      /연결은 준비 중|출시 예정|아직 쓸 수 없어요|열릴 때|미검증|확인 안 됨|준비하고 있/,
+      /연결은 준비 중|출시 예정|아직 쓸 수 없어요|열릴 때|미검증|확인 안 됨|확인하고 있어요|준비하고 있/,
     );
     if (path === '/guide' || path === '/connect') {
       await expect(page.locator('main')).toContainText(
