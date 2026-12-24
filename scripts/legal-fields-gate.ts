@@ -54,7 +54,11 @@ export interface LegalGateInput {
   documents: readonly LegalDocument[];
 }
 
-function isMockBuild({ mode, root, outDir }: Pick<LegalGateInput, 'mode' | 'root' | 'outDir'>) {
+export function isMockBuild({
+  mode,
+  root,
+  outDir,
+}: Pick<LegalGateInput, 'mode' | 'root' | 'outDir'>) {
   return (
     mode === E2E_MOCK_MODE &&
     [E2E_MOCK_OUT_DIR, E2E_MOCK_SSR_OUT_DIR].some(

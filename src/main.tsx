@@ -3,8 +3,13 @@ import { createRoot, hydrateRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';
+import { DOCUMENT_HUB_OPEN } from '@/constants/document-hub-open';
+import { installHistoryGate } from '@/lib/document-hub/history-gate';
 import { shouldHydrate } from '@/prerender/shouldHydrate';
 import '@/styles/globals.css';
+
+// 라우터가 뒤로 가기를 듣기 전에 등록해야 한다. 스위치가 꺼진 빌드에는 들어가지 않는다.
+if (DOCUMENT_HUB_OPEN) installHistoryGate();
 
 const rootElement = document.getElementById('root')!;
 const tree = (

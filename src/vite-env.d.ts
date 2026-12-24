@@ -15,4 +15,5 @@ interface ImportMetaEnv {
   readonly VITE_DEVAI_SIGNUP_OPEN?: string;
   readonly VITE_DEVAI_DISCONNECT_ENABLED?: string;
   readonly VITE_DEVAI_PASSWORD_RESET_ENABLED?: string;
+  readonly VITE_DEVAI_DOCUMENT_HUB_ENABLED?: string;
 }
