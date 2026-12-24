@@ -18,6 +18,7 @@ import { HubDialog, HubFailure, HubLoading } from './parts';
 import { useIdempotentSend } from './useIdempotentSend';
 import { useLeaveGuard } from './useLeaveGuard';
 import { useLoad } from './useLoad';
+import { useReturnFocus } from './useReturnFocus';
 
 const NO_RETRY: DocumentHubErrorCode[] = [
   'UNAUTHENTICATED',
@@ -143,6 +144,9 @@ function Editor({ current, first, onReload }: EditorProps) {
   useEffect(() => {
     if (kept) alertBox.current?.focus();
   }, [kept]);
+  const saveBox = useRef<HTMLButtonElement>(null);
+  useReturnFocus(busy, alertBox);
+  useReturnFocus(resuming, saveBox);
   // 첫 글 화면의 안내는 글 아래에 있다. 기다리는 사이 다른 곳을 보고 있어도 보이게 한다.
   useEffect(() => {
     if (first && error !== null) alertBox.current?.scrollIntoView?.({ block: 'center' });
@@ -314,6 +318,7 @@ function Editor({ current, first, onReload }: EditorProps) {
         // 저장에 실패해도 입력칸은 그대로 있다. 쓴 글이 남았다는 것을 먼저 알리고 까닭과 할 일을 잇는다.
         <div
           ref={alertBox}
+          tabIndex={-1}
           className={`beta-alert ${error === 'VERSION_CONFLICT' ? 'beta-alert-warn' : 'beta-alert-danger'}`}
           role="alert"
         >
@@ -391,7 +396,7 @@ function Editor({ current, first, onReload }: EditorProps) {
     </div>
   );
   const saveButton = kept ? null : (
-    <button type="submit" className="beta-btn beta-btn-primary" disabled={busy}>
+    <button ref={saveBox} type="submit" className="beta-btn beta-btn-primary" disabled={busy}>
       {busy ? '저장하고 있어요' : '저장하기'}
     </button>
   );

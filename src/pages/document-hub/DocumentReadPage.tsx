@@ -12,6 +12,7 @@ import { HubDialog, HubFailure, HubLoading } from './parts';
 import { DocumentMenu } from './DocumentMenu';
 import { useArrivalFocus, useHub } from './hub-context';
 import { useLoad } from './useLoad';
+import { useReturnFocus } from './useReturnFocus';
 
 interface DocumentReadPageProps {
   documentId: string;
@@ -39,6 +40,9 @@ export function DocumentReadPage({ documentId, preview = false }: DocumentReadPa
       here.current = false;
     };
   }, []);
+
+  const alertBox = useRef<HTMLParagraphElement>(null);
+  useReturnFocus(busy, alertBox);
 
   const load = useCallback(() => client.getDocument(documentId), [client, documentId]);
   const { result, last, reload } = useLoad(load);
@@ -82,7 +86,7 @@ export function DocumentReadPage({ documentId, preview = false }: DocumentReadPa
   }
 
   const alert = error ? (
-    <p className="beta-alert beta-alert-danger" role="alert">
+    <p ref={alertBox} tabIndex={-1} className="beta-alert beta-alert-danger" role="alert">
       {errorText(error)}
     </p>
   ) : null;

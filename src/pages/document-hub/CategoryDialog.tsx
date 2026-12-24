@@ -11,6 +11,7 @@ import type {
 import { errorText } from './copy';
 import { HubDialog } from './parts';
 import { useIdempotentSend } from './useIdempotentSend';
+import { useReturnFocus } from './useReturnFocus';
 
 interface CategoryDialogProps {
   client: DocumentHubClient;
@@ -34,6 +35,7 @@ export function CategoryDialog(props: CategoryDialogProps) {
   const sendOnce = useIdempotentSend();
 
   const waiting = busy || refreshing;
+  useReturnFocus(waiting);
   // 항상 최신 목록에서 찾는다. 그사이 사라졌으면 목록 단계로 보인다.
   const target =
     step.kind === 'list' ? undefined : categories.find((category) => category.id === step.id);

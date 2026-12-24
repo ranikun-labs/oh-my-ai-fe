@@ -451,6 +451,101 @@ describe('document hub screens', () => {
     expect(screen.getByLabelText('내용')).toHaveValue('쓰던 글');
   });
 
+  // 브라우저는 초점이 있던 단추가 잠기면 초점을 문서 처음으로 돌린다. jsdom은 그러지 않아 흉내 낸다.
+  async function failWithFocus(button: HTMLElement, fail: () => void) {
+    button.focus();
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toBeDisabled());
+    // 잠긴 단추에는 blur()가 듣지 않는다. 초점을 다른 것에 옮겼다가 그것을 없앤다.
+    const passing = document.body.appendChild(document.createElement('button'));
+    passing.focus();
+    passing.remove();
+    expect(document.body).toHaveFocus();
+    await act(async () => fail());
+  }
+  function failing<
+    K extends 'createDocument' | 'updateDocument' | 'deleteDocument' | 'createCategory',
+  >(name: K) {
+    const real = createMockDocumentHub('normal');
+    let fail = () => {};
+    const held = () =>
+      new Promise((resolve) => {
+        fail = () => resolve({ ok: false, error: 'TEMPORARILY_UNAVAILABLE' });
+      });
+    return { client: { ...real, [name]: held } as DocumentHubClient, fail: () => fail() };
+  }
+
+  it('gives the focus back to the save button when saving fails', async () => {
+    const { client, fail } = failing('createDocument');
+    open(client, '/documents/new');
+    await screen.findByLabelText('제목');
+    type('제목', '글');
+    const save = screen.getByRole('button', { name: '저장하기' });
+    await failWithFocus(save, fail);
+    expect(screen.getByRole('alert')).toBeVisible();
+    expect(save).toHaveFocus();
+  });
+
+  it('moves the focus to the message when the pressed button is gone', async () => {
+    const real = createMockDocumentHub('conflict');
+    let fail = () => {};
+    open({
+      ...real,
+      createDocument: () =>
+        new Promise((resolve) => {
+          fail = () => resolve({ ok: false, error: 'STORAGE_QUOTA_EXCEEDED' });
+        }),
+    });
+    await follow(/주간 회의 메모/);
+    await follow('수정');
+    await screen.findByLabelText('내용');
+    type('내용', '내 글');
+    press('저장하기');
+    const asNew = await screen.findByRole('button', { name: '새 문서로 저장하기' });
+    asNew.focus();
+    fireEvent.click(asNew);
+    await waitFor(() => expect(asNew).not.toBeInTheDocument());
+    await act(async () => fail());
+    expect(screen.getByRole('alert')).toHaveFocus();
+  });
+
+  it('leaves the focus alone when I moved on while saving', async () => {
+    const { client, fail } = failing('createDocument');
+    open(client, '/documents/new');
+    await screen.findByLabelText('제목');
+    type('제목', '글');
+    const save = screen.getByRole('button', { name: '저장하기' });
+    save.focus();
+    fireEvent.click(save);
+    const text = screen.getByLabelText('내용');
+    text.focus();
+    await act(async () => fail());
+    expect(text).toHaveFocus();
+  });
+
+  it.each(['삭제', '이동'])('keeps the focus in the dialog when %s fails', async (kind) => {
+    const { client, fail } = failing(kind === '이동' ? 'updateDocument' : 'deleteDocument');
+    open(client);
+    await follow(/주간 회의 메모/);
+    await screen.findByRole('heading', { level: 1, name: '주간 회의 메모' });
+    manage(kind);
+    if (kind === '이동') fireEvent.click(screen.getByLabelText('여행'));
+    const confirm = screen.getByRole('button', { name: kind === '이동' ? '옮기기' : '삭제하기' });
+    await failWithFocus(confirm, fail);
+    expect(confirm).toHaveFocus();
+  });
+
+  it('keeps the focus when making a category fails', async () => {
+    const { client, fail } = failing('createCategory');
+    open(client);
+    await screen.findByText('주간 회의 메모');
+    press('카테고리 관리');
+    type('새 카테고리', '회의');
+    const make = screen.getByRole('button', { name: '만들기' });
+    await failWithFocus(make, fail);
+    expect(make).toHaveFocus();
+  });
+
   it('does not take focus from the text when more documents arrive late', async () => {
     vi.stubGlobal('matchMedia', () => ({
       matches: true,
