@@ -159,6 +159,7 @@ describe('연결 해제 스위치', () => {
     expect(section).toHaveTextContent(
       'Dev AI 권한을 직접 끊는 기능은 준비 중이에요. Claude에서 제거해도 Dev AI에 허용한 권한이 바로 없어지지는 않아요. 궁금한 점은 support@ranikunlabs.com으로 문의해 주세요.',
     );
+    expect(section).not.toHaveTextContent('두 곳에서 따로 끊어요');
     // 문의하면 운영자가 끊어 준다고 약속하지 않는다.
     expect(section.textContent).not.toMatch(/즉시|버튼|요청해 주세요|이용 자격/);
     expect(section).toHaveTextContent('다시 쓰려면 로그인 연결이 열린 뒤 Dev AI를 다시 등록해요.');

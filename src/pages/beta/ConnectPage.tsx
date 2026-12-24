@@ -212,6 +212,9 @@ export function ConnectPage() {
             <h2 id="disconnect-title" className="beta-h2">
               연결 해제
             </h2>
+            {DISCONNECT_READY ? (
+              <p>두 곳에서 따로 끊어요. Claude에서 제거해도 Dev AI에 허용한 권한은 남아요.</p>
+            ) : null}
             <dl className="beta-faq">
               <dt>Claude에서 제거</dt>
               <dd>
