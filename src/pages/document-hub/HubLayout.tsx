@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Link, matchPath, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { DOCUMENT_HUB_PATHS } from '@/constants/routes';
+import type { ResumeResult } from '@/lib/document-hub/api-session';
 import type { DocumentHubClient } from '@/lib/document-hub/types';
 
 import { CategoryDialog } from './CategoryDialog';
@@ -21,9 +22,14 @@ const searchOf = (categoryId: string, q: string) => {
   return kept.size > 0 ? `?${kept}` : '';
 };
 
+interface HubLayoutProps {
+  client: DocumentHubClient;
+  onResume?: () => Promise<ResumeResult>;
+}
+
 // 카테고리 | 찾기와 목록 | 읽기·쓰기. 휴대폰과 PC가 이 한 벌을 함께 쓰고, 폭은 몇 칸을 나란히 둘지만 정한다.
 // 읽기·쓰기 칸(Outlet)은 칸 수와 상관없이 늘 같은 자리에 있어서, 폭이 바뀌어도 쓰던 글과 커서가 남는다.
-export function HubLayout({ client }: { client: DocumentHubClient }) {
+export function HubLayout({ client, onResume }: HubLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -167,6 +173,7 @@ export function HubLayout({ client }: { client: DocumentHubClient }) {
         : undefined,
     holdFirst,
     denied,
+    resume: onResume,
     previewId,
     search,
     refresh,
