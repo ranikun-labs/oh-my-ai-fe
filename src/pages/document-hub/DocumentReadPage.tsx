@@ -2,11 +2,12 @@ import { useCallback, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { buildDocumentEditPath, DOCUMENT_HUB_PATHS } from '@/constants/routes';
+import { safely } from '@/lib/document-hub/safely';
 import type { DocumentHubClient, DocumentHubErrorCode, HubResult } from '@/lib/document-hub/types';
 
 import { errorText, formatDay } from './copy';
 import { downloadMarkdown } from './download';
-import { MarkdownText } from './MarkdownText';
+import { MarkdownView } from './MarkdownView';
 import { HubDialog, HubFailure, HubLoading } from './parts';
 import { useLoad } from './useLoad';
 
@@ -58,7 +59,7 @@ export function DocumentReadPage({
     if (busy) return;
     setBusy(true);
     setError(null);
-    const outcome = await work();
+    const outcome = await safely(work);
     setBusy(false);
     if (outcome.ok) return done();
     setError(outcome.error);
@@ -118,11 +119,7 @@ export function DocumentReadPage({
         </p>
       ) : null}
       {dialog === null ? alert : null}
-      {content.trim() === '' ? (
-        <p className="dh-sub">아직 내용이 없어요.</p>
-      ) : (
-        <MarkdownText source={content} />
-      )}
+      <MarkdownView source={content} />
 
       {dialog === 'move' ? (
         <HubDialog

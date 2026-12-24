@@ -2,6 +2,7 @@ import { useCallback, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import { buildDocumentPath, DOCUMENT_HUB_PATHS } from '@/constants/routes';
+import { safely } from '@/lib/document-hub/safely';
 import type {
   Category,
   DocumentHubClient,
@@ -12,6 +13,7 @@ import type {
 } from '@/lib/document-hub/types';
 
 import { DEFAULT_CATEGORY_NAME, errorText } from './copy';
+import { MarkdownView } from './MarkdownView';
 import { HubDialog, HubFailure, HubLoading } from './parts';
 import { useIdempotentSend } from './useIdempotentSend';
 import { useLeaveGuard } from './useLeaveGuard';
@@ -69,6 +71,7 @@ function Editor({ client, categories, current, onReload }: EditorProps) {
   const [categoryId, setCategoryId] = useState(
     current?.document.categoryId ?? wanted?.id ?? categories[0]?.id ?? '',
   );
+  const [previewing, setPreviewing] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DocumentHubErrorCode | null>(null);
@@ -103,6 +106,18 @@ function Editor({ client, categories, current, onReload }: EditorProps) {
     return { ok: true, value: same.id };
   }
 
+  async function send(asNew: boolean): Promise<HubResult<DocumentSummary>> {
+    const category = await ensureCategory();
+    if (!category.ok) return category;
+    const draft = { title: title.trim(), categoryId: category.value, content };
+    return current === null || asNew
+      ? sendOnce(draft, (key) => client.createDocument(draft, key))
+      : client.updateDocument(current.document.id, {
+          ...draft,
+          expectedVersion: current.document.version,
+        });
+  }
+
   async function save(asNew: boolean) {
     if (busy) return;
     setAttempted(true);
@@ -113,19 +128,7 @@ function Editor({ client, categories, current, onReload }: EditorProps) {
     setBusy(true);
     setError(null);
     setCopied(null);
-    const category = await ensureCategory();
-    let saved: HubResult<DocumentSummary>;
-    if (!category.ok) saved = category;
-    else {
-      const draft = { title: title.trim(), categoryId: category.value, content };
-      saved =
-        current === null || asNew
-          ? await sendOnce(draft, (key) => client.createDocument(draft, key))
-          : await client.updateDocument(current.document.id, {
-              ...draft,
-              expectedVersion: current.document.version,
-            });
-    }
+    const saved = await safely(() => send(asNew));
     setBusy(false);
     if (!saved.ok) {
       setError(saved.error);
@@ -213,18 +216,34 @@ function Editor({ client, categories, current, onReload }: EditorProps) {
       )}
 
       <div className="beta-field">
-        <label className="beta-label" htmlFor="dh-content">
-          내용
-        </label>
+        <div className="dh-content-head">
+          <label className="beta-label" htmlFor="dh-content">
+            내용
+          </label>
+          <button
+            type="button"
+            className="dh-text-btn"
+            aria-expanded={previewing}
+            aria-controls="dh-preview"
+            onClick={() => setPreviewing((value) => !value)}
+          >
+            {previewing ? '이어서 쓰기' : '미리보기'}
+          </button>
+        </div>
+        <div id="dh-preview" role="region" aria-label="미리보기" hidden={!previewing}>
+          {previewing ? <MarkdownView source={content} /> : null}
+        </div>
+        {/* 미리 보는 동안에도 입력칸을 없애지 않는다. 쓰던 글과 되돌리기 기록이 남는다. */}
         <textarea
           id="dh-content"
           className="beta-input dh-content"
           aria-describedby="dh-content-help"
+          hidden={previewing}
           value={content}
           readOnly={busy}
           onChange={(event) => setContent(event.target.value)}
         />
-        <p id="dh-content-help" className="beta-note">
+        <p id="dh-content-help" className="beta-note" hidden={previewing}>
           AI가 써 준 답변을 그대로 붙여 넣어도 돼요. 그림과 파일은 저장되지 않아요.
         </p>
       </div>

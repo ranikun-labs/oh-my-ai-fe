@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { safely } from '@/lib/document-hub/safely';
 import type { HubResult } from '@/lib/document-hub/types';
 
 interface Settled<T> {
@@ -16,7 +17,7 @@ export function useLoad<T>(load: () => Promise<HubResult<T>>) {
 
   useEffect(() => {
     let live = true;
-    void load().then((result) => {
+    void safely(load).then((result) => {
       if (live) setSettled({ load, attempt, result });
     });
     return () => {

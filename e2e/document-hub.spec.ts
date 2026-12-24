@@ -134,6 +134,33 @@ test.describe('켠 시험용 빌드', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
+  test('표는 표 안에서만 옆으로 넘어가고, 미리보기는 쓰던 글을 남긴다', async ({ page }) => {
+    const outside: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).hostname !== '127.0.0.1') outside.push(request.url());
+    });
+    await page.goto('/documents?mock=normal');
+    await page.getByRole('link', { name: /전기 요금/ }).click();
+    const table = page.getByRole('region', { name: '표' });
+    await expect(table).toBeVisible();
+    const pageOverflow = () =>
+      page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(await pageOverflow()).toBeLessThanOrEqual(0);
+    if ((page.viewportSize()?.width ?? 0) < 400)
+      expect(await table.evaluate((box) => box.scrollWidth - box.clientWidth)).toBeGreaterThan(0);
+
+    await page.getByRole('link', { name: '수정', exact: true }).click();
+    const text = page.getByLabel('내용');
+    await text.fill('![그림](https://example.com/a.png)\n\n<img src="https://example.com/b.png">');
+    await page.getByRole('button', { name: '미리보기' }).click();
+    await expect(page.getByText('(그림: 그림, https://example.com/a.png)')).toBeVisible();
+    await expect(text).toBeHidden();
+    await page.getByRole('button', { name: '이어서 쓰기' }).click();
+    await expect(text).toHaveValue(/a\.png/);
+    expect(await pageOverflow()).toBeLessThanOrEqual(0);
+    expect(outside).toEqual([]);
+  });
+
   test('어떤 상태에서도 가로로 넘치지 않는다', async ({ page }) => {
     for (const state of ['normal', 'empty', 'full', 'offline', 'signed-out', 'forbidden']) {
       await page.goto(`/documents?mock=${state}`);
