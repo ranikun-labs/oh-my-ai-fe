@@ -3,10 +3,11 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { configDefaults, defineConfig } from 'vitest/config';
 
+import { documentHubGate } from './scripts/document-hub-gate';
 import { legalFieldsGate } from './scripts/legal-fields-gate';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), legalFieldsGate()],
+  plugins: [react(), tailwindcss(), legalFieldsGate(), documentHubGate()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

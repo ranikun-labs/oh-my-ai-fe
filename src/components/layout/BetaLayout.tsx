@@ -5,10 +5,12 @@ import '@/styles/beta-landing.css';
 import '@/styles/dev-home.css';
 import { LOGIN_AVAILABILITY } from '@/constants/availability';
 
+import { DOCUMENT_HUB_OPEN } from '@/constants/document-hub-open';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
 import { useSignedIn } from '@/lib/beta-api/signed-in';
+import { DocumentHubNavLink } from '@/components/beta/DocumentHubNavLink';
 import { HomeFooter, PublicNotice } from '@/components/beta/PublicNotice';
 
 // Dev AI 공개 홈페이지 공통 셸. 외부 저장소·설치 안내로 가는 링크는 두지 않는다.
@@ -55,6 +57,7 @@ export function BetaLayout() {
           <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
             AI 연결
           </Link>
+          {DOCUMENT_HUB_OPEN ? <DocumentHubNavLink /> : null}
           {loginPreparing ? (
             <button
               type="button"
