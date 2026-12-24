@@ -15,7 +15,12 @@ import {
   CONSENT_TOKEN_URL,
 } from '@/constants/beta-api';
 import { CLAUDE_CONNECTORS_URL } from '@/constants/claude-links';
-import { markAppName, permissionMeaning, shortAppName } from '@/constants/consent-permissions';
+import {
+  inDisplayOrder,
+  markAppName,
+  permissionMeaning,
+  shortAppName,
+} from '@/constants/consent-permissions';
 import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
 import {
   buildLoginPath,
@@ -459,7 +464,7 @@ export function OAuthConsentPage({
               </>
             ) : null}
           </dl>
-          <ConsentScope permissions={view.permissions} />
+          <ConsentScope permissions={inDisplayOrder(view.permissions)} />
         </>
       ) : null}
       {unverifiedWarning ? (
@@ -498,7 +503,12 @@ export function OAuthConsentPage({
         </div>
       )}
 
-      <div className="beta-row">
+      {/* 권한이 둘 이상이면 내용이 길어진다. 허용만 첫 화면에 남지 않게 두 버튼을 한 줄에 같은 크기로 둔다. */}
+      <div
+        className={
+          verified && view.permissions.length > 1 ? 'beta-row consent-choices' : 'beta-row'
+        }
+      >
         <button
           type="button"
           className="beta-btn beta-btn-primary"
@@ -654,7 +664,10 @@ function ConsentScope({ permissions }: { permissions: readonly string[] }) {
           {readsDocuments || createsDocuments
             ? '코드나 내 컴퓨터의 파일을 바꾸지 못하고, 수정과 실행은 연결한 AI가 해요.'
             : 'Dev AI는 안내만 해요. 파일이나 코드를 바꾸지 못하고, 수정과 실행은 연결한 AI가 해요.'}
-          {createsDocuments ? ' 저장한 문서는 Dev AI 서버에 보관돼요.' : null}
+          {createsDocuments
+            ? ' 저장한 문서는 Dev AI 서버에 보관돼요. 저장된 문서를 고치거나 지우지는 못해요.'
+            : null}
+          {readsDocuments ? ' 읽은 문서 내용은 요청 앱으로 전달돼요.' : null}
           {known.includes('mcp:read')
             ? ' 절차를 찾거나 검사할 때 보낸 글은 Dev AI 서버로 전달돼요.'
             : null}

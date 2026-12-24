@@ -396,17 +396,17 @@ describe('/oauth/consent', () => {
     unmount();
     show({
       appName: 'Claude',
-      permissions: ['documents:create', 'documents:read', 'mcp:read', 'documents:delete'],
+      permissions: ['documents:delete', 'documents:create', 'documents:read', 'mcp:read'],
     });
     expect(scopeItems()).toEqual([
-      '내 문서 허브에 새 문서와 새 카테고리를 만듭니다. 고치거나 지울 수는 없습니다',
-      '내 문서 허브의 문서와 카테고리를 찾고 읽고, 사용량을 봅니다',
       '답변 절차와 점검표 가져오기',
       '요청에 맞는 절차 찾기',
       '보고서 형식 검사하기',
+      '내 문서 허브의 문서와 카테고리 찾고 읽기, 사용량 보기',
+      '내 문서 허브에 새 문서와 카테고리 만들기',
       'documents:delete',
     ]);
-    expect(screen.getByText('권한 이름: documents:create, documents:read, mcp:read')).toBeVisible();
+    expect(screen.getByText('권한 이름: mcp:read, documents:read, documents:create')).toBeVisible();
     // 저장하는 권한이 있는데 안내만 한다고 말하지 않는다.
     expect(limits()).not.toContain('안내만 해요');
     expect(limits()).toContain('수정과 실행은 연결한 AI가 해요.');
@@ -436,6 +436,36 @@ describe('/oauth/consent', () => {
     (permissions, count) => {
       show({ appName: 'Claude', permissions });
       expect(screen.queryAllByText(/저장한 문서는 Dev AI 서버에 보관돼요\./)).toHaveLength(count);
+    },
+  );
+
+  it.each([
+    [['documents:create'], true, false],
+    [['documents:read'], false, true],
+    [['documents:create', 'documents:read', 'mcp:read'], true, true],
+    [['mcp:read'], false, false],
+  ])('says what happens to my documents only for what is requested: %j', (permissions, c, r) => {
+    show({ appName: 'Claude', permissions });
+    const limits = document.querySelector('.consent-limits p')!.textContent;
+    expect(limits.includes('저장된 문서를 고치거나 지우지는 못해요.')).toBe(c);
+    expect(limits.includes('읽은 문서 내용은 요청 앱으로 전달돼요.')).toBe(r);
+  });
+
+  it.each([
+    [['mcp:read'], false],
+    [['documents:create'], false],
+    [['mcp:read', 'documents:read'], true],
+    [['mcp:read', 'other:scope'], true],
+  ])(
+    'puts allow and deny side by side only for two or more permissions: %j',
+    (permissions, pair) => {
+      show({ appName: 'Claude', permissions });
+      const row = screen.getByRole('button', { name: /허용하기/ }).parentElement!;
+      expect(row.className).toBe(pair ? 'beta-row consent-choices' : 'beta-row');
+      expect([...row.children].map((button) => button.textContent!.slice(0, 4))).toEqual([
+        '허용하기',
+        '거부하기',
+      ]);
     },
   );
 
