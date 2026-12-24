@@ -1,116 +1,193 @@
-import type { ReactNode } from 'react';
+import MarkdownIt, { type Token } from 'markdown-it';
+import { createElement, useMemo, type ReactNode } from 'react';
 
-// 저장된 글을 안전하게 보이는 최소 표시기. 제목·목록·굵게·코드·링크만 React 요소로 바꾸고 나머지는 글자 그대로 둔다.
-// HTML을 해석하지 않고, 그림과 외부 자료를 불러오지 않는다. 전체 표시기 선택은 다음 작업이다.
-const INLINE = /(!?)\[([^[\]\n]*)\]\(([^()\s]+)\)|\*\*([^*\n]+)\*\*|`([^`\n]+)`/g;
+import { SourceText } from './SourceText';
 
+// 저장된 글을 안전하게 보인다. 글은 이용자나 AI가 쓴 것이라 믿지 않는다.
+// markdown-it은 글을 토큰으로 나누는 데만 쓴다. HTML 문자열을 만들지 않고, 아래에서 허용한 토큰만 React 요소로 바꾼다.
+// - 원시 HTML은 글자로 둔다(html: false).
+// - 링크는 http, https, mailto만 연다. 나머지는 원문 글자로 남는다.
+// - 그림은 불러오지 않고 설명과 주소를 글자로 보인다.
+const MAX_NESTING = 50;
+// 이보다 복잡한 글은 화면이 멈출 수 있어 원문 그대로 보인다.
+const MAX_TOKENS = 30_000;
+const LINE_BREAK = /\r\n?|[\u2028\u2029]/g;
+// 그림 표시와 대괄호가 깊게 겹치고 줄이 많으면 markdown-it 15.1.0의 분석이 느려진다(15.2.1에서 고침).
+// 걸리는 시간은 문단마다 (그림 시작 표시 수 x 글자 수)에 비례하므로, 합이 이 값을 넘으면 분석하지 않는다.
+// 짝을 맞춰 깊이를 세지 않는다. 코드나 역슬래시로 닫는 괄호를 숨기면 속기 때문이다.
+// 15.2.1은 저장소의 새 버전 24시간 대기가 끝나는 2026-12-24 12:48(한국 시간) 뒤에 올릴 수 있다. 올리면 이 검사를 다시 잰다.
+const MAX_IMAGE_COST = 1_000_000;
+const TASK = /^\[([ xX])\]\s/;
+
+// 열어도 되는 주소면 실제로 열 주소를, 아니면 null을 돌려준다. 검사한 주소와 여는 주소가 같아야 한다.
+// 브라우저는 https:/login처럼 //가 없는 주소를 지금 사이트 안 주소로 열므로, 웹 주소는 //가 있을 때만 받는다.
 function safeUrl(value: string): string | null {
+  if (!/^(https?:\/\/|mailto:)/i.test(value)) return null;
   try {
-    const url = new URL(value);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+    return new URL(value).href;
   } catch {
     return null;
   }
 }
 
-function inline(text: string): ReactNode[] {
-  const out: ReactNode[] = [];
-  let from = 0;
-  for (const match of text.matchAll(INLINE)) {
-    const [whole, image, label, target, bold, code] = match;
-    out.push(text.slice(from, match.index));
-    from = match.index + whole.length;
-    const href = target === undefined ? null : safeUrl(target);
-    if (bold !== undefined) out.push(<strong key={match.index}>{bold}</strong>);
-    else if (code !== undefined) out.push(<code key={match.index}>{code}</code>);
-    else if (image) out.push(`(그림: ${label || '설명 없음'})`);
-    else if (href)
-      out.push(
-        <a
-          key={match.index}
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer nofollow"
-          referrerPolicy="no-referrer"
-        >
-          {label || href}
-        </a>,
-      );
-    else out.push(whole);
+const parser = new MarkdownIt({ html: false, linkify: false, maxNesting: MAX_NESTING });
+parser.validateLink = (url) => safeUrl(url) !== null;
+
+const TAGS: Record<string, string> = {
+  paragraph_open: 'p',
+  bullet_list_open: 'ul',
+  blockquote_open: 'blockquote',
+  thead_open: 'thead',
+  tbody_open: 'tbody',
+  tr_open: 'tr',
+  strong_open: 'strong',
+  em_open: 'em',
+  s_open: 's',
+};
+
+const attr = (token: Token, name: string) => String(token.attrGet(name) ?? '');
+
+function isImageHeavy(text: string): boolean {
+  let cost = 0;
+  for (const paragraph of text.split(/\n[ \t]*\n/)) {
+    cost += Math.min(paragraph.split('![').length - 1, MAX_NESTING) * paragraph.length;
+    if (cost > MAX_IMAGE_COST) return true;
   }
-  out.push(text.slice(from));
-  return out;
+  return false;
 }
 
-// 표시 뒤 공백 하나만 정규식이 읽고 나머지는 trim이 지운다. 공백이 아주 많은 줄에서도 되돌아가며 다시 찾지 않는다.
-const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/;
-const FENCE = /^\s*```/;
-const HEADING = /^(#{1,6})\s(.*)$/s;
-const BULLET = /^\s*[-*]\s(.*)$/s;
-const NUMBER = /^\s*(\d{1,9})[.)]\s(.*)$/s;
-
-function blocks(source: string): ReactNode[] {
-  const lines = source.split(LINE_BREAK);
-  const out: ReactNode[] = [];
-  let i = 0;
-  const isText = (line: string) =>
-    line.trim() !== '' && ![FENCE, HEADING, BULLET, NUMBER].some((rule) => rule.test(line));
-
-  while (i < lines.length) {
-    const line = lines[i];
-    const start = i;
-    const heading = HEADING.exec(line);
-    if (line.trim() === '') {
-      i += 1;
-    } else if (FENCE.test(line)) {
-      i += 1;
-      while (i < lines.length && !FENCE.test(lines[i])) i += 1;
-      out.push(
-        <pre key={start} tabIndex={0}>
-          <code>{lines.slice(start + 1, i).join('\n')}</code>
-        </pre>,
-      );
-      i += 1;
-    } else if (heading) {
-      // 문서 제목이 h1이므로 본문 제목은 h2부터 시작한다.
-      const Tag = (['h2', 'h3', 'h4'] as const)[Math.min(heading[1].length, 3) - 1];
-      out.push(<Tag key={start}>{inline(heading[2].trim())}</Tag>);
-      i += 1;
-    } else if (BULLET.test(line)) {
-      const items: string[] = [];
-      for (let m = BULLET.exec(line); m; m = i < lines.length ? BULLET.exec(lines[i]) : null) {
-        items.push(m[1].trim());
-        i += 1;
-      }
-      out.push(
-        <ul key={start}>
-          {items.map((item, index) => (
-            <li key={index}>{inline(item)}</li>
-          ))}
-        </ul>,
-      );
-    } else if (NUMBER.test(line)) {
-      const items: string[] = [];
-      const first = Number(NUMBER.exec(line)![1]);
-      for (let m = NUMBER.exec(line); m; m = i < lines.length ? NUMBER.exec(lines[i]) : null) {
-        items.push(m[2].trim());
-        i += 1;
-      }
-      out.push(
-        <ol key={start} start={first}>
-          {items.map((item, index) => (
-            <li key={index}>{inline(item)}</li>
-          ))}
-        </ol>,
-      );
-    } else {
-      while (i < lines.length && isText(lines[i])) i += 1;
-      out.push(<p key={start}>{inline(lines.slice(start, i).join('\n'))}</p>);
+// 보일 수 없을 만큼 깊거나 큰 글이면 null이다. 라이브러리는 너무 깊은 내용을 말없이 버리므로, 그 전에 원문으로 돌린다.
+function parse(source: string): Token[] | null {
+  try {
+    const text = source.replace(LINE_BREAK, '\n');
+    if (isImageHeavy(text)) return null;
+    const tokens = parser.parse(text, {});
+    let count = 0;
+    for (const token of tokens) {
+      count += 1 + (token.children?.length ?? 0);
+      if (count > MAX_TOKENS || (token.nesting === 1 && token.level >= MAX_NESTING - 1))
+        return null;
     }
+    return tokens;
+  } catch {
+    return null;
   }
-  return out;
 }
 
-export function MarkdownText({ source }: { source: string }) {
-  return <div className="dh-body">{blocks(source)}</div>;
+// 목록 항목이 [ ]나 [x]로 시작하면 할 일이다. 표시는 떼고 끝냈는지만 돌려준다.
+function takeTask(tokens: Token[], at: number): boolean | null {
+  const first = tokens[at + 2]?.type === 'inline' ? tokens[at + 2].children?.[0] : undefined;
+  const mark = first?.type === 'text' ? TASK.exec(first.content) : null;
+  if (!first || !mark) return null;
+  first.content = first.content.slice(mark[0].length);
+  return mark[1] !== ' ';
+}
+
+function open(token: Token, key: number, children: ReactNode[], task: boolean | null): ReactNode {
+  const wrap = (tag: string, props: object = {}) =>
+    createElement(tag, { key, ...props }, ...children);
+  switch (token.type) {
+    case 'heading_open':
+      // 문서 제목이 h1이므로 본문 제목은 h2부터 시작한다.
+      return wrap(`h${Math.min(Number(token.tag.slice(1)) + 1, 4)}`);
+    case 'ordered_list_open':
+      return wrap('ol', { start: Number(token.attrGet('start') ?? 1) });
+    case 'list_item_open':
+      if (task === null) return wrap('li');
+      return (
+        <li key={key} className="dh-task">
+          <input
+            type="checkbox"
+            checked={task}
+            disabled
+            aria-label={task ? '끝낸 일' : '남은 일'}
+          />
+          {createElement('div', null, ...children)}
+        </li>
+      );
+    case 'table_open':
+      return (
+        // 좁은 화면에서는 표만 옆으로 넘긴다. 키보드로도 넘길 수 있게 초점을 받는다.
+        <div key={key} className="dh-table" role="region" aria-label="표" tabIndex={0}>
+          {createElement('table', null, ...children)}
+        </div>
+      );
+    case 'th_open':
+    case 'td_open': {
+      const align = /^text-align:(left|center|right)$/.exec(attr(token, 'style'))?.[1];
+      return wrap(token.tag === 'th' ? 'th' : 'td', align ? { style: { textAlign: align } } : {});
+    }
+    case 'link_open': {
+      const href = safeUrl(attr(token, 'href'));
+      if (href === null) return wrap('span');
+      return wrap('a', {
+        href,
+        rel: 'noopener noreferrer nofollow',
+        referrerPolicy: 'no-referrer',
+        ...(href.startsWith('mailto:') ? {} : { target: '_blank' }),
+      });
+    }
+    default:
+      return wrap(TAGS[token.type] ?? 'span');
+  }
+}
+
+function leaf(token: Token, key: number): ReactNode {
+  switch (token.type) {
+    case 'inline':
+      return toReact(token.children ?? []);
+    case 'softbreak':
+    case 'hardbreak':
+      return <br key={key} />;
+    case 'hr':
+      return <hr key={key} />;
+    case 'code_inline':
+      return <code key={key}>{token.content}</code>;
+    case 'fence':
+    case 'code_block':
+      return (
+        <pre key={key} tabIndex={0}>
+          <code>{token.content.replace(/\n$/, '')}</code>
+        </pre>
+      );
+    case 'image':
+      return `(그림: ${token.content || '설명 없음'}, ${attr(token, 'src')})`;
+    default:
+      return token.content;
+  }
+}
+
+// 여는 토큰과 닫는 토큰의 짝을 맞춰 요소로 묶는다.
+function toReact(tokens: Token[]): ReactNode[] {
+  const root: ReactNode[] = [];
+  const stack: { token: Token; key: number; children: ReactNode[]; task: boolean | null }[] = [];
+  tokens.forEach((token, key) => {
+    const siblings = stack.at(-1)?.children ?? root;
+    if (token.nesting === 1) {
+      const task = token.type === 'list_item_open' ? takeTask(tokens, key) : null;
+      stack.push({ token, key, children: [], task });
+    } else if (token.nesting === -1) {
+      const done = stack.pop();
+      if (!done) return;
+      const parent = stack.at(-1)?.children ?? root;
+      // 촘촘한 목록의 문단은 p 없이 내용만 둔다.
+      if (done.token.hidden) parent.push(...done.children);
+      else parent.push(open(done.token, done.key, done.children, done.task));
+    } else {
+      const node = leaf(token, key);
+      if (Array.isArray(node)) siblings.push(...(node as ReactNode[]));
+      else siblings.push(node);
+    }
+  });
+  return root;
+}
+
+export default function MarkdownText({ source }: { source: string }) {
+  const content = useMemo(() => {
+    const tokens = parse(source);
+    return tokens && toReact(tokens);
+  }, [source]);
+  if (content === null)
+    return <SourceText source={source} reason="글이 복잡해서 원문 그대로 보여 줘요." />;
+  return createElement('div', { className: 'dh-body' }, ...content);
 }
