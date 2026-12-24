@@ -732,7 +732,7 @@
 
 .document-hub .dh-dialog .beta-btn-second {
   background: var(--beta-neutral-bg);
-  box-shadow: none;
+  border-color: transparent;
 }
 
 .document-hub .dh-manage li {
@@ -910,7 +910,7 @@
 .document-hub .dh-bar .beta-btn-second {
   background: var(--dh-band);
   color: var(--beta-accent);
-  box-shadow: none;
+  border-color: transparent;
 }
 
 .document-hub [hidden] {
