@@ -27,8 +27,8 @@ importers:
         specifier: ^1.25.0
         version: 1.25.0(react@19.2.8)
       markdown-it:
-        specifier: 15.1.0
-        version: 15.1.0
+        specifier: 15.2.1
+        version: 15.2.1
       pretendard:
         specifier: ^1.3.9
         version: 1.3.9
@@ -1397,8 +1397,8 @@ packages:
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
 
-  markdown-it@15.1.0:
-    resolution: {integrity: sha512-E6taz2PK9J4gjjLUWLEbUO3l6wnlxUMY4rD221N9SQgusthhVyumVewMFdH+qSnIvD6y4Gq5pcEpIhUCeVnsCQ==}
+  markdown-it@15.2.1:
+    resolution: {integrity: sha512-PCYTS+RkUhupN3irJZ6xM2abuE0cBdG+Ppyxf+UTOd6t5m4zCS+iBcy2tkOSPmSxcpYRR7VvdIKP1HIf23GbrQ==}
     hasBin: true
 
   mdn-data@2.27.1:
@@ -3214,7 +3214,7 @@ snapshots:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.5.5
 
-  markdown-it@15.1.0:
+  markdown-it@15.2.1:
     dependencies:
       argparse: 3.0.5
       entities: 8.1.0
