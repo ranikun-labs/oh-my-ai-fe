@@ -683,6 +683,66 @@ test('회원가입은 화면 순서대로 초점이 이동한다', async ({ page
 });
 
 // 브라우저 글자 크기를 2배로 키운 경우. 바닥글의 긴 메일 주소가 화면 밖으로 나가지 않아야 한다.
+test('권한이 여럿이면 허용과 거부가 같은 크기로 한 줄에 있다', async ({ page }) => {
+  test.skip(!OPEN && !LOGIN_ONLY, '로그인을 연 빌드에서만 확인한다');
+  const open = (scopes: string) =>
+    openConsent(page, {
+      '/consent/token': [
+        200,
+        JSON.stringify({
+          consentToken: 'synthetic-consent',
+          expiresIn: 300,
+          client: { name: 'Claude (claude.ai)', scopes },
+        }),
+      ],
+    });
+  const boxes = () =>
+    Promise.all(
+      ['허용하기', '거부하기'].map(async (name) => {
+        const button = page.getByRole('button', { name, exact: true });
+        return (await button.boundingBox())!;
+      }),
+    );
+  const shot = async (name: string) => {
+    if (!SHOTS) return;
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+  };
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await open('documents:create documents:read mcp:read');
+  for (const width of [320, 375, 1280]) {
+    await page.setViewportSize({ width, height: 812 });
+    for (const zoom of ['100%', '200%']) {
+      await page.evaluate((size) => {
+        document.documentElement.style.fontSize = size;
+      }, zoom);
+      const [allow, deny] = await boxes();
+      const at = `${width}px ${zoom} ${JSON.stringify([allow, deny])}`;
+      if (SHOTS) console.log(at);
+      expect(Math.abs(allow!.y - deny!.y), at).toBeLessThan(1);
+      expect(Math.abs(allow!.height - deny!.height), at).toBeLessThan(1);
+      expect(Math.abs(allow!.width - deny!.width), at).toBeLessThan(1);
+      expect(allow!.height, at).toBeGreaterThanOrEqual(44);
+      expect(allow!.x + allow!.width, at).toBeLessThanOrEqual(deny!.x);
+      const over = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(over, at).toBeLessThanOrEqual(0);
+      if (zoom === '100%' && width !== 320) await shot(`consent-three-${width}`);
+      if (zoom === '200%') await shot(`check-three-${width}-200`);
+    }
+  }
+
+  // 권한이 하나면 위아래 배치 그대로다.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await open('mcp:read');
+  const [allow, deny] = await boxes();
+  if (SHOTS) console.log(`one ${JSON.stringify([allow, deny])}`);
+  expect(deny!.y).toBeGreaterThan(allow!.y + allow!.height);
+  await shot('consent-one-375');
+});
+
 test('글자를 200%로 키워도 바닥글이 넘치지 않는다', async ({ page }) => {
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 900 });

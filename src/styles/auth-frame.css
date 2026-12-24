@@ -276,6 +276,19 @@
   transform: rotate(45deg);
 }
 
+/* 허용과 거부는 함께 보이거나 함께 다음 화면으로 넘어간다. 글자를 키워 한쪽이 두 줄이 되어도 높이가 같다. */
+.auth-frame .consent-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--beta-space-8);
+}
+
+.auth-frame .consent-choices .beta-btn {
+  width: 100%;
+  padding-inline: var(--beta-space-8);
+}
+
 .auth-frame .consent-limits {
   word-break: keep-all;
 }
