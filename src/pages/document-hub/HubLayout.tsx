@@ -9,7 +9,7 @@ import { CategoryDialog } from './CategoryDialog';
 import { CategoryNav, CategorySelect, UsageLine } from './CategoryPicker';
 import { DocumentList } from './DocumentList';
 import type { HubContext } from './hub-context';
-import { HubFailure, HubLoading } from './parts';
+import { HubFailure, HubFrame, HubLoading } from './parts';
 import { useColumns } from './useColumns';
 import { useDocumentPages } from './useDocumentPages';
 import { askBeforeLeaving } from './useLeaveGuard';
@@ -25,11 +25,12 @@ const searchOf = (categoryId: string, q: string) => {
 interface HubLayoutProps {
   client: DocumentHubClient;
   onResume?: () => Promise<ResumeResult>;
+  onCloseKept?: () => void;
 }
 
 // 카테고리 | 찾기와 목록 | 읽기·쓰기. 휴대폰과 PC가 이 한 벌을 함께 쓰고, 폭은 몇 칸을 나란히 둘지만 정한다.
 // 읽기·쓰기 칸(Outlet)은 칸 수와 상관없이 늘 같은 자리에 있어서, 폭이 바뀌어도 쓰던 글과 커서가 남는다.
-export function HubLayout({ client, onResume }: HubLayoutProps) {
+export function HubLayout({ client, onResume, onCloseKept }: HubLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -80,7 +81,9 @@ export function HubLayout({ client, onResume }: HubLayoutProps) {
   }
 
   const usage = overview.good?.usage;
-  const categories = overview.good?.categories ?? [];
+  // 다른 계정으로 바뀌었으면 쓰던 글만 남기고 앞 계정의 목록과 카테고리는 보이지 않는다.
+  const kept = onCloseKept !== undefined;
+  const categories = kept ? [] : (overview.good?.categories ?? []);
   const denied = overview.denied;
   // 첫 글을 쓰는 사이 다른 곳에서 문서가 생겨도 쓰던 화면을 바꾸지 않는다. 저장하거나 나가면 끝난다.
   // 쓰던 글이 없으면 붙잡지 않는다. 저장 직후의 예전 개수(0개)로 켜졌어도 새 개수가 오면 목록으로 바뀐다.
@@ -95,7 +98,7 @@ export function HubLayout({ client, onResume }: HubLayoutProps) {
       (path) => matchPath(path, pathname) !== null,
     );
   // 나란히 둘 것이 없으면 넓은 화면에서도 칸을 늘리지 않는다.
-  const columns = empty ? 1 : categories.length < 2 ? Math.min(fits, 2) : fits;
+  const columns = empty || kept ? 1 : categories.length < 2 ? Math.min(fits, 2) : fits;
 
   // 한 칸일 때는 창 전체가 목록이라 창의 위치를 기억한다. PC의 목록 칸은 사라지지 않으므로 스스로 남는다.
   const listTop = useRef(0);
@@ -139,12 +142,7 @@ export function HubLayout({ client, onResume }: HubLayoutProps) {
       denied === null
         ? (overview.result ?? overview.last)
         : ({ ok: false, error: denied } as const);
-    if (failed === null || failed.ok)
-      return (
-        <div className="document-hub" data-columns={1}>
-          <HubLoading label="문서 허브를 불러오고 있어요" />
-        </div>
-      );
+    if (failed === null || failed.ok) return <HubFrame columns={fits} />;
     return (
       <div className="document-hub" data-columns={1}>
         <h1 className="beta-h2">문서 허브</h1>
@@ -157,7 +155,7 @@ export function HubLayout({ client, onResume }: HubLayoutProps) {
     );
   }
 
-  const search = searchOf(categoryId, q);
+  const search = kept ? '' : searchOf(categoryId, q);
   // PC에서 목록만 열면 첫 글을 보인다. 주소와 방문 기록은 그대로 두고 초점도 옮기지 않는다.
   const previewId = atHome && columns > 1 ? pages.items[0]?.id : undefined;
   const context: HubContext = {
@@ -174,6 +172,7 @@ export function HubLayout({ client, onResume }: HubLayoutProps) {
     holdFirst,
     denied,
     resume: onResume,
+    closeKept: onCloseKept,
     previewId,
     search,
     refresh,
@@ -183,7 +182,9 @@ export function HubLayout({ client, onResume }: HubLayoutProps) {
   // 문서를 연 동안의 h1은 그 문서의 제목이다.
   const HomeTitle = atHome && !empty ? 'h1' : 'h2';
   const picker = { categories, usage, categoryId };
-  const usageLine = (
+  // 아직 아무것도 없으면 알릴 사용량도 정리할 카테고리도 없다. 첫 글에만 집중하게 한다.
+  const untouched = usage.documentCount === 0 && categories.length === 0;
+  const usageLine = untouched ? null : (
     <UsageLine
       usage={usage}
       hasCategory={categories.length > 0}
@@ -212,64 +213,66 @@ export function HubLayout({ client, onResume }: HubLayoutProps) {
           {usageLine}
         </aside>
       ) : null}
-      <section aria-label="문서 목록" className="dh-main" hidden={columns === 1 && !atHome}>
-        <div className="dh-head">
-          <HomeTitle id="dh-home-title" tabIndex={-1} className="beta-h3">
-            문서 허브
-          </HomeTitle>
+      {kept ? null : (
+        <section aria-label="문서 목록" className="dh-main" hidden={columns === 1 && !atHome}>
+          <div className="dh-head">
+            <HomeTitle id="dh-home-title" tabIndex={-1} className="beta-h3">
+              문서 허브
+            </HomeTitle>
+            {usage.state === 'full' ? (
+              // 다 쓴 글을 저장하지 못하는 일이 없도록 시작 전에 막는다. 이유는 아래 안내에 있다.
+              <button
+                type="button"
+                className="beta-btn beta-btn-primary"
+                disabled
+                aria-describedby="dh-full"
+              >
+                새 문서
+              </button>
+            ) : empty || denied !== null ? null : (
+              <Link
+                className="beta-btn beta-btn-primary"
+                to={`${DOCUMENT_HUB_PATHS.create}${search}`}
+              >
+                새 문서
+              </Link>
+            )}
+          </div>
+          {columns < 3 && denied === null ? usageLine : null}
+          {notice ? (
+            <p className="beta-alert" role="status">
+              {notice}
+            </p>
+          ) : null}
           {usage.state === 'full' ? (
-            // 다 쓴 글을 저장하지 못하는 일이 없도록 시작 전에 막는다. 이유는 아래 안내에 있다.
-            <button
-              type="button"
-              className="beta-btn beta-btn-primary"
-              disabled
-              aria-describedby="dh-full"
-            >
-              새 문서
-            </button>
-          ) : empty || denied !== null ? null : (
-            <Link
-              className="beta-btn beta-btn-primary"
-              to={`${DOCUMENT_HUB_PATHS.create}${search}`}
-            >
-              새 문서
-            </Link>
+            <div id="dh-full" className="beta-alert beta-alert-danger">
+              <strong>저장 공간이 가득 찼어요.</strong> 지금 있는 문서는 그대로 읽을 수 있어요. 안
+              쓰는 문서를 삭제하면 다시 저장할 수 있어요.
+            </div>
+          ) : usage.state === 'near_limit' ? (
+            <div className="beta-alert beta-alert-warn">
+              저장 공간이 얼마 남지 않았어요. 안 쓰는 문서를 정리해 주세요.
+            </div>
+          ) : null}
+          {denied !== null ? (
+            <HubFailure code={denied} onRetry={refresh} />
+          ) : empty ? null : (
+            <DocumentList
+              client={client}
+              pages={pages}
+              categories={categories}
+              categoryId={categoryId}
+              q={q}
+              search={search}
+              openId={openId || (previewId ?? '')}
+              lead={columns === 1}
+              picker={columns < 3 ? <CategorySelect {...picker} onPick={openCategory} /> : null}
+              onSearch={searchFor}
+              onRetry={refresh}
+            />
           )}
-        </div>
-        {columns < 3 && denied === null ? usageLine : null}
-        {notice ? (
-          <p className="beta-alert" role="status">
-            {notice}
-          </p>
-        ) : null}
-        {usage.state === 'full' ? (
-          <div id="dh-full" className="beta-alert beta-alert-danger">
-            <strong>저장 공간이 가득 찼어요.</strong> 지금 있는 문서는 그대로 읽을 수 있어요. 안
-            쓰는 문서를 삭제하면 다시 저장할 수 있어요.
-          </div>
-        ) : usage.state === 'near_limit' ? (
-          <div className="beta-alert beta-alert-warn">
-            저장 공간이 얼마 남지 않았어요. 안 쓰는 문서를 정리해 주세요.
-          </div>
-        ) : null}
-        {denied !== null ? (
-          <HubFailure code={denied} onRetry={refresh} />
-        ) : empty ? null : (
-          <DocumentList
-            client={client}
-            pages={pages}
-            categories={categories}
-            categoryId={categoryId}
-            q={q}
-            search={search}
-            openId={openId || (previewId ?? '')}
-            lead={columns === 1}
-            picker={columns < 3 ? <CategorySelect {...picker} onPick={openCategory} /> : null}
-            onSearch={searchFor}
-            onRetry={refresh}
-          />
-        )}
-      </section>
+        </section>
+      )}
       <section
         id="dh-detail"
         className="dh-detail"
@@ -279,7 +282,7 @@ export function HubLayout({ client, onResume }: HubLayoutProps) {
         <Outlet context={context} />
       </section>
 
-      {managing ? (
+      {managing && !kept ? (
         <CategoryDialog
           client={client}
           categories={categories}

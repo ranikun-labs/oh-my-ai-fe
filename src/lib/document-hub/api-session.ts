@@ -6,6 +6,7 @@
 // - 응답이 없거나 503이면 처리됐는지 모른다. 저절로 다시 보내지 않는다. 사람이 다시 누르면 만들기는 같은 키로,
 //   수정과 삭제는 같은 버전으로 가므로 두 번 반영되지 않는다. 이미 반영됐는지는 다시 읽어 확인한다.
 // - 이 연결은 계정 하나의 것이다. 로그아웃하거나 계정이 달라지면 끝나고, 그 뒤에 온 응답은 버린다.
+// - 한 번 누른 일은 갱신, 다시 보내기, 반영됐는지 확인하는 읽기까지 합쳐 상한이 하나다.
 import type { DevAiAuthClient } from '@/lib/devai-auth/client';
 
 import type {
@@ -19,7 +20,7 @@ import type {
 } from './types';
 
 const BASE = '/api/v1/document-hub';
-// 요청 하나를 끝낼 때까지의 상한. 토큰 갱신과 다시 보내기까지 모두 넣은 시간이다.
+// 한 번 누른 일을 끝낼 때까지의 상한.
 export const HUB_REQUEST_TIMEOUT_MS = 20_000;
 
 const STATUS_OF: Record<DocumentHubErrorCode, number> = {
@@ -46,6 +47,9 @@ export type HubAuth = Pick<
   DevAiAuthClient,
   'getAccessToken' | 'refreshSession' | 'getRefreshIssue' | 'restoreSession' | 'subscribe'
 >;
+
+// 연결이 끝난 까닭. 사람이 로그아웃했거나, 다른 계정으로 바뀌었다.
+export type EndReason = 'signed_out' | 'switched';
 
 export type ResumeResult = 'resumed' | 'signed_out' | 'unavailable' | 'ended';
 
@@ -175,16 +179,16 @@ export function createDocumentHubSession(config: SessionConfig) {
   let token = auth.getAccessToken();
   const account = accountOf(token);
   let ended = false;
-  let onEnded: (() => void) | null = null;
+  let onEnded: ((reason: EndReason) => void) | null = null;
   // 여기서 시작한 갱신이 도는 동안 생긴 로그아웃은 '로그인이 풀린 것'으로 본다. 그 밖의 로그아웃은 사람이 한 것이다.
   let renewing = 0;
   const everything = new AbortController();
 
-  function end(): void {
+  function end(reason: EndReason): void {
     if (ended) return;
     ended = true;
     everything.abort();
-    onEnded?.();
+    onEnded?.(reason);
   }
 
   // 지금 토큰이 이 연결을 시작한 계정의 것일 때만 돌려준다. 계정을 확인할 수 없는 새 토큰은 다른 계정으로 본다.
@@ -193,7 +197,7 @@ export function createDocumentHubSession(config: SessionConfig) {
     const now = auth.getAccessToken();
     if (now !== null && now !== token) {
       if (account === null || accountOf(now) !== account) {
-        end();
+        end('switched');
         return null;
       }
       token = now;
@@ -285,11 +289,12 @@ export function createDocumentHubSession(config: SessionConfig) {
   }
 
   // 시간이 다 되면 요청을 끊고, 끊기지 않는 일(갱신 대기 등)도 기다리지 않는다. 화면의 잠금이 반드시 풀린다.
-  async function call<T>(request: HubRequest<T>): Promise<Outcome<T>> {
+  const deadline = () => performance.now() + timeoutMs;
+  async function call<T>(request: HubRequest<T>, until = deadline()): Promise<Outcome<T>> {
     if (ended) return signedOut;
     const controller = new AbortController();
     const stop = () => controller.abort();
-    const timer = setTimeout(stop, timeoutMs);
+    const timer = setTimeout(stop, Math.max(0, until - performance.now()));
     everything.signal.addEventListener('abort', stop);
     const cut = new Promise<Outcome<T>>((resolve) => {
       controller.signal.addEventListener('abort', () =>
@@ -311,39 +316,44 @@ export function createDocumentHubSession(config: SessionConfig) {
     }
   }
 
-  const plain = async <T>(request: HubRequest<T>) => strip(await call(request));
+  const plain = async <T>(request: HubRequest<T>, until?: number) =>
+    strip(await call(request, until));
 
   // 반영됐는지 모르는 수정과 삭제. 같은 요청을 다시 보냈을 때 앞선 것이 이미 반영됐는지 가린다.
   const unsure = new Map<string, string>();
   async function repeatable<T>(
     id: string,
     request: HubRequest<T>,
-    settled: (error: DocumentHubErrorCode) => Promise<Outcome<T> | null>,
+    settled: (error: DocumentHubErrorCode, until: number) => Promise<Outcome<T> | null>,
   ): Promise<HubResult<T>> {
     const mark = JSON.stringify([request.method, request.path, request.body]);
     const again = unsure.get(id) === mark;
-    let outcome = await call(request);
+    const until = deadline();
+    let outcome = await call(request, until);
     if (!outcome.ok && !outcome.unknown && again)
-      outcome = (await settled(outcome.error)) ?? outcome;
+      outcome = (await settled(outcome.error, until)) ?? outcome;
     if (outcome.ok) unsure.delete(id);
     else if (outcome.unknown) unsure.set(id, mark);
     return strip(outcome);
   }
 
-  const listCategories = () =>
-    plain({
-      method: 'GET',
-      path: '/categories',
-      expected: 200,
-      read: (body) => {
-        const items = readItems(body, readCategory);
-        return items === null ? null : { items };
+  const listCategories = (until?: number) =>
+    plain(
+      {
+        method: 'GET',
+        path: '/categories',
+        expected: 200,
+        read: (body) => {
+          const items = readItems(body, readCategory);
+          return items === null ? null : { items };
+        },
       },
-    });
+      until,
+    );
 
-  const getDocument = async (id: string): Promise<HubResult<HubDocument>> =>
+  const getDocument = async (id: string, until?: number): Promise<HubResult<HubDocument>> =>
     UUID.test(id)
-      ? plain({ method: 'GET', path: `/documents/${id}`, expected: 200, read: readDocument })
+      ? plain({ method: 'GET', path: `/documents/${id}`, expected: 200, read: readDocument }, until)
       : missing('DOCUMENT_NOT_FOUND');
 
   async function remove(
@@ -368,7 +378,7 @@ export function createDocumentHubSession(config: SessionConfig) {
   }
 
   const client: DocumentHubClient = {
-    listCategories,
+    listCategories: () => listCategories(),
     createCategory: (name, idempotencyKey) =>
       plain({
         method: 'POST',
@@ -389,9 +399,9 @@ export function createDocumentHubSession(config: SessionConfig) {
               expected: 200,
               read: readCategory,
             },
-            async (error) => {
+            async (error, until) => {
               if (error !== 'VERSION_CONFLICT') return null;
-              const listed = await listCategories();
+              const listed = await listCategories(until);
               const now = listed.ok ? listed.value.items.find((item) => item.id === id) : undefined;
               return now?.version === expectedVersion + 1 && now.name === name.trim()
                 ? { ok: true, value: now }
@@ -424,7 +434,7 @@ export function createDocumentHubSession(config: SessionConfig) {
         },
       });
     },
-    getDocument,
+    getDocument: (id) => getDocument(id),
     createDocument: ({ title, categoryId, content }, idempotencyKey) =>
       plain({
         method: 'POST',
@@ -446,9 +456,9 @@ export function createDocumentHubSession(config: SessionConfig) {
               expected: 200,
               read: readSummary,
             },
-            async (error) => {
+            async (error, until) => {
               if (error !== 'VERSION_CONFLICT') return null;
-              const found = await getDocument(id);
+              const found = await getDocument(id, until);
               if (!found.ok) return null;
               const now = found.value;
               return now.document.version === expectedVersion + 1 &&
@@ -468,11 +478,11 @@ export function createDocumentHubSession(config: SessionConfig) {
   return {
     client,
     // 로그아웃과 계정 바뀜을 지켜본다. 끝나면 한 번 알린다. 해제 함수를 돌려준다.
-    watch(listener: () => void): () => void {
+    watch(listener: (reason: EndReason) => void): () => void {
       onEnded = listener;
       const release = auth.subscribe((status) => {
         if (renewing > 0) return;
-        if (status === 'signed_out') end();
+        if (status === 'signed_out') end('signed_out');
         else currentToken();
       });
       return () => {
