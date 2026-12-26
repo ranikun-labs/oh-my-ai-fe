@@ -134,8 +134,9 @@ main .beta-link {
   align-items: center;
   justify-content: center;
   min-height: var(--beta-touch-min);
-  padding: 0 var(--beta-space-20);
-  border: 0;
+  /* 선이 있는 버튼과 없는 버튼의 바깥 크기를 같게 하고, 선 두께만큼 여백을 줄여 원래 폭을 지킨다. */
+  padding: 0 calc(var(--beta-space-20) - 1px);
+  border: 1px solid transparent;
   border-radius: var(--beta-radius-control);
   font: inherit;
   font-weight: 700;
@@ -150,20 +151,25 @@ main .beta-link {
   border-radius: var(--beta-radius-full);
 }
 
+/* 보조 버튼은 떠 보이지 않게 그림자 없이 흰 면과 얇은 선으로 구분한다. 선은 흰 면과 바탕 양쪽에 3:1 이상이다. */
 .beta-btn-second {
   background: var(--beta-card);
   color: var(--beta-strong);
+  border-color: var(--beta-input-line);
   border-radius: var(--beta-radius-full);
-  box-shadow:
-    0 1px 2px rgba(25, 31, 40, 0.06),
-    0 6px 18px -8px rgba(23, 37, 32, 0.35);
+  font-size: 1rem;
 }
 
-.beta-btn[disabled] {
+/* 연결 허용 화면의 거부하기. 허용만큼 분명히 보이게 선을 더 진하게 둔다. */
+.beta-btn-second.consent-deny {
+  border-color: var(--product-muted);
+}
+
+.beta-landing .beta-btn[disabled] {
   background: var(--beta-neutral-bg);
   color: var(--beta-tertiary);
   cursor: not-allowed;
-  box-shadow: none;
+  border-color: transparent;
 }
 
 .beta-link-disabled {
@@ -216,8 +222,8 @@ main .beta-link {
 }
 
 .beta-status-preparing {
-  color: var(--beta-info-fg);
-  background: var(--beta-info-bg);
+  color: var(--beta-neutral-fg);
+  background: var(--beta-neutral-bg);
 }
 
 .beta-form {
@@ -596,32 +602,6 @@ textarea.beta-input {
 
 .beta-dark-band .beta-link {
   color: #e6f2ea;
-}
-
-/* 640px 이하: 가용성 표의 상태와 설명을 세로로 쌓는다. 표 구조는 그대로 두고 행만 블록처럼 배치한다. */
-@media (max-width: 640px) {
-  .beta-avail-table thead {
-    display: none;
-  }
-
-  .beta-avail-table,
-  .beta-avail-table tbody {
-    display: block;
-  }
-
-  .beta-avail-table tr {
-    display: grid;
-    gap: var(--beta-space-8);
-    padding: var(--beta-space-12) 0;
-    border-bottom: 1px solid var(--beta-line);
-  }
-
-  .beta-avail-table th,
-  .beta-avail-table td {
-    display: block;
-    border: 0;
-    padding: 0;
-  }
 }
 
 /* 홈 C안 구성 요소. 색과 radius는 토큰만 쓴다. */
@@ -1119,6 +1099,13 @@ textarea.beta-input {
   max-width: 100%;
   min-height: var(--beta-touch-min);
   overflow-wrap: anywhere;
+}
+
+/* 휴대폰: 문의는 제 줄에, 처리방침과 약관은 다음 한 줄에 함께 둔다. */
+@media (max-width: 640px) {
+  .beta-landing .home-footer li:first-child {
+    flex-basis: 100%;
+  }
 }
 
 .beta-landing .home-footer a {

@@ -30,11 +30,11 @@ const GUIDANCE: Record<ServiceErrorKind, GuidanceCopy> = {
 export function ServiceErrorGuidance({ kind }: { kind: ServiceErrorKind }) {
   const copy = GUIDANCE[kind];
   return (
-    <section className="beta-alert beta-alert-warn" aria-label={copy.title}>
+    <section className="look-trouble" aria-label={copy.title}>
       <p>
         <strong>{copy.title}</strong>
       </p>
-      <ul className="beta-list">
+      <ul>
         {copy.steps.map((step) => (
           <li key={step}>{step}</li>
         ))}

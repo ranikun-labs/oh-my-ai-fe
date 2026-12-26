@@ -89,7 +89,11 @@ test('로그인하면 다음 할 일이 보이고, 새로 고쳐도 남고, 로�
   await page.reload();
   await expect(page.getByLabel('아이디', { exact: true })).toBeEnabled();
   await expect(title).toHaveText('로그인');
-  expect(paths).toEqual(['refresh', 'login', 'refresh', 'logout', 'logout', 'refresh']);
+  // 화면이 먼저 맞고 요청이 조금 뒤에 기록될 수 있어 기다린다. 그 뒤에 더 나가는 요청도 없어야 한다.
+  const expected = ['refresh', 'login', 'refresh', 'logout', 'logout', 'refresh'];
+  await expect.poll(() => paths).toEqual(expected);
+  await page.waitForTimeout(500);
+  expect(paths).toEqual(expected);
   expect(errors).toEqual([]);
 });
 

@@ -5,7 +5,6 @@ import { AuthFrame } from '@/components/beta/AuthFrame';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { ConnectCodeStep } from '@/components/beta/ConnectCodeStep';
 import { ConnectMark } from '@/components/beta/ConnectMark';
-import { JourneyStepper } from '@/components/beta/JourneyStepper';
 import { useGatedSubmit, type SubmitFn } from '@/components/beta/useGatedSubmit';
 import { devAiAuth, devAiConsentTargets } from '@/lib/devai-auth';
 import {
@@ -429,10 +428,8 @@ export function OAuthConsentPage({
           ? `${shortAppName(view.appName)}에서 Dev\u00a0AI를 사용하도록 허용할까요?`
           : '연결 허용 요청'
       }
-      // 확인된 요청에는 앞 단계를 본 적 없는 사람이 오므로 단계 대신 무엇을 연결하는지 보인다.
-      step={
-        verified ? <ConnectMark app={markAppName(view.appName)} /> : <JourneyStepper current={5} />
-      }
+      // 확인된 요청이면 무엇을 연결하는지 보인다.
+      step={verified ? <ConnectMark app={markAppName(view.appName)} /> : null}
       below={
         devaiDefault ? null : (
           <p className="auth-center" role="status">
@@ -525,7 +522,7 @@ export function OAuthConsentPage({
         </button>
         <button
           type="button"
-          className="beta-btn beta-btn-second"
+          className="beta-btn beta-btn-second consent-deny"
           disabled={
             denyViaConsent
               ? !verified || busy || flow === 'working' || flow === 'denied' || flow === 'sent'
@@ -574,8 +571,9 @@ export function OAuthConsentPage({
           허용 확인을 마쳤어요. 연결을 이어가는 화면으로 이동하고 있어요.
         </p>
       ) : null}
+      {/* 스스로 고른 결과라 경고 색을 쓰지 않는다. */}
       {flow === 'denied' ? (
-        <p className="beta-alert beta-alert-warn" role="status">
+        <p className="beta-alert" role="status">
           허용하지 않기로 했어요. 이 화면에서는 서버에 요청을 보내지 않아요. 이미 진행 중인 연결이
           있는지는 여기서 확인할 수 없어요. 연결은 완료되지 않았어요. 필요하면 Claude로 돌아가 다시
           연결해 주세요.

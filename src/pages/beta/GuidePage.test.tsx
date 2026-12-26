@@ -25,6 +25,24 @@ describe('Dev AI guide (B+ structure)', () => {
     }
   });
 
+  it('shows the first request on top, then the start order before the table', () => {
+    const { container } = renderGuide();
+    const start = container.querySelector('section#start')!;
+    const request = container.querySelector('.beta-req')!;
+    const [steps, table] = ['ol', 'table'].map((name) => start.querySelector(name)!);
+    const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(request.compareDocumentPosition(steps) & follows).toBeTruthy();
+    expect(steps.compareDocumentPosition(table) & follows).toBeTruthy();
+    // 연결하기 전에 복사만 하면 된다고 읽히지 않게 한다.
+    expect(screen.getByText('연결을 마친 뒤 보낼 첫 요청')).toBeVisible();
+    // 연결에 쓰이지 않는 로그인을 순서에 넣지 않는다.
+    expect(start.querySelector('a[href="/login"]')).toBeNull();
+    expect(screen.getByRole('link', { name: '연결 방법 보기' })).toHaveAttribute(
+      'href',
+      '/connect',
+    );
+  });
+
   it('has one h1 and never skips a heading level', () => {
     const { container } = renderGuide();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
@@ -66,6 +84,7 @@ describe('Dev AI guide (B+ structure)', () => {
     );
     // 서버의 절차 연결 규칙으로 확인한 문장이다. 문장을 바꾸면 서버에서 결과가 나오는지 다시 확인한다.
     expect(examples).toEqual([
+      '이 결정에 문제가 있는지 봐 줘.',
       '이 글을 한국어로 자연스럽게 다듬어 줘. 전문 용어와 숫자는 그대로 둬.',
       '이 회의 메모를 한국어로 자연스럽게 다듬어 줘. 결론, 결정 사항, 다음 할 일 순서로 써 줘.',
       '이 계획을 시니어 관점으로 검토해 줘.',

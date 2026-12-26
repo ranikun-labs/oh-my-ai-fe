@@ -1,11 +1,16 @@
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 
-import { ClaudeConnectionInfo } from '@/components/beta/ClaudeConnectionInfo';
-import { ClaudeConnectorNotes, ClaudeConnectorSteps } from '@/components/beta/ClaudeConnectorSteps';
-
+import {
+  ClaudeConnectorNotes,
+  ClaudeConnectorSteps,
+  ConnectionPending,
+} from '@/components/beta/ClaudeConnectorSteps';
+import { PageToc } from '@/components/beta/PageToc';
+import { RequestExamples } from '@/components/beta/RequestExamples';
 import {
   CLIENT_SCOPE_TEXT,
+  FIRST_REQUESTS,
   V01_FEATURE_AVAILABILITY,
   V01_FEATURE_COPY,
   V01_FEATURES,
@@ -14,6 +19,8 @@ import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS, buildBetaNoticePath, buildConnectSectionPath } from '@/constants/routes';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { DISCONNECT_CONFIG, isDisconnectReady } from '@/lib/beta-api/disconnect-handoff';
+import '@/styles/guide-look.css';
+import '@/styles/guide-look-dark.css';
 
 // `/guide` Dev AI 사용 가이드. 정적 콘텐츠만 쓴다(CMS·외부 문서 서버 없음).
 // 목차 앵커는 아래 section id와 1:1이다. 기능 상태 문구는 V01_FEATURE_AVAILABILITY 값에 따라 바뀐다(V01_FEATURE_COPY).
@@ -39,41 +46,6 @@ const FEATURE_COPY = V01_FEATURE_COPY[V01_FEATURE_AVAILABILITY];
 
 export function GuidePage() {
   const [tab, setTab] = useState<AiTab>('claude');
-  const [activeId, setActiveId] = useState<string>(TOC[0].id);
-  const [tocOpen, setTocOpen] = useState(false);
-  const [wide, setWide] = useState(false);
-
-  // 900px 이상은 목차를 항상 펼친다(CSS 분기와 같은 기준).
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const media = window.matchMedia('(min-width: 900px)');
-    const sync = () => setWide(media.matches);
-    sync();
-    media.addEventListener('change', sync);
-    return () => media.removeEventListener('change', sync);
-  }, []);
-
-  // 현재 읽는 섹션: 화면 상단 30% 구간에 걸린 섹션을 목차 순서로 고른다.
-  useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return;
-    const visible = new Set<string>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) visible.add(entry.target.id);
-          else visible.delete(entry.target.id);
-        }
-        const first = TOC.find((item) => visible.has(item.id));
-        if (first) setActiveId(first.id);
-      },
-      { rootMargin: '0px 0px -70% 0px' },
-    );
-    for (const item of TOC) {
-      const el = document.getElementById(item.id);
-      if (el) observer.observe(el);
-    }
-    return () => observer.disconnect();
-  }, []);
 
   // 탭은 화살표 키로도 옮길 수 있어야 한다(WAI-ARIA tabs 패턴).
   function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
@@ -88,8 +60,8 @@ export function GuidePage() {
   }
 
   return (
-    <article className="beta-section" aria-labelledby="guide-title">
-      <div className="beta-page-head">
+    <article className="beta-section guide-look" aria-labelledby="guide-title">
+      <div className="beta-page-head look-top">
         <p className="beta-eyebrow">사용 가이드</p>
         <h1 id="guide-title" className="beta-page-title">
           Dev AI와 일하는 방법
@@ -97,54 +69,59 @@ export function GuidePage() {
         <p className="beta-lead">
           Dev AI는 업무 방법을 안내하고, 실제 작업은 연결한 AI가 해요. 필요한 부분부터 읽어 보세요.
         </p>
+        <div className="look-first">
+          <p className="beta-label">연결을 마친 뒤 보낼 첫 요청</p>
+          <RequestExamples requests={FIRST_REQUESTS.slice(0, 1)} />
+        </div>
+        {/* 장식 그림이라 낭독하지 않는다. 좁은 화면에서는 숨기고 받지도 않는다. */}
+        <img
+          className="look-art"
+          src="/guide/devai-welcome.svg"
+          width={1140}
+          height={630}
+          alt=""
+          loading="lazy"
+        />
       </div>
 
       <div className="beta-doc">
-        <nav className="beta-toc" aria-label="가이드 목차">
-          {/* 좁은 화면은 접을 수 있는 목차, 넓은 화면은 항상 펼친 문서형 목차(같은 너비·같은 행 높이). */}
-          <details
-            className="beta-toc-details"
-            open={wide || tocOpen}
-            onToggle={(event) => {
-              if (!wide) setTocOpen(event.currentTarget.open);
-            }}
-          >
-            <summary className="beta-toc-summary">목차</summary>
-            <ul>
-              {TOC.map((item) => {
-                const current = activeId === item.id;
-                return (
-                  <li key={item.id}>
-                    <a
-                      href={`#${item.id}`}
-                      aria-current={current ? 'location' : undefined}
-                      onClick={() => {
-                        if (!wide) setTocOpen(false);
-                      }}
-                    >
-                      {item.label}
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </details>
-        </nav>
+        <PageToc label="가이드 목차" items={TOC} />
 
         <div className="beta-doc-body">
           <section id="start" aria-labelledby="start-h" className="beta-panel">
             <h2 id="start-h" className="beta-h2">
               시작하기
             </h2>
-            <p>
-              Dev AI는 따로 여는 앱이 아니에요. 평소 쓰는 AI에 연결해 두면, 그 AI가 필요할 때 Dev
-              AI에게 업무 방법을 물어보고 답을 참고해 일해요.
-            </p>
+            <ol className="connect-steps">
+              <li>
+                계정을 만들어요.{' '}
+                {SIGNUP_OPEN ? (
+                  <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
+                    회원가입 화면 보기
+                  </Link>
+                ) : (
+                  '지금은 가입 준비 중이에요.'
+                )}
+              </li>
+              <li>이메일로 받은 인증번호를 입력해 인증을 마쳐요.</li>
+              <li>
+                Claude에 Dev AI를 등록하고, 가입한 계정으로 로그인해 허용해요.{' '}
+                <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
+                  연결 방법 보기
+                </Link>
+              </li>
+              <li>Claude 새 대화에서 첫 요청을 보내요.</li>
+            </ol>
             <p className="beta-scope">
               {SIGNUP_OPEN
                 ? '신청이나 초대 없이 가입해요.'
                 : '가입은 준비 중이에요. 열리면 신청이나 초대 없이 가입할 수 있어요.'}{' '}
               가입한 뒤 이메일 인증을 마쳐야 로그인하고 연결할 수 있어요. {CLIENT_SCOPE_TEXT}
+            </p>
+            <h3 className="beta-h3">누가 무엇을 하나요</h3>
+            <p>
+              Dev AI는 따로 여는 앱이 아니에요. 평소 쓰는 AI에 연결해 두면, 그 AI가 필요할 때 Dev
+              AI에게 업무 방법을 물어보고 답을 참고해 일해요.
             </p>
             <div className="beta-table-wrap">
               <table className="beta-table">
@@ -171,33 +148,6 @@ export function GuidePage() {
                 </tbody>
               </table>
             </div>
-            <ol className="connect-steps">
-              <li>
-                계정을 만들어요.{' '}
-                {SIGNUP_OPEN ? (
-                  <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
-                    회원가입 화면 보기
-                  </Link>
-                ) : (
-                  '지금은 가입 준비 중이에요.'
-                )}
-              </li>
-              <li>이메일로 받은 인증번호를 입력해 인증을 마쳐요.</li>
-              <li>
-                가입한 계정으로 로그인해요.{' '}
-                <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
-                  로그인 화면 보기
-                </Link>
-              </li>
-
-              <li>
-                Claude에 커스텀 커넥터로 Dev AI를 등록하고 허용해요.{' '}
-                <a className="beta-link" href="#connect-ai">
-                  연결 방법 보기
-                </a>
-              </li>
-              <li>아래 요청 예시로 첫 요청을 보내요.</li>
-            </ol>
           </section>
 
           <section id="general" aria-labelledby="general-h" className="beta-panel">
@@ -209,7 +159,7 @@ export function GuidePage() {
               점검이에요. AI 설정에서 Dev AI를 한 번 연결하면, 평소처럼 대화하면서 요청하면 돼요.
             </p>
             <h3 className="beta-h3">이렇게 요청해 보세요</h3>
-            <ol className="beta-list">
+            <ol className="look-lines">
               <li>
                 <strong>무엇을 원하는지 먼저 써요.</strong> “다듬어 줘”보다 “한국어로 자연스럽게
                 다듬어 줘”가 더 정확해요.
@@ -226,20 +176,17 @@ export function GuidePage() {
               </li>
             </ol>
             <h3 className="beta-h3">요청 예시</h3>
-            <p className="beta-req">
-              이 글을 한국어로 자연스럽게 다듬어 줘. 전문 용어와 숫자는 그대로 둬.
-            </p>
-            <p className="beta-req">
-              이 회의 메모를 한국어로 자연스럽게 다듬어 줘. 결론, 결정 사항, 다음 할 일 순서로 써
-              줘.
-            </p>
-            <p className="beta-req">이 계획을 시니어 관점으로 검토해 줘.</p>
-            <p className="beta-callout">
-              Dev AI는 방법을 안내해요. 문서를 고치거나 보내는 일은 연결한 AI와 내가 해요.
-            </p>
+            <RequestExamples
+              requests={[
+                '이 글을 한국어로 자연스럽게 다듬어 줘. 전문 용어와 숫자는 그대로 둬.',
+                '이 회의 메모를 한국어로 자연스럽게 다듬어 줘. 결론, 결정 사항, 다음 할 일 순서로 써 줘.',
+                '이 계획을 시니어 관점으로 검토해 줘.',
+              ]}
+            />
+            <p>Dev AI는 방법을 안내해요. 문서를 고치거나 보내는 일은 연결한 AI와 내가 해요.</p>
           </section>
 
-          <section id="developer" aria-labelledby="developer-h" className="beta-panel">
+          <section id="developer" aria-labelledby="developer-h" className="beta-panel look-zone">
             <h2 id="developer-h" className="beta-h2">
               개발자
             </h2>
@@ -269,10 +216,14 @@ export function GuidePage() {
               AI가 해요.
             </p>
             <h3 className="beta-h3">요청 예시</h3>
-            <p className="beta-req">설계 리스크 검토해 줘.</p>
-            <p className="beta-req">개발 진행 절차의 순서와 확인 항목을 알려 줘.</p>
-            <p className="beta-req">개발 결과 보고 절차를 알려 줘.</p>
-            <p className="beta-callout">{FEATURE_COPY.developerNote}</p>
+            <RequestExamples
+              requests={[
+                '설계 리스크 검토해 줘.',
+                '개발 진행 절차의 순서와 확인 항목을 알려 줘.',
+                '개발 결과 보고 절차를 알려 줘.',
+              ]}
+            />
+            <p>{FEATURE_COPY.developerNote}</p>
           </section>
 
           <section id="features" aria-labelledby="features-h" className="beta-panel">
@@ -286,7 +237,10 @@ export function GuidePage() {
                   <div>
                     <h3 className="beta-h3">{feature.title}</h3>
                     <p>{feature.body}</p>
-                    <p className="beta-req">{feature.example}</p>
+                  </div>
+                  <div>
+                    <p className="beta-label">요청 예시</p>
+                    <RequestExamples requests={[feature.example]} />
                   </div>
                 </li>
               ))}
@@ -326,11 +280,11 @@ export function GuidePage() {
               hidden={tab !== 'claude'}
             >
               <ol className="connect-steps">
-                <li>이메일 인증을 마친 계정으로 로그인되는지 확인해요.</li>
+                <li>가입과 이메일 인증을 마쳤는지 확인해요.</li>
                 <ClaudeConnectorSteps />
                 <li>새 대화에서 요청 예시를 보내 Dev AI 도구가 호출되는지 직접 확인해요.</li>
               </ol>
-              <ClaudeConnectionInfo />
+              <ConnectionPending />
               <ClaudeConnectorNotes />
             </div>
             <div
@@ -343,7 +297,7 @@ export function GuidePage() {
             </div>
           </section>
 
-          <section id="support" aria-labelledby="support-h" className="beta-panel">
+          <section id="support" aria-labelledby="support-h" className="beta-panel look-zone">
             <h2 id="support-h" className="beta-h2">
               지원 범위·오류 해결
             </h2>

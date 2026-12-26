@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="630" viewBox="40 -40 1140 630">
+<defs>
+<linearGradient id="p1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2c5443"/><stop offset="1" stop-color="#1b3a2e"/></linearGradient>
+<linearGradient id="p2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a6654"/><stop offset="1" stop-color="#244c3d"/></linearGradient>
+<linearGradient id="p3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6f6f1"/><stop offset="1" stop-color="#dce3dc"/></linearGradient>
+<linearGradient id="hl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".9"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+<filter id="sh" filterUnits="userSpaceOnUse" x="-900" y="-700" width="3000" height="1900"><feDropShadow dx="16" dy="30" stdDeviation="26" flood-color="#000" flood-opacity=".5"/><feDropShadow dx="4" dy="8" stdDeviation="5" flood-color="#000" flood-opacity=".3"/></filter>
+</defs>
+<g id="art" transform="translate(5 -61)">
+<g transform="translate(640 320) scale(0.94)">
+<g transform="matrix(0.866 0.5 -0.866 0.5 0 0)">
+<rect x="-190" y="-130" width="380" height="260" rx="44" fill="url(#p1)" transform="translate(-120 130)" filter="url(#sh)"/>
+<rect x="-190" y="-130" width="380" height="260" rx="44" fill="url(#p2)" transform="translate(-40 60)" filter="url(#sh)"/>
+<g transform="translate(110 -30)" filter="url(#sh)"><rect x="-190" y="-130" width="380" height="260" rx="44" fill="url(#p3)"/>
+<rect x="-190" y="-130" width="380" height="120" rx="44" fill="url(#hl)" opacity=".55"/>
+<g fill="#c5cdc4"><rect x="-130" y="-70" width="220" height="14" rx="7"/><rect x="-130" y="-38" width="150" height="14" rx="7"/><rect x="-130" y="-6" width="260" height="14" rx="7"/><rect x="-130" y="26" width="120" height="14" rx="7"/><rect x="-130" y="58" width="190" height="14" rx="7"/></g>
+<rect x="-140" y="-16" width="300" height="38" rx="12" fill="#e0f4a5"/><rect x="-130" y="-6" width="236" height="14" rx="7" fill="#162e25"/>
+</g>
+</g>
+</g>
+</g>
+</svg>

@@ -38,6 +38,8 @@ test('가입 → 이메일 인증 → 로그인 → 로그인 실패 안내 (API
   await expect(page.locator('main')).not.toContainText(/준비 중|신청/);
   await page.getByRole('main').getByRole('link', { name: '회원가입' }).click();
   await expect(page).toHaveURL(/\/beta\/signup$/);
+  // 주소가 화면보다 먼저 바뀐다. 로그인 화면에도 아이디 칸이 있어 가입 화면이 나온 뒤에 입력한다.
+  await expect(page.getByRole('heading', { level: 1, name: '계정 만들기' })).toBeVisible();
   await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
   await page.getByLabel('이메일', { exact: true }).fill('synthetic01@example.test');
   await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
@@ -51,8 +53,11 @@ test('가입 → 이메일 인증 → 로그인 → 로그인 실패 안내 (API
   await page.getByLabel('인증번호 6자리').fill('123456');
   await page.getByRole('button', { name: '인증하기' }).click();
   await expect(page.getByText('이메일 인증이 끝났어요')).toBeVisible();
+  await page.getByRole('link', { name: 'Claude에 연결하기' }).click();
+  await expect(page).toHaveURL(/\/connect$/);
+  await expect(page.getByRole('heading', { name: '3단계 첫 질문을 보내요' })).toBeVisible();
 
-  await page.getByRole('link', { name: '로그인 화면으로' }).click();
+  await page.getByRole('banner').getByRole('link', { name: '로그인', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
   await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);

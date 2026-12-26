@@ -66,8 +66,12 @@ describe('가입 스위치', () => {
       cleanup();
     }
     open('/connect');
-    expect(screen.getByRole('row', { name: /^로그인 사용 가능/ })).toBeVisible();
-    expect(screen.getByRole('row', { name: /^가입 준비 중/ })).toBeVisible();
+    expect(
+      screen.getByText('가입은 준비 중이에요. 지금은 이미 만든 계정으로만 로그인할 수 있어요.'),
+    ).toBeVisible();
+    expect(document.body.textContent).not.toMatch(
+      /가입과 로그인은 준비 중|가입과 로그인은 지금 할 수/,
+    );
   });
 
   it('가입 화면은 입력칸 없이 준비 중을 알리고 아무 요청도 보내지 않는다', async () => {
@@ -109,6 +113,22 @@ describe('가입 스위치', () => {
     expect(screen.getByRole('button', { name: '인증하기' })).toBeEnabled();
   });
 
+  // 가입과 로그인의 상태 문장은 언제나 하나만 보인다.
+  it.each([
+    [{}, '가입과 로그인은 준비 중이에요.', false],
+    [LOGIN_ONLY, '가입은 준비 중이에요. 지금은 이미 만든 계정으로만 로그인할 수 있어요.', false],
+    [{ ...LOGIN_ONLY, VITE_DEVAI_SIGNUP_OPEN: 'true' }, '아직 계정이 없다면 회원가입', true],
+  ])('연결 화면 %#: %s', async (env, sentence, signupOpen) => {
+    const open = await app(env);
+    open('/connect');
+    const top = document.querySelector('.look-top')!.textContent!;
+    expect(top).toContain(sentence);
+    expect(top.match(/가입과 로그인은 준비 중|가입은 준비 중|아직 계정이 없다면/g)).toHaveLength(1);
+    expect(
+      document.querySelector('#availability')!.textContent!.includes('지금 할 수 있어요'),
+    ).toBe(signupOpen);
+  });
+
   it('스위치를 켜면 가입 화면과 입구가 열린다', async () => {
     const open = await app({ ...LOGIN_ONLY, VITE_DEVAI_SIGNUP_OPEN: 'true' });
     open('/beta/signup');
@@ -137,11 +157,12 @@ describe('연결 해제 스위치', () => {
     expect(section).toHaveTextContent('support@ranikunlabs.com');
     expect(section).toHaveTextContent('권한이 바로 없어지지는 않아요');
     expect(section).toHaveTextContent(
-      'Dev AI 권한을 직접 끊는 기능은 준비 중이에요. 궁금한 점은 문의해 주세요.',
+      'Dev AI 권한을 직접 끊는 기능은 준비 중이에요. Claude에서 제거해도 Dev AI에 허용한 권한이 바로 없어지지는 않아요. 궁금한 점은 support@ranikunlabs.com으로 문의해 주세요.',
     );
+    expect(section).not.toHaveTextContent('두 곳에서 따로 끊어요');
     // 문의하면 운영자가 끊어 준다고 약속하지 않는다.
     expect(section.textContent).not.toMatch(/즉시|버튼|요청해 주세요|이용 자격/);
-    expect(section).toHaveTextContent('재연결: Claude에서 지운 뒤 다시 쓰려면');
+    expect(section).toHaveTextContent('다시 쓰려면 로그인 연결이 열린 뒤 Dev AI를 다시 등록해요.');
   });
 
   it.each([

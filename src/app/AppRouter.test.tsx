@@ -41,6 +41,9 @@ describe('product routing', () => {
     '/app/items/folder%2Fitem%201',
     '/app/settings',
     '/zz/none/x',
+    // 스위치를 켜지 않은 빌드에는 문서 허브가 없다(RPL-633).
+    '/documents',
+    '/documents/new',
   ])('shows the product not-found page for the Starter or unknown path %s', (path) => {
     renderAt(path);
     expect(screen.getByRole('heading', { name: '페이지를 찾을 수 없어요' })).toBeVisible();
