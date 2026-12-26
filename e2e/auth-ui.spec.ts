@@ -918,6 +918,44 @@ test('글자를 200%로 키우면 동의 화면의 글자도 2배가 되고 넘�
     await expect(page.getByRole('button', { name: '허용하기', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '거부하기', exact: true })).toBeVisible();
   }
+
+  // 확인 전 상태(요청 정보 없이 연 화면): 안내 상자·범위 제목·링크도 같이 커져야 한다. 허용은 계속 꺼져 있다.
+  await page.goto('/oauth/consent');
+  await expect(page.getByRole('heading', { level: 1, name: '연결 허용 요청' })).toBeVisible();
+  const unverified = () =>
+    page.evaluate(() => {
+      const pick = (selector: string) => {
+        const el = document.querySelector(selector);
+        return el ? parseFloat(getComputedStyle(el).fontSize) : NaN;
+      };
+      return {
+        scopeTitle: pick('.beta-h3'),
+        alert: pick('.beta-alert'),
+        link: pick('.auth-center .beta-link'),
+      };
+    });
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 812 });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '';
+    });
+    const normal = await unverified();
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+    const large = await unverified();
+    for (const key of Object.keys(normal) as (keyof typeof normal)[]) {
+      expect(
+        Math.abs(large[key] / normal[key] - 2),
+        `확인 전 ${width}px ${key} ${normal[key]} -> ${large[key]}`,
+      ).toBeLessThan(0.05);
+    }
+    const over = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(over, `확인 전 ${width}px 200% 가로 넘침`).toBeLessThanOrEqual(0);
+    await expect(page.getByRole('button', { name: /허용하기/ })).toBeDisabled();
+  }
 });
 
 test('글자를 200%로 키워도 바닥글이 넘치지 않는다', async ({ page }) => {
