@@ -31,7 +31,7 @@
 .signup-notice {
   display: grid;
   gap: var(--beta-space-12);
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 /* 확인란과 문장을 한 줄에 두고, 문장이 길면 문장만 줄을 바꾼다. */

@@ -33,7 +33,7 @@
 
 .auth-frame .beta-lead {
   max-width: none;
-  font-size: 16px;
+  font-size: 1rem;
 }
 
 .auth-frame .beta-form {
@@ -73,7 +73,7 @@
   align-items: center;
   justify-content: center;
   gap: 0 var(--beta-space-12);
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--beta-secondary);
   text-align: center;
 }
@@ -82,7 +82,7 @@
   display: flex;
   align-items: center;
   gap: var(--beta-space-12);
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--beta-secondary);
 }
 
@@ -157,7 +157,7 @@
   position: relative;
   max-height: 100%;
   overflow: hidden;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   line-height: 1.2;
 }
@@ -171,7 +171,7 @@
 }
 
 .auth-frame .connect-tile-devai b {
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .auth-frame .connect-tile svg {
@@ -325,9 +325,9 @@
   background: #ffffff;
   color: #1f1f1f;
   font-family: 'Google Sans', var(--beta-font);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
-  line-height: 20px;
+  line-height: 1.25rem;
   text-decoration: none;
 }
 
