@@ -3,6 +3,8 @@ import { Link, useLocation } from 'react-router';
 
 import { ClaudeConnectorNotes, ClaudeConnectorSteps } from '@/components/beta/ClaudeConnectorSteps';
 import { DisconnectStartAction } from '@/components/beta/DisconnectStartAction';
+import { hubCandidate } from '@/constants/document-hub-candidates';
+import { PUBLISHED_COPY } from '@/constants/document-hub-copy';
 import { PageToc } from '@/components/beta/PageToc';
 import { RequestExamples } from '@/components/beta/RequestExamples';
 import { ServiceErrorGuidance } from '@/components/beta/ServiceErrorGuidance';
@@ -219,8 +221,9 @@ export function ConnectPage() {
               <dt>Claude에서 제거</dt>
               <dd>
                 <p>
-                  Claude 설정에서 Dev AI를 지우면 Claude가 더 이상 Dev AI 도구를 호출하지 않아요. 이
-                  동작은 지금도 직접 할 수 있어요.
+                  {import.meta.env.VITE_DEVAI_DOCUMENT_HUB_ENABLED === 'true'
+                    ? hubCandidate('connectRemove')
+                    : PUBLISHED_COPY.connectRemove}
                 </p>
                 {DISCONNECT_READY ? null : (
                   <p>

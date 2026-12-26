@@ -16,7 +16,7 @@
     "build:ssr": "vite build --ssr src/entry-server.tsx --outDir dist-ssr",
     "prerender": "node scripts/prerender.mjs",
     "verify:prerender": "node scripts/verify-prerender-output.mjs",
-    "build": "pnpm build:client && pnpm build:ssr && pnpm prerender && pnpm verify:prerender",
+    "build": "pnpm build:client && pnpm build:ssr && pnpm prerender && pnpm verify:prerender && node scripts/check-hub-off-bundle.mjs dist",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",

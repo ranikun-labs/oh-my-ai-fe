@@ -496,7 +496,7 @@
   }
 
   .guide-look .look-now > h2 {
-    font-size: 40px;
+    font-size: 2.5rem; /* 40px, rem이라 브라우저 글자 크기를 따른다 */
   }
 
   .look-first .beta-req {

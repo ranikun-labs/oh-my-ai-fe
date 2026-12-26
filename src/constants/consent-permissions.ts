@@ -2,7 +2,15 @@
 // 표에 없는 권한은 숨기거나 짐작하지 않고 이름 그대로 보인다.
 const PERMISSION_MEANINGS: ReadonlyMap<string, readonly string[]> = new Map([
   ['mcp:read', ['답변 절차와 점검표 가져오기', '요청에 맞는 절차 찾기', '보고서 형식 검사하기']],
+  ['documents:read', ['내 문서 허브의 문서와 카테고리 찾고 읽기, 사용량 보기']],
+  ['documents:create', ['내 문서 허브에 새 문서와 카테고리 만들기']],
 ]);
+
+// 보이는 순서는 위 표의 순서다. 모르는 권한은 받은 순서대로 뒤에 둔다. 서버로 보내는 값과는 상관없다.
+export function inDisplayOrder(permissions: readonly string[]): string[] {
+  const known = [...PERMISSION_MEANINGS.keys()].filter((name) => permissions.includes(name));
+  return [...known, ...permissions.filter((name) => !PERMISSION_MEANINGS.has(name))];
+}
 
 export const permissionMeaning = (permission: string): readonly string[] | null =>
   PERMISSION_MEANINGS.get(permission) ?? null;

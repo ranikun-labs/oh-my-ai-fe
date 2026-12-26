@@ -13,13 +13,21 @@ import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { GOOGLE_SIGNUP_NOTICE_ITEMS } from '@/constants/signup-notice';
 import { TERMS_VERSION } from '@/constants/terms-version';
 import { buildLoginPath, reauthState, type ConsentEntry } from '@/lib/beta-api/consent-entry';
-import { flowDeps } from '@/lib/beta-api/disconnect-browser';
+import {
+  STORAGE_BLOCKED_COPY,
+  StorageBlockedError,
+  startFlowDeps,
+} from '@/lib/beta-api/disconnect-browser';
 import {
   DISCONNECT_CONFIG,
   isDisconnectReady,
   startDisconnect,
 } from '@/lib/beta-api/disconnect-handoff';
-import { readGoogleDisconnect, setGoogleDisconnect } from '@/lib/beta-api/google-disconnect';
+import {
+  clearGoogleDisconnectQuietly,
+  readGoogleDisconnect,
+  setGoogleDisconnect,
+} from '@/lib/beta-api/google-disconnect';
 import { googleButtonVisible, googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
@@ -340,6 +348,7 @@ function StopNotice({ title, children }: { title: string; children: ReactNode })
 // 다시 동의하지 않을 때의 안내. 연결 끊기 버튼은 해제 기능을 연 빌드(VITE_DEVAI_DISCONNECT_ENABLED)에서만 나온다.
 function DeclineTerms() {
   const [failed, setFailed] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const [moving, setMoving] = useState(false);
   // 화면이 바뀌기 전의 연속 클릭도 한 번만 시작하게 한다.
   const started = useRef(false);
@@ -362,13 +371,26 @@ function DeclineTerms() {
           onClick={() => {
             if (started.current) return;
             started.current = true;
-            setGoogleDisconnect('terms');
-            const result = startDisconnect(
-              flowDeps(),
-              DISCONNECT_CONFIG,
-              DISCONNECT_CONFIG.clientId ?? '',
-            );
-            started.current = result.kind === 'navigating';
+            let deps: ReturnType<typeof startFlowDeps> | undefined;
+            try {
+              deps = startFlowDeps();
+              setGoogleDisconnect('terms', deps.store);
+              setBlocked(false);
+              const result = startDisconnect(
+                deps,
+                DISCONNECT_CONFIG,
+                DISCONNECT_CONFIG.clientId ?? '',
+              );
+              started.current = result.kind === 'navigating';
+              if (!started.current) clearGoogleDisconnectQuietly(deps.store);
+            } catch (error) {
+              // 저장이 막히면 이동하지 않는다. 앞서 저장한 Google 표시는 지워 다음 시도를 잘못 이끌지 않게 한다.
+              started.current = false;
+              if (deps) clearGoogleDisconnectQuietly(deps.store);
+              if (!(error instanceof StorageBlockedError)) throw error;
+              setBlocked(true);
+              return;
+            }
             setMoving(started.current);
             setFailed(!started.current);
           }}
@@ -384,7 +406,11 @@ function DeclineTerms() {
           에서 Dev AI를 제거해 끊을 수 있어요.
         </p>
       )}
-      {failed ? (
+      {blocked ? (
+        <p className="beta-alert beta-alert-danger" role="alert">
+          {STORAGE_BLOCKED_COPY}
+        </p>
+      ) : failed ? (
         <p className="beta-alert beta-alert-danger" role="alert">
           연결 끊기를 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요.
         </p>

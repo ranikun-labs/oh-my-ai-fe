@@ -5,11 +5,15 @@ import {
   VISIT_STATISTICS_ENABLED,
   listBlankLegalFields,
 } from '@/constants/legal-owner-fields';
+import { buildHubPrivacyPolicy } from '@/constants/document-hub-candidates';
 import { buildPrivacyPolicy } from '@/constants/privacy-policy';
 
 // 개인정보 처리방침(`/privacy`). 문구는 constants/privacy-policy.ts에 있다. SPA 라우트로만 연다(prerender 대상 아님).
 export function PrivacyPolicyPage() {
-  const doc = buildPrivacyPolicy(LEGAL_OWNER_FIELDS);
+  const doc =
+    import.meta.env.VITE_DEVAI_DOCUMENT_HUB_ENABLED === 'true'
+      ? buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS)
+      : buildPrivacyPolicy(LEGAL_OWNER_FIELDS);
   return (
     <LegalDocumentView
       id="privacy"

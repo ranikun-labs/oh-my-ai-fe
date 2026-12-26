@@ -15,6 +15,8 @@ import {
   V01_FEATURE_COPY,
   V01_FEATURES,
 } from '@/constants/availability';
+import { hubCandidate } from '@/constants/document-hub-candidates';
+import { PUBLISHED_COPY } from '@/constants/document-hub-copy';
 import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS, buildBetaNoticePath, buildConnectSectionPath } from '@/constants/routes';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
@@ -67,7 +69,9 @@ export function GuidePage() {
           Dev AI와 일하는 방법
         </h1>
         <p className="beta-lead">
-          Dev AI는 업무 방법을 안내하고, 실제 작업은 연결한 AI가 해요. 필요한 부분부터 읽어 보세요.
+          {import.meta.env.VITE_DEVAI_DOCUMENT_HUB_ENABLED === 'true'
+            ? hubCandidate('guideLead')
+            : PUBLISHED_COPY.guideLead}
         </p>
         <div className="look-first">
           <p className="beta-label">연결을 마친 뒤 보낼 첫 요청</p>
@@ -120,8 +124,9 @@ export function GuidePage() {
             </p>
             <h3 className="beta-h3">누가 무엇을 하나요</h3>
             <p>
-              Dev AI는 따로 여는 앱이 아니에요. 평소 쓰는 AI에 연결해 두면, 그 AI가 필요할 때 Dev
-              AI에게 업무 방법을 물어보고 답을 참고해 일해요.
+              {import.meta.env.VITE_DEVAI_DOCUMENT_HUB_ENABLED === 'true'
+                ? hubCandidate('guideWho')
+                : PUBLISHED_COPY.guideWho}
             </p>
             <div className="beta-table-wrap">
               <table className="beta-table">
@@ -183,7 +188,11 @@ export function GuidePage() {
                 '이 계획을 시니어 관점으로 검토해 줘.',
               ]}
             />
-            <p>Dev AI는 방법을 안내해요. 문서를 고치거나 보내는 일은 연결한 AI와 내가 해요.</p>
+            <p>
+              {import.meta.env.VITE_DEVAI_DOCUMENT_HUB_ENABLED === 'true'
+                ? hubCandidate('guideRole')
+                : PUBLISHED_COPY.guideRole}
+            </p>
           </section>
 
           <section id="developer" aria-labelledby="developer-h" className="beta-panel look-zone">

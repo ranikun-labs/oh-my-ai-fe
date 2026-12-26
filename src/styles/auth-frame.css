@@ -246,9 +246,25 @@
 
 .auth-frame .consent-scope h2 {
   margin-bottom: var(--beta-space-8);
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--beta-strong);
+}
+
+/* 동의 화면 글자 크기. px로 고정하면 브라우저 글자 200%에서도 그대로라 rem으로 쓴다(16px 기준, 100%에서는 px과 같다).
+   다른 로그인 화면은 그대로 두려고 동의 화면에만 건다. 확인 전 화면에는 consent-app이 없지만 허용·거부 행(consent-choices)은 항상 있다. */
+.auth-frame:has(.consent-app, .consent-choices) .beta-h3 {
+  font-size: 1.25rem;
+}
+
+.auth-frame:has(.consent-app, .consent-choices) .beta-note,
+.auth-frame:has(.consent-app, .consent-choices) .beta-alert,
+.auth-frame:has(.consent-app, .consent-choices) .auth-center {
+  font-size: 0.875rem;
+}
+
+.auth-frame .consent-app {
+  font-size: 0.875rem;
 }
 
 .auth-frame .consent-list {
@@ -274,6 +290,20 @@
   border: solid var(--beta-accent);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
+}
+
+/* 허용·거부는 권한 수와 관계없이 같은 크기로 나란히 둔다. 각 칸은 최소 8rem이라 두 칸과 간격이 들어갈 폭이 없으면
+   (좁은 화면, 글자 200%에서 rem이 커진 경우) auto-fit이 한 줄에 하나씩 세로로 바꾼다. 두 버튼은 같은 칸 폭을 쓴다. */
+.auth-frame .consent-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  align-items: stretch;
+  gap: var(--beta-space-8);
+}
+
+.auth-frame .consent-choices .beta-btn {
+  width: 100%;
+  padding-inline: var(--beta-space-8);
 }
 
 .auth-frame .consent-limits {
@@ -330,5 +360,9 @@
   /* 확인할 내용이 많은 허용 화면은 위쪽을 줄여 버튼이 첫 화면에 보이게 한다. */
   .auth-frame:has(.consent-app) {
     padding-top: var(--beta-space-16);
+  }
+
+  .auth-frame:has(.consent-app, .consent-choices) .beta-h3 {
+    font-size: 1.1875rem;
   }
 }

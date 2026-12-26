@@ -1,6 +1,7 @@
-import MarkdownIt, { type Token } from 'markdown-it';
+import type { Token } from 'markdown-it';
 import { createElement, useMemo, type ReactNode } from 'react';
 
+import { parseMarkdown, safeUrl } from './markdown-parser';
 import { SourceText } from './SourceText';
 import { WideTable } from './WideTable';
 
@@ -9,29 +10,7 @@ import { WideTable } from './WideTable';
 // - 원시 HTML은 글자로 둔다(html: false).
 // - 링크는 http, https, mailto만 연다. 나머지는 원문 글자로 남는다.
 // - 그림은 불러오지 않고 설명과 주소를 글자로 보인다.
-const MAX_NESTING = 50;
-// 이보다 복잡한 글은 화면이 멈출 수 있어 원문 그대로 보인다.
-const MAX_TOKENS = 30_000;
-const LINE_BREAK = /\r\n?|[\u2028\u2029]/g;
-// 그림 표시와 대괄호가 깊게 겹치고 줄이 많으면 markdown-it 15.1.0의 분석이 느렸다. 15.2.1에서 고쳐졌다.
-// 이 검사는 버전과 무관하게 남겨 둔다. 걸리는 시간은 문단마다 (그림 시작 표시 수 x 글자 수)에 비례하므로, 합이 이 값을 넘으면 분석하지 않는다.
-// 짝을 맞춰 깊이를 세지 않는다. 코드나 역슬래시로 닫는 괄호를 숨기면 속기 때문이다.
-const MAX_IMAGE_COST = 1_000_000;
 const TASK = /^\[([ xX])\]\s/;
-
-// 열어도 되는 주소면 실제로 열 주소를, 아니면 null을 돌려준다. 검사한 주소와 여는 주소가 같아야 한다.
-// 브라우저는 https:/login처럼 //가 없는 주소를 지금 사이트 안 주소로 열므로, 웹 주소는 //가 있을 때만 받는다.
-function safeUrl(value: string): string | null {
-  if (!/^(https?:\/\/|mailto:)/i.test(value)) return null;
-  try {
-    return new URL(value).href;
-  } catch {
-    return null;
-  }
-}
-
-const parser = new MarkdownIt({ html: false, linkify: false, maxNesting: MAX_NESTING });
-parser.validateLink = (url) => safeUrl(url) !== null;
 
 const TAGS: Record<string, string> = {
   paragraph_open: 'p',
@@ -46,33 +25,6 @@ const TAGS: Record<string, string> = {
 };
 
 const attr = (token: Token, name: string) => String(token.attrGet(name) ?? '');
-
-function isImageHeavy(text: string): boolean {
-  let cost = 0;
-  for (const paragraph of text.split(/\n[ \t]*\n/)) {
-    cost += Math.min(paragraph.split('![').length - 1, MAX_NESTING) * paragraph.length;
-    if (cost > MAX_IMAGE_COST) return true;
-  }
-  return false;
-}
-
-// 보일 수 없을 만큼 깊거나 큰 글이면 null이다. 라이브러리는 너무 깊은 내용을 말없이 버리므로, 그 전에 원문으로 돌린다.
-function parse(source: string): Token[] | null {
-  try {
-    const text = source.replace(LINE_BREAK, '\n');
-    if (isImageHeavy(text)) return null;
-    const tokens = parser.parse(text, {});
-    let count = 0;
-    for (const token of tokens) {
-      count += 1 + (token.children?.length ?? 0);
-      if (count > MAX_TOKENS || (token.nesting === 1 && token.level >= MAX_NESTING - 1))
-        return null;
-    }
-    return tokens;
-  } catch {
-    return null;
-  }
-}
 
 // 목록 항목이 [ ]나 [x]로 시작하면 할 일이다. 표시는 떼고 끝냈는지만 돌려준다.
 function takeTask(tokens: Token[], at: number): boolean | null {
@@ -179,8 +131,14 @@ function toReact(tokens: Token[]): ReactNode[] {
 
 export default function MarkdownText({ source }: { source: string }) {
   const content = useMemo(() => {
-    const tokens = parse(source);
-    return tokens && toReact(tokens);
+    try {
+      const tokens = parseMarkdown(source);
+      return tokens && toReact(tokens);
+    } catch (error) {
+      // React가 잡은 오류를 콘솔에 남긴다. 원래 메시지에는 글 내용이 섞일 수 있어 종류만 담아 다시 던진다.
+      // eslint-disable-next-line preserve-caught-error -- cause로 붙이면 글 내용이 콘솔에 남는다.
+      throw new Error(`Markdown failed: ${error instanceof Error ? error.name : 'unknown'}`);
+    }
   }, [source]);
   if (content === null)
     return <SourceText source={source} reason="글이 복잡해서 원문 그대로 보여 줘요." />;
