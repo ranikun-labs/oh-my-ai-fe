@@ -488,6 +488,8 @@ function shouldRun(when: Screen['when']) {
 }
 
 // 제목·폼·주 버튼의 중심, 잘림, 누르는 크기, 글자와 입력칸 테두리 대비를 잰다.
+type DOMRectJSON = { left: number; right: number; top: number; width: number; height: number };
+
 function measure() {
   const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
   const rgb = (css: string) => {
@@ -524,11 +526,24 @@ function measure() {
   const range = document.createRange();
   range.selectNodeContents(heading);
   const title = range.getBoundingClientRect();
+  // 허용·거부 행(.consent-choices)은 틀 폭을 쓰는 한 줄이다. 그 안의 두 버튼은 칸 폭을 따로 잰다.
   const column = Array.from(
-    frame.querySelectorAll('form, .beta-btn, .google-button, .beta-password, input.beta-input'),
+    frame.querySelectorAll(
+      'form, .beta-btn, .google-button, .beta-password, input.beta-input, .consent-choices',
+    ),
   )
     .filter((el) => !el.closest('.beta-alert'))
+    .filter((el) => !(el.classList.contains('beta-btn') && el.closest('.consent-choices')))
     .map((el) => ({ what: el.className || el.tagName, ...boxOf(el) }));
+  const choicesRow = frame.querySelector('.consent-choices');
+  const choices = choicesRow
+    ? {
+        row: choicesRow.getBoundingClientRect().toJSON(),
+        buttons: Array.from(choicesRow.querySelectorAll('button')).map((el) =>
+          el.getBoundingClientRect().toJSON(),
+        ),
+      }
+    : null;
 
   const clipped: string[] = [];
   const low: string[] = [];
@@ -571,6 +586,7 @@ function measure() {
     titleCenter: title.left + title.width / 2,
     titleSize: getComputedStyle(heading).fontSize,
     column,
+    choices,
     clipped,
     low,
     small,
@@ -614,6 +630,16 @@ for (const screen of SCREENS) {
         (item) => off(item.center, result.pageCenter) || off(item.width, result.frame.width),
       );
       expect.soft(crooked, at).toEqual([]);
+      if (result.choices) {
+        const [a, d] = result.choices.buttons as DOMRectJSON[];
+        const row = result.choices.row as DOMRectJSON;
+        const inRow = (b: DOMRectJSON) =>
+          b.left >= row.left - 0.5 && b.right <= row.right + 0.5 && b.top >= row.top - 0.5;
+        expect.soft(Math.abs(a!.width - d!.width), `${at} 허용·거부 폭`).toBeLessThan(1);
+        expect.soft(Math.abs(a!.height - d!.height), `${at} 허용·거부 높이`).toBeLessThan(1);
+        expect.soft(Math.min(a!.height, d!.height), `${at} 누르는 높이`).toBeGreaterThanOrEqual(44);
+        expect.soft(inRow(a!) && inRow(d!), `${at} 행 안`).toBe(true);
+      }
     }
   });
 }
@@ -711,45 +737,87 @@ test('허용과 거부는 권한 수와 관계없이 같은 크기로 나란히 
     await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
   };
 
-  await page.setViewportSize({ width: 375, height: 812 });
-  await open('documents:create documents:read mcp:read');
-  for (const width of [320, 375, 1280]) {
-    await page.setViewportSize({ width, height: 812 });
-    for (const zoom of ['100%', '200%']) {
-      await page.evaluate((size) => {
-        document.documentElement.style.fontSize = size;
-      }, zoom);
-      const [allow, deny] = await boxes();
-      const at = `${width}px ${zoom} ${JSON.stringify([allow, deny])}`;
-      if (SHOTS) console.log(at);
-      // 같은 크기. 100%는 나란히, 200%는 세로로 바뀐다(글자 크기에 따른 rem 자리 계산).
-      expect(Math.abs(allow!.height - deny!.height), at).toBeLessThan(1);
-      expect(Math.abs(allow!.width - deny!.width), at).toBeLessThan(1);
-      expect(allow!.height, at).toBeGreaterThanOrEqual(44);
-      if (zoom === '100%') {
-        expect(Math.abs(allow!.y - deny!.y), at).toBeLessThan(1);
-        expect(allow!.x + allow!.width, at).toBeLessThanOrEqual(deny!.x);
-      } else {
-        expect(deny!.y, at).toBeGreaterThanOrEqual(allow!.y + allow!.height);
+  // 권한 세 개와 한 개 모두 같은 시험을 돈다. 두 버튼은 같은 폭·높이, 누르는 높이 44px 이상, 순서는 허용 → 거부다.
+  for (const scopes of ['documents:create documents:read mcp:read', 'mcp:read']) {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await open(scopes);
+    for (const width of [320, 375, 1280]) {
+      await page.setViewportSize({ width, height: 812 });
+      for (const zoom of ['100%', '200%']) {
+        await page.evaluate((size) => {
+          document.documentElement.style.fontSize = size;
+        }, zoom);
+        const [allow, deny] = await boxes();
+        const at = `${scopes} ${width}px ${zoom} ${JSON.stringify([allow, deny])}`;
+        if (SHOTS) console.log(at);
+        // 같은 크기. 100%는 나란히, 200%는 세로로 바뀐다(글자 크기에 따른 rem 자리 계산).
+        expect(Math.abs(allow!.height - deny!.height), at).toBeLessThan(1);
+        expect(Math.abs(allow!.width - deny!.width), at).toBeLessThan(1);
+        expect(Math.min(allow!.height, deny!.height), at).toBeGreaterThanOrEqual(44);
+        if (zoom === '100%') {
+          // 나란히: 허용이 왼쪽, 같은 줄.
+          expect(Math.abs(allow!.y - deny!.y), at).toBeLessThan(1);
+          expect(allow!.x + allow!.width, at).toBeLessThanOrEqual(deny!.x);
+        } else {
+          // 세로: 허용이 위, 거부가 아래.
+          expect(deny!.y, at).toBeGreaterThanOrEqual(allow!.y + allow!.height);
+        }
+        const over = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(over, at).toBeLessThanOrEqual(0);
+        if (zoom === '100%' && width !== 320 && scopes.includes(' '))
+          await shot(`consent-three-${width}`);
+        if (zoom === '200%' && scopes.includes(' ')) await shot(`check-three-${width}-200`);
+        if (zoom === '100%' && width === 375 && !scopes.includes(' '))
+          await shot('consent-one-375');
       }
-      const over = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(over, at).toBeLessThanOrEqual(0);
-      if (zoom === '100%' && width !== 320) await shot(`consent-three-${width}`);
-      if (zoom === '200%') await shot(`check-three-${width}-200`);
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '';
+      });
     }
   }
+});
 
-  // 권한이 하나여도 같은 나란히 배치다(권한 수와 관계없음). 같은 폭·높이, 순서는 허용 → 거부.
-  await page.setViewportSize({ width: 375, height: 812 });
-  await open('mcp:read');
-  const [allow, deny] = await boxes();
-  if (SHOTS) console.log(`one ${JSON.stringify([allow, deny])}`);
-  expect(Math.abs(allow!.y - deny!.y)).toBeLessThan(1);
-  expect(Math.abs(allow!.width - deny!.width)).toBeLessThan(1);
-  expect(allow!.x).toBeLessThan(deny!.x);
-  await shot('consent-one-375');
+test('키보드 초점이 와도 버튼 모서리는 그대로다', async ({ page }) => {
+  test.skip(!OPEN && !LOGIN_ONLY, '로그인을 연 빌드에서만 확인한다');
+  const radius = (name: string) =>
+    page
+      .getByRole('button', { name, exact: true })
+      .evaluate((el) => getComputedStyle(el).borderRadius);
+  const focusVia = async (name: string) => {
+    const button = page.getByRole('button', { name, exact: true });
+    await button.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    return button;
+  };
+  await openConsent(page, {
+    '/consent/token': [
+      200,
+      JSON.stringify({
+        consentToken: 'synthetic-consent',
+        expiresIn: 300,
+        client: { name: 'Claude (claude.ai)', scopes: 'documents:create documents:read mcp:read' },
+      }),
+    ],
+  });
+  for (const name of ['허용하기', '거부하기']) {
+    const before = await radius(name);
+    const button = await focusVia(name);
+    const after = await radius(name);
+    expect(after, name).toBe(before);
+    if (SHOTS) await button.screenshot({ path: `${SHOTS}/focus-${name}.png` });
+    if (SHOTS) console.log(`focus ${name} radius ${before}`);
+  }
+  // 일반 버튼 화면(로그인)도 같다.
+  await page.goto(`/login${ENTRY}`);
+  const before = await radius('로그인');
+  const login = await focusVia('로그인');
+  expect(await radius('로그인'), '로그인').toBe(before);
+  if (SHOTS) await login.screenshot({ path: `${SHOTS}/focus-login.png` });
+  if (SHOTS) console.log(`focus 로그인 radius ${before}`);
 });
 
 test('글자를 200%로 키워도 바닥글이 넘치지 않는다', async ({ page }) => {
