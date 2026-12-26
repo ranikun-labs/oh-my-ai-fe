@@ -237,7 +237,7 @@
 }
 
 .look-first .beta-req {
-  font-size: 27px;
+  font-size: 1.6875rem;
   line-height: 1.3;
   letter-spacing: -0.025em;
   font-weight: 700;
@@ -496,11 +496,11 @@
   }
 
   .guide-look .look-now > h2 {
-    font-size: 2.5rem; /* 40px, rem이라 브라우저 글자 크기를 따른다 */
+    font-size: 2.5rem; /* 2.5rem, rem이라 브라우저 글자 크기를 따른다 */
   }
 
   .look-first .beta-req {
-    font-size: 34px;
+    font-size: 2.125rem;
   }
 
   .guide-look .look-next {
