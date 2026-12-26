@@ -795,6 +795,18 @@ describe('document hub screens', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /요리/ })).toBeNull());
   });
 
+  it('moves focus to the message when a category changed elsewhere first', async () => {
+    const client = createMockDocumentHub('normal');
+    vi.spyOn(client, 'renameCategory').mockResolvedValue({ ok: false, error: 'VERSION_CONFLICT' });
+    open(client);
+    await screen.findByText('1월 고객 설문 정리');
+    press('카테고리 관리');
+    fireEvent.click(await screen.findByRole('button', { name: '업무 이름 바꾸기' }));
+    press('바꾸기');
+    const message = await screen.findByRole('alert');
+    await waitFor(() => expect(message).toHaveFocus());
+  });
+
   it('explains why a category with documents cannot be deleted', async () => {
     start('normal');
     await screen.findByText('1월 고객 설문 정리');
