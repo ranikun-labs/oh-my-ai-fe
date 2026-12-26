@@ -452,22 +452,19 @@ describe('/oauth/consent', () => {
   });
 
   it.each([
-    [['mcp:read'], false],
-    [['documents:create'], false],
-    [['mcp:read', 'documents:read'], true],
-    [['mcp:read', 'other:scope'], true],
-  ])(
-    'puts allow and deny side by side only for two or more permissions: %j',
-    (permissions, pair) => {
-      show({ appName: 'Claude', permissions });
-      const row = screen.getByRole('button', { name: /허용하기/ }).parentElement!;
-      expect(row.className).toBe(pair ? 'beta-row consent-choices' : 'beta-row');
-      expect([...row.children].map((button) => button.textContent!.slice(0, 4))).toEqual([
-        '허용하기',
-        '거부하기',
-      ]);
-    },
-  );
+    [['mcp:read']],
+    [['documents:create']],
+    [['mcp:read', 'documents:read']],
+    [['mcp:read', 'other:scope']],
+  ])('puts allow and deny in the same row whatever the permission count: %j', (permissions) => {
+    show({ appName: 'Claude', permissions });
+    const row = screen.getByRole('button', { name: /허용하기/ }).parentElement!;
+    expect(row.className).toBe('beta-row consent-choices');
+    expect([...row.children].map((button) => button.textContent!.slice(0, 4))).toEqual([
+      '허용하기',
+      '거부하기',
+    ]);
+  });
 
   it('says so when no permission is requested', () => {
     show({ appName: 'Claude', permissions: [] });

@@ -683,7 +683,9 @@ test('회원가입은 화면 순서대로 초점이 이동한다', async ({ page
 });
 
 // 브라우저 글자 크기를 2배로 키운 경우. 바닥글의 긴 메일 주소가 화면 밖으로 나가지 않아야 한다.
-test('권한이 여럿이면 허용과 거부가 같은 크기로 한 줄에 있다', async ({ page }) => {
+test('허용과 거부는 권한 수와 관계없이 같은 크기로 나란히 있고, 200%에서는 세로가 된다', async ({
+  page,
+}) => {
   test.skip(!OPEN && !LOGIN_ONLY, '로그인을 연 빌드에서만 확인한다');
   const open = (scopes: string) =>
     openConsent(page, {
@@ -720,11 +722,16 @@ test('권한이 여럿이면 허용과 거부가 같은 크기로 한 줄에 있
       const [allow, deny] = await boxes();
       const at = `${width}px ${zoom} ${JSON.stringify([allow, deny])}`;
       if (SHOTS) console.log(at);
-      expect(Math.abs(allow!.y - deny!.y), at).toBeLessThan(1);
+      // 같은 크기. 100%는 나란히, 200%는 세로로 바뀐다(글자 크기에 따른 rem 자리 계산).
       expect(Math.abs(allow!.height - deny!.height), at).toBeLessThan(1);
       expect(Math.abs(allow!.width - deny!.width), at).toBeLessThan(1);
       expect(allow!.height, at).toBeGreaterThanOrEqual(44);
-      expect(allow!.x + allow!.width, at).toBeLessThanOrEqual(deny!.x);
+      if (zoom === '100%') {
+        expect(Math.abs(allow!.y - deny!.y), at).toBeLessThan(1);
+        expect(allow!.x + allow!.width, at).toBeLessThanOrEqual(deny!.x);
+      } else {
+        expect(deny!.y, at).toBeGreaterThanOrEqual(allow!.y + allow!.height);
+      }
       const over = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
@@ -734,12 +741,14 @@ test('권한이 여럿이면 허용과 거부가 같은 크기로 한 줄에 있
     }
   }
 
-  // 권한이 하나면 위아래 배치 그대로다.
+  // 권한이 하나여도 같은 나란히 배치다(권한 수와 관계없음). 같은 폭·높이, 순서는 허용 → 거부.
   await page.setViewportSize({ width: 375, height: 812 });
   await open('mcp:read');
   const [allow, deny] = await boxes();
   if (SHOTS) console.log(`one ${JSON.stringify([allow, deny])}`);
-  expect(deny!.y).toBeGreaterThan(allow!.y + allow!.height);
+  expect(Math.abs(allow!.y - deny!.y)).toBeLessThan(1);
+  expect(Math.abs(allow!.width - deny!.width)).toBeLessThan(1);
+  expect(allow!.x).toBeLessThan(deny!.x);
   await shot('consent-one-375');
 });
 

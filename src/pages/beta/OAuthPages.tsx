@@ -503,12 +503,8 @@ export function OAuthConsentPage({
         </div>
       )}
 
-      {/* 권한이 둘 이상이면 내용이 길어진다. 허용만 첫 화면에 남지 않게 두 버튼을 한 줄에 같은 크기로 둔다. */}
-      <div
-        className={
-          verified && view.permissions.length > 1 ? 'beta-row consent-choices' : 'beta-row'
-        }
-      >
+      {/* 권한 수와 관계없이 두 버튼을 같은 크기로 나란히 둔다. 자리가 모자라면 CSS가 위아래로 바꾼다(consent-choices). */}
+      <div className="beta-row consent-choices">
         <button
           type="button"
           className="beta-btn beta-btn-primary"
