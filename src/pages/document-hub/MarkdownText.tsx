@@ -131,8 +131,14 @@ function toReact(tokens: Token[]): ReactNode[] {
 
 export default function MarkdownText({ source }: { source: string }) {
   const content = useMemo(() => {
-    const tokens = parseMarkdown(source);
-    return tokens && toReact(tokens);
+    try {
+      const tokens = parseMarkdown(source);
+      return tokens && toReact(tokens);
+    } catch (error) {
+      // React가 잡은 오류를 콘솔에 남긴다. 원래 메시지에는 글 내용이 섞일 수 있어 종류만 담아 다시 던진다.
+      // eslint-disable-next-line preserve-caught-error -- cause로 붙이면 글 내용이 콘솔에 남는다.
+      throw new Error(`Markdown failed: ${error instanceof Error ? error.name : 'unknown'}`);
+    }
   }, [source]);
   if (content === null)
     return <SourceText source={source} reason="글이 복잡해서 원문 그대로 보여 줘요." />;
