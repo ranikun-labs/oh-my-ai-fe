@@ -106,6 +106,43 @@ for (const screen of PAGES) {
   });
 }
 
+for (const screen of PAGES) {
+  test.describe(`${screen.path} review fixes`, () => {
+    test('a malformed hash neither blanks the page nor throws', async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await page.goto(`${screen.path}#%E0%`);
+      await expect(page.locator('h1')).toBeVisible();
+      await page.waitForTimeout(400);
+      expect(errors).toEqual([]);
+      expect(await currentLabels(page, screen.nav)).toEqual([screen.items[0].label]);
+    });
+
+    test('going back after a pinned click follows the restored scroll position', async ({
+      page,
+    }) => {
+      await page.goto(screen.path);
+      await userScrollTo(page, async () => {
+        for (let i = 0; i < 40; i += 1) await page.mouse.wheel(0, 800);
+      });
+      await page.waitForTimeout(400);
+      const last = screen.items[screen.items.length - 1];
+      expect(await currentLabels(page, screen.nav)).toEqual([last.label]);
+      // 가운데 항목을 누르면 주소에 #id가 붙고 고정된다.
+      const middle = screen.items[Math.floor(screen.items.length / 2)];
+      await tocLinks(page, screen.nav)
+        .nth(Math.floor(screen.items.length / 2))
+        .click();
+      await page.waitForTimeout(500);
+      expect(await currentLabels(page, screen.nav)).toEqual([middle.label]);
+      // 뒤로 가면 주소의 #id가 사라지고 브라우저가 스크롤 위치를 되돌린다. 강조는 그 위치를 따라야 한다.
+      await page.goBack();
+      await page.waitForTimeout(600);
+      expect(await currentLabels(page, screen.nav)).toEqual([last.label]);
+    });
+  });
+}
+
 test('the copy button shows a visible keyboard focus ring on /guide', async ({ page }) => {
   await page.goto('/guide');
   const copy = page.locator('.look-copy').first();
