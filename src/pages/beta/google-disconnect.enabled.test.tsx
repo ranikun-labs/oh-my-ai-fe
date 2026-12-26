@@ -164,6 +164,37 @@ describe('Google 이용자의 연결 해제', () => {
     }
   });
 
+  it('Google 표시는 저장되고 해제 키 저장만 실패하면 안내하고, 표시를 지운 뒤 다시 누를 수 있다', async () => {
+    mark('login');
+    await open('/login/google/complete');
+    const realSetItem = Storage.prototype.setItem;
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === 'omai.disconnect.session') {
+        throw new DOMException('full', 'QuotaExceededError');
+      }
+      return realSetItem.call(this, key, value);
+    });
+    try {
+      await act(async () => {
+        fireEvent.click(button('연결 해제 계속하기'));
+      });
+      expect(mocks.assign).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent('브라우저에 값을 저장하지 못해');
+      expect(sessionStorage.getItem(GOOGLE_DISCONNECT_STORAGE_KEY)).toBeNull();
+    } finally {
+      setItem.mockRestore();
+    }
+    await act(async () => {
+      fireEvent.click(button('연결 해제 계속하기'));
+    });
+    expect(mocks.assign).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('돌아오면 갱신을 한 번만 하고, 계정을 확인해 누른 뒤에만 그 토큰으로 끊는다', async () => {
     session();
     mark('google');

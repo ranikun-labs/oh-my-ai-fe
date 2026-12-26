@@ -17,6 +17,7 @@ import {
 import { DISCONNECT_CONFIG, startDisconnect } from '@/lib/beta-api/disconnect-handoff';
 import {
   clearGoogleDisconnect,
+  clearGoogleDisconnectQuietly,
   readGoogleDisconnect,
   setGoogleDisconnect,
 } from '@/lib/beta-api/google-disconnect';
@@ -247,19 +248,25 @@ function DisconnectNext({ account }: { account: string }) {
         onClick={() => {
           if (moving.current) return;
           moving.current = true;
-          let deps: ReturnType<typeof startFlowDeps>;
+          let deps: ReturnType<typeof startFlowDeps> | undefined;
           try {
             deps = startFlowDeps();
             setGoogleDisconnect('google', deps.store);
+            const result = startDisconnect(
+              deps,
+              DISCONNECT_CONFIG,
+              DISCONNECT_CONFIG.clientId ?? '',
+            );
+            moving.current = result.kind === 'navigating';
+            if (!moving.current) clearGoogleDisconnectQuietly(deps.store);
           } catch (error) {
-            // 저장이 막히면 이동하지 않는다.
-            if (!(error instanceof StorageBlockedError)) throw error;
+            // 저장이 막히면 이동하지 않는다. 앞서 저장한 Google 표시는 지워 다음 시도를 잘못 이끌지 않게 한다.
             moving.current = false;
+            if (deps) clearGoogleDisconnectQuietly(deps.store);
+            if (!(error instanceof StorageBlockedError)) throw error;
             setPhase('blocked');
             return;
           }
-          const result = startDisconnect(deps, DISCONNECT_CONFIG, DISCONNECT_CONFIG.clientId ?? '');
-          moving.current = result.kind === 'navigating';
           setPhase(moving.current ? 'moving' : 'failed');
         }}
       >

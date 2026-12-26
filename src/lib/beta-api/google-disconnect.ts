@@ -38,6 +38,15 @@ export function clearGoogleDisconnectIn(store: KeyValueStore): void {
   store.removeItem(GOOGLE_DISCONNECT_STORAGE_KEY);
 }
 
+// 실패한 시작 뒤 남은 표시를 지운다. 지우기도 막히면 안내를 막지 않는다(표시는 다음 시작에서 덮어쓴다).
+export function clearGoogleDisconnectQuietly(store: KeyValueStore): void {
+  try {
+    clearGoogleDisconnectIn(store);
+  } catch {
+    // 의도적으로 무시한다.
+  }
+}
+
 export function readGoogleDisconnect(): GoogleDisconnectStep | null {
   if (!googleDisconnectAvailable()) return null;
   try {
