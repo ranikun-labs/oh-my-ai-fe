@@ -66,17 +66,17 @@ export function PageToc({
     const release = () => {
       pinned.current = null;
     };
-    // 주소의 #id는 해석하지 않고 목차 id와 그대로 비교한다. 목록에 없는 해시(깨진 값 포함)는 고정하지 않는다.
+    // 주소의 #id는 해석하지 않고 목차 id와 그대로 비교한다. 목록에 있으면 고정하고, 없으면(깨진 값·뒤로 가기로 해시가 없어진 경우)
+    // 고정을 풀고 현재 위치로 다시 고른다. 같은 항목을 다시 눌러 popstate만 오는 경우도 같은 규칙을 따른다.
+    // 브라우저의 스크롤 복원은 다음 프레임에도 한 번 더 본다.
     const onHash = () => {
       const id = window.location.hash.slice(1);
-      if (ids.includes(id)) pin(id);
-      else release();
-      schedule();
-    };
-    // 뒤로·앞으로 가기는 고정을 풀고 현재 위치로 다시 고른다. 브라우저의 스크롤 복원은 다음 프레임에도 한 번 더 본다.
-    const onPop = () => {
-      release();
-      setActiveId(pick());
+      if (ids.includes(id)) {
+        pin(id);
+      } else {
+        release();
+        setActiveId(pick());
+      }
       schedule();
     };
     // 목차에서 누른 항목은 고정이다. 클릭 이벤트 쪽에서 pin으로 처리한다.
@@ -90,7 +90,7 @@ export function PageToc({
     window.addEventListener('pointerdown', release, { passive: true });
     window.addEventListener('keydown', release);
     window.addEventListener('hashchange', onHash);
-    window.addEventListener('popstate', onPop);
+    window.addEventListener('popstate', onHash);
     return () => {
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
@@ -99,7 +99,7 @@ export function PageToc({
       window.removeEventListener('pointerdown', release);
       window.removeEventListener('keydown', release);
       window.removeEventListener('hashchange', onHash);
-      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('popstate', onHash);
       window.cancelAnimationFrame(frame);
     };
     // pin은 ref와 state setter만 쓰므로 목록이 같으면 다시 묶을 필요가 없다.
