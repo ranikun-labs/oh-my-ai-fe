@@ -5,6 +5,7 @@
 // - terms: 약관 재동의 화면에서 해제를 시작했다. 돌아온 화면은 해제 전용 토큰을 쓴다.
 // 표시가 없으면 이메일 이용자의 절차이고, session/refresh를 부르지 않는다.
 import { safeSessionStore } from '@/lib/beta-api/disconnect-browser';
+import type { KeyValueStore } from '@/lib/beta-api/disconnect-handoff';
 import { DISCONNECT_CONFIG, isDisconnectReady } from '@/lib/beta-api/disconnect-handoff';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 
@@ -17,15 +18,24 @@ export type GoogleDisconnectStep = 'login' | 'google' | 'terms';
 export const googleDisconnectAvailable = (): boolean =>
   isDisconnectReady(DISCONNECT_CONFIG) && googleLoginAvailable();
 
-export function setGoogleDisconnect(step: GoogleDisconnectStep): void {
-  safeSessionStore().setItem(
+// store를 주면 그 저장소로 쓴다(시작 경로는 저장 실패를 알리는 저장소를 넘긴다).
+export function setGoogleDisconnect(
+  step: GoogleDisconnectStep,
+  store: KeyValueStore = safeSessionStore(),
+): void {
+  store.setItem(
     GOOGLE_DISCONNECT_STORAGE_KEY,
     JSON.stringify({ step, at: Math.floor(Date.now() / 1000) }),
   );
 }
 
 export function clearGoogleDisconnect(): void {
-  safeSessionStore().removeItem(GOOGLE_DISCONNECT_STORAGE_KEY);
+  clearGoogleDisconnectIn(safeSessionStore());
+}
+
+// 시작 경로가 저장 실패를 알리는 저장소로 지울 때 쓴다.
+export function clearGoogleDisconnectIn(store: KeyValueStore): void {
+  store.removeItem(GOOGLE_DISCONNECT_STORAGE_KEY);
 }
 
 export function readGoogleDisconnect(): GoogleDisconnectStep | null {

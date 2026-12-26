@@ -13,7 +13,11 @@ import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { GOOGLE_SIGNUP_NOTICE_ITEMS } from '@/constants/signup-notice';
 import { TERMS_VERSION } from '@/constants/terms-version';
 import { buildLoginPath, reauthState, type ConsentEntry } from '@/lib/beta-api/consent-entry';
-import { flowDeps } from '@/lib/beta-api/disconnect-browser';
+import {
+  STORAGE_BLOCKED_COPY,
+  StorageBlockedError,
+  startFlowDeps,
+} from '@/lib/beta-api/disconnect-browser';
 import {
   DISCONNECT_CONFIG,
   isDisconnectReady,
@@ -340,6 +344,7 @@ function StopNotice({ title, children }: { title: string; children: ReactNode })
 // 다시 동의하지 않을 때의 안내. 연결 끊기 버튼은 해제 기능을 연 빌드(VITE_DEVAI_DISCONNECT_ENABLED)에서만 나온다.
 function DeclineTerms() {
   const [failed, setFailed] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const [moving, setMoving] = useState(false);
   // 화면이 바뀌기 전의 연속 클릭도 한 번만 시작하게 한다.
   const started = useRef(false);
@@ -362,9 +367,20 @@ function DeclineTerms() {
           onClick={() => {
             if (started.current) return;
             started.current = true;
-            setGoogleDisconnect('terms');
+            let deps: ReturnType<typeof startFlowDeps>;
+            try {
+              deps = startFlowDeps();
+              setGoogleDisconnect('terms', deps.store);
+            } catch (error) {
+              // 저장이 막히면 이동하지 않는다.
+              if (!(error instanceof StorageBlockedError)) throw error;
+              started.current = false;
+              setBlocked(true);
+              return;
+            }
+            setBlocked(false);
             const result = startDisconnect(
-              flowDeps(),
+              deps,
               DISCONNECT_CONFIG,
               DISCONNECT_CONFIG.clientId ?? '',
             );
@@ -384,7 +400,11 @@ function DeclineTerms() {
           에서 Dev AI를 제거해 끊을 수 있어요.
         </p>
       )}
-      {failed ? (
+      {blocked ? (
+        <p className="beta-alert beta-alert-danger" role="alert">
+          {STORAGE_BLOCKED_COPY}
+        </p>
+      ) : failed ? (
         <p className="beta-alert beta-alert-danger" role="alert">
           연결 끊기를 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요.
         </p>

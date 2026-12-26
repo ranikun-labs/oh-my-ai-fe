@@ -8,7 +8,11 @@ vi.hoisted(() => {
 });
 vi.mock('@/lib/beta-api/disconnect-browser', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/beta-api/disconnect-browser')>();
-  return { ...actual, flowDeps: () => ({ ...actual.flowDeps(), assign: mocks.assign }) };
+  return {
+    ...actual,
+    flowDeps: () => ({ ...actual.flowDeps(), assign: mocks.assign }),
+    startFlowDeps: () => ({ ...actual.startFlowDeps(), assign: mocks.assign }),
+  };
 });
 
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -141,6 +145,23 @@ describe('Google 이용자의 연결 해제', () => {
     expect(mocks.assign.mock.calls[0]![0]).toMatch(/\/disconnect\/start\?clientId=/);
     expect(sessionStorage.getItem(GOOGLE_DISCONNECT_STORAGE_KEY)).toMatch(/"step":"google"/);
     expect(JSON.stringify({ ...sessionStorage })).not.toMatch(/synthetic|example\.test/);
+  });
+
+  it('저장이 막히면 Google 표시를 남기지 못하므로 이동하지 않고 안내한다', async () => {
+    mark('login');
+    await open('/login/google/complete');
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    try {
+      await act(async () => {
+        fireEvent.click(button('연결 해제 계속하기'));
+      });
+      expect(mocks.assign).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent('브라우저에 값을 저장하지 못해');
+    } finally {
+      setItem.mockRestore();
+    }
   });
 
   it('돌아오면 갱신을 한 번만 하고, 계정을 확인해 누른 뒤에만 그 토큰으로 끊는다', async () => {

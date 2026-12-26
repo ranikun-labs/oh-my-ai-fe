@@ -9,7 +9,11 @@ import { SignedInPanel } from '@/components/beta/SignedInPanel';
 import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { parseConsentEntry, reauthState } from '@/lib/beta-api/consent-entry';
-import { flowDeps } from '@/lib/beta-api/disconnect-browser';
+import {
+  STORAGE_BLOCKED_COPY,
+  StorageBlockedError,
+  startFlowDeps,
+} from '@/lib/beta-api/disconnect-browser';
 import { DISCONNECT_CONFIG, startDisconnect } from '@/lib/beta-api/disconnect-handoff';
 import {
   clearGoogleDisconnect,
@@ -227,7 +231,7 @@ export function GoogleLoginCompletePage({
 
 // 새 Google 로그인을 마친 뒤 해제를 시작한다. 이동하기 전에 어느 계정인지 먼저 보여 준다.
 function DisconnectNext({ account }: { account: string }) {
-  const [phase, setPhase] = useState<'idle' | 'moving' | 'failed'>('idle');
+  const [phase, setPhase] = useState<'idle' | 'moving' | 'failed' | 'blocked'>('idle');
   // 화면이 바뀌기 전의 연속 클릭도 한 번만 시작하게 한다.
   const moving = useRef(false);
   return (
@@ -243,12 +247,18 @@ function DisconnectNext({ account }: { account: string }) {
         onClick={() => {
           if (moving.current) return;
           moving.current = true;
-          setGoogleDisconnect('google');
-          const result = startDisconnect(
-            flowDeps(),
-            DISCONNECT_CONFIG,
-            DISCONNECT_CONFIG.clientId ?? '',
-          );
+          let deps: ReturnType<typeof startFlowDeps>;
+          try {
+            deps = startFlowDeps();
+            setGoogleDisconnect('google', deps.store);
+          } catch (error) {
+            // 저장이 막히면 이동하지 않는다.
+            if (!(error instanceof StorageBlockedError)) throw error;
+            moving.current = false;
+            setPhase('blocked');
+            return;
+          }
+          const result = startDisconnect(deps, DISCONNECT_CONFIG, DISCONNECT_CONFIG.clientId ?? '');
           moving.current = result.kind === 'navigating';
           setPhase(moving.current ? 'moving' : 'failed');
         }}
@@ -261,9 +271,11 @@ function DisconnectNext({ account }: { account: string }) {
           취소하고 연결 안내로 돌아가기
         </Link>
       </p>
-      {phase === 'failed' ? (
+      {phase === 'failed' || phase === 'blocked' ? (
         <p className="beta-alert beta-alert-danger" role="alert">
-          연결 끊기를 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요.
+          {phase === 'blocked'
+            ? STORAGE_BLOCKED_COPY
+            : '연결 끊기를 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요.'}
         </p>
       ) : null}
     </>
