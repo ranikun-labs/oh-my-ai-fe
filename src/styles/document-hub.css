@@ -112,6 +112,8 @@
   color: var(--beta-strong);
   font: inherit;
   font-weight: 600;
+  /* 화살표가 글자 확대 때 잘리지 않도록 오른쪽 여백을 rem으로 둔다. */
+  padding-inline-end: 2.25rem;
 }
 
 .document-hub .dh-search {
@@ -708,6 +710,16 @@
   gap: var(--beta-space-8);
 }
 
+/* 한 줄에 두 단추가 들어갈 자리가 없으면 저절로 세로로 쌓인다. 폭은 rem 기준이라 글자 200%에서도 쌓인다. */
+.document-hub .dh-dialog .dh-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+}
+
+.document-hub .dh-dialog .dh-actions .beta-btn {
+  min-width: 0;
+}
+
 .document-hub .dh-dialog {
   width: min(440px, calc(100vw - 40px));
   max-height: calc(100dvh - 40px);
@@ -733,6 +745,19 @@
 .document-hub .dh-dialog .beta-btn-second {
   background: var(--beta-neutral-bg);
   border-color: transparent;
+}
+
+/* 비활성 만들기는 흰 면과 선으로 바꿔 회색으로 굳은 닫기와 구분한다. */
+.document-hub .dh-dialog .beta-btn-primary:disabled {
+  background: var(--beta-card);
+  color: var(--beta-tertiary);
+  border-color: var(--beta-input-line);
+}
+
+/* 대화상자 단추의 초점 표시. 바깥 여백을 두어 대화상자 스크롤 칸에서 잘리지 않게 한다. */
+.document-hub .dh-dialog .beta-btn:focus-visible {
+  outline: 2px solid var(--beta-accent);
+  outline-offset: 2px;
 }
 
 .document-hub .dh-manage li {

@@ -7,12 +7,21 @@ import {
 } from './legal-owner-fields';
 import type { LegalDocument } from './legal-document';
 import { TERMS_VERSION } from './terms-version';
+import { PUBLISHED_COPY, type CopyTable } from './document-hub-copy';
 
 export function buildTerms(fields: LegalOwnerFields): LegalDocument {
+  return buildTermsWith(fields, PUBLISHED_COPY);
+}
+
+export function buildTermsWith(
+  fields: LegalOwnerFields,
+  copy: CopyTable,
+  effectiveDate?: string,
+): LegalDocument {
   const text = (key: LegalOwnerFieldKey) => legalFieldText(fields, key);
   return {
     title: 'Dev AI 이용약관',
-    meta: `시행일: ${text('effectiveDate')} · 버전 ${TERMS_VERSION}`,
+    meta: `시행일: ${effectiveDate ?? text('effectiveDate')} · 버전 ${TERMS_VERSION}`,
     intro: [],
     sections: [
       {
@@ -59,7 +68,7 @@ export function buildTerms(fields: LegalOwnerFields): LegalDocument {
         blocks: [
           {
             kind: 'text',
-            text: '① Dev AI는 이용자가 연결한 외부 AI에서 작업 절차 찾기, 절차 요약 보기, 보고서 형식 검사를 할 수 있게 합니다.',
+            text: copy.termsUse,
           },
           {
             kind: 'text',
@@ -110,7 +119,7 @@ export function buildTerms(fields: LegalOwnerFields): LegalDocument {
         blocks: [
           {
             kind: 'text',
-            text: '① 외부 AI의 연결 설정에서 Dev AI를 끊을 수 있습니다. 이미 받은 접근 권한은 끊은 뒤에도 약 30분 동안 쓰일 수 있습니다. 연결을 끊어도 계정은 남습니다. 앱이 연결 종료를 알리지 않으면 연결 정보가 최대 약 90일 동안 유효할 수 있습니다. 걱정되면 문의해 주세요.',
+            text: copy.termsDisconnect,
           },
           {
             kind: 'text',

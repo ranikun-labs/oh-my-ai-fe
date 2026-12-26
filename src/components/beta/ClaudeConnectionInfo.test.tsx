@@ -43,4 +43,25 @@ describe('Claude connection info', () => {
     expect(writeText).toHaveBeenLastCalledWith('client-1');
     for (const button of screen.getAllByRole('button')) expect(button).toHaveTextContent(/^복사$/);
   });
+
+  it('keeps keyboard focus on the copy button and announces the result in one status region', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    render(<ClaudeConnectionInfo info={{ serverUrl: URL_VALUE, clientId: 'client-1' }} />);
+    const button = screen.getByRole('button', { name: '클라이언트 ID 복사' });
+    // 키보드로 닿을 수 있어야 하고(비활성·tabindex -1 아님), 초점이 보여야 한다.
+    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute('tabindex', '-1');
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    expect(await screen.findByText('클라이언트 ID 복사를 마쳤어요.')).toBeVisible();
+    // 누른 뒤 같은 버튼 노드가 남아 있어야 초점이 버튼에 머문다(다시 그려지면 초점이 body로 떨어진다).
+    expect(screen.getByRole('button', { name: '클라이언트 ID 복사' })).toBe(button);
+    expect(document.activeElement).toBe(button);
+    // 결과 문장은 role="status"(aria-live polite) 한 곳에만 있다.
+    const statuses = screen.getAllByRole('status');
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0]).toHaveTextContent('클라이언트 ID 복사를 마쳤어요.');
+  });
 });

@@ -10,6 +10,7 @@ import {
 } from './legal-owner-fields';
 import { SERVER_LOG_RETENTION } from './legal-periods';
 import { ANALYTICS_NOTICE_TEXT } from './public-notice';
+import { PUBLISHED_COPY, type CopyTable } from './document-hub-copy';
 import type { LegalDocument } from './legal-document';
 
 // 탈퇴한 계정의 번호와 이용 중단 표시를 지우는 기한. 인증 계약의 상한과 같아야 한다.
@@ -19,11 +20,29 @@ const WITHDRAWN_MARK_EXCEPTION =
 // 문의 메일은 운영자가 직접 지운다. 메일함과 휴지통에서 모두 지우는 기한이다.
 const INQUIRY_MAIL_PERIOD = '60일';
 
+// 스위치가 꺼진 기본 문서. 후보 문구와 행은 document-hub-candidates.ts가 따로 만든다.
+export interface PolicyExtras {
+  retentionRows: string[][];
+  deleteItems: string[];
+  // 머리말 시행일을 따로 쓸 때만 넣는다(후보 문서).
+  effectiveDate?: string;
+}
+
+const NO_EXTRAS: PolicyExtras = { retentionRows: [], deleteItems: [] };
+
 export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
+  return buildPrivacyPolicyWith(fields, PUBLISHED_COPY, NO_EXTRAS);
+}
+
+export function buildPrivacyPolicyWith(
+  fields: LegalOwnerFields,
+  copy: CopyTable,
+  extras: PolicyExtras,
+): LegalDocument {
   const text = (key: LegalOwnerFieldKey) => legalFieldText(fields, key);
   return {
     title: '개인정보 처리방침',
-    meta: `시행일: ${text('effectiveDate')} · 버전 1.0`,
+    meta: `시행일: ${extras.effectiveDate ?? text('effectiveDate')} · 버전 1.0`,
     intro: [
       {
         kind: 'text',
@@ -78,12 +97,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
                 '이용자가 요청한 연결 제공',
                 '위와 같음',
               ],
-              [
-                '도구 사용',
-                '도구에 보낸 내용과 결과',
-                '요청한 결과 제공(따로 저장하지 않음)',
-                '계약의 이행(제15조 제1항 제4호)',
-              ],
+              ['도구 사용', copy.toolInfo, copy.toolPurpose, '계약의 이행(제15조 제1항 제4호)'],
               [
                 '서버 요청',
                 '접속 IP, 브라우저 정보, 요청 경로, 이전 페이지 주소, 시각, 처리 결과, 계정 번호나 이를 바꾼 값, 접속 IP를 바꾼 값과 요청 횟수',
@@ -109,7 +123,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
             items: [
               '가입할 때 이름, 생년월일, 전화번호를 입력받지 않습니다.',
               'Google로 로그인할 때 Google이 이름과 사진을 함께 보낼 수 있지만 저장하지 않습니다.',
-              'Dev AI 도구에 보낸 입력과 결과는 처리한 뒤 따로 저장하지 않습니다.',
+              copy.toolBullet,
               '주민등록번호, 비밀번호, 건강 정보 같은 민감한 내용은 도구 입력이나 문의에 넣지 말아 주세요.',
               '운영자는 광고나 AI 학습에 쓰지 않습니다.',
             ],
@@ -170,6 +184,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
                 '문의 메일과 보낸 답장',
                 `답변과 이의 처리가 끝난 날부터 최대 ${INQUIRY_MAIL_PERIOD} 안에 메일함과 휴지통에서 지웁니다. Google의 저장 시스템에서 없어지기까지는 보통 약 2개월, 백업은 최대 6개월이 더 걸릴 수 있다고 Google이 안내합니다.`,
               ],
+              ...extras.retentionRows,
               ['백업', '각 정보를 지운 날부터 최대 35일'],
             ],
           },
@@ -195,6 +210,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
               `이메일, 아이디, 비밀번호 정보 같은 가입 정보는 탈퇴를 처리할 때 먼저 지웁니다. ${WITHDRAWN_MARK_PERIOD}은 계정 번호와 이용 중단 표시, 연결 기록에만 적용합니다.`,
               `외부 AI 연결 정보와 허용 기록은 2절의 기간이 끝나면 자동으로 지워집니다. 계정 번호와 이용 중단 표시는 탈퇴 처리일부터 ${WITHDRAWN_MARK_PERIOD} 안에 지웁니다. ${WITHDRAWN_MARK_EXCEPTION} 백업을 복원했을 때 다시 지우기 위한 처리 기록의 계정 번호는 마지막 삭제 뒤 최대 40일 더 남습니다.`,
               '운영자가 데이터 저장소에 접근한 기록에 남은 계정 번호, 아이디, 이메일을 바꾼 값, Google 계정 식별값은 탈퇴해도 먼저 지우지 않고, 접근한 날부터 400일이 지나면 지웁니다.',
+              ...extras.deleteItems,
               '운영 중인 저장소에서는 복구할 수 없게 지웁니다. 백업에 남은 정보는 복원 목적 외에는 쓰지 않으며 기간이 지나면 없어집니다.',
             ],
           },
@@ -207,11 +223,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
             kind: 'table',
             head: ['업체', '맡긴 일', '다루는 정보'],
             rows: [
-              [
-                text('awsContractEntity'),
-                '서버·저장소 운영, 인증 메일 발송',
-                '계정·로그인·연결 정보, 도구 요청, 서버 기록, 인증 메일',
-              ],
+              [text('awsContractEntity'), '서버·저장소 운영, 인증 메일 발송', copy.ownerAwsInfo],
               [
                 text('cloudflareContractName'),
                 '웹 화면 제공과 보호, 문의 메일 전달',
@@ -221,7 +233,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
           },
           {
             kind: 'text',
-            text: '계정·로그인·연결 정보는 AWS 서울 지역에 저장하고, 인증 메일도 서울 지역에서 보냅니다.',
+            text: copy.awsSeoul,
           },
           {
             kind: 'text',
@@ -287,7 +299,7 @@ export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
             kind: 'list',
             items: [
               '개인정보를 팔거나 광고를 위해 제공하지 않습니다.',
-              '이용자가 Claude에 Dev AI를 연결하면, 이용자가 요청한 도구의 결과가 Claude로 전달됩니다. 그 뒤의 처리에는 그 회사의 정책이 적용됩니다.',
+              copy.aiDelivery,
               'Google로 로그인하면 Google 화면으로 이동합니다. Google이 처리하는 정보에는 Google의 정책이 적용됩니다.',
               '외부 AI가 이미 받은 정보는 운영자가 직접 지울 수 없습니다. 그 회사에 요청해 주세요.',
               '법령에 따른 요구가 있으면 근거와 범위를 확인하고 필요한 정보만 제공합니다.',

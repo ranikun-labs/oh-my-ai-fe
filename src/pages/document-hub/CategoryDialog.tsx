@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
 import { safely } from '@/lib/document-hub/safely';
 import type {
@@ -36,6 +36,15 @@ export function CategoryDialog(props: CategoryDialogProps) {
 
   const waiting = busy || refreshing;
   useReturnFocus(waiting);
+  // 다른 곳에서 먼저 바뀌어 충돌하면 초점을 안내 문장으로 옮겨, 다시 읽어야 한다는 것을 바로 알린다.
+  // 목록을 다시 읽을 때까지 기다리지 않는다. 기다렸다 옮기면 그사이 사람이 옮긴 초점을 빼앗는다.
+  const alertRef = useRef<HTMLParagraphElement>(null);
+  const conflicted = useRef(false);
+  useLayoutEffect(() => {
+    if (!conflicted.current || !alertRef.current) return;
+    conflicted.current = false;
+    alertRef.current.focus();
+  });
   // 항상 최신 목록에서 찾는다. 그사이 사라졌으면 목록 단계로 보인다.
   const target =
     step.kind === 'list' ? undefined : categories.find((category) => category.id === step.id);
@@ -60,6 +69,7 @@ export function CategoryDialog(props: CategoryDialogProps) {
     setError(result.error);
     // 다른 곳에서 바뀐 경우 목록을 새로 읽고 처음 단계로 돌아간다. 낡은 버전으로 다시 보내지 않는다.
     if (result.error === 'VERSION_CONFLICT' || result.error === 'CATEGORY_NOT_FOUND') {
+      conflicted.current = true;
       onChanged();
       setStep({ kind: 'list' });
       setName('');
@@ -79,7 +89,7 @@ export function CategoryDialog(props: CategoryDialogProps) {
   }
 
   const alert = error ? (
-    <p className="beta-alert beta-alert-danger" role="alert">
+    <p ref={alertRef} tabIndex={-1} className="beta-alert beta-alert-danger" role="alert">
       {errorText(error)}
     </p>
   ) : null;
