@@ -276,10 +276,11 @@
   transform: rotate(45deg);
 }
 
-/* 허용과 거부는 함께 보이거나 함께 다음 화면으로 넘어간다. 글자를 키워 한쪽이 두 줄이 되어도 높이가 같다. */
+/* 허용·거부는 권한 수와 관계없이 같은 크기로 나란히 둔다. 각 칸은 최소 8rem이라 두 칸과 간격이 들어갈 폭이 없으면
+   (좁은 화면, 글자 200%에서 rem이 커진 경우) auto-fit이 한 줄에 하나씩 세로로 바꾼다. 두 버튼은 같은 칸 폭을 쓴다. */
 .auth-frame .consent-choices {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   align-items: stretch;
   gap: var(--beta-space-8);
 }
