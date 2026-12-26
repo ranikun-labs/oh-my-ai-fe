@@ -23,7 +23,11 @@ import {
   isDisconnectReady,
   startDisconnect,
 } from '@/lib/beta-api/disconnect-handoff';
-import { readGoogleDisconnect, setGoogleDisconnect } from '@/lib/beta-api/google-disconnect';
+import {
+  clearGoogleDisconnectQuietly,
+  readGoogleDisconnect,
+  setGoogleDisconnect,
+} from '@/lib/beta-api/google-disconnect';
 import { googleButtonVisible, googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
@@ -367,24 +371,26 @@ function DeclineTerms() {
           onClick={() => {
             if (started.current) return;
             started.current = true;
-            let deps: ReturnType<typeof startFlowDeps>;
+            let deps: ReturnType<typeof startFlowDeps> | undefined;
             try {
               deps = startFlowDeps();
               setGoogleDisconnect('terms', deps.store);
+              setBlocked(false);
+              const result = startDisconnect(
+                deps,
+                DISCONNECT_CONFIG,
+                DISCONNECT_CONFIG.clientId ?? '',
+              );
+              started.current = result.kind === 'navigating';
+              if (!started.current) clearGoogleDisconnectQuietly(deps.store);
             } catch (error) {
-              // 저장이 막히면 이동하지 않는다.
-              if (!(error instanceof StorageBlockedError)) throw error;
+              // 저장이 막히면 이동하지 않는다. 앞서 저장한 Google 표시는 지워 다음 시도를 잘못 이끌지 않게 한다.
               started.current = false;
+              if (deps) clearGoogleDisconnectQuietly(deps.store);
+              if (!(error instanceof StorageBlockedError)) throw error;
               setBlocked(true);
               return;
             }
-            setBlocked(false);
-            const result = startDisconnect(
-              deps,
-              DISCONNECT_CONFIG,
-              DISCONNECT_CONFIG.clientId ?? '',
-            );
-            started.current = result.kind === 'navigating';
             setMoving(started.current);
             setFailed(!started.current);
           }}
