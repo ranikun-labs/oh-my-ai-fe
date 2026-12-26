@@ -13,11 +13,15 @@ export function buildTerms(fields: LegalOwnerFields): LegalDocument {
   return buildTermsWith(fields, PUBLISHED_COPY);
 }
 
-export function buildTermsWith(fields: LegalOwnerFields, copy: CopyTable): LegalDocument {
+export function buildTermsWith(
+  fields: LegalOwnerFields,
+  copy: CopyTable,
+  effectiveDate?: string,
+): LegalDocument {
   const text = (key: LegalOwnerFieldKey) => legalFieldText(fields, key);
   return {
     title: 'Dev AI 이용약관',
-    meta: `시행일: ${text('effectiveDate')} · 버전 ${TERMS_VERSION}`,
+    meta: `시행일: ${effectiveDate ?? text('effectiveDate')} · 버전 ${TERMS_VERSION}`,
     intro: [],
     sections: [
       {

@@ -7,6 +7,7 @@ import { buildTermsWith } from './terms';
 import type { CopyKey, CopyTable } from './document-hub-copy';
 import type { LegalDocument } from './legal-document';
 import type { LegalOwnerFields } from './legal-owner-fields';
+import { DOCUMENT_HUB_LEGAL } from './document-hub-legal';
 
 export const CANDIDATE_COPY: CopyTable = {
   toolPurpose:
@@ -23,11 +24,11 @@ export const CANDIDATE_COPY: CopyTable = {
   termsUse:
     '① Dev AI는 이용자가 연결한 외부 AI에서 작업 절차 찾기, 절차 요약 보기, 보고서 형식 검사를 할 수 있게 하고, 요청한 글을 찾고 읽고 새로 만들 수 있게 합니다. 글의 고치기와 지우기는 웹에서만 합니다.',
   termsDisconnect:
-    '① 외부 AI의 연결 설정에서 Dev AI를 끊을 수 있습니다. 이미 받은 접근 권한은 끊은 뒤에도 약 30분 동안 쓰일 수 있습니다. 연결을 끊어도 계정과 저장된 글은 남습니다. 끊은 뒤에는 그 AI가 글을 읽거나 새로 만들 수 없습니다. 앱이 연결 종료를 알리지 않으면 연결 정보가 최대 약 90일 동안 유효할 수 있습니다. 걱정되면 문의해 주세요.',
+    '① 외부 AI의 연결 설정에서 Dev AI를 끊을 수 있습니다. 이미 받은 접근 권한은 끊은 뒤에도 약 30분 동안 쓰일 수 있습니다. 연결을 끊어도 계정과 저장된 글은 남습니다. 이미 받은 접근 권한이 끝난 뒤에는 그 AI가 글을 읽거나 새로 만들 수 없습니다. 그 전에는 가능합니다. 앱이 연결 종료를 알리지 않으면 연결 정보가 최대 약 90일 동안 유효할 수 있습니다. 걱정되면 문의해 주세요.',
   guideLead:
     'Dev AI는 업무 방법을 안내하고, 연결한 AI가 그 방법으로 글을 찾고 읽고 새로 만들어요. 글을 고치고 지우는 일은 웹에서 해요. 필요한 부분부터 읽어 보세요.',
   guideWho:
-    'Dev AI는 따로 여는 앱이 아니에요. 평소 쓰는 AI에 연결해 두면, 그 AI가 필요할 때 Dev AI에게 업무 방법을 물어보고 답을 참고해 일해요. 연결한 AI가 저장된 글을 찾아 읽거나 새로 만들기도 해요.',
+    'Dev AI는 따로 여는 앱이 아니에요. 평소 쓰는 AI에 연결해 두면, 그 AI가 필요할 때 Dev AI에게 업무 방법을 물어보고 답을 참고해 일해요. 연결한 AI가 저장된 글을 찾아 읽거나 새로 만들기도 해요. 연결한 AI가 읽은 글을 그 AI가 다른 도구로 보내는 것은 서버가 막을 수 없어요.',
   guideRole:
     'Dev AI는 방법을 안내하고 글을 저장해요. 연결한 AI는 글을 찾고 읽고 새로 만들어요. 글을 고치거나 지우는 일은 웹에서 내가 해요.',
   connectRemove:
@@ -37,7 +38,7 @@ export const CANDIDATE_COPY: CopyTable = {
 const CANDIDATE_RETENTION_ROWS: string[][] = [
   [
     '글(제목, 본문), 카테고리, 글 사용량',
-    '이용자가 지우거나 탈퇴 처리할 때까지 보관합니다. 글은 자동으로 사라지지 않습니다. 지운 뒤 운영 백업에는 최대 35일 남습니다.',
+    '이용자가 지우거나 탈퇴 처리할 때까지 보관합니다. 글은 자동으로 사라지지 않습니다. 지운 뒤 운영 백업에 남는 기간은 [확인 중]입니다.',
   ],
   [
     '글 요청 기록(같은 요청 중복 방지)',
@@ -48,7 +49,7 @@ const CANDIDATE_RETENTION_ROWS: string[][] = [
 ];
 
 const CANDIDATE_DELETE_ITEMS: string[] = [
-  '글과 카테고리는 웹에서 지우면 바로 사라지고 되돌릴 수 없습니다. 다만 운영 백업에는 지운 날부터 최대 35일 남습니다.',
+  '글과 카테고리는 웹에서 지우면 바로 사라집니다. 지운 글을 되살릴 수 있는지와 운영 백업에 남는 기간은 [확인 중]입니다.',
   '탈퇴가 처리되면 글, 카테고리, 사용량을 지웁니다. 지우는 시점은 [확인 중]입니다.',
   '외부 AI 연결을 끊어도 글은 지워지지 않습니다.',
 ];
@@ -58,14 +59,20 @@ export function hubCandidate(key: CopyKey): string {
   return CANDIDATE_COPY[key];
 }
 
+// 머리말 시행일은 법률 확인 상태 파일의 값이다. 아직 없으면 [확인 중]으로 남아 공개 전 검사가 막는다.
+function hubEffectiveDate(): string {
+  return DOCUMENT_HUB_LEGAL.effectiveDate ?? '[확인 중]';
+}
+
 export function buildHubPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
   const extras: PolicyExtras = {
     retentionRows: CANDIDATE_RETENTION_ROWS,
     deleteItems: CANDIDATE_DELETE_ITEMS,
+    effectiveDate: hubEffectiveDate(),
   };
   return buildPrivacyPolicyWith(fields, CANDIDATE_COPY, extras);
 }
 
 export function buildHubTerms(fields: LegalOwnerFields): LegalDocument {
-  return buildTermsWith(fields, CANDIDATE_COPY);
+  return buildTermsWith(fields, CANDIDATE_COPY, hubEffectiveDate());
 }
