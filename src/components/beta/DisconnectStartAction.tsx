@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { GoogleDisconnectStart } from '@/components/beta/GoogleDisconnectStart';
 import { useServerWait } from '@/components/beta/useServerWait';
-import { flowDeps } from '@/lib/beta-api/disconnect-browser';
+import { StorageBlockedError, startFlowDeps } from '@/lib/beta-api/disconnect-browser';
 import {
   DISCONNECT_CONFIG,
   DISCONNECT_SCREEN_COPY,
@@ -13,7 +13,14 @@ import { clearGoogleDisconnect, googleDisconnectAvailable } from '@/lib/beta-api
 import { WAKE_FLOW_ENABLED, createWakeTransport } from '@/lib/beta-api/wake';
 
 type Phase =
-  'idle' | 'continue' | 'retry' | 'delay' | 'rate_limited' | 'unavailable' | 'navigating';
+  | 'idle'
+  | 'continue'
+  | 'retry'
+  | 'delay'
+  | 'rate_limited'
+  | 'unavailable'
+  | 'navigating'
+  | 'storage_blocked';
 
 // 실제로 실패했을 때만 색과 글로 함께 알린다.
 const FAILURES: Partial<Record<Phase, string>> = {
@@ -21,6 +28,9 @@ const FAILURES: Partial<Record<Phase, string>> = {
   delay: '준비 지연: 서버 준비가 9분을 넘었어요. 다시 시도해 주세요.',
   rate_limited: '요청이 많아요. 잠시 후 다시 시도해 주세요.',
   unavailable: DISCONNECT_SCREEN_COPY.unavailable,
+  // 저장이 막히면 ①로 가지 않고 설정을 바꿔 다시 누르게 한다. 다시 누르면 같은 버튼으로 재시도된다.
+  storage_blocked:
+    "브라우저 설정 때문에 연결 해제를 시작하지 못했어요. 이 사이트의 저장 공간을 허용한 뒤 다시 눌러 주세요. 지금 바로 끊으려면 위 'Claude에서 제거' 안내를 따라 주세요.",
 };
 
 // 해제 시작 버튼. 준비 확인(ready)과 기동 요청(wake)을 ①(최상위 이동) 전에 끝낸다.
@@ -45,8 +55,18 @@ export function DisconnectStartAction() {
   const begin = () => {
     // 이 버튼은 이메일 이용자의 절차다. 남아 있는 Google 표시를 지워 섞이지 않게 한다.
     clearGoogleDisconnect();
-    const result = startDisconnect(flowDeps(), DISCONNECT_CONFIG, DISCONNECT_CONFIG.clientId ?? '');
-    setPhase(result.kind === 'navigating' ? 'navigating' : 'unavailable');
+    try {
+      const result = startDisconnect(
+        startFlowDeps(),
+        DISCONNECT_CONFIG,
+        DISCONNECT_CONFIG.clientId ?? '',
+      );
+      setPhase(result.kind === 'navigating' ? 'navigating' : 'unavailable');
+    } catch (error) {
+      // 저장이 막혔으면 이동하지 않는다(키를 저장하지 못한 채 떠나면 복귀 뒤 해제를 끝낼 수 없다).
+      if (!(error instanceof StorageBlockedError)) throw error;
+      setPhase('storage_blocked');
+    }
   };
 
   const start = async () => {
@@ -99,7 +119,10 @@ export function DisconnectStartAction() {
               다시 시도
             </button>
           ) : null}
-          {phase === 'idle' || phase === 'unavailable' || phase === 'navigating' ? (
+          {phase === 'idle' ||
+          phase === 'unavailable' ||
+          phase === 'navigating' ||
+          phase === 'storage_blocked' ? (
             <button
               type="button"
               className="beta-btn beta-btn-second"
