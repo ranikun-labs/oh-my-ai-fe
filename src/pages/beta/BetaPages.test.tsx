@@ -8,7 +8,11 @@ vi.mock('@/constants/devai-auth-flag', () => ({ DEVAI_AUTH_ENABLED: false }));
 const assign = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/beta-api/disconnect-browser', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/beta-api/disconnect-browser')>();
-  return { ...actual, flowDeps: () => ({ ...actual.flowDeps(), assign }) };
+  return {
+    ...actual,
+    flowDeps: () => ({ ...actual.flowDeps(), assign }),
+    startFlowDeps: () => ({ ...actual.startFlowDeps(), assign }),
+  };
 });
 
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';

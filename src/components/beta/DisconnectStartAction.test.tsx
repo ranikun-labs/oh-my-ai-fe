@@ -27,6 +27,10 @@ vi.mock('@/lib/beta-api/disconnect-browser', async (importOriginal) => {
   return {
     ...actual,
     flowDeps: () => ({ ...actual.flowDeps(), assign: (url: string) => void nav.urls.push(url) }),
+    startFlowDeps: () => ({
+      ...actual.startFlowDeps(),
+      assign: (url: string) => void nav.urls.push(url),
+    }),
   };
 });
 
@@ -66,6 +70,7 @@ describe('DisconnectStartAction (flag ON, config set)', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('goes straight to ① when the first check is already ready', async () => {
@@ -117,6 +122,53 @@ describe('DisconnectStartAction (flag ON, config set)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('잠시 후 다시 시도');
     expect(nav.urls).toHaveLength(0);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the storage guidance and does not navigate when window.sessionStorage access throws', async () => {
+    const fetch = routeFetch([READY]);
+    vi.stubGlobal('fetch', fetch);
+    const access = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    render(<DisconnectStartAction />);
+    fireEvent.click(screen.getByRole('button', { name: '연결 해제 시작' }));
+    await vi.waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('브라우저 설정 때문에'),
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      "브라우저 설정 때문에 연결 해제를 시작하지 못했어요. 이 사이트의 저장 공간을 허용한 뒤 다시 눌러 주세요. 지금 바로 끊으려면 위 'Claude에서 제거' 안내를 따라 주세요.",
+    );
+    expect(nav.urls).toHaveLength(0);
+    expect(screen.getByRole('button', { name: '연결 해제 시작' })).toBeEnabled();
+
+    // 저장 공간을 허용한 뒤 다시 누르면 ①로 간다.
+    access.mockRestore();
+    fireEvent.click(screen.getByRole('button', { name: '연결 해제 시작' }));
+    await vi.waitFor(() => expect(nav.urls).toHaveLength(1));
+  });
+
+  it('shows the storage guidance and does not navigate when sessionStorage setItem throws (quota)', async () => {
+    const fetch = routeFetch([READY]);
+    vi.stubGlobal('fetch', fetch);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    render(<DisconnectStartAction />);
+    fireEvent.click(screen.getByRole('button', { name: '연결 해제 시작' }));
+    await vi.waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('브라우저 설정 때문에'),
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '브라우저 설정 때문에 연결 해제를 시작하지 못했어요',
+    );
+    expect(nav.urls).toHaveLength(0);
+    expect(screen.getByRole('button', { name: '연결 해제 시작' })).toBeEnabled();
+
+    setItem.mockRestore();
+    fireEvent.click(screen.getByRole('button', { name: '연결 해제 시작' }));
+    await vi.waitFor(() => expect(nav.urls).toHaveLength(1));
   });
 
   it('sends nothing on mount or on render under StrictMode', () => {

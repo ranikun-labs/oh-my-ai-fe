@@ -21,6 +21,52 @@ export function safeSessionStore(): KeyValueStore {
   }
 }
 
+// 저장이 막혔을 때 시작 경로가 던지는 오류. 저장 없이 최상위 이동하면 복귀 뒤 키를 잃어 해제를 끝낼 수 없으므로 조용히 넘기지 않는다.
+export class StorageBlockedError extends Error {
+  constructor(cause: unknown) {
+    super('sessionStorage is blocked', { cause });
+    this.name = 'StorageBlockedError';
+  }
+}
+
+// 시작 경로 전용. safeSessionStore와 달리 접근·쓰기 실패를 값 없음으로 바꾸지 않고 StorageBlockedError로 알린다.
+// 다른 저장 방식(쿠키·메모리)으로 우회하지 않는다.
+export function startFlowDeps(): FlowDeps {
+  let store: Storage;
+  try {
+    store = window.sessionStorage;
+  } catch (error) {
+    throw new StorageBlockedError(error);
+  }
+  const strict: KeyValueStore = {
+    getItem: (key) => {
+      try {
+        return store.getItem(key);
+      } catch (error) {
+        throw new StorageBlockedError(error);
+      }
+    },
+    setItem: (key, value) => {
+      try {
+        store.setItem(key, value);
+      } catch (error) {
+        throw new StorageBlockedError(error);
+      }
+    },
+    removeItem: (key) => {
+      try {
+        store.removeItem(key);
+      } catch (error) {
+        throw new StorageBlockedError(error);
+      }
+    },
+  };
+  return {
+    ...flowDeps(),
+    store: strict,
+  };
+}
+
 export function flowDeps(): FlowDeps {
   return {
     store: safeSessionStore(),
