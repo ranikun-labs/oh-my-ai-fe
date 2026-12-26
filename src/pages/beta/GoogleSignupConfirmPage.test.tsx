@@ -316,6 +316,35 @@ describe('Google 가입 확인', () => {
     expect(mocks.confirm).not.toHaveBeenCalled();
   });
 
+  it('저장 접근이 막히면 연결 끊기를 시작하지 않고 두 문장으로 알린다', async () => {
+    mocks.disconnectReady = true;
+    mocks.view.mockResolvedValue(ok({ kind: 'terms', ageRequired: false }));
+    await open('terms_confirm');
+    const access = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    try {
+      await press('AI 연결 끊기');
+      expect(mocks.start).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent('브라우저에 값을 저장하지 못해');
+      expect(screen.getByRole('alert')).not.toHaveTextContent('Claude에서만');
+    } finally {
+      access.mockRestore();
+    }
+  });
+
+  it('저장이 정상이면 표시를 남기고 기존처럼 연결 끊기를 시작한다', async () => {
+    sessionStorage.clear();
+    mocks.disconnectReady = true;
+    mocks.view.mockResolvedValue(ok({ kind: 'terms', ageRequired: false }));
+    mocks.start.mockReturnValue({ kind: 'navigating' });
+    await open('terms_confirm');
+    await press('AI 연결 끊기');
+    expect(mocks.start).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem('omai.disconnect.google')).toMatch(/"step":"terms"/);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('연결 끊기를 시작하지 못하면 알리고 다시 누를 수 있게 한다', async () => {
     mocks.disconnectReady = true;
     mocks.view.mockResolvedValue(ok({ kind: 'terms', ageRequired: false }));
