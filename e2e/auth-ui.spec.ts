@@ -833,6 +833,93 @@ test('키보드 초점이 와도 버튼 모서리는 그대로다', async ({ pag
   }
 });
 
+test('사용 가이드·연결 화면의 절 제목도 글자 200%에서 2배가 되고 넘치지 않는다', async ({
+  page,
+}) => {
+  const cases: [string, string][] = [
+    ['/guide', '#start-h'],
+    ['/connect', '#add-title'],
+  ];
+  for (const [path, selector] of cases) {
+    await page.goto(path);
+    await expect(page.locator(selector)).toBeVisible();
+    for (const width of [375, 1280]) {
+      await page.setViewportSize({ width, height: 812 });
+      const size = () =>
+        page.evaluate(
+          (sel) => parseFloat(getComputedStyle(document.querySelector(sel)!).fontSize),
+          selector,
+        );
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '';
+      });
+      const normal = await size();
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%';
+      });
+      const large = await size();
+      expect(Math.abs(large / normal - 2), `${path} ${width}px ${normal} -> ${large}`).toBeLessThan(
+        0.05,
+      );
+      const over = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(over, `${path} ${width}px 200% 가로 넘침`).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
+test('글자를 200%로 키우면 동의 화면의 글자도 2배가 되고 넘치지 않는다', async ({ page }) => {
+  test.skip(!OPEN && !LOGIN_ONLY, '로그인을 연 빌드에서만 확인한다');
+  await openConsent(page, {
+    '/consent/token': [
+      200,
+      JSON.stringify({
+        consentToken: 'synthetic-consent',
+        expiresIn: 300,
+        client: { name: 'Claude (claude.ai)', scopes: 'documents:create documents:read mcp:read' },
+      }),
+    ],
+  });
+  const sizes = () =>
+    page.evaluate(() => {
+      const pick = (selector: string) => {
+        const el = document.querySelector(selector);
+        return el ? parseFloat(getComputedStyle(el).fontSize) : NaN;
+      };
+      return {
+        title: pick('h1.beta-h2'),
+        scopeHead: pick('.consent-scope h2'),
+        app: pick('.consent-app dd'),
+        note: pick('#consent-period'),
+        limit: pick('.consent-limits p'),
+      };
+    });
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 812 });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '';
+    });
+    const normal = await sizes();
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+    const large = await sizes();
+    for (const key of Object.keys(normal) as (keyof typeof normal)[]) {
+      const ratio = large[key] / normal[key];
+      expect(Math.abs(ratio - 2), `${width}px ${key} ${normal[key]} -> ${large[key]}`).toBeLessThan(
+        0.05,
+      );
+    }
+    const over = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(over, `${width}px 200% 가로 넘침`).toBeLessThanOrEqual(0);
+    await expect(page.getByRole('button', { name: '허용하기', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '거부하기', exact: true })).toBeVisible();
+  }
+});
+
 test('글자를 200%로 키워도 바닥글이 넘치지 않는다', async ({ page }) => {
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 900 });
