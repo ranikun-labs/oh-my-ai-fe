@@ -52,7 +52,7 @@ export function SignedInPanel({ account }: { account?: string }) {
     <AuthFrame
       titleId={TITLE_ID}
       titleFocusable
-      title="로그인했어요"
+      title={state === 'failed' ? '로그아웃하지 못했어요' : '로그인했어요'}
       lead={
         shownAccount === null
           ? 'Claude에 연결하면 Dev AI를 쓸 수 있어요.'
