@@ -69,6 +69,11 @@ test('공개 화면마다 탭 제목이 다르다', async ({ page }) => {
     await page.goto(path);
     await expect(page, path).toHaveTitle(title);
   }
+  // 운영처럼 끝 슬래시 주소로 열어도 같은 제목이다.
+  for (const path of ['/connect/', '/guide/', '/login/']) {
+    await page.goto(path);
+    await expect(page, path).toHaveTitle(titles[path.slice(0, -1)]!);
+  }
   // 목록에 없는 주소는 기본 제목으로 돌아간다.
   await page.goto('/no-such-page');
   await expect(page).toHaveTitle('Dev AI | 무료 Open Beta');
@@ -86,11 +91,25 @@ test.describe('1440 폭에서 글자 크기를 키운 홈', () => {
         document.documentElement.style.fontSize = value;
       }, size);
       const lefts = await page.evaluate(() =>
-        ['.home-title', '.home-sub', '.home-desc', '.home-cta'].map((selector) =>
+        ['.home-title', '.home-sub', '.home-desc', '.home-cta', '.home-bubble-3'].map((selector) =>
           Math.round(document.querySelector(selector)!.getBoundingClientRect().left),
         ),
       );
       expect(new Set(lefts).size, `${size} ${lefts.join(',')}`).toBe(1);
     }
+  });
+});
+
+test.describe('768 폭 홈 (기본 글자 크기)', () => {
+  test.use({ viewport: { width: 768, height: 900 } });
+
+  test('예시 상자 제목과 큰 제목이 같은 왼쪽 선에 있다', async ({ page }) => {
+    await page.goto('/');
+    const lefts = await page.evaluate(() =>
+      ['.home-bubbles-label', '.home-title'].map((selector) =>
+        Math.round(document.querySelector(selector)!.getBoundingClientRect().left),
+      ),
+    );
+    expect(lefts[0], lefts.join(',')).toBe(lefts[1]);
   });
 });

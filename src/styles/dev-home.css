@@ -473,8 +473,9 @@
     display: inline-flex;
   }
 
+  /* 여백은 .home-stage가 맡는다. 여기서 또 주면 상자가 한 번 더 밀린다. */
   .dev-home .home-bubbles {
-    padding-left: 32px;
+    padding-left: 0;
   }
 
   .dev-home .home-bubble-1 {
