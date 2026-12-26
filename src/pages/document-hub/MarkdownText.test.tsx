@@ -199,8 +199,46 @@ describe('MarkdownText survives large and hostile text', () => {
     const source = `${'!['.repeat(10)}${'['.repeat(38)}${'a\n'.repeat(48_000)}${']'.repeat(38)}${'](https://example.com/a)'.repeat(10)}`;
     const started = performance.now();
     const box = show(source);
-    expect(box.textContent).not.toBe('');
+    // 가드에 걸려 원문만 보이면 시간 시험이 의미가 없으므로, 서식이 실제로 그려졌는지 확인한다.
+    expect(box).not.toHaveTextContent('원문 그대로 보여 줘요');
+    expect(box.textContent).toContain('(그림: ');
     expect(performance.now() - started).toBeLessThan(300);
+  });
+
+  // 울타리를 인용 안에 두면 markdown-it 분석이 줄 수의 제곱으로 느리다. 가드에 걸려 원문으로 보여야 한다.
+  it('shows quoted code fences and references of 100,000 characters without hanging', () => {
+    for (const unit of ['>````\n[a]: https://example.com\n', '>````\nabc\n', '>```\nabc\n>```\n']) {
+      const started = performance.now();
+      const box = show(fill(unit));
+      expect(box).toHaveTextContent('글이 복잡해서 원문 그대로 보여 줘요.');
+      expect(performance.now() - started).toBeLessThan(1000);
+    }
+  });
+
+  // 울타리 대신 빈 줄로 나뉜 인용 코드는 가드에 걸리지 않고 서식으로 보여야 한다.
+  it('still shows quoted code that is split by blank lines', () => {
+    const box = show('> ```\n> a\n> ```\n\n'.repeat(2000));
+    expect(box).not.toHaveTextContent('원문 그대로 보여 줘요');
+    expect(box.querySelectorAll('blockquote pre')).toHaveLength(2000);
+  });
+
+  // 제목·목록·표·코드·참조 링크가 섞인 평범한 긴 글은 가드와 토큰 한도에 걸리면 안 된다.
+  it('keeps an ordinary 100,000 character document formatted with dozens of references', () => {
+    const refs = Array.from({ length: 40 }, (_, i) => `[참고 ${i}]: https://example.com/ref/${i}`);
+    const section = (n: number) =>
+      `## 제목 ${n}\n\n- 항목 [링크](https://example.com/a) **굵게**\n- 둘째 \`코드\`\n- 셋째 *기울임*\n\n` +
+      `| 칸 | 값 |\n|---|---|\n| 1 | 2 |\n\n\`\`\`js\nconst a = 1;\n\`\`\`\n\n` +
+      `${'가나다라 마바사 아자차카타파하 '.repeat(40)}[참고 ${n % 40}][].\n\n`;
+    const body = Array.from({ length: 50 }, (_, n) => section(n)).join('');
+    const source = `# 긴 글\n\n${body}${refs.join('\n')}\n`;
+    expect(new TextEncoder().encode(source).length).toBeGreaterThan(90_000);
+    const box = show(source);
+    expect(box).not.toHaveTextContent('원문 그대로 보여 줘요');
+    expect(box.querySelectorAll('h3')).toHaveLength(50);
+    expect(box.querySelectorAll('table')).toHaveLength(50);
+    expect(box.querySelectorAll('pre')).toHaveLength(50);
+    expect(box.querySelectorAll('li')).toHaveLength(150);
+    expect(box.querySelectorAll('a[href^="https://example.com/a"]')).toHaveLength(50);
   });
 
   it('still shows an ordinary document with many pictures', () => {

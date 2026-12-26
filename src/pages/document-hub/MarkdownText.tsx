@@ -17,6 +17,10 @@ const LINE_BREAK = /\r\n?|[\u2028\u2029]/g;
 // 이 검사는 버전과 무관하게 남겨 둔다. 걸리는 시간은 문단마다 (그림 시작 표시 수 x 글자 수)에 비례하므로, 합이 이 값을 넘으면 분석하지 않는다.
 // 짝을 맞춰 깊이를 세지 않는다. 코드나 역슬래시로 닫는 괄호를 숨기면 속기 때문이다.
 const MAX_IMAGE_COST = 1_000_000;
+// 인용 안의 코드 울타리(> ``` 또는 > ~~~)가 많은 문단은 markdown-it 15.2.1에서도 줄 수의 제곱에 비례해 느리다.
+// 실측: 100KB 글 한 문단에 울타리 줄 약 14,000개는 6.6초, 약 2,000개는 0.2초 안팎이었다. 그래서 문단마다 (울타리 줄 수)^2 합을 본다.
+const MAX_QUOTE_FENCE_COST = 4_000_000;
+const QUOTE_FENCE = /^(?:[ \t]*>)+[ \t]*(?:`{3,}|~{3,})/;
 const TASK = /^\[([ xX])\]\s/;
 
 // 열어도 되는 주소면 실제로 열 주소를, 아니면 null을 돌려준다. 검사한 주소와 여는 주소가 같아야 한다.
@@ -47,11 +51,16 @@ const TAGS: Record<string, string> = {
 
 const attr = (token: Token, name: string) => String(token.attrGet(name) ?? '');
 
-function isImageHeavy(text: string): boolean {
-  let cost = 0;
+// 빈 줄로 나눈 문단마다 비용을 따로 센다. 라이브러리 분석은 빈 줄에서 끊기므로 문단 단위 합이 실제 시간에 맞는다.
+function isHeavy(text: string): boolean {
+  let imageCost = 0;
+  let fenceCost = 0;
   for (const paragraph of text.split(/\n[ \t]*\n/)) {
-    cost += Math.min(paragraph.split('![').length - 1, MAX_NESTING) * paragraph.length;
-    if (cost > MAX_IMAGE_COST) return true;
+    imageCost += Math.min(paragraph.split('![').length - 1, MAX_NESTING) * paragraph.length;
+    if (imageCost > MAX_IMAGE_COST) return true;
+    const fences = paragraph.split('\n').filter((line) => QUOTE_FENCE.test(line)).length;
+    fenceCost += fences * fences;
+    if (fenceCost > MAX_QUOTE_FENCE_COST) return true;
   }
   return false;
 }
@@ -60,7 +69,7 @@ function isImageHeavy(text: string): boolean {
 function parse(source: string): Token[] | null {
   try {
     const text = source.replace(LINE_BREAK, '\n');
-    if (isImageHeavy(text)) return null;
+    if (isHeavy(text)) return null;
     const tokens = parser.parse(text, {});
     let count = 0;
     for (const token of tokens) {
