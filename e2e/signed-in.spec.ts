@@ -79,7 +79,8 @@ test('로그인하면 다음 할 일이 보이고, 새로 고쳐도 남고, 로�
 
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page.getByRole('alert')).toContainText('로그아웃하지 못했어요');
-  await expect(title).toHaveText('로그인했어요');
+  // 실패 상태에서만 제목이 바뀐다. 다시 누르면 성공 제목으로 돌아간다.
+  await expect(title).toHaveText('로그아웃하지 못했어요');
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(title).toHaveText('로그아웃했어요');
   await expect(menu).toHaveText('로그인');
