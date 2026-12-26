@@ -133,11 +133,11 @@ describe('DisconnectStartAction (flag ON, config set)', () => {
     render(<DisconnectStartAction />);
     fireEvent.click(screen.getByRole('button', { name: '연결 해제 시작' }));
     await vi.waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('브라우저 설정 때문에'),
+      expect(screen.getByRole('status')).toHaveTextContent('브라우저에 값을 저장하지 못해'),
     );
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      "브라우저 설정 때문에 연결 해제를 시작하지 못했어요. 이 사이트의 저장 공간을 허용한 뒤 다시 눌러 주세요. 지금 바로 끊으려면 위 'Claude에서 제거' 안내를 따라 주세요.",
+      '브라우저에 값을 저장하지 못해 연결 해제를 시작하지 못했어요. 이 사이트의 저장 공간 설정을 확인한 뒤 다시 눌러 주세요. 먼저 Claude에서만 제거할 수도 있어요. 그래도 Dev AI에 허용한 권한은 남아요.',
     );
     expect(nav.urls).toHaveLength(0);
     expect(screen.getByRole('button', { name: '연결 해제 시작' })).toBeEnabled();
@@ -157,11 +157,11 @@ describe('DisconnectStartAction (flag ON, config set)', () => {
     render(<DisconnectStartAction />);
     fireEvent.click(screen.getByRole('button', { name: '연결 해제 시작' }));
     await vi.waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('브라우저 설정 때문에'),
+      expect(screen.getByRole('status')).toHaveTextContent('브라우저에 값을 저장하지 못해'),
     );
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      '브라우저 설정 때문에 연결 해제를 시작하지 못했어요',
+      '브라우저에 값을 저장하지 못해 연결 해제를 시작하지 못했어요',
     );
     expect(nav.urls).toHaveLength(0);
     expect(screen.getByRole('button', { name: '연결 해제 시작' })).toBeEnabled();
@@ -169,6 +169,42 @@ describe('DisconnectStartAction (flag ON, config set)', () => {
     setItem.mockRestore();
     fireEvent.click(screen.getByRole('button', { name: '연결 해제 시작' }));
     await vi.waitFor(() => expect(nav.urls).toHaveLength(1));
+  });
+
+  it('shows the storage guidance when removeItem throws before ①, and does not navigate', async () => {
+    vi.stubGlobal('fetch', routeFetch([READY]));
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    render(<DisconnectStartAction />);
+    fireEvent.click(screen.getByRole('button', { name: '연결 해제 시작' }));
+    await vi.waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('브라우저에 값을 저장하지 못해'),
+    );
+    expect(nav.urls).toHaveLength(0);
+    removeItem.mockRestore();
+  });
+
+  it('moves focus to the new 연결 해제 시작 button when 계속 is blocked, and keeps focus put otherwise', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', routeFetch([NOT_READY, READY]));
+    render(<DisconnectStartAction />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '연결 해제 시작' }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_000);
+    });
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    const cont = screen.getByRole('button', { name: '계속' });
+    cont.focus();
+    fireEvent.click(cont);
+    expect(screen.getByRole('status')).toHaveTextContent('브라우저에 값을 저장하지 못해');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '연결 해제 시작' }));
+    setItem.mockRestore();
   });
 
   it('sends nothing on mount or on render under StrictMode', () => {

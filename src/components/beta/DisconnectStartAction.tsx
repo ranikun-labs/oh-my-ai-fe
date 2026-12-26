@@ -1,15 +1,23 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { GoogleDisconnectStart } from '@/components/beta/GoogleDisconnectStart';
 import { useServerWait } from '@/components/beta/useServerWait';
-import { StorageBlockedError, startFlowDeps } from '@/lib/beta-api/disconnect-browser';
+import {
+  STORAGE_BLOCKED_CLAUDE_ONLY_COPY,
+  STORAGE_BLOCKED_COPY,
+  StorageBlockedError,
+  startFlowDeps,
+} from '@/lib/beta-api/disconnect-browser';
 import {
   DISCONNECT_CONFIG,
   DISCONNECT_SCREEN_COPY,
   isDisconnectReady,
   startDisconnect,
 } from '@/lib/beta-api/disconnect-handoff';
-import { clearGoogleDisconnect, googleDisconnectAvailable } from '@/lib/beta-api/google-disconnect';
+import {
+  clearGoogleDisconnectIn,
+  googleDisconnectAvailable,
+} from '@/lib/beta-api/google-disconnect';
 import { WAKE_FLOW_ENABLED, createWakeTransport } from '@/lib/beta-api/wake';
 
 type Phase =
@@ -29,8 +37,7 @@ const FAILURES: Partial<Record<Phase, string>> = {
   rate_limited: '요청이 많아요. 잠시 후 다시 시도해 주세요.',
   unavailable: DISCONNECT_SCREEN_COPY.unavailable,
   // 저장이 막히면 ①로 가지 않고 설정을 바꿔 다시 누르게 한다. 다시 누르면 같은 버튼으로 재시도된다.
-  storage_blocked:
-    "브라우저 설정 때문에 연결 해제를 시작하지 못했어요. 이 사이트의 저장 공간을 허용한 뒤 다시 눌러 주세요. 지금 바로 끊으려면 위 'Claude에서 제거' 안내를 따라 주세요.",
+  storage_blocked: `${STORAGE_BLOCKED_COPY} ${STORAGE_BLOCKED_CLAUDE_ONLY_COPY}`,
 };
 
 // 해제 시작 버튼. 준비 확인(ready)과 기동 요청(wake)을 ①(최상위 이동) 전에 끝낸다.
@@ -48,23 +55,31 @@ export function DisconnectStartAction() {
   const [phase, setPhase] = useState<Phase>('idle');
   // 버튼 활성은 해제 설정만 본다. 서버 준비 확인(wake)은 별도 기능이라 이 조건에 넣지 않는다(RPL-447 MAJOR-1).
   const live = isDisconnectReady(DISCONNECT_CONFIG);
+  // 계속 버튼에서 저장이 막히면 사라지는 버튼 대신 새 시작 버튼으로 초점을 옮긴다(문서 처음으로 가지 않게).
+  const startRef = useRef<HTMLButtonElement>(null);
+  const focusStart = useRef(false);
+  useEffect(() => {
+    if (phase === 'storage_blocked' && focusStart.current) {
+      focusStart.current = false;
+      startRef.current?.focus();
+    }
+  }, [phase]);
 
   if (!live) return null;
 
   // ①을 시작한다. 시작 전에 저장한 키와 시각만 세션에 남고, 실제 이동은 최상위 이동 한 번이다.
-  const begin = () => {
-    // 이 버튼은 이메일 이용자의 절차다. 남아 있는 Google 표시를 지워 섞이지 않게 한다.
-    clearGoogleDisconnect();
+  const begin = (fromContinue = false) => {
     try {
-      const result = startDisconnect(
-        startFlowDeps(),
-        DISCONNECT_CONFIG,
-        DISCONNECT_CONFIG.clientId ?? '',
-      );
+      // 저장소 접근이 막히면 여기서 던진다. 이후 어떤 저장도 하지 않고 이동하지 않는다.
+      const deps = startFlowDeps();
+      // 이 버튼은 이메일 이용자의 절차다. 남아 있는 Google 표시를 지워 섞이지 않게 한다.
+      clearGoogleDisconnectIn(deps.store);
+      const result = startDisconnect(deps, DISCONNECT_CONFIG, DISCONNECT_CONFIG.clientId ?? '');
       setPhase(result.kind === 'navigating' ? 'navigating' : 'unavailable');
     } catch (error) {
       // 저장이 막혔으면 이동하지 않는다(키를 저장하지 못한 채 떠나면 복귀 뒤 해제를 끝낼 수 없다).
       if (!(error instanceof StorageBlockedError)) throw error;
+      focusStart.current = fromContinue;
       setPhase('storage_blocked');
     }
   };
@@ -105,7 +120,7 @@ export function DisconnectStartAction() {
         <div>
           {google ? <p className="beta-label">아이디로 가입했다면</p> : null}
           {phase === 'continue' ? (
-            <button type="button" className="beta-btn beta-btn-primary" onClick={begin}>
+            <button type="button" className="beta-btn beta-btn-primary" onClick={() => begin(true)}>
               계속
             </button>
           ) : null}
@@ -124,6 +139,7 @@ export function DisconnectStartAction() {
           phase === 'navigating' ||
           phase === 'storage_blocked' ? (
             <button
+              ref={startRef}
               type="button"
               className="beta-btn beta-btn-second"
               disabled={waiting || phase === 'navigating'}
