@@ -21,6 +21,7 @@ import {
   resolveSignupOpen,
 } from '../src/constants/signup-open-rule';
 import { buildTerms } from '../src/constants/terms';
+import { DOCUMENT_HUB_LEGAL } from '../src/constants/document-hub-legal';
 
 // API를 가짜로 바꿔 돌리는 화면 시험용 빌드. 정해진 임시 폴더로 내보낼 때만 검사를 건너뛴다.
 // 배포 폴더(dist)로는 이 예외를 쓸 수 없다.
@@ -98,6 +99,24 @@ export function findSwitchGateError(input: {
   return null;
 }
 
+// 문서 허브(RPL-633) 스위치를 켠 빌드는 법률 확인과 시행일이 정해져야 만든다. 시험용 빌드는 통과시킨다.
+export interface HubLegalGateInput extends Pick<LegalGateInput, 'mode' | 'root' | 'outDir'> {
+  hubFlag: unknown;
+  reviewed: boolean;
+  effectiveDate: string | null;
+}
+
+export function findHubLegalGateError(input: HubLegalGateInput): string | null {
+  if (input.hubFlag !== 'true' || isMockBuild(input)) return null;
+  const date = input.effectiveDate;
+  const validDate =
+    date !== null &&
+    /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+    !Number.isNaN(Date.parse(`${date}T00:00:00Z`));
+  if (input.reviewed === true && validDate) return null;
+  return `[hub-legal] 문서 허브 스위치(VITE_DEVAI_DOCUMENT_HUB_ENABLED=true)를 켰지만 법률 확인과 시행일이 확정되지 않았습니다(법률 확인 ${input.reviewed === true ? '완료' : '미확정'}, 시행일 ${date ?? '없음'}). src/constants/document-hub-legal.ts에서 확인 기록과 YYYY-MM-DD 시행일을 채운 뒤 다시 빌드하세요.`;
+}
+
 export function findLegalGateError(input: LegalGateInput): string | null {
   if (!needsLegalNotice(input)) return null;
   if (isMockBuild(input)) return null;
@@ -145,6 +164,15 @@ export function legalFieldsGate(): Plugin {
         apiOrigin,
       });
       if (switchError !== null) throw new Error(switchError);
+      const hubLegalError = findHubLegalGateError({
+        hubFlag: env.VITE_DEVAI_DOCUMENT_HUB_ENABLED,
+        reviewed: DOCUMENT_HUB_LEGAL.reviewed,
+        effectiveDate: DOCUMENT_HUB_LEGAL.effectiveDate,
+        mode: config.mode,
+        root: config.root,
+        outDir: config.build.outDir,
+      });
+      if (hubLegalError !== null) throw new Error(hubLegalError);
       const error = findLegalGateError({
         signupFlag,
         googleFlag: env.VITE_DEVAI_GOOGLE_LOGIN_ENABLED,
