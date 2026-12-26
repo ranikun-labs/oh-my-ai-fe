@@ -143,6 +143,38 @@ for (const screen of PAGES) {
   });
 }
 
+test.describe('/connect same-item re-press', () => {
+  test('pressing the current #allow item again by click or Enter keeps it current', async ({
+    page,
+  }) => {
+    const screen = PAGES[0];
+    const allow = screen.items[1];
+    await page.goto(`${screen.path}#${allow.id}`);
+    await page.waitForTimeout(500);
+    expect(await currentLabels(page, screen.nav)).toEqual([allow.label]);
+    const link = tocLinks(page, screen.nav).nth(1);
+
+    // 스크롤해 다른 절을 기준선에 둔 뒤, 이미 열린 #allow를 마우스로 다시 누른다.
+    await userScrollTo(page, async () => {
+      for (let i = 0; i < 40; i += 1) await page.mouse.wheel(0, 800);
+    });
+    await page.waitForTimeout(400);
+    await link.click();
+    await page.waitForTimeout(600);
+    expect(await currentLabels(page, screen.nav)).toEqual([allow.label]);
+
+    // 같은 상황에서 키보드 Enter로 다시 누른다.
+    await userScrollTo(page, async () => {
+      for (let i = 0; i < 40; i += 1) await page.mouse.wheel(0, 800);
+    });
+    await page.waitForTimeout(400);
+    await link.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(600);
+    expect(await currentLabels(page, screen.nav)).toEqual([allow.label]);
+  });
+});
+
 test('the copy button shows a visible keyboard focus ring on /guide', async ({ page }) => {
   await page.goto('/guide');
   const copy = page.locator('.look-copy').first();
