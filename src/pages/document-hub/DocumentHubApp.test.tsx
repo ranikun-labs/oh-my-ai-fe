@@ -807,6 +807,32 @@ describe('document hub screens', () => {
     await waitFor(() => expect(message).toHaveFocus());
   });
 
+  it('keeps focus the user moved while the list reloads after a category conflict', async () => {
+    const real = createMockDocumentHub('normal');
+    let release = () => {};
+    let hold = false;
+    const listCategories: DocumentHubClient['listCategories'] = async () => {
+      if (hold) await new Promise<void>((resolve) => (release = resolve));
+      return real.listCategories();
+    };
+    vi.spyOn(real, 'renameCategory').mockResolvedValue({ ok: false, error: 'VERSION_CONFLICT' });
+    open({ ...real, listCategories });
+    await screen.findByText('1월 고객 설문 정리');
+    press('카테고리 관리');
+    fireEvent.click(await screen.findByRole('button', { name: '업무 이름 바꾸기' }));
+    hold = true;
+    press('바꾸기');
+    // 다시 읽기를 기다리지 않고 바로 안내 문장으로 간다.
+    expect(await screen.findByRole('alert')).toHaveFocus();
+    const name = screen.getByLabelText('새 카테고리');
+    name.focus();
+    type('새 카테고리', '레시피');
+    expect(screen.getByRole('button', { name: '만들기' })).toBeDisabled();
+    release();
+    await waitFor(() => expect(screen.getByRole('button', { name: '만들기' })).toBeEnabled());
+    expect(name).toHaveFocus();
+  });
+
   it('explains why a category with documents cannot be deleted', async () => {
     start('normal');
     await screen.findByText('1월 고객 설문 정리');

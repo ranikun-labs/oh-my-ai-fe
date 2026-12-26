@@ -37,12 +37,13 @@ export function CategoryDialog(props: CategoryDialogProps) {
   const waiting = busy || refreshing;
   useReturnFocus(waiting);
   // 다른 곳에서 먼저 바뀌어 충돌하면 초점을 안내 문장으로 옮겨, 다시 읽어야 한다는 것을 바로 알린다.
+  // 목록을 다시 읽을 때까지 기다리지 않는다. 기다렸다 옮기면 그사이 사람이 옮긴 초점을 빼앗는다.
   const alertRef = useRef<HTMLParagraphElement>(null);
   const conflicted = useRef(false);
   useLayoutEffect(() => {
-    if (!conflicted.current || waiting) return;
+    if (!conflicted.current || !alertRef.current) return;
     conflicted.current = false;
-    alertRef.current?.focus();
+    alertRef.current.focus();
   });
   // 항상 최신 목록에서 찾는다. 그사이 사라졌으면 목록 단계로 보인다.
   const target =
