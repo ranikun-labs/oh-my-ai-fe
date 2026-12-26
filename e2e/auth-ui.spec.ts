@@ -818,6 +818,19 @@ test('키보드 초점이 와도 버튼 모서리는 그대로다', async ({ pag
   expect(await radius('로그인'), '로그인').toBe(before);
   if (SHOTS) await login.screenshot({ path: `${SHOTS}/focus-login.png` });
   if (SHOTS) console.log(`focus 로그인 radius ${before}`);
+  // Google로 계속하기(링크)도 같다. Google 버튼을 켠 시험 빌드에서만 있다.
+  if (GOOGLE) {
+    const google = page.getByRole('link', { name: 'Google로 계속하기', exact: true });
+    await expect(google).toBeVisible();
+    const googleRadius = () => google.evaluate((el) => getComputedStyle(el).borderRadius);
+    const beforeGoogle = await googleRadius();
+    await google.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(google).toBeFocused();
+    expect(await googleRadius(), 'Google로 계속하기').toBe(beforeGoogle);
+    if (SHOTS) console.log(`focus Google radius ${beforeGoogle}`);
+  }
 });
 
 test('글자를 200%로 키워도 바닥글이 넘치지 않는다', async ({ page }) => {
