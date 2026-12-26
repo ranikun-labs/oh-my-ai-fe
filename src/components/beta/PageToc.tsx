@@ -36,6 +36,7 @@ export function PageToc({
   }, []);
 
   // 현재 절: 스크롤할 때는 기준선을 지난 마지막 절, 문서 맨 끝에서는 마지막 항목.
+  // 고정(pinned)은 이용자 입력·주소 해시·뒤로 가기에서만 바뀐다. 스크롤과 창 크기 변경은 고정이 없을 때만 다시 고른다.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const ids = items.map((item) => item.id);
@@ -54,7 +55,7 @@ export function PageToc({
     };
 
     let frame = 0;
-    const onScroll = () => {
+    const schedule = () => {
       if (pinned.current !== null || frame !== 0) return;
       frame = window.requestAnimationFrame(() => {
         frame = 0;
@@ -65,27 +66,40 @@ export function PageToc({
     const release = () => {
       pinned.current = null;
     };
-    // 주소의 #id(처음 열기, 같은 화면 안 이동)는 그 항목을 바로 현재로 고정한다.
+    // 주소의 #id는 해석하지 않고 목차 id와 그대로 비교한다. 목록에 없는 해시(깨진 값 포함)는 고정하지 않는다.
     const onHash = () => {
-      const id = decodeURIComponent(window.location.hash.slice(1));
+      const id = window.location.hash.slice(1);
       if (ids.includes(id)) pin(id);
+      else release();
+      schedule();
     };
-
+    // 뒤로·앞으로 가기는 고정을 풀고 현재 위치로 다시 고른다. 브라우저의 스크롤 복원은 다음 프레임에도 한 번 더 본다.
+    const onPop = () => {
+      release();
+      setActiveId(pick());
+      schedule();
+    };
+    // 목차에서 누른 항목은 고정이다. 클릭 이벤트 쪽에서 pin으로 처리한다.
     onHash();
     if (pinned.current === null) setActiveId(pick());
-    window.addEventListener('scroll', onScroll, { passive: true });
+
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
     window.addEventListener('wheel', release, { passive: true });
     window.addEventListener('touchstart', release, { passive: true });
     window.addEventListener('pointerdown', release, { passive: true });
     window.addEventListener('keydown', release);
     window.addEventListener('hashchange', onHash);
+    window.addEventListener('popstate', onPop);
     return () => {
-      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
       window.removeEventListener('wheel', release);
       window.removeEventListener('touchstart', release);
       window.removeEventListener('pointerdown', release);
       window.removeEventListener('keydown', release);
       window.removeEventListener('hashchange', onHash);
+      window.removeEventListener('popstate', onPop);
       window.cancelAnimationFrame(frame);
     };
     // pin은 ref와 state setter만 쓰므로 목록이 같으면 다시 묶을 필요가 없다.
@@ -110,7 +124,16 @@ export function PageToc({
                 <a
                   href={`#${item.id}`}
                   aria-current={current ? 'location' : undefined}
-                  onClick={() => {
+                  onClick={(event) => {
+                    // 새 탭·새 창(수정 키, 가운데 버튼)은 이 탭의 현재 항목을 바꾸지 않는다.
+                    if (
+                      event.button !== 0 ||
+                      event.ctrlKey ||
+                      event.metaKey ||
+                      event.shiftKey ||
+                      event.altKey
+                    )
+                      return;
                     pin(item.id);
                     if (!wide) setTocOpen(false);
                   }}
