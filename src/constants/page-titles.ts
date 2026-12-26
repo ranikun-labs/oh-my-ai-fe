@@ -15,6 +15,8 @@ const PAGE_TITLES: Partial<Record<string, string>> = {
   [BETA_ROUTE_PATHS.terms]: '이용약관 · Dev AI',
 };
 
+// 운영은 /connect/처럼 끝 슬래시 주소로도 열린다. 끝 슬래시는 같은 화면으로 본다(루트 '/'는 그대로).
 export function documentTitleFor(pathname: string): string {
-  return PAGE_TITLES[pathname] ?? BASE_DOCUMENT_TITLE;
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  return PAGE_TITLES[normalized] ?? BASE_DOCUMENT_TITLE;
 }
