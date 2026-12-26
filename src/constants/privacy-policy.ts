@@ -24,6 +24,8 @@ const INQUIRY_MAIL_PERIOD = '60일';
 export interface PolicyExtras {
   retentionRows: string[][];
   deleteItems: string[];
+  // 머리말 시행일을 따로 쓸 때만 넣는다(후보 문서).
+  effectiveDate?: string;
 }
 
 const NO_EXTRAS: PolicyExtras = { retentionRows: [], deleteItems: [] };
@@ -40,7 +42,7 @@ export function buildPrivacyPolicyWith(
   const text = (key: LegalOwnerFieldKey) => legalFieldText(fields, key);
   return {
     title: '개인정보 처리방침',
-    meta: `시행일: ${text('effectiveDate')} · 버전 1.0`,
+    meta: `시행일: ${extras.effectiveDate ?? text('effectiveDate')} · 버전 1.0`,
     intro: [
       {
         kind: 'text',
