@@ -7,9 +7,13 @@ import {
 } from './legal-owner-fields';
 import type { LegalDocument } from './legal-document';
 import { TERMS_VERSION } from './terms-version';
-import { hubCopy } from './document-hub-copy';
+import { PUBLISHED_COPY, type CopyTable } from './document-hub-copy';
 
 export function buildTerms(fields: LegalOwnerFields): LegalDocument {
+  return buildTermsWith(fields, PUBLISHED_COPY);
+}
+
+export function buildTermsWith(fields: LegalOwnerFields, copy: CopyTable): LegalDocument {
   const text = (key: LegalOwnerFieldKey) => legalFieldText(fields, key);
   return {
     title: 'Dev AI 이용약관',
@@ -60,7 +64,7 @@ export function buildTerms(fields: LegalOwnerFields): LegalDocument {
         blocks: [
           {
             kind: 'text',
-            text: hubCopy('termsUse'),
+            text: copy.termsUse,
           },
           {
             kind: 'text',
@@ -111,7 +115,7 @@ export function buildTerms(fields: LegalOwnerFields): LegalDocument {
         blocks: [
           {
             kind: 'text',
-            text: hubCopy('termsDisconnect'),
+            text: copy.termsDisconnect,
           },
           {
             kind: 'text',

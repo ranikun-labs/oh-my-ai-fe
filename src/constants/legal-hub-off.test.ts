@@ -1,10 +1,10 @@
 // 문서 허브 스위치가 꺼진 빌드의 처리방침·이용약관·가입 안내 출력이 공개된 문구와 글자 하나까지 같은지 고정한다(RPL-633).
-// 기준은 허브 작업 전 origin/dev에서 뽑은 JSON(__fixtures__/legal-hub-off.json)이다. 문구를 고치려면 이 파일도 같이 바꾸고 이유를 적는다.
+// 기준은 허브 작업 전 origin/dev에서 뽑은 JSON(__fixtures__/legal-hub-off.json)이다.
 import { describe, expect, it } from 'vitest';
 
 import { SIGNUP_NOTICE_DOCUMENT } from '../../scripts/legal-fields-gate';
 import baseline from './__fixtures__/legal-hub-off.json';
-import { HUB_DELETE_ITEMS, HUB_RETENTION_ROWS } from './document-hub-copy';
+import { CANDIDATE_COPY } from './document-hub-candidates';
 import { LEGAL_OWNER_FIELDS } from './legal-owner-fields';
 import { buildPrivacyPolicy } from './privacy-policy';
 import { buildTerms } from './terms';
@@ -18,8 +18,11 @@ describe('document hub off build keeps the published legal copy', () => {
     }).toEqual(baseline);
   });
 
-  it('adds no hub rows or delete items when the switch is off', () => {
-    expect(HUB_RETENTION_ROWS).toEqual([]);
-    expect(HUB_DELETE_ITEMS).toEqual([]);
+  it('never includes a candidate sentence in the default documents', () => {
+    const text = JSON.stringify([
+      buildPrivacyPolicy(LEGAL_OWNER_FIELDS),
+      buildTerms(LEGAL_OWNER_FIELDS),
+    ]);
+    for (const value of Object.values(CANDIDATE_COPY)) expect(text).not.toContain(value);
   });
 });
