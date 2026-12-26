@@ -713,7 +713,7 @@
 /* 한 줄에 두 단추가 들어갈 자리가 없으면 저절로 세로로 쌓인다. 폭은 rem 기준이라 글자 200%에서도 쌓인다. */
 .document-hub .dh-dialog .dh-actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
 }
 
 .document-hub .dh-dialog .dh-actions .beta-btn {
