@@ -7,6 +7,7 @@ import type { DocumentHubClient } from '@/lib/document-hub/types';
 
 import { dayGroup, excerptOf, usageText } from './copy';
 import { DocumentHubApp } from './DocumentHubApp';
+import { parser } from './markdown-parser';
 
 function open(client: DocumentHubClient, path = '/documents') {
   return render(
@@ -831,6 +832,27 @@ describe('document hub screens', () => {
     release();
     await waitFor(() => expect(screen.getByRole('button', { name: '만들기' })).toBeEnabled());
     expect(name).toHaveFocus();
+  });
+
+  it('keeps unsaved text when the preview fails', async () => {
+    const client = createMockDocumentHub('normal');
+    open(client, '/documents/new');
+    await screen.findByLabelText('내용');
+    type('내용', '# 아직 저장하지 않은 글');
+    const parse = vi.spyOn(parser, 'parse').mockImplementation(() => {
+      throw new TypeError('broken');
+    });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    press('미리보기');
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: '미리보기' })).toHaveTextContent(
+        '원문 그대로 보여 줘요.# 아직 저장하지 않은 글',
+      ),
+    );
+    press('쓰기');
+    expect(screen.getByLabelText('내용')).toHaveValue('# 아직 저장하지 않은 글');
+    parse.mockRestore();
+    log.mockRestore();
   });
 
   it('explains why a category with documents cannot be deleted', async () => {
