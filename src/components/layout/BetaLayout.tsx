@@ -6,6 +6,7 @@ import '@/styles/dev-home.css';
 import { LOGIN_AVAILABILITY } from '@/constants/availability';
 
 import { DOCUMENT_HUB_OPEN } from '@/constants/document-hub-open';
+import { documentTitleFor } from '@/constants/page-titles';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
@@ -26,6 +27,11 @@ export function BetaLayout() {
   const fullNotice = matchPath({ path: BETA_ROUTE_PATHS.beta, end: true }, pathname) !== null;
   // 홈만 h2 모양의 머리글과 폭을 쓴다(styles/dev-home.css). 다른 화면은 기존 공용 틀 그대로다.
   const home = matchPath({ path: BETA_ROUTE_PATHS.landing, end: true }, pathname) !== null;
+
+  // 탭 제목은 화면 주소를 따른다. 목록에 없는 주소(404 등)는 기본 제목으로 돌아간다.
+  useEffect(() => {
+    document.title = documentTitleFor(pathname);
+  }, [pathname]);
 
   // 주소로 해시를 직접 열거나 해시 링크로 이동하면 대상 위치로 스크롤하고, 포커스를 받을 수 있는 대상(tabindex)에는 포커스를 옮긴다.
   useEffect(() => {

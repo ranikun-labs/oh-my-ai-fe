@@ -448,11 +448,17 @@
   }
 
   .dev-home .home-title {
-    font-size: min(12.6cqw, 146px);
+    font-size: min(12.6cqw, 9.125rem);
+  }
+
+  /* 두 칸 배치(64rem)가 글자 크기 때문에 한 칸으로 바뀌어도, 소제목·버튼은 큰 제목(.home-wrap)과 같은 왼쪽 선에 둔다.
+     왼쪽 여백 계산식은 64rem 블록의 .home-stage와 같다(1152px 폭 + 32px 여백). */
+  .dev-home .home-stage {
+    padding-left: max(32px, calc((100cqw - 1152px) / 2 + 32px));
   }
 
   .dev-home .home-copy {
-    padding: 28px 32px 0;
+    padding: 28px 32px 0 0;
   }
 
   .dev-home .home-sub {
@@ -467,8 +473,9 @@
     display: inline-flex;
   }
 
+  /* 여백은 .home-stage가 맡는다. 여기서 또 주면 상자가 한 번 더 밀린다. */
   .dev-home .home-bubbles {
-    padding-left: 32px;
+    padding-left: 0;
   }
 
   .dev-home .home-bubble-1 {

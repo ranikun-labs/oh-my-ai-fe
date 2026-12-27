@@ -29,7 +29,7 @@
 
 .document-hub .dh-sub,
 .document-hub .dh-order {
-  font-size: 15px;
+  font-size: 0.9375rem;
   color: var(--beta-secondary);
 }
 
@@ -131,7 +131,7 @@
   background: none;
   color: var(--beta-accent);
   font: inherit;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   white-space: nowrap;
   text-decoration: underline;

@@ -237,7 +237,7 @@
 }
 
 .look-first .beta-req {
-  font-size: 27px;
+  font-size: 1.6875rem;
   line-height: 1.3;
   letter-spacing: -0.025em;
   font-weight: 700;
@@ -500,7 +500,7 @@
   }
 
   .look-first .beta-req {
-    font-size: 34px;
+    font-size: 2.125rem;
   }
 
   .guide-look .look-next {

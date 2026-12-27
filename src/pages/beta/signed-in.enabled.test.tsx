@@ -337,6 +337,18 @@ describe('로그아웃', () => {
     expect(field('아이디')).toHaveValue('');
   });
 
+  it('실패한 뒤 다시 누르는 동안에도 실패 제목을 유지하고, 결과가 나오면 바꾼다', async () => {
+    await openSignedIn();
+    replies.logout = reply(503);
+    await press('로그아웃');
+    expect(heading()).toBe('로그아웃하지 못했어요');
+    const release = hold('logout');
+    await press('로그아웃');
+    expect(heading()).toBe('로그아웃하지 못했어요');
+    await release(200);
+    expect(heading()).toBe('로그아웃했어요');
+  });
+
   it('응답을 기다리는 동안 한 번만 보내고 로그아웃됐다고 말하지 않는다', async () => {
     await openSignedIn();
     const release = hold('logout');
@@ -357,7 +369,8 @@ describe('로그아웃', () => {
     await openSignedIn();
     replies.logout = logout;
     await press('로그아웃');
-    expect(heading()).toBe('로그인했어요');
+    // 실패 상태에서만 제목이 바뀌고, 안내는 로그아웃 버튼 바로 아래 alert로 남는다.
+    expect(heading()).toBe('로그아웃하지 못했어요');
     expect(screen.getByRole('alert')).toHaveTextContent('로그아웃하지 못했어요');
     expect(menu()).toBe('내 계정');
     // 다시 열어도 로그아웃된 것처럼 보이지 않는다.

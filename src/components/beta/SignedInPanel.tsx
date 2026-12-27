@@ -13,6 +13,8 @@ export function SignedInPanel({ account }: { account?: string }) {
   const [shownAccount] = useState(() => account ?? signedInAccount());
   const [state, setState] = useState<'idle' | 'working' | 'failed' | 'done'>('idle');
   const [limited, setLimited] = useState<string | null>(null);
+  // 직전 시도가 실패했는지. 다시 누르는 중에도 결과가 나올 때까지 실패 제목을 유지한다.
+  const [failedBefore, setFailedBefore] = useState(false);
   const inFlight = useRef(false);
 
   // 입력칸이나 누른 버튼이 사라지므로 바뀐 제목으로 포커스를 옮긴다.
@@ -28,6 +30,7 @@ export function SignedInPanel({ account }: { account?: string }) {
     const result = await logOut();
     inFlight.current = false;
     setLimited(result.ok ? null : result.limited);
+    setFailedBefore(!result.ok);
     setState(result.ok ? 'done' : 'failed');
   }
 
@@ -52,7 +55,11 @@ export function SignedInPanel({ account }: { account?: string }) {
     <AuthFrame
       titleId={TITLE_ID}
       titleFocusable
-      title="로그인했어요"
+      title={
+        state === 'failed' || (state === 'working' && failedBefore)
+          ? '로그아웃하지 못했어요'
+          : '로그인했어요'
+      }
       lead={
         shownAccount === null
           ? 'Claude에 연결하면 Dev AI를 쓸 수 있어요.'
