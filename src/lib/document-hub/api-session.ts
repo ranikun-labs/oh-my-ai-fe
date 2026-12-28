@@ -3,7 +3,8 @@
 // 규칙
 // - 토큰은 devai-auth가 메모리에 든 값을 요청할 때만 읽는다. 따로 저장하거나 주소, 로그에 남기지 않는다. 쿠키도 보내지 않는다.
 // - 401은 서버가 처리하기 전에 거절한 것이라, 갱신 1회 뒤 같은 요청을 한 번만 다시 보낸다.
-// - 응답이 없거나 503이면 처리됐는지 모른다. 저절로 다시 보내지 않는다. 사람이 다시 누르면 만들기는 같은 키로,
+// - WRITES_PAUSED(쓰기 중단)는 반영되지 않은 것이 확실하다. 다만 같은 키의 앞선 결과는 여전히 모를 수 있다(saving.ts).
+// - 응답이 없거나 TEMPORARILY_UNAVAILABLE이면 처리됐는지 모른다. 저절로 다시 보내지 않는다. 사람이 다시 누르면 만들기는 같은 키로,
 //   수정과 삭제는 같은 버전으로 가므로 두 번 반영되지 않는다. 이미 반영됐는지는 다시 읽어 확인한다.
 // - 이 연결은 계정 하나의 것이다. 로그아웃하거나 계정이 달라지면 끝나고, 그 뒤에 온 응답은 버린다.
 // - 한 번 누른 일은 갱신, 다시 보내기, 반영됐는지 확인하는 읽기까지 합쳐 상한이 하나다.
@@ -41,6 +42,7 @@ const STATUS_OF: Record<DocumentHubErrorCode, number> = {
   DOCUMENT_TOO_LARGE: 413,
   RATE_LIMITED: 429,
   TEMPORARILY_UNAVAILABLE: 503,
+  WRITES_PAUSED: 503,
 };
 
 export type HubAuth = Pick<
@@ -439,6 +441,7 @@ export function createDocumentHubSession(config: SessionConfig) {
       plain({
         method: 'POST',
         path: '/documents',
+        // categoryId가 없으면 JSON에서 빠진다. 서버가 '내 문서'에 넣는다(계약 §3.1). null이나 ''를 보내지 않는다.
         body: { title, categoryId, content },
         idempotencyKey,
         expected: 201,

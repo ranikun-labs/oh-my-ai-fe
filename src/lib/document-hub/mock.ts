@@ -24,10 +24,14 @@ export const MOCK_SCENARIOS = [
   'offline',
   'signed-out',
   'forbidden',
+  // 읽기는 되고 쓰기만 멈춘 상태(계약 §12.1 쓰기 중단).
+  'writes-paused',
 ] as const;
 export type MockScenario = (typeof MOCK_SCENARIOS)[number];
 
 const SEED_CATEGORIES = ['업무', '공부', '여행', '집안일'];
+// 서버가 카테고리 없이 저장한 문서를 넣는 기본 문서함(계약 §3.1).
+const DEFAULT_BOX = '내 문서';
 
 // [카테고리 순번, 제목, 며칠 전, 저장한 곳, 본문]
 const SEED_DOCUMENTS: [number, string, number, 'web' | 'mcp', string][] = [
@@ -187,10 +191,21 @@ export function createMockDocumentHub(
     return taken ? 'CATEGORY_NAME_CONFLICT' : null;
   }
 
-  function draftError(draft: { title: string; categoryId: string; content: string }) {
+  // 기본 문서함을 찾고, 없으면 만든다. 카테고리 한도에 닿아 만들 수 없으면 null이다(계약 §3.1).
+  function defaultBox(): string | null {
+    const found = [...categories.values()].find(
+      (c) => normalize(c.name) === normalize(DEFAULT_BOX),
+    );
+    if (found) return found.id;
+    if (categories.size >= CATEGORY_MAX) return null;
+    return addCategory(DEFAULT_BOX, now());
+  }
+
+  function draftError(draft: { title: string; categoryId?: string; content: string }) {
     const length = [...draft.title.trim()].length;
     if (length < 1 || length > 200) return 'INVALID_REQUEST';
-    if (!categories.has(draft.categoryId)) return 'CATEGORY_NOT_FOUND';
+    if (draft.categoryId !== undefined && !categories.has(draft.categoryId))
+      return 'CATEGORY_NOT_FOUND';
     if (byteLength(draft.content) > DOCUMENT_MAX_BYTES) return 'DOCUMENT_TOO_LARGE';
     return null;
   }
@@ -213,7 +228,7 @@ export function createMockDocumentHub(
     return result;
   }
 
-  return {
+  const hub: DocumentHubClient = {
     listCategories: () =>
       respond(() =>
         ok({
@@ -298,7 +313,9 @@ export function createMockDocumentHub(
           const title = draft.title.trim();
           if (usedBytes() + byteLength(title) + byteLength(draft.content) > LIMIT_BYTES)
             return fail('STORAGE_QUOTA_EXCEEDED');
-          return ok(addDocument({ ...draft, title }, 'web', now()));
+          const categoryId = draft.categoryId ?? defaultBox();
+          if (categoryId === null) return fail('CATEGORY_LIMIT_REACHED');
+          return ok(addDocument({ title, categoryId, content: draft.content }, 'web', now()));
         }),
       ),
 
@@ -372,5 +389,17 @@ export function createMockDocumentHub(
           categoryCount: categories.size,
         } as const);
       }),
+  };
+  // 쓰기 중단: 읽기는 그대로 두고, 쓰기 요청은 저장소에 닿기 전에 거부한다(계약 §12.1).
+  if (scenario !== 'writes-paused') return hub;
+  const refuse = async () => fail('WRITES_PAUSED');
+  return {
+    ...hub,
+    createCategory: refuse,
+    renameCategory: refuse,
+    deleteCategory: refuse,
+    createDocument: refuse,
+    updateDocument: refuse,
+    deleteDocument: refuse,
   };
 }

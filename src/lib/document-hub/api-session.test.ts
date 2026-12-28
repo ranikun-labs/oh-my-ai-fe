@@ -145,6 +145,12 @@ describe('document hub api: 요청 모양', () => {
     });
   });
 
+  it('카테고리를 고르지 않은 만들기는 categoryId 항목을 보내지 않는다', async () => {
+    const { client, calls } = await start({ hub: [() => json(201, summary())] });
+    await client.createDocument({ title: '제목', content: '글' }, 'key-2');
+    expect(JSON.parse(String(calls[0].init.body))).toStrictEqual({ title: '제목', content: '글' });
+  });
+
   it.each(['..', '../usage', 'a%2Fb', ''])(
     'UUID가 아닌 번호 %j로는 요청하지 않는다',
     async (id) => {
@@ -176,6 +182,8 @@ describe('document hub api: 오류', () => {
     [413, 'DOCUMENT_TOO_LARGE', 'DOCUMENT_TOO_LARGE'],
     [429, 'RATE_LIMITED', 'RATE_LIMITED'],
     [503, 'TEMPORARILY_UNAVAILABLE', 'TEMPORARILY_UNAVAILABLE'],
+    // 쓰기 중단은 반영되지 않은 것이 확실하므로 다시 보내지 않고 그대로 알린다.
+    [503, 'WRITES_PAUSED', 'WRITES_PAUSED'],
     // 상태와 코드가 짝이 아니거나 모르는 코드면 뜻을 지어내지 않는다.
     [404, 'NOT_FOUND', 'TEMPORARILY_UNAVAILABLE'],
     [500, 'DOCUMENT_NOT_FOUND', 'TEMPORARILY_UNAVAILABLE'],

@@ -20,6 +20,7 @@ const ERROR_TEXT: Record<DocumentHubErrorCode, string> = {
   DOCUMENT_TOO_LARGE: '글이 너무 길어요. 둘로 나눠서 저장해 주세요.',
   RATE_LIMITED: '요청이 많아요. 잠시 뒤 다시 해 주세요.',
   TEMPORARILY_UNAVAILABLE: '지금은 연결이 어려워요. 잠시 뒤 다시 해 주세요.',
+  WRITES_PAUSED: '지금은 저장을 잠시 멈췄어요. 읽기와 내려받기는 할 수 있어요.',
 };
 
 export const errorText = (code: DocumentHubErrorCode) => ERROR_TEXT[code];

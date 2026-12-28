@@ -145,19 +145,112 @@ describe('응답을 못 받은 새 문서', () => {
   );
 });
 
-it('카테고리를 마련하는 사이 떠났으면 문서를 만들지 않는다', async () => {
+it('저장을 시작하기 전에 떠났으면 문서를 만들지 않는다', async () => {
   const { saver, sent, draft } = await start();
-  let here = true;
-  const result = await saver.save(draft('버린 글'), {
-    category: async () => {
-      here = false;
-      return { ok: true, value: draft('').categoryId };
-    },
-    wanted: () => here,
-  });
+  const result = await saver.save(draft('버린 글'), { wanted: () => false });
   expect(result.ok).toBe(false);
   expect(sent).toEqual([]);
   expect(saver.unsure()).toBe(false);
+});
+
+// 고르지 않은 새 글은 categoryId 항목 없이 보내고, 서버가 정한 카테고리를 응답으로 받는다(계약 §3.1).
+describe('카테고리를 고르지 않은 새 문서', () => {
+  const bare = (content: string) => ({ title: '제목', content }) as const;
+
+  it('categoryId 항목을 보내지 않고, 서버가 넣은 기본 문서함에 저장된다', async () => {
+    const { real, all } = await start();
+    const bodies: object[] = [];
+    const client: DocumentHubClient = {
+      ...real,
+      createDocument: (draft, key) => {
+        bodies.push(draft);
+        return real.createDocument(draft, key);
+      },
+    };
+    await createDocumentSaver(client, null).save(bare('글'));
+    expect(bodies[0]).not.toHaveProperty('categoryId');
+    expect(await all()).toEqual(['글']);
+  });
+
+  it('결과를 모르면 같은 키와 같은 본문(categoryId 없음)으로 다시 보낸다', async () => {
+    const real = createMockDocumentHub('empty');
+    const bodies: object[] = [];
+    const keys: string[] = [];
+    let lost = true;
+    const client: DocumentHubClient = {
+      ...real,
+      createDocument: async (draft, key) => {
+        bodies.push(draft);
+        keys.push(key);
+        const result = await real.createDocument(draft, key);
+        // 반영은 됐는데 답만 잃는다.
+        if (lost) {
+          lost = false;
+          return { ok: false, error: 'TEMPORARILY_UNAVAILABLE' };
+        }
+        return result;
+      },
+    };
+    const saver = createDocumentSaver(client, null);
+    expect(await saver.save(bare('첫 글'))).toMatchObject(unknown);
+    expect((await saver.save(bare('첫 글'))).ok).toBe(true);
+    expect(keys[1]).toBe(keys[0]);
+    expect(bodies[1]).toEqual(bodies[0]);
+    expect(bodies[0]).not.toHaveProperty('categoryId');
+    expect(await real.listDocuments({})).toMatchObject({ value: { items: [{}] } });
+  });
+
+  it('만든 뒤 고친 글은 응답의 카테고리로 저장한다', async () => {
+    const real = createMockDocumentHub('empty');
+    const updates: Parameters<DocumentHubClient['updateDocument']>[1][] = [];
+    const client: DocumentHubClient = {
+      ...real,
+      updateDocument: (id, change) => {
+        updates.push(change);
+        return real.updateDocument(id, change);
+      },
+    };
+    const s = createDocumentSaver(client, null);
+    const first = await s.save(bare('첫 글'));
+    expect(first.ok).toBe(true);
+    const saved = await s.save(bare('고친 글'));
+    expect(saved).toMatchObject({ ok: true, value: { version: 2 } });
+    const box = first.ok ? first.value.categoryId : '';
+    expect(updates).toEqual([
+      { title: '제목', content: '고친 글', categoryId: box, expectedVersion: 1 },
+    ]);
+  });
+});
+
+describe('쓰기 중단(WRITES_PAUSED)', () => {
+  it('반영되지 않았으니 저장됐는지 모른다는 표시를 남기지 않는다', async () => {
+    const { saver, losses, draft, all } = await start();
+    losses.push('WRITES_PAUSED');
+    expect(await saver.save(draft('첫 글'))).toEqual({ ok: false, error: 'WRITES_PAUSED' });
+    expect(saver.unsure()).toBe(false);
+    expect((await saver.save(draft('첫 글'))).ok).toBe(true);
+    expect(await all()).toEqual(['첫 글']);
+  });
+
+  it('앞선 같은 키 요청의 결과를 모르면 불확실함을 지우지 않는다', async () => {
+    const { saver, losses, draft, all } = await start();
+    losses.push('after', 'WRITES_PAUSED');
+    await saver.save(draft('첫 글'));
+    expect(await saver.save(draft('고친 글'))).toEqual({ ok: false, error: 'WRITES_PAUSED' });
+    expect(saver.unsure()).toBe(true);
+    expect((await saver.save(draft('고친 글'))).ok).toBe(true);
+    expect(await all()).toEqual(['고친 글']);
+  });
+
+  it('수정이 멈춰도 앞선 수정의 불확실함은 그대로 둔다', async () => {
+    const { saver, losses, draft, all } = await start({ existing: true });
+    losses.push('after', 'WRITES_PAUSED');
+    await saver.save(draft('둘째 글'));
+    expect(await saver.save(draft('셋째 글'))).toEqual({ ok: false, error: 'WRITES_PAUSED' });
+    expect(saver.unsure()).toBe(true);
+    expect((await saver.save(draft('셋째 글'))).ok).toBe(true);
+    expect(await all()).toEqual(['셋째 글']);
+  });
 });
 
 it('AI가 저장한 같은 글을 내가 보낸 것으로 보지 않는다', async () => {
