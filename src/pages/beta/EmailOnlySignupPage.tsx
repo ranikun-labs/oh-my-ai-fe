@@ -3,12 +3,15 @@ import { Link, useLocation, useNavigate } from 'react-router';
 
 import { AuthFrame } from '@/components/beta/AuthFrame';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
+import { GoogleLoginButton } from '@/components/beta/GoogleLoginButton';
 import { PasswordInput } from '@/components/beta/PasswordInput';
 import { SIGNUP_AGE_ID, SIGNUP_TERMS_ID, SignupNotice } from '@/components/beta/SignupNotice';
 import { Input } from '@/components/ui/input';
 import { DEVAI_SIGNUP_RULES } from '@/constants/devai-auth';
+import { PASSWORD_RESET_OPEN } from '@/constants/password-reset-open';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { TERMS_VERSION } from '@/constants/terms-version';
+import { googleButtonVisible } from '@/lib/beta-api/google-login';
 import { rateLimitedText } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
 import {
@@ -150,7 +153,7 @@ export function EmailOnlySignupForm() {
             </Link>
           </p>
           <p className="auth-center">
-            가입은 마쳤는데 예전 아이디로 가입했다면
+            아이디로 가입하고 이메일 인증을 못 마쳤나요?
             <Link className="beta-link" to={BETA_ROUTE_PATHS.emailVerification}>
               이메일 인증하기
             </Link>
@@ -158,6 +161,16 @@ export function EmailOnlySignupForm() {
         </>
       }
     >
+      {googleButtonVisible() ? (
+        <>
+          <GoogleLoginButton />
+          <p className="auth-center">
+            Google로 가입하면 아이디·비밀번호 입력과 이메일 인증이 필요 없어요.
+          </p>
+          <p className="auth-or">또는 이메일로 가입</p>
+        </>
+      ) : null}
+
       <form
         method="post"
         className="beta-form"
@@ -325,10 +338,21 @@ export function EmailOnlySignupCodePage() {
   if (done) {
     return (
       <AuthFrame titleId="signup-code-title" title="이메일 인증이 끝났어요">
-        <p className="beta-note">이제 가입한 이메일과 비밀번호로 로그인할 수 있어요.</p>
-        <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.login}>
-          로그인하러 가기
-        </Link>
+        <section className="beta-alert" role="status" aria-label="인증 완료">
+          <p>
+            이제 평소 쓰는 Claude에 연결하면 돼요. 연결하는 중에 Dev AI 로그인 화면이 열리면
+            로그인에는 가입한 이메일과 비밀번호를 써요.
+          </p>
+          <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.connect}>
+            Claude에 연결하기
+          </Link>
+          <p>
+            연결은 나중에 할까요?{' '}
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
+              로그인 화면으로
+            </Link>
+          </p>
+        </section>
       </AuthFrame>
     );
   }
@@ -403,6 +427,11 @@ export function EmailOnlySignupCodePage() {
     void confirmCode(marker as string);
   }
 
+  const describedBy =
+    [codeError ? 'signup-code-error' : null, message !== null ? 'signup-code-message' : null]
+      .filter(Boolean)
+      .join(' ') || undefined;
+
   return (
     <AuthFrame
       titleId="signup-code-title"
@@ -430,7 +459,7 @@ export function EmailOnlySignupCodePage() {
             value={code}
             onChange={(event) => setCode(event.target.value)}
             aria-invalid={codeError ? true : undefined}
-            aria-describedby={codeError ? 'signup-code-error' : undefined}
+            aria-describedby={describedBy}
           />
           {codeError ? (
             <p id="signup-code-error" className="beta-note" role="alert">
@@ -438,6 +467,11 @@ export function EmailOnlySignupCodePage() {
             </p>
           ) : null}
         </div>
+        {message !== null ? (
+          <p id="signup-code-message" className="beta-alert beta-alert-danger" role="alert">
+            {message}
+          </p>
+        ) : null}
         <button
           type="submit"
           className="beta-btn beta-btn-primary"
@@ -455,8 +489,31 @@ export function EmailOnlySignupCodePage() {
       >
         인증번호 다시 받기
       </button>
+      <p className="beta-note" role="status">
+        메일이 오지 않나요? 스팸함을 확인해 주세요. 이미 가입한 이메일이라면{' '}
+        {PASSWORD_RESET_OPEN ? (
+          <>
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
+              로그인
+            </Link>
+            하거나{' '}
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.passwordReset}>
+              비밀번호를 재설정
+            </Link>
+            해 주세요.
+          </>
+        ) : (
+          <>
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
+              로그인
+            </Link>
+            해 주세요.
+          </>
+        )}
+      </p>
       <p className="beta-note">
-        인증번호가 맞지 않거나 시간이 지났다면{' '}
+        인증번호가 맞지 않거나 시간이 지났다면 '인증번호 다시 받기'를 눌러 주세요. 여러 번 해도 안
+        되면{' '}
         <Link
           className="beta-link"
           to={BETA_ROUTE_PATHS.signup}
@@ -466,11 +523,6 @@ export function EmailOnlySignupCodePage() {
         </Link>
         해 주세요.
       </p>
-      {message !== null ? (
-        <p className="beta-alert beta-alert-danger" role="alert">
-          {message}
-        </p>
-      ) : null}
     </AuthFrame>
   );
 }

@@ -2,9 +2,16 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { devAiAuth } from '@/lib/devai-auth';
 import { clearSignupMarker, readSignupMarker } from '@/lib/devai-auth/signup-marker';
 import { EmailOnlySignupCodePage, EmailOnlySignupForm } from '@/pages/beta/EmailOnlySignupPage';
+
+const googleState = vi.hoisted(() => ({ on: false }));
+vi.mock('@/lib/beta-api/google-login', async (original) => ({
+  ...(await original<typeof import('@/lib/beta-api/google-login')>()),
+  googleButtonVisible: () => googleState.on,
+}));
 
 const MARKER = 'synthetic-marker-0123456789';
 const EMAIL = 'person@example.test';
@@ -148,5 +155,92 @@ describe('이메일 가입 화면(RPL-673)', () => {
     expect(input).toHaveFocus();
     expect(confirmCode).not.toHaveBeenCalled();
     clearSignupMarker();
+  });
+});
+
+describe('이메일 가입 화면 보강(RPL-673 2차)', () => {
+  beforeEach(() => {
+    googleState.on = false;
+    window.sessionStorage.clear();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.sessionStorage.clear();
+  });
+
+  it('인증번호 화면에 스팸함 안내와 로그인 링크가 항상 보이고, 가입 여부는 말하지 않는다', () => {
+    window.sessionStorage.setItem('omai.devai.signupMarker', MARKER);
+    renderAt([{ pathname: '/beta/signup/code', state: { email: EMAIL, sent: true } }]);
+    expect(screen.getByText(/메일이 오지 않나요\? 스팸함을 확인해 주세요/)).toBeVisible();
+    expect(screen.getByRole('link', { name: '로그인' })).toHaveAttribute('href', '/login');
+    expect(document.body.textContent).not.toMatch(/이미 가입된|가입되어 있|계정이 있/);
+  });
+
+  it('다시 받기가 먼저이고 여러 번 안 되면 다시 가입하라고 안내한다', () => {
+    window.sessionStorage.setItem('omai.devai.signupMarker', MARKER);
+    renderAt([{ pathname: '/beta/signup/code', state: { email: EMAIL, sent: true } }]);
+    expect(
+      screen.getByText(
+        /맞지 않거나 시간이 지났다면 .인증번호 다시 받기.를 눌러 주세요\. 여러 번 해도/,
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: '다시 가입' })).toHaveAttribute('href', '/beta/signup');
+  });
+
+  it('인증번호 오류는 입력 칸과 aria로 이어지고 버튼 위에 있다', async () => {
+    window.sessionStorage.setItem('omai.devai.signupMarker', MARKER);
+    vi.spyOn(devAiAuth, 'confirmSignupCode').mockResolvedValue({
+      kind: 'error',
+      reason: 'invalid_input',
+    });
+    renderAt([{ pathname: '/beta/signup/code', state: { email: EMAIL, sent: true } }]);
+    fireEvent.change(screen.getByLabelText('인증번호 6자리'), { target: { value: '000000' } });
+    fireEvent.click(screen.getByRole('button', { name: '인증 확인하기' }));
+    const alert = await screen.findByText(/인증번호가 맞지 않거나 더 이상 쓸 수 없어요/);
+    expect(alert.id).toBe('signup-code-message');
+    const input = screen.getByLabelText('인증번호 6자리');
+    expect(input.getAttribute('aria-describedby')).toContain('signup-code-message');
+    const button = screen.getByRole('button', { name: '인증 확인하기' });
+    expect(alert.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('인증을 마치면 옛 인증 화면과 같이 Claude 연결 링크와 로그인 화면 링크를 준다', async () => {
+    window.sessionStorage.setItem('omai.devai.signupMarker', MARKER);
+    vi.spyOn(devAiAuth, 'confirmSignupCode').mockResolvedValue({ kind: 'ok' });
+    renderAt([{ pathname: '/beta/signup/code', state: { email: EMAIL, sent: true } }]);
+    fireEvent.change(screen.getByLabelText('인증번호 6자리'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: '인증 확인하기' }));
+    expect(await screen.findByRole('link', { name: 'Claude에 연결하기' })).toHaveAttribute(
+      'href',
+      BETA_ROUTE_PATHS.connect,
+    );
+    expect(screen.getByRole('link', { name: '로그인 화면으로' })).toHaveAttribute(
+      'href',
+      BETA_ROUTE_PATHS.login,
+    );
+  });
+
+  it('스위치가 켜지면 가입 화면에 Google 가입 버튼과 같은 안내가 나온다', () => {
+    googleState.on = true;
+    renderAt(['/beta/signup']);
+    expect(
+      screen.getByText('Google로 가입하면 아이디·비밀번호 입력과 이메일 인증이 필요 없어요.'),
+    ).toBeVisible();
+    expect(screen.getByText('또는 이메일로 가입')).toBeVisible();
+  });
+
+  it('Google 스위치가 꺼지면 Google 버튼을 그리지 않는다', () => {
+    renderAt(['/beta/signup']);
+    expect(screen.queryByRole('link', { name: /Google로 계속하기/ })).toBeNull();
+    expect(screen.queryByText('또는 이메일로 가입')).toBeNull();
+  });
+
+  it('아이디로 가입한 사람은 옛 인증 화면으로 안내된다', () => {
+    renderAt(['/beta/signup']);
+    expect(screen.getByRole('link', { name: '이메일 인증하기' })).toHaveAttribute(
+      'href',
+      BETA_ROUTE_PATHS.emailVerification,
+    );
+    expect(screen.getByText('아이디로 가입하고 이메일 인증을 못 마쳤나요?')).toBeVisible();
   });
 });
