@@ -260,25 +260,26 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 
 ### 11.1 지금과 바뀔 상태
 
-| 항목                | 지금 (6장 기준)                             | 전환 후                                               | Cloudflare 실제 값 |
-| ------------------- | ------------------------------------------- | ----------------------------------------------------- | ------------------ |
-| 대상 Worker         | `devai` (공개 DEV 웹)                       | 같음                                                  | 확인 필요          |
-| Production branch   | `main`                                      | `dev`                                                 | 확인 필요          |
-| Build command       | 확인 필요 (저장소에 정의 없음)              | `pnpm install --frozen-lockfile && pnpm deploy:build` | 확인 필요          |
-| Deploy command      | `pnpm dlx wrangler@4.173.1 versions upload` | `pnpm dlx wrangler@4.173.1 deploy`                    | 확인 필요          |
-| 빌드 변수           | 지금 공개 빌드의 변수 8개                   | 바꾸지 않는다(11.4의 8개 이름·값과 같은지 확인)       | 확인 필요          |
-| Preview·workers.dev | OFF (`wrangler.jsonc`)                      | OFF                                                   | 확인 필요          |
+| 항목                | 지금 (6장 기준)                             | 전환 후                                                                                                                | Cloudflare 실제 값 |
+| ------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| 대상 Worker         | `devai` (공개 DEV 웹)                       | 같음                                                                                                                   | 확인 필요          |
+| Production branch   | `main`                                      | `dev`                                                                                                                  | 확인 필요          |
+| Build command       | 확인 필요 (저장소에 정의 없음)              | `pnpm install --frozen-lockfile && pnpm deploy:build`                                                                  | 확인 필요          |
+| Deploy command      | `pnpm dlx wrangler@4.173.1 versions upload` | `pnpm dlx wrangler@4.173.1 deploy`                                                                                     | 확인 필요          |
+| 빌드 변수           | 지금 공개 빌드의 변수 8개                   | 공개 변수 8개는 바꾸지 않는다(11.4의 이름·값과 같은지 확인). 승인 값 `DEVAI_LEGAL_APPROVED_SHA256`만 새로 넣는다(11.8) | 확인 필요          |
+| Preview·workers.dev | OFF (`wrangler.jsonc`)                      | OFF                                                                                                                    | 확인 필요          |
 
 - `deploy:build`는 format·lint·typecheck·test를 공개 변수를 뺀 환경에서 돌린다. 배포할 `dist`는 원래 변수로 만든 뒤 `verify:leakage`를 돌린다. 어느 단계든 실패하면 0이 아닌 코드로 끝나 배포가 멈춘다. 공개 변수가 있는 환경에서 `pnpm verify`를 그대로 쓰면 시험이 실패하므로 Build command에는 `pnpm deploy:build`를 넣는다.
 - 지금의 Deploy command가 `versions upload`이므로 `main` 병합은 Version만 등록하고 공개하지 않는다(6장). 현재 공개 중인 Version을 누가 어떻게 승격했는지는 확인 필요다.
 
 ### 11.2 Owner가 Cloudflare에서 누를 것
 
+0. 법률 승인 값 `DEVAI_LEGAL_APPROVED_SHA256`을 빌드 변수에 먼저 넣는다(11.8). 값이 없으면 `deploy:build`가 실패한다.
 1. Build command를 `pnpm install --frozen-lockfile && pnpm deploy:build`로 넣는다. 검사가 실패하면 배포가 멈춘다.
 2. Production branch를 `dev`로 바꾼다.
 3. Deploy command를 `pnpm dlx wrangler@4.173.1 deploy`로 바꾼다. 한 단계로 공개되고, 출력된 Version ID를 6장·8장에 적는다.
 
-빌드 변수는 바꾸지 않는다. Preview와 workers.dev는 OFF 그대로다. 전환 전에 지금 공개 중인 Version ID를 8장에 적는다. 되돌릴 때 쓴다.
+공개 변수 8개는 바꾸지 않는다. Preview와 workers.dev는 OFF 그대로다. 전환 전에 지금 공개 중인 Version ID를 8장에 적는다. 되돌릴 때 쓴다.
 
 ### 11.3 위험과 막는 방법
 
@@ -300,7 +301,7 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 - 빌드 변수 8개의 이름과 값이 아래 표와 같다. 값은 공개 주소와 스위치이며 비밀값이 아니지만, 로그나 PR 본문에 옮기지 않는다.
 - 문서 허브 변수 두 개(`VITE_DEVAI_DOCUMENT_HUB_ENABLED`, `VITE_DEVAI_DOCUMENT_HUB_API`)가 대시보드에 없다.
 - 법률 승인 값 `DEVAI_LEGAL_APPROVED_SHA256`이 대시보드에 있고, 승인된 문구 리비전에서 `pnpm legal:hash`로 나온 값과 같다(11.8).
-- `git diff --name-only origin/main origin/dev`로 변경 파일을 본다. 법률 파일(`src/constants/privacy-policy.ts`, `terms.ts`, `terms-version.ts`, `legal-owner-fields.ts`, `document-hub-legal.ts`)이 목록에 있으면 중단하고 Owner에게 확인받는다.
+- `git diff --name-only origin/main origin/dev`로 변경 파일을 본다. 법률 파일(`scripts/legal-hash.mjs`의 `LEGAL_FILES` 목록에 있는 파일)이 변경 목록에 있으면 중단하고 Owner에게 확인받는다.
 - 이용자가 보는 화면 변경을 Owner에게 목록으로 보인다.
 
 | 변수                                | 값                                      | `pnpm build`만 썼을 때 없으면                                                                                                         | `deploy:build`(자동 배포) |
@@ -324,12 +325,15 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 ### 11.8 법률 문구 승인 값 (`DEVAI_LEGAL_APPROVED_SHA256`)
 
 - 변수 이름은 `DEVAI_LEGAL_APPROVED_SHA256`이다. `VITE_`로 시작하지 않으므로 화면 번들에 들어가지 않는다. 값은 SHA-256 64자리 소문자 16진수다.
-- 해시 대상은 `scripts/legal-hash.mjs`의 `LEGAL_FILES` 11개 파일이다. 처리방침·이용약관 문구, 시행일, 버전, 문서 허브 후보 문구, 법률 화면이 쓰는 표시 규칙을 포함한다. 목록 빠짐은 `scripts/legal-hash.test.mjs`가 법률 화면의 import를 따라가 막는다. 제외한 파일(`routes.ts`)은 이유와 함께 `LEGAL_EXCLUDED`에 적는다.
+- 해시 대상은 `scripts/legal-hash.mjs`의 `LEGAL_FILES` 18개 파일이다. 처리방침·이용약관 문구, 시행일, 버전, 문서 허브 후보 문구, 법률 화면이 쓰는 표시 규칙을 포함한다. 목록 빠짐은 `scripts/legal-hash.test.mjs`가 법률 화면 진입 파일부터 정적 import, 다시 내보내기, 동적 import, json 가져오기를 따라가 막는다. 저장소 안 import를 찾지 못하면 시험이 실패한다. 제외한 파일(`routes.ts`)은 이유와 함께 `LEGAL_EXCLUDED`에 적는다.
 - 승인 절차:
   1. 약관·처리방침 변경을 Owner가 승인한다.
   2. 승인된 커밋에서 `pnpm legal:hash`를 실행해 64자리 값을 얻는다. 이 명령은 읽기 전용이다.
   3. Owner가 Cloudflare 빌드 변수 `DEVAI_LEGAL_APPROVED_SHA256`에 그 값을 넣는다. 값은 PR 본문과 로그에 옮기지 않는다.
   4. 그 뒤 빌드(자동 배포 또는 수동)를 진행한다.
+- `pnpm build`를 직접 쓰면 이 검사가 없다. 자동 배포의 Build command는 `pnpm deploy:build`여야 한다.
+- 해시는 비밀값이 아니지만, 승인 기준을 Cloudflare 한 곳에 두려고 PR과 빌드 로그에 적지 않는다.
+- 주석이나 서식만 바꿔도 해시가 바뀐다. 그때도 새 승인 값이 필요하다.
 - 값이 없거나 형식이 틀리거나 법률 파일을 읽지 못하면 `deploy:build`가 다른 검사보다 먼저 실패한다. 값이 다르면 실패한다. 실패 메시지는 해결 방법만 말하고 값은 출력하지 않는다.
 - 약관이 바뀌었는데 값을 바꾸지 않으면 자동 배포가 멈춘다. 의도된 동작이다. 멈춘 상태에서 공개 변수를 지우지 않는다.
 - 막지 못하는 경우: (a) Cloudflare 설정 권한이 있는 사람이 승인 없이 값을 바꾼 경우, (b) 승인 값을 잘못된 리비전의 해시로 넣은 경우, (c) 해시 대상 밖의 문구(서버 쪽 약관 등)가 바뀌는 경우. 이 셋은 Owner 확인과 리비전 기록으로만 잡는다.
