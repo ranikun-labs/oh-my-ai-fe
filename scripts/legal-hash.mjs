@@ -6,11 +6,15 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// 해시에 넣는 법률 문구 파일. 법률 화면(/privacy, /terms, 가입 고지)이 import하는 파일을 따라가 정했다.
+// 해시 대상: 법률 화면(/privacy, /terms, 가입 고지)이 import로 닿는 파일 중 문구·표시를 담는 파일.
 // 목록 빠짐은 scripts/legal-hash.test.mjs가 막는다.
 export const LEGAL_FILES = [
   'src/constants/document-hub-candidates.ts',
   'src/constants/document-hub-copy.ts',
+  'src/components/beta/LegalDocumentView.tsx',
+  'src/components/beta/PublicNotice.tsx',
+  'src/components/beta/SignupNotice.tsx',
+  'src/components/beta/TermsChangedNotice.tsx',
   'src/constants/document-hub-legal.ts',
   'src/constants/legal-document.ts',
   'src/constants/legal-owner-fields.ts',
@@ -20,11 +24,15 @@ export const LEGAL_FILES = [
   'src/constants/signup-notice.ts',
   'src/constants/terms-version.ts',
   'src/constants/terms.ts',
+  'src/pages/beta/PrivacyPolicyPage.tsx',
+  'src/pages/beta/TermsPage.tsx',
+  'src/styles/legal.css',
 ];
 
-// 법률 화면이 import하지만 문구가 아닌 파일. 이유를 적어 둔다.
+// 법률 화면이 import로 닿지만 문구·표시 조건을 담지 않는 파일. 이유를 적어 둔다.
+// 대상 기준: 문구, 시행일, 버전, 표시 조건, 표시 스타일 중 하나라도 바꿀 수 있으면 LEGAL_FILES에 넣는다.
 export const LEGAL_EXCLUDED = {
-  'src/constants/routes.ts': '경로 상수만 있다. 문구와 시행일을 바꾸지 않는다.',
+  'src/constants/routes.ts': '경로 상수만 있다(주소 문자열). 문구·시행일·표시 조건을 담지 않는다.',
 };
 
 export const LEGAL_HASH_VAR = 'DEVAI_LEGAL_APPROVED_SHA256';

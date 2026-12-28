@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   HASH_FORMAT,
@@ -9,50 +9,10 @@ import {
   legalHash,
   readLegalFiles,
 } from './legal-hash.mjs';
+import { LEGAL_SCOPE_ENTRIES, reachableSrcFiles } from './legal-scope.mjs';
 
 const ROOT = path.resolve('.');
 const fixture = () => Object.fromEntries(LEGAL_FILES.map((name) => [name, `본문 ${name}\n`]));
-
-// 법률 화면 진입 파일. 여기서 import를 따라가 닿는 src/constants 파일을 전부 찾는다.
-const ENTRIES = [
-  'src/pages/beta/TermsPage.tsx',
-  'src/pages/beta/PrivacyPolicyPage.tsx',
-  'src/components/beta/LegalDocumentView.tsx',
-  'src/components/beta/SignupNotice.tsx',
-  'src/components/beta/PublicNotice.tsx',
-  'src/components/beta/TermsChangedNotice.tsx',
-];
-
-function reachableConstants() {
-  const seen = new Set();
-  const reached = new Set();
-  const resolveSpec = (from, spec) => {
-    let base = null;
-    if (spec.startsWith('@/')) base = path.join(ROOT, 'src', spec.slice(2));
-    else if (spec.startsWith('.')) base = path.resolve(path.dirname(from), spec);
-    else return null;
-    for (const ext of ['.ts', '.tsx', '/index.ts', '/index.tsx']) {
-      if (existsSync(base + ext)) return base + ext;
-    }
-    return null;
-  };
-  const walk = (file) => {
-    if (seen.has(file)) return;
-    seen.add(file);
-    const rel = path.relative(ROOT, file);
-    if (rel.startsWith(path.join('src', 'constants') + path.sep))
-      reached.add(rel.split(path.sep).join('/'));
-    const text = readFileSync(file, 'utf8');
-    const re = /(?:import|export)\s[^'"]*?from\s+['"]([^'"]+)['"]|import\s+['"]([^'"]+)['"]/g;
-    let m;
-    while ((m = re.exec(text))) {
-      const target = resolveSpec(file, m[1] ?? m[2]);
-      if (target !== null && target.includes(`${path.sep}src${path.sep}`)) walk(target);
-    }
-  };
-  for (const entry of ENTRIES) walk(path.join(ROOT, entry));
-  return reached;
-}
 
 describe('법률 문구 지문 (RPL-647)', () => {
   it('문구가 한 글자 바뀌면 해시가 바뀐다', () => {
@@ -61,6 +21,13 @@ describe('법률 문구 지문 (RPL-647)', () => {
       ...base,
       'src/constants/terms.ts': base['src/constants/terms.ts'].replace('본문', '본뭄'),
     };
+    expect(legalHash(changed)).not.toBe(legalHash(base));
+  });
+
+  it('화면 파일의 문구가 바뀌어도 해시가 바뀐다', () => {
+    const base = fixture();
+    const screen = 'src/components/beta/LegalDocumentView.tsx';
+    const changed = { ...base, [screen]: base[screen] + '새 조항' };
     expect(legalHash(changed)).not.toBe(legalHash(base));
   });
 
@@ -91,10 +58,23 @@ describe('법률 문구 지문 (RPL-647)', () => {
     expect(HASH_FORMAT.test(`${'ab'.repeat(32)}\n`)).toBe(false);
   });
 
-  it('법률 화면이 가져오는 src/constants 파일은 모두 목록에 있거나 이유 있는 제외 목록에 있다', () => {
-    const reached = reachableConstants();
-    expect(reached.size).toBeGreaterThan(0);
-    const missing = [...reached].filter(
+  it('법률 화면 진입 파일과 그 화면이 쓰는 파일(표시 파일 포함)이 모두 대상이다', () => {
+    for (const screen of [
+      'src/pages/beta/TermsPage.tsx',
+      'src/pages/beta/PrivacyPolicyPage.tsx',
+      'src/components/beta/LegalDocumentView.tsx',
+      'src/components/beta/SignupNotice.tsx',
+      'src/components/beta/PublicNotice.tsx',
+      'src/components/beta/TermsChangedNotice.tsx',
+    ]) {
+      expect(LEGAL_FILES, screen).toContain(screen);
+    }
+  });
+
+  it('법률 화면이 import로 닿는 src 파일은 모두 목록에 있거나 이유 있는 제외 목록에 있다', () => {
+    const reached = reachableSrcFiles(ROOT, LEGAL_SCOPE_ENTRIES);
+    expect(reached.length).toBeGreaterThan(0);
+    const missing = reached.filter(
       (file) => !LEGAL_FILES.includes(file) && !(file in LEGAL_EXCLUDED),
     );
     expect(missing).toEqual([]);
@@ -109,5 +89,54 @@ describe('법률 문구 지문 (RPL-647)', () => {
 
   it('목록의 파일은 모두 실제로 있다', () => {
     expect(() => readLegalFiles(ROOT)).not.toThrow();
+  });
+});
+
+describe('법률 범위 따라가기 (RPL-647)', () => {
+  let dir = null;
+  afterEach(() => {
+    if (dir !== null) rmSync(dir, { recursive: true, force: true });
+    dir = null;
+  });
+
+  // 임시 저장소를 node_modules/.cache 밑에 만든다(저장소 파일은 건드리지 않는다).
+  const makeRepo = (files) => {
+    mkdirSync(path.join(ROOT, 'node_modules', '.cache'), { recursive: true });
+    dir = mkdtempSync(path.join(ROOT, 'node_modules', '.cache', 'legal-scope-'));
+    for (const [name, text] of Object.entries(files)) {
+      const p = path.join(dir, name);
+      mkdirSync(path.dirname(p), { recursive: true });
+      writeFileSync(p, text);
+    }
+    return dir;
+  };
+
+  it('정적 import, 다시 내보내기, 동적 import, json 가져오기를 모두 따라간다', () => {
+    const root = makeRepo({
+      'src/entry.tsx': [
+        "import a from './a';",
+        "export { b } from './b';",
+        "const c = import('./c');",
+        "import data from './d.json';",
+      ].join('\n'),
+      'src/a.ts': 'export default 1;',
+      'src/b.ts': 'export const b = 1;',
+      'src/c.ts': 'export {};',
+      'src/d.json': '{}',
+    });
+    const got = reachableSrcFiles(root, ['src/entry.tsx']);
+    expect(got).toEqual(['src/a.ts', 'src/b.ts', 'src/c.ts', 'src/d.json', 'src/entry.tsx']);
+  });
+
+  it('저장소 안 import가 없는 파일이면 실패한다', () => {
+    const root = makeRepo({
+      'src/entry.tsx': "import x from './missing-file';",
+    });
+    expect(() => reachableSrcFiles(root, ['src/entry.tsx'])).toThrow(/missing-file/);
+  });
+
+  it('진입 파일이 없으면 실패한다', () => {
+    const root = makeRepo({ 'src/other.ts': '' });
+    expect(() => reachableSrcFiles(root, ['src/nope.tsx'])).toThrow(/nope/);
   });
 });
