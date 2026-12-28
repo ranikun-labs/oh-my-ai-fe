@@ -37,10 +37,10 @@ export const CANONICAL_FILE = 'src/lib/beta-api/origin.ts';
 // 정본 파일 텍스트에서 승인 주소를 읽는다. 선언을 찾지 못하면 null을 넣는다.
 export function readCanonicalAddresses(sourceText) {
   const pick = (name) => {
-    const found = sourceText.match(new RegExp(`export const ${name} = '([^']+)'`));
+    const found = sourceText.match(new RegExp(`^export const ${name} = '([^']+)'`, 'm'));
     return found ? found[1] : null;
   };
-  const hosts = sourceText.match(/export const MCP_HOST_ALLOWLIST = \['([^']+)'\]/);
+  const hosts = sourceText.match(/^export const MCP_HOST_ALLOWLIST = \['([^']+)'\]/m);
   return {
     api: pick('APPROVED_BETA_API_ORIGIN'),
     oauth: pick('APPROVED_OAUTH_ORIGIN'),
@@ -50,20 +50,10 @@ export function readCanonicalAddresses(sourceText) {
 
 const isSet = (env, name) => typeof env[name] === 'string' && env[name].trim() !== '';
 
-// MCP 주소 규칙(parseMcpServerUrl과 같음): https, 허용 호스트 정확히 일치, 사용자 정보·조각 없음.
+// MCP 주소는 허용 호스트에서 만든 정확한 문자열(https://호스트/mcp)과 글자 단위로 같아야 한다.
+// 끝 슬래시, 다른 경로, 포트, 대문자 호스트, 끝 빈칸, 끝 조각(#)은 모두 거부한다.
 export function isApprovedMcpUrl(value, host) {
-  try {
-    const url = new URL(value);
-    return (
-      url.protocol === 'https:' &&
-      url.hostname === host &&
-      url.username === '' &&
-      url.password === '' &&
-      url.hash === ''
-    );
-  } catch {
-    return false;
-  }
+  return typeof value === 'string' && host !== null && value === `https://${host}/mcp`;
 }
 
 // 주소 변수 중 승인 값과 다른 이름만 돌려준다. 값은 돌려주지 않는다. 빠진 변수는 missing에서 따로 알린다.

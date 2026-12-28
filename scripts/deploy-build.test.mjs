@@ -50,6 +50,12 @@ describe('정본 주소 읽기', () => {
     });
   });
 
+  it('선언 줄이 주석이나 들여쓰기 안에 있으면 정본으로 읽지 않는다', () => {
+    const fake =
+      "// export const MCP_HOST_ALLOWLIST = ['evil.example.invalid'] as const;\n  export const APPROVED_BETA_API_ORIGIN = 'https://x.example.invalid';";
+    expect(readCanonicalAddresses(fake)).toEqual({ api: null, oauth: null, mcpHost: null });
+  });
+
   it('선언이 없으면 null을 넣고, 그러면 배포 검사가 정본 오류로 실패한다', () => {
     const none = readCanonicalAddresses('export const OTHER = 1;');
     expect(none).toEqual({ api: null, oauth: null, mcpHost: null });
@@ -108,6 +114,14 @@ describe('deploy:build 공개 변수 검사', () => {
     ['MCP가 http', 'VITE_MCP_SERVER_URL', `http://${CANON.mcpHost}/mcp`],
     ['MCP에 사용자 정보', 'VITE_MCP_SERVER_URL', `https://user@${CANON.mcpHost}/mcp`],
     ['MCP 주소가 깨짐', 'VITE_MCP_SERVER_URL', 'not a url'],
+    ['MCP 끝 슬래시만 다름', 'VITE_MCP_SERVER_URL', `https://${CANON.mcpHost}/mcp/`],
+    ['MCP 경로가 다름', 'VITE_MCP_SERVER_URL', `https://${CANON.mcpHost}/wrong`],
+    ['MCP 경로 없음', 'VITE_MCP_SERVER_URL', `https://${CANON.mcpHost}`],
+    ['MCP 포트 8443', 'VITE_MCP_SERVER_URL', `https://${CANON.mcpHost}:8443/mcp`],
+    ['MCP 포트 443 명시', 'VITE_MCP_SERVER_URL', `https://${CANON.mcpHost}:443/mcp`],
+    ['MCP 끝 빈칸', 'VITE_MCP_SERVER_URL', `https://${CANON.mcpHost}/mcp `],
+    ['MCP 호스트 대문자', 'VITE_MCP_SERVER_URL', `https://${CANON.mcpHost.toUpperCase()}/mcp`],
+    ['MCP 끝 조각(#)', 'VITE_MCP_SERVER_URL', `https://${CANON.mcpHost}/mcp#`],
   ])('%s면 주소 불일치로 실패하고 값은 결과에 없다', (_label, name, bad) => {
     const result = go({ ...full(), [name]: bad });
     expect(result).toMatchObject({ ok: false, stage: 'env', problems: { address: [name] } });
