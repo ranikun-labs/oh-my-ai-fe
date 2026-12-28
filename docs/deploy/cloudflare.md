@@ -30,7 +30,7 @@
 ## 3. 보안 헤더: `public/_headers`
 
 - Workers Static Assets도 `_headers`를 자산 응답에 적용한다(Worker 응답에는 적용되지 않는다). 공식 문서: https://developers.cloudflare.com/workers/static-assets/headers/
-- 현재 값(`X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`)은 그대로 둔다. CSP는 막지 않고 위반만 확인하는 단계로 `Content-Security-Policy-Report-Only`를 추가했다(RPL-633). 강제 CSP는 아직 없다. 정책 값과 시험은 `src/constants/csp-report-only.test.ts`와 `e2e/csp-report-only.spec.ts`다.
+- 현재 값(`X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`)은 그대로 둔다. CSP는 막지 않고 위반만 확인하는 단계로 `Content-Security-Policy-Report-Only`를 추가했다(RPL-633). 강제 CSP는 아직 없다. 신고 주소(`report-uri`, `report-to`)가 없으므로 공개 웹의 위반은 어디에도 모이지 않는다. 위반 확인은 e2e 시험과 브라우저 개발자 도구로만 한다. 강제로 바꾸기 전에 신고 받는 방법을 따로 정한다. 정책 값과 시험은 `src/constants/csp-report-only.test.ts`와 `e2e/csp-report-only.spec.ts`다.
 - 헤더가 실제 응답에 붙는지는 배포 후 응답으로만 확인한다(아래 5장 배포 완료 조건). 이 PR의 로컬 확인은 `wrangler dev --local` 응답 기준이다.
 - Worker 코드를 추가하면 Worker 응답에는 `_headers`가 적용되지 않으므로 헤더를 Worker에서 따로 붙이고 다시 확인한다.
 
@@ -233,6 +233,7 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 - 연결용 로그인 주소: 가짜 값 4개를 붙인 `/login?clientId=smoke&interactionUid=smoke&bindingHash=<0을 64개>&scope=smoke`를 연다. `/login/`으로 이동한 뒤에도 주소에 네 값이 그대로 남아야 한다. 실제 연결 값은 쓰지 않고 로그인도 하지 않는다.
 - 자산: JS·CSS·폰트 응답이 200이고 올바른 `Content-Type`(`text/javascript`, `text/css`, `font/*`)인지 확인한다.
 - 보안 헤더 4개가 모든 응답에 있는지 확인한다: `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`.
+- `Content-Security-Policy-Report-Only`가 HTML 응답에 있고 값이 `public/_headers`와 같은지 확인한다. 이 헤더는 막지 않는다. 배포 후 위반은 브라우저 개발자 도구 콘솔에서만 본다(신고 주소 없음).
 - 기능 OFF 상태에서 브라우저 요청 0건(외부 API·OAuth·MCP 호출 없음).
 - 출시 빌드에서 화면의 클라이언트 ID가 서버 `OAUTH_CLIENT_ID`와 같은지 대조한다.
 - Starter 문구 0건, 페이지 오류 0건.
