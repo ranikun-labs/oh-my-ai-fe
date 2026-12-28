@@ -119,6 +119,7 @@ export function DisconnectStartAction() {
       <div className="look-ways">
         <div>
           {google ? <p className="beta-label">아이디로 가입했다면</p> : null}
+          <p className="beta-note">다음 화면에서 다시 로그인하라고 할 수 있어요.</p>
           {phase === 'continue' ? (
             <button type="button" className="beta-btn beta-btn-primary" onClick={() => begin(true)}>
               계속
