@@ -265,6 +265,15 @@ export function DisconnectReturnPage() {
       const userId = String((form.elements.namedItem('userId') as HTMLInputElement).value);
       const passwordInput = form.elements.namedItem('password') as HTMLInputElement;
       const password = passwordInput.value;
+      // 빈 칸은 서버로 보내지 않고 로그인 화면과 같은 안내를 보인다.
+      if (userId.trim() === '' || password === '') {
+        setMessage(
+          userId.trim() === ''
+            ? '이메일 또는 아이디를 입력해 주세요.'
+            : '비밀번호를 입력해 주세요.',
+        );
+        return;
+      }
       setLoginId(userId);
       // 제출한 비밀번호는 바로 지운다.
       passwordInput.value = '';
@@ -344,7 +353,7 @@ export function DisconnectReturnPage() {
         title="연결 해제"
         lead="연결 해제를 계속하려면 로그인해 주세요."
       >
-        {/* type=email이어도 예전 아이디가 브라우저 검사로 막히지 않게 noValidate를 쓴다. 빈 입력은 서버의 입력 검증 안내로 간다. */}
+        {/* type=email이어도 예전 아이디가 브라우저 검사로 막히지 않게 noValidate를 쓴다. 빈 입력은 onSubmit에서 로그인 화면과 같은 안내로 막는다. */}
         <form className="beta-form" aria-label="연결 해제 로그인" noValidate onSubmit={onSubmit}>
           <div className="beta-field">
             <label className="beta-label" htmlFor="disconnect-login-id">

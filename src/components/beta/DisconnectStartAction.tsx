@@ -118,9 +118,9 @@ export function DisconnectStartAction() {
     <div className="look-off">
       <div className="look-ways">
         <div>
-          {google ? <p className="beta-label">아이디로 가입했다면</p> : null}
+          {google ? <p className="beta-label">이메일로 가입했다면</p> : null}
           <p className="beta-note">
-            다음 화면에서 아이디와 비밀번호로 다시 로그인해야 연결을 끊을 수 있어요.
+            다음 화면에서 이메일과 비밀번호로 다시 로그인해야 연결을 끊을 수 있어요.
           </p>
           {phase === 'continue' ? (
             <button type="button" className="beta-btn beta-btn-primary" onClick={() => begin(true)}>
