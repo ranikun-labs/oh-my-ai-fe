@@ -90,7 +90,7 @@ test.describe('Google 스위치를 켠 빌드', () => {
     for (const path of ['/', '/login/', `/login/?${ENTRY}`, '/beta/signup']) {
       await page.goto(path);
       await expect(page.locator('main')).toBeVisible();
-      if (path !== '/') await expect(page.getByLabel('아이디', { exact: true })).toBeVisible();
+      if (path !== '/') await expect(page.getByLabel('이메일', { exact: true })).toBeVisible();
       await expect(page.locator('main')).not.toContainText('Google');
       expect(await page.content()).not.toContain('google/start');
     }
@@ -319,7 +319,7 @@ test.describe('Google 스위치를 켠 빌드', () => {
     await expect(page).toHaveURL(START);
     await expect(page.getByRole('link', { name: '로그인' })).toHaveCount(0);
     await page.goBack();
-    await expect(page.getByLabel('아이디', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('이메일', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: BUTTON })).toBeVisible();
   });
 });
@@ -340,7 +340,7 @@ test.describe('Google 스위치를 끈 빌드', () => {
       // 가입이 닫힌 빌드의 가입 화면은 입력칸 없이 준비 중만 알린다.
       if (path === '/beta/signup' && !SIGNUP_READY)
         await expect(page.getByText(/가입은 준비 중이에요/)).toBeVisible();
-      else await expect(page.getByLabel('아이디', { exact: true })).toBeVisible();
+      else await expect(page.getByLabel('이메일', { exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: BUTTON })).toHaveCount(0);
       await expect(page.getByText(/Google로 가입하면/)).toHaveCount(0);
       expect(await page.content()).not.toContain('google/start');

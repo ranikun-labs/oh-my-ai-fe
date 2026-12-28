@@ -57,7 +57,7 @@ test('로그인하면 다음 할 일이 보이고, 새로 고쳐도 남고, 로�
   // 운영처럼 미리 만든 HTML을 받도록 끝 슬래시를 붙인다.
   await page.goto('/login/');
   await expect(menu).toHaveText('로그인');
-  await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
+  await page.getByLabel('이메일', { exact: true }).fill('synthetic01');
   await page.getByLabel('비밀번호', { exact: true }).fill('synthetic-pw-123');
   await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(title).toHaveText('로그인했어요');
@@ -88,7 +88,7 @@ test('로그인하면 다음 할 일이 보이고, 새로 고쳐도 남고, 로�
   await expect(signup).toHaveText(SIGNUP_READY ? '회원가입' : '가입 준비 중');
 
   await page.reload();
-  await expect(page.getByLabel('아이디', { exact: true })).toBeEnabled();
+  await expect(page.getByLabel('이메일', { exact: true })).toBeEnabled();
   await expect(title).toHaveText('로그인');
   // 화면이 먼저 맞고 요청이 조금 뒤에 기록될 수 있어 기다린다. 그 뒤에 더 나가는 요청도 없어야 한다.
   const expected = ['refresh', 'login', 'refresh', 'logout', 'logout', 'refresh'];
@@ -102,7 +102,7 @@ test('메뉴로 온 로그인 화면에서 본문으로 건너뛰어도 친 값�
   await mockServer(page, false);
   await page.goto('/guide/');
   await page.locator('header a[href="/login"]').click();
-  const id = page.getByLabel('아이디', { exact: true });
+  const id = page.getByLabel('이메일', { exact: true });
   await id.fill('synthetic01');
   await page.getByRole('link', { name: '본문으로 건너뛰기' }).press('Enter');
   await expect(page).toHaveURL(/\/login#beta-main$/);

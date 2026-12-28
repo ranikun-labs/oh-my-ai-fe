@@ -111,7 +111,7 @@ function expectSignedIn() {
   );
   expect(screen.getByRole('link', { name: '사용 가이드 보기' })).toHaveAttribute('href', '/guide');
   expect(screen.getByRole('button', { name: '로그아웃' })).toBeEnabled();
-  expect(screen.queryByLabelText('아이디')).toBeNull();
+  expect(screen.queryByLabelText('이메일')).toBeNull();
   expect(menu()).toBe('내 계정');
 }
 
@@ -120,7 +120,7 @@ describe('로그인된 화면', () => {
     await open('/login');
     expect(menu()).toBe('로그인');
     expect(calls).toEqual(['refresh']);
-    type('아이디', 'synthetic01', 'insertText');
+    type('이메일', 'synthetic01', 'insertText');
     type('비밀번호', 'synthetic-pw', 'insertText');
     await press('로그인');
     expectSignedIn();
@@ -171,7 +171,7 @@ describe('로그인된 화면', () => {
     replies.refresh = refresh;
     await open('/login');
     expect(heading()).toBe('로그인');
-    expect(field('아이디')).toBeEnabled();
+    expect(field('이메일')).toBeEnabled();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(menu()).toBe('로그인');
     expect(calls).toEqual(['refresh']);
@@ -182,7 +182,7 @@ describe('로그인된 화면', () => {
     async (path) => {
       replies.refresh = SIGNED_IN;
       await open(path);
-      expect(field('아이디')).toBeEnabled();
+      expect(field('이메일')).toBeEnabled();
       expect(calls).toEqual([]);
     },
   );
@@ -190,7 +190,7 @@ describe('로그인된 화면', () => {
   it('같은 탭에서 로그인했어도 연결 요청이 있으면 입력칸을 그대로 둔다', async () => {
     await devAiAuth.login({ loginId: 'synthetic01', password: 'synthetic-pw' });
     await open(`/login?${ENTRY}`);
-    expect(field('아이디')).toBeEnabled();
+    expect(field('이메일')).toBeEnabled();
     expect(screen.queryByText(/이미 로그인돼 있어요/)).toBeNull();
   });
 
@@ -229,10 +229,10 @@ describe('확인하는 동안의 입력', () => {
   it('친 값을 지우지 않고, 누르면 로그인된 화면으로 간다', async () => {
     const release = hold('refresh');
     await open('/login');
-    expect(field('아이디')).toBeEnabled();
-    type('아이디', 'other', 'insertText');
+    expect(field('이메일')).toBeEnabled();
+    type('이메일', 'other', 'insertText');
     await release(200, { accessToken: 'synthetic-access' });
-    expect(field('아이디')).toHaveValue('other');
+    expect(field('이메일')).toHaveValue('other');
     expect(screen.getByText(/이미 로그인돼 있어요/)).toBeVisible();
     await press('지금 계정으로 계속하기');
     expectSignedIn();
@@ -241,7 +241,7 @@ describe('확인하는 동안의 입력', () => {
   it('비밀번호 관리자가 채운 값은 친 것으로 보지 않는다', async () => {
     const release = hold('refresh');
     await open('/login');
-    type('아이디', 'synthetic01');
+    type('이메일', 'synthetic01');
     type('비밀번호', 'synthetic-pw', 'insertReplacementText');
     await release(200, { accessToken: 'synthetic-access' });
     expectSignedIn();
@@ -251,14 +251,14 @@ describe('확인하는 동안의 입력', () => {
     const release = hold('refresh');
     replies.login = reply(401);
     await open('/login');
-    type('아이디', 'other-user');
+    type('이메일', 'other-user');
     type('비밀번호', 'synthetic-pw');
     await press('로그인');
     expect(screen.getByRole('button', { name: '확인 중' })).toBeDisabled();
     expect(calls).toEqual(['refresh']);
     await release(200, { accessToken: 'synthetic-access' });
     expect(calls).toEqual(['refresh', 'login']);
-    expect(field('아이디')).toHaveValue('other-user');
+    expect(field('이메일')).toHaveValue('other-user');
     expect(screen.getByRole('alert')).toHaveTextContent('아이디·비밀번호가 맞지 않거나');
   });
 });
@@ -290,11 +290,11 @@ describe('같은 화면 안의 이동', () => {
 
   it('본문으로 건너뛰어도 친 값을 지우지 않고 다시 확인하지 않는다', async () => {
     await clickMenu('로그인');
-    type('아이디', 'synthetic01', 'insertText');
+    type('이메일', 'synthetic01', 'insertText');
     await jump('/login#beta-main');
-    expect(field('아이디')).toHaveValue('synthetic01');
+    expect(field('이메일')).toHaveValue('synthetic01');
     await jump('/login');
-    expect(field('아이디')).toHaveValue('synthetic01');
+    expect(field('이메일')).toHaveValue('synthetic01');
     expect(calls).toEqual(['refresh']);
   });
 
@@ -308,7 +308,7 @@ describe('같은 화면 안의 이동', () => {
       await press('로그아웃');
       expect(heading()).toBe('로그아웃했어요');
       await clickMenu(name);
-      expect(field('아이디')).toHaveValue('');
+      expect(field('이메일')).toHaveValue('');
     }
   });
 });
@@ -334,7 +334,7 @@ describe('로그아웃', () => {
     expect(calls).toEqual(['logout']);
     fireEvent.click(screen.getByRole('link', { name: '다시 로그인' }));
     await settle();
-    expect(field('아이디')).toHaveValue('');
+    expect(field('이메일')).toHaveValue('');
   });
 
   it('실패한 뒤 다시 누르는 동안에도 실패 제목을 유지하고, 결과가 나오면 바꾼다', async () => {

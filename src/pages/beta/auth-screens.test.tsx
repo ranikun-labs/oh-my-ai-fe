@@ -23,7 +23,7 @@ import { SignupPage } from '@/pages/beta/SignupPage';
 
 // 모든 값은 합성 데이터다. 실제 주소·계정·토큰을 쓰지 않는다.
 const SYNTHETIC_TARGET = 'https://synthetic.example.test/auth';
-const SYNTHETIC_EMAIL = 'synthetic01'; // 로그인 아이디(이메일 아님. 이메일을 넣으면 서버로 보내지 않는다)
+const SYNTHETIC_EMAIL = 'synthetic01'; // 예전 아이디 형식의 로그인 입력(서버로 그대로 보낸다)
 const SYNTHETIC_PASSWORD = 'synthetic-pw-123';
 const SYNTHETIC_TOKEN = 'synthetic-ticket-xyz';
 
@@ -85,7 +85,7 @@ describe('/login form', () => {
   });
 
   function fillLogin() {
-    fireEvent.change(screen.getByLabelText('아이디'), { target: { value: SYNTHETIC_EMAIL } });
+    fireEvent.change(screen.getByLabelText('이메일'), { target: { value: SYNTHETIC_EMAIL } });
     fireEvent.change(screen.getByLabelText('비밀번호'), {
       target: { value: SYNTHETIC_PASSWORD },
     });
@@ -151,8 +151,8 @@ describe('/login form', () => {
     });
     fireEvent.submit(screen.getByRole('button', { name: '로그인' }).closest('form')!);
     expect(submit).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert')).toHaveTextContent('아이디를 입력해 주세요.');
-    const email = screen.getByLabelText('아이디');
+    expect(screen.getByRole('alert')).toHaveTextContent('이메일 또는 아이디를 입력해 주세요.');
+    const email = screen.getByLabelText('이메일');
     expect(email).toHaveAttribute('aria-invalid', 'true');
     expect(email).toHaveAttribute('aria-describedby', 'login-missing');
   });
@@ -598,7 +598,7 @@ describe('leak and request guards (review G-m02, G-m01)', () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     const submit = vi.fn<SubmitFn<unknown>>().mockResolvedValue('failed');
     renderWithRouter(<LoginPage submitTarget={SYNTHETIC_TARGET} submit={submit} />, '/login');
-    fireEvent.change(screen.getByLabelText('아이디'), { target: { value: SYNTHETIC_EMAIL } });
+    fireEvent.change(screen.getByLabelText('이메일'), { target: { value: SYNTHETIC_EMAIL } });
     fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: SECRET_PW } });
     fireEvent.submit(screen.getByRole('button', { name: '로그인' }).closest('form')!);
     await screen.findByRole('alert');
@@ -654,7 +654,7 @@ describe('leak and request guards (review G-m02, G-m01)', () => {
 
   it('uses POST without an action on the login and signup forms', () => {
     const login = renderWithRouter(<LoginPage submitTarget={null} />, '/login');
-    const loginForm = screen.getByLabelText('아이디').closest('form')!;
+    const loginForm = screen.getByLabelText('이메일').closest('form')!;
     expect(loginForm).toHaveAttribute('method', 'post');
     expect(loginForm).not.toHaveAttribute('action');
     login.unmount();

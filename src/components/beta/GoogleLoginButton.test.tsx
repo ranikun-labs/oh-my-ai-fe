@@ -79,7 +79,7 @@ describe('Google로 계속하기 버튼', () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole('link', { name: 'Google로 계속하기' })).toBeInTheDocument();
-    expect(screen.getByLabelText('아이디')).toBeInTheDocument();
+    expect(screen.getByLabelText('이메일')).toBeInTheDocument();
   });
 
   // 화면 컴포넌트가 아니라 실제 라우트로 확인한다. 라우트에 없는 화면에만 버튼이 붙는 누락을 잡는다.
@@ -95,12 +95,12 @@ describe('Google로 계속하기 버튼', () => {
       'href',
       `${APPROVED_BETA_API_ORIGIN}/api/v1/auth/dev-ai/google/start`,
     );
-    expect(screen.getByLabelText('아이디')).toBeInTheDocument();
+    expect(screen.getByLabelText('이메일')).toBeInTheDocument();
     cleanup();
     flags.google = false;
     renderRoute();
     expect(screen.queryByRole('link', { name: 'Google로 계속하기' })).toBeNull();
-    expect(screen.getByLabelText('아이디')).toBeInTheDocument();
+    expect(screen.getByLabelText('이메일')).toBeInTheDocument();
   });
 
   it('가입 화면의 Google 안내는 스위치가 켜졌을 때만 보인다', () => {
@@ -141,6 +141,6 @@ describe('Google로 계속하기 버튼', () => {
       </MemoryRouter>,
     );
     expect(screen.queryByRole('link', { name: 'Google로 계속하기' })).toBeNull();
-    expect(screen.getByLabelText('아이디')).toBeInTheDocument();
+    expect(screen.getByLabelText('이메일')).toBeInTheDocument();
   });
 });
