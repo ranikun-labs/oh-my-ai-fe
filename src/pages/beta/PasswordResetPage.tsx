@@ -29,6 +29,9 @@ const CODE_REJECTED =
 
 type Message = { text: string; loginLink?: boolean } | null;
 
+// 이 시간을 넘게 기다려야 하면(시계 차이 등) 숫자 안내를 그대로 보인다.
+const LOGIN_WAIT_TEXT_LIMIT_SECONDS = 20;
+
 export function PasswordResetPage() {
   return PASSWORD_RESET_OPEN ? <PasswordResetFlow /> : <PasswordResetClosed />;
 }
@@ -200,12 +203,22 @@ function PasswordResetFlow() {
           이미 열려 있던 Dev AI 화면은 최대 30분 동안 보일 수 있어요. 로그인에는 가입할 때 정한
           아이디를 써요. 아이디는 재설정 코드 메일에도 적혀 있어요.
         </p>
-        {loginLeft > 0 ? (
+        {loginLeft > 0 && done !== null && done.wait > LOGIN_WAIT_TEXT_LIMIT_SECONDS ? (
           <>
             <button type="button" className="beta-btn beta-btn-primary" disabled>
               로그인 화면으로
             </button>
             <p className="auth-center">{loginLeft}초 뒤에 로그인할 수 있어요.</p>
+          </>
+        ) : loginLeft > 0 ? (
+          // 숫자는 보이지 않는다. 준비 문구는 처음 나타날 때 한 번만 낭독된다(내용이 바뀌지 않는다).
+          <>
+            <button type="button" className="beta-btn beta-btn-primary" disabled>
+              로그인을 준비하고 있어요
+            </button>
+            <p className="auth-center" role="status">
+              잠시 뒤 로그인 화면으로 가는 버튼이 켜져요.
+            </p>
           </>
         ) : (
           <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.login}>
