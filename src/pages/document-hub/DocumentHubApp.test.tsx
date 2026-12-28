@@ -128,17 +128,89 @@ describe('document hub screens', () => {
     expect(await screen.findByText('42% 사용 중')).toBeVisible();
   });
 
-  it('creates the default category with the first document', async () => {
-    const { client } = start('empty');
-    await screen.findByRole('heading', { level: 1, name: 'AI가 써 준 글, 여기에 모아 두세요' });
-    expect(await screen.findByText(/‘내 문서’ 카테고리를 만들어/)).toBeVisible();
+  it('saves without a category and says the text goes to 내 문서 in the select', async () => {
+    const real = createMockDocumentHub('normal');
+    const createDocument = vi.spyOn(real, 'createDocument');
+    open(real, '/documents/new');
+    const select = await screen.findByLabelText<HTMLSelectElement>('카테고리');
+    expect(select.selectedOptions[0].text).toBe('고르지 않음 (내 문서에 저장)');
     type('제목', '첫 글');
     type('내용', '안녕');
     press('저장하기');
     expect(await screen.findByRole('heading', { level: 1, name: '첫 글' })).toBeVisible();
     expect(screen.getByText('저장했어요.')).toHaveAttribute('role', 'status');
+    // 고르지 않은 글은 categoryId 항목 없이 보낸다.
+    expect(createDocument.mock.calls[0][0]).not.toHaveProperty('categoryId');
+    expect(await real.listCategories()).toMatchObject({
+      value: {
+        items: expect.arrayContaining([
+          expect.objectContaining({ name: '내 문서', documentCount: 1 }),
+        ]),
+      },
+    });
+  });
+
+  it('shows an existing 내 문서 once and keeps it chosen as the default', async () => {
+    const real = createMockDocumentHub('normal');
+    await real.createCategory('내 문서', 'box');
+    const createDocument = vi.spyOn(real, 'createDocument');
+    open(real, '/documents/new');
+    const select = await screen.findByLabelText<HTMLSelectElement>('카테고리');
+    const boxes = [...select.options].filter((option) => option.text.startsWith('내 문서'));
+    expect(boxes).toHaveLength(1);
+    expect(boxes[0].text).toBe('내 문서 (고르지 않으면 여기에 저장)');
+    expect(boxes[0].selected).toBe(true);
+    expect(select.options).toHaveLength(5);
+    type('제목', '글');
+    press('저장하기');
+    await screen.findByRole('heading', { level: 1, name: '글' });
+    expect(createDocument.mock.calls[0][0]).not.toHaveProperty('categoryId');
+  });
+
+  it('keeps the category I was viewing as chosen when I start writing', async () => {
+    const real = createMockDocumentHub('normal');
+    const listed = await real.listCategories();
+    const viewing = listed.ok ? listed.value.items[0] : null;
+    if (viewing === null) throw new Error('no categories');
+    const createDocument = vi.spyOn(real, 'createDocument');
+    open(real, `/documents/new?category=${viewing.id}`);
+    const select = await screen.findByLabelText<HTMLSelectElement>('카테고리');
+    expect(select.value).toBe(viewing.id);
+    type('제목', '업무 글');
+    press('저장하기');
+    await screen.findByRole('heading', { level: 1, name: '업무 글' });
+    expect(createDocument.mock.calls[0][0].categoryId).toBe(viewing.id);
+  });
+
+  it('shows the category limit when the default box cannot be made', async () => {
+    const real = createMockDocumentHub('normal');
+    open(
+      { ...real, createDocument: async () => ({ ok: false, error: 'CATEGORY_LIMIT_REACHED' }) },
+      '/documents/new',
+    );
+    await screen.findByLabelText('제목');
+    type('제목', '글');
+    type('내용', '쓰던 글');
+    press('저장하기');
+    expect(await screen.findByRole('alert')).toHaveTextContent('카테고리를 더 만들 수 없어요.');
+    expect(screen.getByLabelText('내용')).toHaveValue('쓰던 글');
+  });
+
+  it('does not pick a category by itself while writing without one', async () => {
+    const client = createMockDocumentHub('empty');
+    const createDocument = vi.spyOn(client, 'createDocument');
+    open(client, '/documents/new');
+    await screen.findByLabelText('제목');
+    // 아직 아무것도 없으면 사용량과 카테고리 단추를 보이지 않는다.
+    expect(screen.queryByText(/저장 공간/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /카테고리/ })).toBeNull();
+    expect(screen.getByText('고르지 않으면 ‘내 문서’에 저장돼요.')).toBeVisible();
+    type('제목', '첫 글');
+    press('저장하기');
+    expect(await screen.findByRole('heading', { level: 1, name: '첫 글' })).toBeVisible();
+    expect(createDocument.mock.calls[0][0]).not.toHaveProperty('categoryId');
     expect(await client.listCategories()).toMatchObject({
-      value: { items: [{ name: '내 문서', documentCount: 1 }] },
+      value: { items: [{ name: '내 문서' }] },
     });
   });
 
@@ -164,6 +236,8 @@ describe('document hub screens', () => {
     press('저장하기');
     await screen.findByRole('heading', { level: 1, name: '다시' });
     expect(createDocument.mock.calls[1][1]).toBe(createDocument.mock.calls[0][1]);
+    // 결과를 모르고 다시 보낸 본문은 처음과 같다.
+    expect(createDocument.mock.calls[1][0]).toEqual(createDocument.mock.calls[0][0]);
   });
 
   it('stops a new document before writing when storage is full', async () => {
@@ -400,24 +474,55 @@ describe('document hub screens', () => {
     expect(screen.getByText(warning)).toBeVisible();
   });
 
-  it('selects the first category that appears while writing without one', async () => {
-    const client = createMockDocumentHub('empty');
-    const createDocument = vi
-      .fn(client.createDocument)
-      .mockResolvedValueOnce({ ok: false, error: 'CATEGORY_NOT_FOUND' });
-    open({ ...client, createDocument });
+  it('explains the write pause on every write and keeps my text, while reading still works', async () => {
+    const paused = () => createMockDocumentHub('writes-paused');
+    const notice = '지금은 저장을 잠시 멈췄어요. 읽기와 내려받기는 할 수 있어요.';
+    // 읽기는 그대로다.
+    const reading = open(paused());
+    await follow(/주간 회의 메모/);
+    await screen.findByRole('heading', { level: 1, name: '주간 회의 메모' });
+    reading.unmount();
+
+    // 새 글.
+    const create = open(paused(), '/documents/new');
     await screen.findByLabelText('제목');
-    // 아직 아무것도 없으면 사용량과 카테고리 단추를 보이지 않는다.
-    expect(screen.queryByText(/저장 공간/)).toBeNull();
-    expect(screen.queryByRole('button', { name: /카테고리/ })).toBeNull();
-    type('제목', '첫 글');
+    type('제목', '새 글');
+    type('내용', '쓰던 글');
     press('저장하기');
-    const select = await screen.findByLabelText<HTMLSelectElement>('카테고리');
-    expect(screen.queryByText(/고른 카테고리가 삭제됐어요/)).toBeNull();
-    expect(select.selectedOptions[0].text).toBe('내 문서');
+    expect(await screen.findByRole('alert')).toHaveTextContent(notice);
+    expect(screen.getByLabelText('내용')).toHaveValue('쓰던 글');
+    expect(screen.getByRole('button', { name: '내 글 복사하기' })).toBeEnabled();
+    create.unmount();
+
+    // 고치기.
+    const edit = open(paused());
+    await follow(/주간 회의 메모/);
+    await follow('수정');
+    await screen.findByLabelText('내용');
+    type('내용', '고치던 글');
     press('저장하기');
-    await screen.findByRole('heading', { level: 1, name: '첫 글' });
-    expect(await client.getUsage()).toMatchObject({ value: { categoryCount: 1 } });
+    expect(await screen.findByRole('alert')).toHaveTextContent(notice);
+    expect(screen.getByLabelText('내용')).toHaveValue('고치던 글');
+    edit.unmount();
+
+    // 옮기기, 삭제, 카테고리 만들기.
+    for (const act of ['이동', '삭제', 'category'] as const) {
+      const view = open(paused());
+      if (act === 'category') {
+        await screen.findByRole('heading', { level: 1, name: '문서 허브' });
+        press('카테고리 관리');
+        type('새 카테고리', '공부');
+        press('만들기');
+      } else {
+        await follow(/주간 회의 메모/);
+        await screen.findByRole('heading', { level: 1, name: '주간 회의 메모' });
+        manage(act);
+        if (act === '이동') fireEvent.click(screen.getByLabelText('여행'));
+        press(act === '이동' ? '옮기기' : '삭제하기');
+      }
+      expect(await screen.findByText(notice)).toBeVisible();
+      view.unmount();
+    }
   });
 
   it.each(['삭제', '이동'])('does not move me when a late %s ends after I left', async (kind) => {
