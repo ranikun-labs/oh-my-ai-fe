@@ -47,7 +47,10 @@ const PUBLIC_PATHS = [
   '/beta/signup',
   '/password-reset',
   '/connect',
+  '/connect/',
+  '/login/',
   '/guide',
+  '/guide/',
   '/privacy',
   '/terms',
 ];
