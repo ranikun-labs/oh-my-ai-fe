@@ -6,6 +6,7 @@ import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { GoogleDisconnectStart } from '@/components/beta/GoogleDisconnectStart';
 import { GoogleRelogin } from '@/components/beta/GoogleDisconnectConfirm';
 import { SignedInPanel } from '@/components/beta/SignedInPanel';
+import { documentTitleFor } from '@/constants/page-titles';
 import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { parseConsentEntry, reauthState } from '@/lib/beta-api/consent-entry';
@@ -24,6 +25,8 @@ import {
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { rateLimitTextOf, TEMPORARY_TEXT } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
+
+const GOOGLE_FAILED_TITLE = 'Google 로그인을 마치지 못했어요 · Dev AI';
 
 type Outcome =
   | 'checking'
@@ -124,6 +127,12 @@ export function GoogleLoginCompletePage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 실패 화면은 탭 제목을 따로 쓴다. 주소 기준 제목(BetaLayout)은 레이아웃 효과로 먼저 정해지고, 이 효과가 그 뒤에 덮는다.
+  useEffect(() => {
+    document.title =
+      outcome === 'error' ? GOOGLE_FAILED_TITLE : documentTitleFor(location.pathname);
+  }, [outcome, location.pathname]);
+
   if (outcome === 'signed_in') return <SignedInPanel />;
 
   return (
@@ -158,7 +167,7 @@ export function GoogleLoginCompletePage({
         <p className="beta-alert beta-alert-warn" role="status">
           연결은 끊기지 않았어요.{' '}
           <Link className="beta-link" to={buildConnectSectionPath('disconnect')}>
-            연결 해제로 돌아가기
+            AI 연결 관리로 돌아가기
           </Link>
         </p>
       ) : null}
@@ -275,7 +284,7 @@ function DisconnectNext({ account }: { account: string }) {
       <GoogleDisconnectStart label="다른 Google 계정으로 다시 로그인" />
       <p className="auth-center">
         <Link className="beta-link" to={buildConnectSectionPath('disconnect')}>
-          취소하고 연결 안내로 돌아가기
+          AI 연결 관리로 돌아가기
         </Link>
       </p>
       {phase === 'failed' || phase === 'blocked' ? (

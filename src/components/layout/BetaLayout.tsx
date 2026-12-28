@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { Link, matchPath, Outlet, useLocation } from 'react-router';
 
 import '@/styles/beta-landing.css';
@@ -29,7 +29,8 @@ export function BetaLayout() {
   const home = matchPath({ path: BETA_ROUTE_PATHS.landing, end: true }, pathname) !== null;
 
   // 탭 제목은 화면 주소를 따른다. 목록에 없는 주소(404 등)는 기본 제목으로 돌아간다.
-  useEffect(() => {
+  // 자식 화면의 useEffect보다 먼저 실행되도록 layout 효과를 쓴다(자식이 실패 화면 제목을 덮어쓸 수 있게).
+  useLayoutEffect(() => {
     document.title = documentTitleFor(pathname);
   }, [pathname]);
 

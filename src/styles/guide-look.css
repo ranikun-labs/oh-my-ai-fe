@@ -308,6 +308,12 @@
   text-align: center;
 }
 
+/* 좁은 폭·글자 200%에서는 버튼 글자가 줄바꿈되고, 둥근 끝(pill) 대신 제어 모서리를 써서 글자가 테두리에 닿지 않게 한다. */
+.look-ways .beta-btn {
+  white-space: normal;
+  border-radius: var(--beta-radius-control);
+}
+
 /* 목록, 자주 묻는 것, 표: 줄 */
 .look-lines,
 .guide-look .beta-faq {

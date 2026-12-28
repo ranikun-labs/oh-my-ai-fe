@@ -95,7 +95,7 @@ function CancelLink() {
         to={buildConnectSectionPath('disconnect')}
         onClick={clearGoogleDisconnect}
       >
-        취소하고 연결 안내로 돌아가기
+        AI 연결 관리로 돌아가기
       </Link>
     </p>
   );

@@ -273,7 +273,7 @@ describe('Google 이용자의 연결 해제', () => {
     mark('google');
     await openReturn();
     await act(async () => {
-      fireEvent.click(screen.getByRole('link', { name: '취소하고 연결 안내로 돌아가기' }));
+      fireEvent.click(screen.getByRole('link', { name: 'AI 연결 관리로 돌아가기' }));
     });
     expect(sessionStorage.getItem(GOOGLE_DISCONNECT_STORAGE_KEY)).toBeNull();
     expect(paths()).toEqual(['/session/refresh']);

@@ -112,7 +112,7 @@ function ConnectExitLink() {
   return (
     <p className="auth-center">
       <Link className="beta-link" to={buildConnectSectionPath('disconnect')}>
-        연결 관리로 돌아가기
+        AI 연결 관리로 돌아가기
       </Link>
     </p>
   );

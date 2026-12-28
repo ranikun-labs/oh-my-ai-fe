@@ -26,7 +26,7 @@ vi.mock('@/lib/beta-api/wake', async (importOriginal) => {
 const BINDING = 'a'.repeat(64);
 const SESSION_KEY = 'omai.disconnect.session';
 const API = 'https://api.devai.ranikunlabs.com';
-const EXIT_NAME = '연결 관리로 돌아가기';
+const EXIT_NAME = 'AI 연결 관리로 돌아가기';
 
 function startedSession() {
   window.sessionStorage.setItem(

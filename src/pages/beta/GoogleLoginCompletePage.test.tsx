@@ -110,6 +110,12 @@ describe('Google 로그인 완료 페이지', () => {
     expect(await screen.findByText('Google 로그인을 마치지 못했어요')).toBeInTheDocument();
   });
 
+  it('실패 화면의 탭 제목은 Google 로그인 실패 제목이다', async () => {
+    renderComplete('/login/google/complete?error=general_error', async () => true);
+    expect(await screen.findByText('Google 로그인을 마치지 못했어요')).toBeInTheDocument();
+    expect(document.title).toBe('Google 로그인을 마치지 못했어요 · Dev AI');
+  });
+
   it('동의 진입값이 잘못되면 연결을 처음부터 다시 하라고 안내하고 복구하지 않는다', async () => {
     const restore = vi.fn(async () => true);
     renderComplete('/login/google/complete?clientId=bad%20value&unknown=1', restore);
