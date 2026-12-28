@@ -46,7 +46,13 @@
 | 가입 공개     | 위 3개 + `VITE_DEVAI_SIGNUP_OPEN=true`                                    | 위 전부 + 새 이메일 가입                                                                        | 처리방침·이용약관에 빈칸이나 임시 값이 있으면 실패 |
 | 전체 공개     | 아래 '전체 공개 빌드 변수' 8개                                            | 위 전부 + Google 가입·로그인, 연결 해제, 비밀번호 재설정                                        | 위 조건과 Google 조건을 모두 지켜야 통과           |
 
-자동 배포로 바꾼 뒤에는 `deploy:build`가 8개를 모두 요구한다. 일부 기능만 끄려면 `scripts/deploy-build.mjs`의 필수 목록(`REQUIRED_PUBLIC_VARS`)에서 그 변수를 빼는 PR을 먼저 병합한다. 급하면 서버 기능을 끄거나 이전 Version으로 되돌린다.
+자동 배포로 바꾼 뒤에는 `deploy:build`가 8개를 모두 요구한다. 일부 기능만 끄려면 다음 순서를 지킨다.
+
+1. `scripts/deploy-build.mjs`의 `REQUIRED_PUBLIC_VARS`에서 그 변수를 빼고, `scripts/deploy-build.test.mjs`의 개수 시험도 고친 PR을 병합한다.
+2. Owner가 Cloudflare 빌드 변수에서 그 변수를 지운다.
+3. 다시 빌드해 공개한다.
+
+급할 때는 서버 기능을 끄거나 이전 Version으로 되돌린다.
 
 ### 전체 공개 빌드 변수
 
