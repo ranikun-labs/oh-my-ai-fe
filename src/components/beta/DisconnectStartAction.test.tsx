@@ -221,7 +221,7 @@ describe('DisconnectStartAction (flag ON, config set)', () => {
 
 // 이메일 이용자는 해제 버튼을 누르기 전에 다음 화면에서 다시 로그인할 수 있음을 알아야 한다(RPL-644 후속).
 describe('DisconnectStartAction 재로그인 안내 (버튼 전)', () => {
-  const NOTICE = '다음 화면에서 다시 로그인하라고 할 수 있어요.';
+  const NOTICE = '다음 화면에서 아이디와 비밀번호로 다시 로그인해야 연결을 끊을 수 있어요.';
 
   beforeEach(() => {
     nav.urls.length = 0;
