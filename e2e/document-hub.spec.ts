@@ -21,7 +21,15 @@ async function login(page: Page) {
   await page.goto('/login');
   await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
   await page.getByLabel('비밀번호', { exact: true }).fill('synthetic-pw-123');
-  await page.getByRole('button', { name: '로그인', exact: true }).click();
+  // 로그인 단추가 '준비 중'이면 API 주소(VITE_BETA_API_ORIGIN) 없이 만든 빌드다. 기다리다 시간 초과로 실패하지 않게 바로 알린다.
+  const submit = page.getByRole('button', { name: /^로그인( 준비 중)?$/ });
+  await expect(submit).toBeVisible();
+  if ((await submit.textContent())?.includes('준비 중')) {
+    throw new Error(
+      '로그인 준비 중: VITE_BETA_API_ORIGIN을 넣어 빌드하세요. README의 문서 허브 e2e 명령을 그대로 쓰면 됩니다.',
+    );
+  }
+  await submit.click();
   await expect(page.locator('main')).toContainText('로그인했어요');
 }
 
@@ -265,7 +273,7 @@ test.describe('켠 시험용 빌드', () => {
     await page.getByLabel('카테고리 고르기').selectOption({ label: '업무 2' });
     await page.getByLabel('제목으로 찾기').fill('회의');
     await expect(page.getByLabel('제목으로 찾기')).toHaveValue('회의');
-    await expect(page.getByRole('link', { name: /주간 회의/ })).toBeVisible();
+    await expect(page.locator('.dh-list li')).toHaveCount(1);
     await expect(page).not.toHaveURL(/q=/);
     await page.getByRole('link', { name: /주간 회의/ }).click();
     await page.getByRole('link', { name: '수정', exact: true }).click();

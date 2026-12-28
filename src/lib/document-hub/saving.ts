@@ -69,6 +69,8 @@ export function createDocumentSaver(
   // 결과를 모르는 수정. 같은 버전으로 여러 번 보냈을 수 있다. 그중 하나만 반영된다.
   let updating: DocumentDraft[] = [];
   let round = 0;
+  // 새 문서로 저장(asNew)으로 만든 문서. 같은 충돌을 두 번 눌러도 이 문서를 고쳐 한 개만 남긴다.
+  let forkedId: string | undefined;
 
   async function create(draft: DocumentDraft, alive: () => boolean): Promise<Saved> {
     const mine = { draft, key: crypto.randomUUID(), at: now() };
@@ -204,19 +206,25 @@ export function createDocumentSaver(
       content: input.content,
       ...(input.categoryId === undefined ? {} : { categoryId: input.categoryId }),
     };
+    const before = target;
     const settled = await settleCreate(draft, alive);
     if (settled !== null || !alive())
       return settled ?? ({ ok: false, error: 'TEMPORARILY_UNAVAILABLE' } as Saved);
-    // 새 문서로 저장하다 확인된 것이면 그 문서를 이어 고친다.
+    // 이번에 응답을 확인하며 이어받은 문서는 그 문서에 저장한다. 새로 만들면 같은 글이 둘이 된다.
+    const adopted = target !== before;
     const at = target;
-    if (at === null || (asNew && at.id === current?.document.id)) {
+    // 새 문서로 저장은 충돌이 난 글을 새로 만든다. 같은 새 문서로 다시 누른 것이면 그 문서를 고친다.
+    const forkNew = asNew && !adopted && at?.id !== forkedId;
+    if (at === null || forkNew) {
       const made = await create(draft, alive);
-      if (made.ok && alive())
+      if (made.ok && alive()) {
         target = {
           id: made.value.id,
           version: made.value.version,
           categoryId: made.value.categoryId,
         };
+        if (asNew) forkedId = made.value.id;
+      }
       return made;
     }
     // 카테고리를 바꾸지 않았으면(항목이 없으면) 서버가 정한 카테고리를 그대로 둔다. 바꿨을 때만 보낸다.
@@ -242,7 +250,8 @@ export function createDocumentSaver(
     },
     // 보낸 글이 저장됐는지 아직 모르는지.
     unsure: () => creating !== null || updating.length > 0,
-    // 결과를 모르는 요청이 보낸 카테고리. 고르지 않았으면 undefined다. 수정은 카테고리를 바꾼 때만 보내므로 그때의 값이다.
+    // 결과를 모르는 요청이 보낸 카테고리. 고르지 않았으면 undefined다. 수정은 카테고리를 바꿨을 때만 보내므로,
+    // 바꾸지 않은 수정은 undefined이고 그 글은 지금 카테고리에 그대로 있다.
     pendingCategory: (): string | undefined =>
       creating !== null ? creating.draft.categoryId : updating[updating.length - 1]?.categoryId,
     // 지금 이어 저장하고 있는 문서. 새 문서가 이미 만들어진 것을 알았으면 그 문서다.
