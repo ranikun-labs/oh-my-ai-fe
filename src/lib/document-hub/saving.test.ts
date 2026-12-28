@@ -489,3 +489,52 @@ function lostOnce(
       ? Promise.resolve({ ok: false, error: 'TEMPORARILY_UNAVAILABLE' })
       : real.createDocument(draft, key);
 }
+
+describe('충돌한 글을 새 문서로 저장', () => {
+  // 새 글을 저장했는데 답을 잃고, 다시 저장해 그 글을 이어받은 뒤 다른 곳에서 고쳐져 충돌이 난 상황을 만든다.
+  async function conflicted() {
+    const env = await start();
+    const { real, saver, losses, draft } = env;
+    losses.push('after');
+    await saver.save(draft('첫 글'));
+    expect(await saver.save(draft('첫 글'))).toMatchObject({ ok: true });
+    const listed = await real.listDocuments({});
+    const original = listed.ok ? listed.value.items[0] : undefined;
+    if (!original) throw new Error('not saved');
+    await real.updateDocument(original.id, { content: '다른 곳의 글', expectedVersion: 1 });
+    expect(await saver.save(draft('고친 글'))).toMatchObject({ error: 'VERSION_CONFLICT' });
+    return { ...env, original };
+  }
+
+  it('충돌이 난 글을 새 문서로 저장하면 새 문서가 생기고 원래 글은 그대로다', async () => {
+    const { saver, draft, all, original } = await conflicted();
+    const forked = await saver.save(draft('고친 글'), { asNew: true });
+    expect(forked).toMatchObject({ ok: true });
+    expect(forked.ok && forked.value.id).not.toBe(original.id);
+    expect((await all()).sort()).toEqual(['고친 글', '다른 곳의 글'].sort());
+  });
+
+  it('새 문서로 저장을 두 번 눌러도 한 개만 생긴다', async () => {
+    const { saver, draft, all } = await conflicted();
+    expect(await saver.save(draft('고친 글'), { asNew: true })).toMatchObject({ ok: true });
+    expect(await saver.save(draft('고친 글'), { asNew: true })).toMatchObject({ ok: true });
+    expect((await all()).filter((content) => content === '고친 글')).toHaveLength(1);
+  });
+
+  it('새 문서로 저장한 응답을 잃은 뒤 다시 누르면 같은 요청으로 이어서 한 개만 생긴다', async () => {
+    const { saver, draft, all, losses } = await conflicted();
+    losses.push('after');
+    expect(await saver.save(draft('고친 글'), { asNew: true })).toMatchObject({
+      error: 'TEMPORARILY_UNAVAILABLE',
+    });
+    expect(await saver.save(draft('고친 글'), { asNew: true })).toMatchObject({ ok: true });
+    expect((await all()).filter((content) => content === '고친 글')).toHaveLength(1);
+    expect(await all()).toContain('다른 곳의 글');
+  });
+
+  it('원래 글이 처음부터 있던 화면에서 새 문서로 저장해도 원래 글은 바뀌지 않는다', async () => {
+    const { saver, draft, all } = await start({ existing: true });
+    expect(await saver.save(draft('새 글'), { asNew: true })).toMatchObject({ ok: true });
+    expect((await all()).sort()).toEqual(['새 글', '처음 글'].sort());
+  });
+});
