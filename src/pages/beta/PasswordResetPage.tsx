@@ -200,8 +200,8 @@ function PasswordResetFlow() {
         lead="모든 기기에서 로그아웃되고 연결한 Claude도 끊었어요. 새 비밀번호로 로그인한 뒤 Claude를 다시 연결해 주세요."
       >
         <p className="beta-note">
-          이미 열려 있던 Dev AI 화면은 최대 30분 동안 보일 수 있어요. 로그인에는 가입할 때 정한
-          아이디를 써요. 아이디는 재설정 코드 메일에도 적혀 있어요.
+          이미 열려 있던 Dev AI 화면은 최대 30분 동안 보일 수 있어요. 로그인에는 가입한 이메일과
+          비밀번호를 써요. 아이디는 재설정 코드 메일에도 적혀 있어요.
         </p>
         {loginLeft > 0 && done !== null && done.wait > LOGIN_WAIT_TEXT_LIMIT_SECONDS ? (
           <>

@@ -621,6 +621,19 @@ describe('devai auth client: Google 가입 확인', () => {
     }
   });
 
+  it('이메일로 로그인해도 허용 화면에 가린 이메일을 보이고, 같은 계정 갱신은 이어 쓰며 다른 계정은 비운다', async () => {
+    for (const [next, label] of [
+      [A2, 'p***@example.test'],
+      [B1, null],
+    ] as const) {
+      const { client } = google([json(200, { accessToken: A1 }), json(200, { accessToken: next })]);
+      await client.login({ loginId: 'person@example.test', password: 'synthetic-pw' });
+      expect(client.getAccountLabel(A1)).toBe('p***@example.test');
+      expect(await client.refreshSession()).toBe(true);
+      expect(client.getAccessToken()).toBe(next);
+      expect(client.getAccountLabel(next)).toBe(label);
+    }
+  });
   it('Google 가입 확정 뒤 가린 이메일을 한 번만 받아 온다', async () => {
     const { client, fetchImpl, call } = google([
       json(200, { accessToken: A1 }),

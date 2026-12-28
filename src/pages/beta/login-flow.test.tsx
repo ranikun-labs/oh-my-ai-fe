@@ -229,3 +229,17 @@ describe('login flow: 이메일 칸과 예전 아이디', () => {
     expect(screen.getByText('예전에 만든 아이디로도 로그인할 수 있어요.')).toBeVisible();
   });
 });
+
+describe('login flow: 빈 칸과 예전 아이디 안내의 연결', () => {
+  it('예전 아이디 안내는 입력 칸과 연결되고, 빈 아이디는 칸으로 초점을 옮긴다', async () => {
+    renderLogin('/login', { submitTarget: TARGET });
+    const input = screen.getByLabelText('이메일');
+    expect(input).toHaveAttribute('aria-describedby', 'login-id-note');
+    submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '이메일 또는 아이디를 입력해 주세요.',
+    );
+    expect(input).toHaveAttribute('aria-describedby', 'login-id-note login-missing');
+    expect(input).toHaveFocus();
+  });
+});

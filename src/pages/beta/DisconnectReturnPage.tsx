@@ -127,6 +127,8 @@ export function DisconnectReturnPage() {
   const [googleStep] = useState(readGoogleDisconnect);
   // 로그인 실패 뒤 이메일 인증 화면으로 넘길 아이디. 라우터 state로만 넘기고 저장하지 않는다.
   const [loginId, setLoginId] = useState('');
+  // 빈 칸 안내. 실패 문구와 따로 둬서, 빈 칸일 때는 인증 링크를 보이지 않는다.
+  const [missing, setMissing] = useState<'userId' | 'password' | null>(null);
   const valuesRef = useRef<ReturnValues | null | undefined>(undefined);
   // 서버 준비(ready=true)를 기다린 흐름이면 true다. 이 뒤의 ② 호출만 5xx·네트워크 오류를 1회 재시도한다.
   const gatedRef = useRef(false);
@@ -262,18 +264,20 @@ export function DisconnectReturnPage() {
     submitting.current = true;
     try {
       const form = event.currentTarget;
-      const userId = String((form.elements.namedItem('userId') as HTMLInputElement).value);
+      // 앞뒤 공백은 보내기 전에 지운다.
+      const userId = String((form.elements.namedItem('userId') as HTMLInputElement).value).trim();
       const passwordInput = form.elements.namedItem('password') as HTMLInputElement;
       const password = passwordInput.value;
       // 빈 칸은 서버로 보내지 않고 로그인 화면과 같은 안내를 보인다.
-      if (userId.trim() === '' || password === '') {
-        setMessage(
-          userId.trim() === ''
-            ? '이메일 또는 아이디를 입력해 주세요.'
-            : '비밀번호를 입력해 주세요.',
-        );
+      if (userId === '' || password === '') {
+        setMessage(null);
+        setMissing(userId === '' ? 'userId' : 'password');
+        document
+          .getElementById(userId === '' ? 'disconnect-login-id' : 'disconnect-login-password')
+          ?.focus();
         return;
       }
+      setMissing(null);
       setLoginId(userId);
       // 제출한 비밀번호는 바로 지운다.
       passwordInput.value = '';
@@ -368,8 +372,16 @@ export function DisconnectReturnPage() {
               autoComplete="username"
               onChange={(event) => setLoginId(event.target.value)}
               disabled={busy}
+              aria-invalid={missing === 'userId' ? true : undefined}
+              aria-describedby={
+                missing === 'userId'
+                  ? 'disconnect-login-id-note disconnect-login-missing'
+                  : 'disconnect-login-id-note'
+              }
             />
-            <p className="beta-note">예전에 만든 아이디로도 로그인할 수 있어요.</p>
+            <p id="disconnect-login-id-note" className="beta-note">
+              예전에 만든 아이디로도 로그인할 수 있어요.
+            </p>
           </div>
           <div className="beta-field">
             <label className="beta-label" htmlFor="disconnect-login-password">
@@ -382,8 +394,17 @@ export function DisconnectReturnPage() {
               autoComplete="current-password"
               required
               disabled={busy}
+              aria-invalid={missing === 'password' ? true : undefined}
+              aria-describedby={missing === 'password' ? 'disconnect-login-missing' : undefined}
             />
           </div>
+          {missing !== null ? (
+            <p id="disconnect-login-missing" className="beta-note" role="alert">
+              {missing === 'userId'
+                ? '이메일 또는 아이디를 입력해 주세요.'
+                : '비밀번호를 입력해 주세요.'}
+            </p>
+          ) : null}
           <button type="submit" className="beta-btn beta-btn-primary" disabled={busy}>
             로그인
           </button>

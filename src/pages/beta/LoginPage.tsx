@@ -166,10 +166,12 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
     if (busy) return;
     if (userId.trim() === '') {
       setMissing('userId');
+      document.getElementById('login-user-id')?.focus();
       return;
     }
     if (password === '') {
       setMissing('password');
+      document.getElementById('login-password')?.focus();
       return;
     }
     setMissing(null);
@@ -280,7 +282,9 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
             value={userId}
             onChange={(event) => setUserId(event.target.value)}
             aria-invalid={missing === 'userId' ? true : undefined}
-            aria-describedby={missing === 'userId' ? 'login-missing' : undefined}
+            aria-describedby={
+              missing === 'userId' ? 'login-id-note login-missing' : 'login-id-note'
+            }
           />
           <p id="login-id-note" className="beta-note">
             예전에 만든 아이디로도 로그인할 수 있어요.
