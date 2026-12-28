@@ -186,7 +186,6 @@ function Editor({ current, first, onReload }: EditorProps) {
     setError(null);
     setCopied(null);
     setResumeNote(null);
-    setSentTo(chosen);
     const saved = await safely(() =>
       saver.save({ title, categoryId: chosen, content }, { asNew, wanted: () => here.current }),
     );
@@ -196,6 +195,8 @@ function Editor({ current, first, onReload }: EditorProps) {
       if (!here.current) return refresh();
       setError(saved.error);
       setUnsure(saver.unsure());
+      // 다시 고르기를 풀지 정하는 기준은 지금 고른 값이 아니라, 결과를 모르는 요청이 보낸 값이다.
+      setSentTo(saver.pendingCategory());
       // 묻는 창이 열린 사이 실패했으면 창을 닫고 까닭을 보인다.
       guard.stay();
       if (saved.error === 'CATEGORY_NOT_FOUND') refresh();

@@ -920,6 +920,65 @@ describe('document hub screens', () => {
     expect(all.ok && all.value.items.filter((d) => d.title === '국수')).toHaveLength(1);
   });
 
+  // 먼저 보낸 저장이 서버에 저장된 뒤 카테고리가 옮겨지고 지워졌다. 그다음 '고르지 않음'으로 저장해도 다시 잠기지 않는다.
+  it('MINOR-6b: 먼저 보낸 저장이 옮겨진 뒤 고르지 않음으로 저장해도 다시 잠기지 않고 두 번 생기지 않는다', async () => {
+    const real = createMockDocumentHub('normal');
+    const listed = await real.listCategories();
+    if (!listed.ok) throw new Error('no categories');
+    const made = await real.createCategory('레시피', 'k');
+    if (!made.ok) throw new Error('not created');
+    let first = true;
+    const createDocument = vi.fn<DocumentHubClient['createDocument']>(async (draft, key) => {
+      if (first) {
+        first = false;
+        // 반영은 되고 답만 잃는다.
+        await real.createDocument(draft, key);
+        return { ok: false, error: 'TEMPORARILY_UNAVAILABLE' };
+      }
+      return real.createDocument(draft, key);
+    });
+    const client: DocumentHubClient = { ...real, createDocument };
+    const withCategories = (items: Category[]) => (
+      <MemoryRouter initialEntries={[`/documents/new?category=${made.value.id}`]}>
+        <Routes>
+          <Route element={<HubHarness client={client} categories={items} />}>
+            <Route path="/documents/new" element={<DocumentEditPage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+    const { rerender } = render(withCategories([...listed.value.items, made.value]));
+    await screen.findByLabelText('제목');
+    type('제목', '국수');
+    type('내용', '쓰던 글');
+    press('저장하기');
+    expect(await screen.findByRole('alert')).toHaveTextContent('저장됐는지 확인하지 못했어요');
+    // 서버에서 그 글을 다른 카테고리로 옮기고, 처음 카테고리는 비운 뒤 지운다.
+    const before = await real.listDocuments({});
+    const doc = before.ok ? before.value.items.find((d) => d.title === '국수') : undefined;
+    if (!doc) throw new Error('not saved');
+    const moved = await real.updateDocument(doc.id, {
+      title: '국수',
+      content: '쓰던 글',
+      categoryId: listed.value.items[0].id,
+      expectedVersion: doc.version,
+    });
+    expect(moved.ok).toBe(true);
+    await real.deleteCategory(made.value.id, made.value.version);
+    rerender(withCategories(listed.value.items));
+    await screen.findByText(/고른 카테고리가 삭제됐어요/);
+    const select = screen.getByLabelText<HTMLSelectElement>('카테고리');
+    fireEvent.change(select, { target: { value: '' } });
+    press('저장하기');
+    await waitFor(() => expect(createDocument.mock.calls.length).toBeGreaterThanOrEqual(2));
+    expect(await screen.findByRole('alert')).toHaveTextContent('저장됐는지 확인하지 못했어요');
+    expect(select).toBeEnabled();
+    expect(screen.getByLabelText('제목')).toHaveValue('국수');
+    expect(screen.getByLabelText('내용')).toHaveValue('쓰던 글');
+    const all = await real.listDocuments({});
+    expect(all.ok && all.value.items.filter((d) => d.title === '국수')).toHaveLength(1);
+  });
+
   it.each([
     ['알 수 없는 실패', 'TEMPORARILY_UNAVAILABLE'],
     ['저장 공간 초과', 'STORAGE_QUOTA_EXCEEDED'],
