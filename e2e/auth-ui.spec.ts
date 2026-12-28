@@ -134,7 +134,7 @@ async function requestConnectCode(page: Page, replies: Record<string, Reply> = {
   });
   await page.goto(`/login${ENTRY}`);
   await submitLogin(page);
-  await page.getByRole('button', { name: '확인 코드 받기' }).click();
+  // 화면에 들어오면 메일이 자동으로 한 번 나간다. 버튼은 없다.
   await expect(page.getByLabel('확인 코드 6자리')).toBeVisible();
 }
 

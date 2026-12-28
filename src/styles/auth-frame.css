@@ -366,3 +366,9 @@
     font-size: 1.1875rem;
   }
 }
+
+/* 제목은 화면이 바뀌었음을 알리려고 코드로 초점만 받는다(tabindex=-1). 전역 초점 표시(.beta-landing :focus-visible)가 제목을 초록 테두리 버튼처럼 보이게 하므로 제목에만 끈다. */
+#connect-code-title:focus,
+#connect-code-title:focus-visible {
+  outline: none;
+}
