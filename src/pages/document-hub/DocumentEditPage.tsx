@@ -74,10 +74,12 @@ function Editor({ current, first, onReload }: EditorProps) {
   // 빈 값은 '고르지 않음'이다. 새 글은 카테고리 항목 없이 저장되고 서버가 '내 문서'에 넣는다.
   // 목록에서 카테고리를 보고 있다가 쓰기 시작했으면 그 카테고리를 고른 상태로 둔다.
   const [picked, setPicked] = useState(current?.document.categoryId ?? wanted?.id ?? '');
+  // 다른 계정으로 바뀌어 글만 남은 화면은 이 계정의 카테고리로 다시 고르게 하지 않는다.
+  const kept = closeKept !== undefined;
   // 쓰는 동안 옆 칸이나 다른 곳에서 카테고리가 지워질 수 있다. 다른 곳에 몰래 넣지 않고 다시 고르게 한다.
   const gone = picked !== '' && !categories.some((category) => category.id === picked);
   // 직접 고른 카테고리가 지워졌으면 목록이 비어 있어도 다시 고르게 한다. '고르지 않음'을 고르면 저장할 수 있다.
-  const mustPick = gone;
+  const mustPick = gone && !kept;
   // 보낼 카테고리. undefined면 항목을 보내지 않는다.
   const chosen = gone || picked === '' ? undefined : picked;
   // 새 글에서 '내 문서'가 이미 목록에 있으면 고르지 않음을 그 항목으로 보여 준다. 같은 항목을 두 번 보이지 않게 한다.
@@ -126,7 +128,6 @@ function Editor({ current, first, onReload }: EditorProps) {
   const [saver] = useState(() => createDocumentSaver(client, current));
   // 보낸 글이 저장됐는지 모르는 채 실패했는지.
   const [unsure, setUnsure] = useState(false);
-  const kept = closeKept !== undefined;
 
   const titleMissing = attempted && title.trim() === '';
   const dirty =
@@ -335,11 +336,13 @@ function Editor({ current, first, onReload }: EditorProps) {
               <p>
                 {unsure && error === 'TEMPORARILY_UNAVAILABLE'
                   ? '잠시 뒤 이 화면에서 다시 저장해 주세요. 이미 저장됐는지는 Dev AI가 먼저 확인해요.'
-                  : errorText(error)}
+                  : error === 'CATEGORY_LIMIT_REACHED'
+                    ? `${errorText(error)} 다른 카테고리를 골라 저장해 주세요.`
+                    : errorText(error)}
               </p>
               {/* 여기서 다시 저장할 수 없는 까닭이면 글을 챙겨 갈 길을 준다. */}
               {error === 'UNAUTHENTICATED' ? signInAgain : null}
-              {NO_RETRY.includes(error) ? copyButton : null}
+              {NO_RETRY.includes(error) || unsure ? copyButton : null}
             </>
           )}
         </div>
@@ -460,7 +463,8 @@ function Editor({ current, first, onReload }: EditorProps) {
                 id="dh-category"
                 className="dh-select"
                 value={shown}
-                disabled={busy}
+                // 저장 결과를 모르는 동안에는 바꾸지 않는다. 결과가 정해지면 다시 고를 수 있다.
+                disabled={busy || unsure}
                 aria-invalid={mustPick || undefined}
                 aria-describedby={mustPick ? 'dh-category-gone' : undefined}
                 onChange={(event) => setPicked(event.target.value)}

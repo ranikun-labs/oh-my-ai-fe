@@ -51,6 +51,9 @@ const holds = ({ document, content }: HubDocument, draft: DocumentDraft) =>
   content === draft.content &&
   (draft.categoryId === undefined || draft.categoryId === document.categoryId);
 
+// 카테고리 이름 비교(계약 §6): NFKC, 앞뒤 공백 제거, 연속 공백 한 칸, 소문자.
+const nameKey = (name: string) => name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+
 export function createDocumentSaver(
   client: DocumentHubClient,
   current: HubDocument | null,
@@ -77,23 +80,26 @@ export function createDocumentSaver(
     return made;
   }
 
-  // 카테고리를 고르지 않은 글의 자리: 서버가 넣는 '내 문서'가 하나뿐일 때만 그 안에서 찾는다.
-  async function homeOf(): Promise<HubResult<string>> {
+  // '내 문서'의 번호. 이름은 계약 §6과 같이 정규화해 견준다. 없으면 null이다. 목록을 못 읽으면 실패다.
+  async function boxOf(): Promise<HubResult<string | null>> {
     const listed = await safely(() => client.listCategories());
     if (!listed.ok) return listed;
-    const boxes = listed.value.items.filter((item) => item.name === DEFAULT_CATEGORY_NAME);
-    return boxes.length === 1
-      ? { ok: true, value: boxes[0].id }
-      : { ok: false, error: 'TEMPORARILY_UNAVAILABLE' };
+    const boxes = listed.value.items.filter(
+      (item) => nameKey(item.name) === nameKey(DEFAULT_CATEGORY_NAME),
+    );
+    if (boxes.length > 1) return { ok: false, error: 'TEMPORARILY_UNAVAILABLE' };
+    return { ok: true, value: boxes[0]?.id ?? null };
   }
 
-  // 기한이 지난 키 대신 제목, 크기, 내용이 모두 같은 문서를 찾는다. 없으면 만들어지지 않은 것이다.
-  // 후보가 둘 이상이거나 자리를 모르면 어느 것이 내 글인지 모르므로 '모름'으로 둔다. 새로 만들지 않는다.
+  // 기한이 지난 뒤 찾기. 모든 카테고리에서 같은 글을 찾는다.
+  // 정확히 1개이고 그것이 저장하려던 카테고리('내 문서' 또는 고른 카테고리)에 있으면 그 글이 내 글이다.
+  // 0개면 저장되지 않은 것이다. 그 밖(다른 카테고리에 있음, 둘 이상, 끝까지 못 읽음)은 모른다. 새로 만들지 않는다.
   async function find(draft: DocumentDraft, since: number, alive: () => boolean): Promise<Saved> {
     const bytes = byteLength(draft.title) + byteLength(draft.content);
-    const place = draft.categoryId === undefined ? await homeOf() : null;
-    if (place !== null && !place.ok) return place;
-    const where = draft.categoryId ?? (place as { value: string }).value;
+    const place: HubResult<string | null> =
+      draft.categoryId === undefined ? await boxOf() : { ok: true, value: draft.categoryId };
+    if (!place.ok) return place;
+    const where = place.value;
     const hits: DocumentSummary[] = [];
     let cursor: string | undefined;
     do {
@@ -109,8 +115,8 @@ export function createDocumentSaver(
       if (!listed.ok) return listed;
       for (const item of listed.value.items) {
         // 두 기기의 시계가 조금 달라도 되게 한 시간 여유를 둔다.
-        // 이 화면이 보낸 글만, 같은 카테고리(고르지 않았으면 '내 문서') 안에서 찾는다. 다른 곳의 같은 글은 내 것이 아니다.
-        if (item.source !== 'web' || item.categoryId !== where) continue;
+        // 이 화면이 보낸 글만 찾는다. AI가 저장한 같은 글은 내 것이 아니다.
+        if (item.source !== 'web') continue;
         if (item.title !== draft.title || item.sizeBytes !== bytes) continue;
         if (Date.parse(item.createdAt) < since - 3_600_000) continue;
         const found = await safely(() => client.getDocument(item.id));
@@ -119,9 +125,12 @@ export function createDocumentSaver(
       }
       cursor = listed.value.nextCursor ?? undefined;
     } while (cursor !== undefined && alive());
-    if (hits.length === 1) return { ok: true, value: hits[0] };
-    if (hits.length > 1) return { ok: false, error: 'TEMPORARILY_UNAVAILABLE' };
-    return { ok: false, error: 'DOCUMENT_NOT_FOUND' };
+    // 끝까지 읽지 못했으면 없다고 말할 수 없다.
+    if (cursor !== undefined) return { ok: false, error: 'TEMPORARILY_UNAVAILABLE' };
+    if (hits.length === 0) return { ok: false, error: 'DOCUMENT_NOT_FOUND' };
+    if (hits.length === 1 && where !== null && hits[0].categoryId === where)
+      return { ok: true, value: hits[0] };
+    return { ok: false, error: 'TEMPORARILY_UNAVAILABLE' };
   }
 
   // 결과를 모르는 만들기를 먼저 확인한다. 값이 있으면 그것이 이번 저장의 결과이고, null이면 이어서 저장한다.
@@ -135,6 +144,9 @@ export function createDocumentSaver(
       : await find(before, at, alive);
     if (!alive()) return made;
     if (made.ok) {
+      // 앞 요청에는 카테고리가 있었는데 이번 글에는 없으면 성공으로 끝내지 않는다. 글은 앞 요청의 카테고리에 있을 수 있다.
+      if (before.categoryId !== undefined && draft.categoryId === undefined)
+        return { ok: false, error: 'TEMPORARILY_UNAVAILABLE' };
       creating = null;
       updating = [];
       // 만든 그대로의 버전에서 이어 간다. 그사이 남이 고쳤으면 충돌로 드러난다.

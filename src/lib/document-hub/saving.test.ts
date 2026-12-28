@@ -238,17 +238,26 @@ describe('기한이 지난 뒤 찾기(고르지 않은 글)', () => {
     return { saver, sent: () => sent };
   }
 
-  it('같은 글이 다른 카테고리에만 있으면 내 글로 짝짓지 않고 새로 저장한다', async () => {
+  // 다른 카테고리에 같은 글이 있으면 그것이 내 글인지 알 수 없다. 새로 만들지 않고 모름으로 둔다.
+  it('같은 글이 다른 카테고리에만 있으면 내 글로 짝짓지 않고 모름으로 둔다', async () => {
     const real = createMockDocumentHub('empty');
     const work = await real.createCategory('업무', 'w');
     if (!work.ok) throw new Error('no category');
     await real.createCategory('내 문서', 'b');
     await real.createDocument({ ...bare, categoryId: work.value.id }, 'other');
     const { saver, sent } = await lostThenStale(real);
+    expect(await saver.save(bare)).toMatchObject(unknown);
+    expect(sent()).toBe(1);
+    expect(saver.unsure()).toBe(true);
+  });
+
+  // 0개면 저장되지 않은 것이다. '내 문서'가 없어도 새로 만든다.
+  it('같은 글이 어디에도 없으면 저장되지 않은 것으로 보고 새로 만든다', async () => {
+    const real = createMockDocumentHub('empty');
+    const { saver, sent } = await lostThenStale(real);
     const saved = await saver.save(bare);
     expect(saved).toMatchObject({ ok: true });
     expect(sent()).toBe(2);
-    expect(saved.ok && saved.value.categoryId).not.toBe(work.value.id);
   });
 
   it('내 문서가 없으면 새로 저장하지 않고 저장됐는지 모른다고 둔다', async () => {
@@ -409,3 +418,74 @@ it('확인까지 합쳐 한 번의 저장에는 상한이 하나다', async () =
   expect(saver.unsure()).toBe(true);
   expect(calls).toBe(3);
 });
+
+// 검수 재현 순서(P1·P2·P3)를 그대로 옮긴 회귀 시험.
+describe('검수 재현 순서', () => {
+  // 첫 만들기는 반영되고 답만 잃는다.
+  const loseFirst = (real: ReturnType<typeof createMockDocumentHub>): DocumentHubClient => {
+    let n = 0;
+    return {
+      ...real,
+      createDocument: async (draft, key) => {
+        const result = await real.createDocument(draft, key);
+        return n++ === 0 ? { ok: false, error: 'TEMPORARILY_UNAVAILABLE' } : result;
+      },
+    };
+  };
+
+  it('P1: 앞 요청에 카테고리가 있었고 이번에 없으면 성공으로 끝내지 않는다', async () => {
+    const real = createMockDocumentHub('empty');
+    const a = await real.createCategory('A', 'a');
+    if (!a.ok) throw new Error('no category');
+    const saver = createDocumentSaver(loseFirst(real), null);
+    await saver.save({ title: 't', content: 'c', categoryId: a.value.id });
+    const again = await saver.save({ title: 't', content: 'c' });
+    expect(again.ok).toBe(false);
+    expect(saver.unsure()).toBe(true);
+    // 고른 카테고리로 다시 저장하면 그 문서가 확정된다.
+    const kept = await saver.save({ title: 't', content: 'c', categoryId: a.value.id });
+    expect(kept).toMatchObject({ ok: true, value: { categoryId: a.value.id } });
+  });
+
+  it('P2: 내 문서 이름이 바뀌어 다른 카테고리에 글이 있으면 모름으로 두고 새로 만들지 않는다', async () => {
+    const real = createMockDocumentHub('empty');
+    let clock = Date.now();
+    const saver = createDocumentSaver(loseFirst(real), null, { now: () => clock });
+    await saver.save({ title: 't', content: 'c' });
+    const listed = await real.listCategories();
+    const box = listed.ok ? listed.value.items[0] : null;
+    if (box === null) throw new Error('no box');
+    await real.renameCategory(box.id, '일기', box.version);
+    clock += KEY_LIFE_MS + 1;
+    expect((await saver.save({ title: 't', content: 'c' })).ok).toBe(false);
+    await real.createDocument({ title: 'other', content: 'x' }, 'z');
+    expect((await saver.save({ title: 't', content: 'c' })).ok).toBe(false);
+    const all = await real.listDocuments({});
+    expect(all.ok && all.value.items.filter((d) => d.title === 't')).toHaveLength(1);
+  });
+
+  it('P3: 아무 데도 없었으면 새로 만들고, 그다음 카테고리를 고르면 그 카테고리로 옮긴다', async () => {
+    const real = createMockDocumentHub('empty');
+    let clock = Date.now();
+    const a = await real.createCategory('A', 'a');
+    if (!a.ok) throw new Error('no category');
+    const never = { ...real, createDocument: lostOnce(real) };
+    const saver = createDocumentSaver(never, null, { now: () => clock });
+    expect(await saver.save({ title: 't', content: 'c' })).toMatchObject(unknown);
+    clock += KEY_LIFE_MS + 1;
+    expect((await saver.save({ title: 't', content: 'c' })).ok).toBe(true);
+    const moved = await saver.save({ title: 't', content: 'c', categoryId: a.value.id });
+    expect(moved).toMatchObject({ ok: true, value: { categoryId: a.value.id } });
+  });
+});
+
+// 처음 한 번만 답을 주지 않는 만들기(반영하지 않음).
+function lostOnce(
+  real: ReturnType<typeof createMockDocumentHub>,
+): DocumentHubClient['createDocument'] {
+  let n = 0;
+  return (draft, key) =>
+    n++ === 0
+      ? Promise.resolve({ ok: false, error: 'TEMPORARILY_UNAVAILABLE' })
+      : real.createDocument(draft, key);
+}
