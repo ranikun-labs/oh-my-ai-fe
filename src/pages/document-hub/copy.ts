@@ -1,6 +1,6 @@
 import type { DocumentHubErrorCode, Usage } from '@/lib/document-hub/types';
 
-export const DEFAULT_CATEGORY_NAME = '내 문서';
+export { DEFAULT_CATEGORY_NAME } from '@/lib/document-hub/default-box';
 
 const ERROR_TEXT: Record<DocumentHubErrorCode, string> = {
   INVALID_REQUEST: '입력한 내용을 다시 확인해 주세요.',

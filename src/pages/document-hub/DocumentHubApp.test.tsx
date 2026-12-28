@@ -581,6 +581,66 @@ describe('document hub screens', () => {
     return { client: { ...real, [name]: held } as DocumentHubClient, fail: () => fail() };
   }
 
+  it('asks me to pick again when my category is gone and none is left, and lets me choose 내 문서 directly', async () => {
+    const client = createMockDocumentHub('empty');
+    const made = await client.createCategory('레시피', 'k');
+    if (!made.ok) throw new Error('not created');
+    const createDocument = vi.spyOn(client, 'createDocument');
+    open(client, `/documents/new?category=${made.value.id}`);
+    await screen.findByLabelText('제목');
+    type('제목', '국수');
+    type('내용', '쓰던 글');
+    await client.deleteCategory(made.value.id, made.value.version);
+    press('저장하기');
+    expect(
+      await screen.findByText('고른 카테고리가 삭제됐어요. 다른 카테고리를 골라 주세요.'),
+    ).toBeVisible();
+    press('저장하기');
+    expect(createDocument).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('내용')).toHaveValue('쓰던 글');
+    fireEvent.change(screen.getByLabelText('카테고리'), { target: { value: '' } });
+    press('저장하기');
+    await screen.findByRole('heading', { level: 1, name: '국수' });
+    expect(createDocument.mock.calls[1][0]).not.toHaveProperty('categoryId');
+  });
+
+  it('explains the write pause when renaming or deleting a category', async () => {
+    const notice = '지금은 저장을 잠시 멈췄어요. 읽기와 내려받기는 할 수 있어요.';
+    const real = createMockDocumentHub('normal');
+    await real.createCategory('빈 곳', 'e');
+    // 쓰기 중단 응답을 흉내 낸다. 이름 바꾸기와 삭제만 막고, 읽기는 그대로 둔다.
+    const refuse = async () => ({ ok: false as const, error: 'WRITES_PAUSED' as const });
+    open({ ...real, renameCategory: refuse, deleteCategory: refuse });
+    await screen.findByRole('button', { name: '카테고리 관리' });
+    press('카테고리 관리');
+    press('업무 이름 바꾸기');
+    type('새 이름', '새 업무');
+    press('바꾸기');
+    expect(await screen.findByText(notice)).toBeVisible();
+    press('취소');
+    press('빈 곳 삭제');
+    press('삭제하기');
+    expect(await screen.findByText(notice)).toBeVisible();
+  });
+
+  it('keeps the unknown-save notice when a retry is refused for the write pause', async () => {
+    const real = createMockDocumentHub('normal');
+    const createDocument = vi
+      .fn<DocumentHubClient['createDocument']>()
+      .mockResolvedValueOnce({ ok: false, error: 'TEMPORARILY_UNAVAILABLE' })
+      .mockResolvedValueOnce({ ok: false, error: 'WRITES_PAUSED' });
+    open({ ...real, createDocument }, '/documents/new');
+    await screen.findByLabelText('제목');
+    type('제목', '글');
+    type('내용', '쓰던 글');
+    press('저장하기');
+    expect(await screen.findByRole('alert')).toHaveTextContent('저장됐는지 확인하지 못했어요');
+    press('저장하기');
+    await waitFor(() => expect(createDocument).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole('alert')).toHaveTextContent('저장됐는지 확인하지 못했어요');
+    expect(screen.getByLabelText('내용')).toHaveValue('쓰던 글');
+  });
+
   it('gives the focus back to the save button when saving fails', async () => {
     const { client, fail } = failing('createDocument');
     open(client, '/documents/new');

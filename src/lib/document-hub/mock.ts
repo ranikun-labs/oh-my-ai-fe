@@ -1,5 +1,6 @@
 // 화면 시안과 시험에만 쓰는 메모리 가짜 구현. 새로고침하면 처음으로 돌아간다. 실제 저장이 아니다.
 // 운영 빌드에는 들어가지 않는다(scripts/document-hub-gate.ts가 막는다).
+import { DEFAULT_CATEGORY_NAME } from './default-box';
 import { byteLength, DOCUMENT_MAX_BYTES } from './limits';
 import type {
   Category,
@@ -31,7 +32,7 @@ export type MockScenario = (typeof MOCK_SCENARIOS)[number];
 
 const SEED_CATEGORIES = ['업무', '공부', '여행', '집안일'];
 // 서버가 카테고리 없이 저장한 문서를 넣는 기본 문서함(계약 §3.1).
-const DEFAULT_BOX = '내 문서';
+const DEFAULT_BOX = DEFAULT_CATEGORY_NAME;
 
 // [카테고리 순번, 제목, 며칠 전, 저장한 곳, 본문]
 const SEED_DOCUMENTS: [number, string, number, 'web' | 'mcp', string][] = [
