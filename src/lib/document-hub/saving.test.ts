@@ -200,7 +200,7 @@ describe('카테고리를 고르지 않은 새 문서', () => {
     expect(await real.listDocuments({})).toMatchObject({ value: { items: [{}] } });
   });
 
-  it('만든 뒤 고친 글은 응답의 카테고리로 저장한다', async () => {
+  it('만든 뒤 고쳐도 카테고리를 바꾸지 않았으면 categoryId를 보내지 않는다', async () => {
     const real = createMockDocumentHub('empty');
     const updates: Parameters<DocumentHubClient['updateDocument']>[1][] = [];
     const client: DocumentHubClient = {
@@ -211,14 +211,66 @@ describe('카테고리를 고르지 않은 새 문서', () => {
       },
     };
     const s = createDocumentSaver(client, null);
-    const first = await s.save(bare('첫 글'));
-    expect(first.ok).toBe(true);
-    const saved = await s.save(bare('고친 글'));
-    expect(saved).toMatchObject({ ok: true, value: { version: 2 } });
-    const box = first.ok ? first.value.categoryId : '';
-    expect(updates).toEqual([
-      { title: '제목', content: '고친 글', categoryId: box, expectedVersion: 1 },
-    ]);
+    expect((await s.save(bare('첫 글'))).ok).toBe(true);
+    expect(await s.save(bare('고친 글'))).toMatchObject({ ok: true, value: { version: 2 } });
+    expect(updates).toEqual([{ title: '제목', content: '고친 글', expectedVersion: 1 }]);
+  });
+});
+
+// 재전송 기한이 지난 뒤 찾기: 고르지 않은 글은 '내 문서' 안의 같은 글만 내 글로 본다.
+describe('기한이 지난 뒤 찾기(고르지 않은 글)', () => {
+  const bare = { title: '제목', content: '글' };
+  // 첫 만들기는 반영되지 않고 답만 잃은 것처럼 두고, 기한을 넘긴 뒤 같은 글을 다시 저장한다.
+  async function lostThenStale(real: ReturnType<typeof createMockDocumentHub>) {
+    let clock = Date.now();
+    let sent = 0;
+    const client: DocumentHubClient = {
+      ...real,
+      createDocument: async (draft, key) => {
+        sent += 1;
+        if (sent === 1) return { ok: false, error: 'TEMPORARILY_UNAVAILABLE' };
+        return real.createDocument(draft, key);
+      },
+    };
+    const saver = createDocumentSaver(client, null, { now: () => clock });
+    expect(await saver.save(bare)).toMatchObject(unknown);
+    clock += KEY_LIFE_MS + 1_000;
+    return { saver, sent: () => sent };
+  }
+
+  it('같은 글이 다른 카테고리에만 있으면 내 글로 짝짓지 않고 새로 저장한다', async () => {
+    const real = createMockDocumentHub('empty');
+    const work = await real.createCategory('업무', 'w');
+    if (!work.ok) throw new Error('no category');
+    await real.createCategory('내 문서', 'b');
+    await real.createDocument({ ...bare, categoryId: work.value.id }, 'other');
+    const { saver, sent } = await lostThenStale(real);
+    const saved = await saver.save(bare);
+    expect(saved).toMatchObject({ ok: true });
+    expect(sent()).toBe(2);
+    expect(saved.ok && saved.value.categoryId).not.toBe(work.value.id);
+  });
+
+  it('내 문서가 없으면 새로 저장하지 않고 저장됐는지 모른다고 둔다', async () => {
+    const real = createMockDocumentHub('empty');
+    const work = await real.createCategory('업무', 'w');
+    if (!work.ok) throw new Error('no category');
+    await real.createDocument({ ...bare, categoryId: work.value.id }, 'other');
+    const { saver, sent } = await lostThenStale(real);
+    expect(await saver.save(bare)).toMatchObject(unknown);
+    expect(sent()).toBe(1);
+    expect(saver.unsure()).toBe(true);
+  });
+
+  it('같은 글이 내 문서에 둘이면 어느 것이 내 글인지 모르므로 모름으로 둔다', async () => {
+    const real = createMockDocumentHub('empty');
+    await real.createCategory('내 문서', 'b');
+    await real.createDocument(bare, 'x1');
+    await real.createDocument(bare, 'x2');
+    const { saver, sent } = await lostThenStale(real);
+    expect(await saver.save(bare)).toMatchObject(unknown);
+    expect(sent()).toBe(1);
+    expect(saver.unsure()).toBe(true);
   });
 });
 

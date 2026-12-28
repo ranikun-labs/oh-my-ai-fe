@@ -5,6 +5,7 @@
 // - 수정: 버전이 어긋나면 서버 글이 내가 앞서 보낸 글인지 보고, 버전까지 맞을 때만 이어 저장한다. 남이 고친 것은 덮어쓰지 않는다.
 // - 서버는 만들기 키를 24시간만 기억한다(계약 4.4). 그 뒤에 같은 키를 보내면 하나 더 만들어지므로 키 대신 문서를 찾아 확인한다.
 // - WRITES_PAUSED(쓰기 중단)는 이 요청이 반영되지 않았다는 뜻이다. 앞서 같은 키로 보낸 요청의 결과를 모르면 그 불확실함은 남는다.
+import { DEFAULT_CATEGORY_NAME } from './default-box';
 import { byteLength } from './limits';
 import { safely } from './safely';
 import type {
@@ -76,9 +77,24 @@ export function createDocumentSaver(
     return made;
   }
 
+  // 카테고리를 고르지 않은 글의 자리: 서버가 넣는 '내 문서'가 하나뿐일 때만 그 안에서 찾는다.
+  async function homeOf(): Promise<HubResult<string>> {
+    const listed = await safely(() => client.listCategories());
+    if (!listed.ok) return listed;
+    const boxes = listed.value.items.filter((item) => item.name === DEFAULT_CATEGORY_NAME);
+    return boxes.length === 1
+      ? { ok: true, value: boxes[0].id }
+      : { ok: false, error: 'TEMPORARILY_UNAVAILABLE' };
+  }
+
   // 기한이 지난 키 대신 제목, 크기, 내용이 모두 같은 문서를 찾는다. 없으면 만들어지지 않은 것이다.
+  // 후보가 둘 이상이거나 자리를 모르면 어느 것이 내 글인지 모르므로 '모름'으로 둔다. 새로 만들지 않는다.
   async function find(draft: DocumentDraft, since: number, alive: () => boolean): Promise<Saved> {
     const bytes = byteLength(draft.title) + byteLength(draft.content);
+    const place = draft.categoryId === undefined ? await homeOf() : null;
+    if (place !== null && !place.ok) return place;
+    const where = draft.categoryId ?? (place as { value: string }).value;
+    const hits: DocumentSummary[] = [];
     let cursor: string | undefined;
     do {
       const from = cursor;
@@ -93,16 +109,18 @@ export function createDocumentSaver(
       if (!listed.ok) return listed;
       for (const item of listed.value.items) {
         // 두 기기의 시계가 조금 달라도 되게 한 시간 여유를 둔다.
-        // 이 화면이 보낸 글만 찾는다. AI가 저장한 같은 글은 내 것이 아니다.
-        if (item.source !== 'web') continue;
+        // 이 화면이 보낸 글만, 같은 카테고리(고르지 않았으면 '내 문서') 안에서 찾는다. 다른 곳의 같은 글은 내 것이 아니다.
+        if (item.source !== 'web' || item.categoryId !== where) continue;
         if (item.title !== draft.title || item.sizeBytes !== bytes) continue;
         if (Date.parse(item.createdAt) < since - 3_600_000) continue;
         const found = await safely(() => client.getDocument(item.id));
         if (!found.ok && found.error !== 'DOCUMENT_NOT_FOUND') return found;
-        if (found.ok && holds(found.value, draft)) return { ok: true, value: item };
+        if (found.ok && holds(found.value, draft)) hits.push(item);
       }
       cursor = listed.value.nextCursor ?? undefined;
     } while (cursor !== undefined && alive());
+    if (hits.length === 1) return { ok: true, value: hits[0] };
+    if (hits.length > 1) return { ok: false, error: 'TEMPORARILY_UNAVAILABLE' };
     return { ok: false, error: 'DOCUMENT_NOT_FOUND' };
   }
 
@@ -189,11 +207,8 @@ export function createDocumentSaver(
         };
       return made;
     }
-    // 생성 뒤의 수정은 응답의 카테고리를 쓴다. 고르지 않은 상태로 고친 것은 기본 문서함에 그대로 둔다.
-    return update(
-      draft.categoryId === undefined ? { ...draft, categoryId: at.categoryId } : draft,
-      alive,
-    );
+    // 카테고리를 바꾸지 않았으면(항목이 없으면) 서버가 정한 카테고리를 그대로 둔다. 바꿨을 때만 보낸다.
+    return update(draft, alive);
   }
 
   return {
