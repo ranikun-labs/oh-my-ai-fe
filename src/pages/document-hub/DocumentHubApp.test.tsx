@@ -268,7 +268,8 @@ describe('document hub screens', () => {
     });
     expect(screen.getByLabelText('제목')).not.toHaveAttribute('readonly');
     expect(screen.getByLabelText('내용')).not.toHaveAttribute('readonly');
-    expect(screen.getByLabelText('카테고리')).toBeEnabled();
+    // 결과를 모르는 채 실패했으므로 저장 결과가 정해질 때까지 카테고리를 잠가 둔다.
+    expect(screen.getByLabelText('카테고리')).toBeDisabled();
   });
 
   // 저장 응답을 붙잡아 두고 그사이에 하는 일을 본다.
@@ -639,6 +640,62 @@ describe('document hub screens', () => {
     await waitFor(() => expect(createDocument).toHaveBeenCalledTimes(2));
     expect(await screen.findByRole('alert')).toHaveTextContent('저장됐는지 확인하지 못했어요');
     expect(screen.getByLabelText('내용')).toHaveValue('쓰던 글');
+  });
+
+  it('검수 재현 MAJOR-1: 저장 결과를 모르는 동안에는 카테고리를 바꿀 수 없다', async () => {
+    const real = createMockDocumentHub('normal');
+    const listed = await real.listCategories();
+    const work = listed.ok ? listed.value.items[0] : null;
+    if (work === null) throw new Error('no categories');
+    // 첫 저장은 반영되고 답만 잃는다.
+    let sent = 0;
+    const createDocument: DocumentHubClient['createDocument'] = async (draft, key) => {
+      const result = await real.createDocument(draft, key);
+      return sent++ === 0 ? { ok: false, error: 'TEMPORARILY_UNAVAILABLE' } : result;
+    };
+    open({ ...real, createDocument }, `/documents/new?category=${work.id}`);
+    await screen.findByLabelText('제목');
+    type('제목', '글');
+    type('내용', '쓰던 글');
+    press('저장하기');
+    expect(await screen.findByRole('alert')).toHaveTextContent('저장됐는지 확인하지 못했어요');
+    expect(screen.getByLabelText('카테고리')).toBeDisabled();
+    // 내 글 복사하기는 계속 보인다.
+    expect(screen.getByRole('button', { name: '내 글 복사하기' })).toBeEnabled();
+  });
+
+  it('검수 재현 MINOR-1: 계정이 바뀌어 글만 남았으면 카테고리를 다시 고르라고 하지 않는다', async () => {
+    const real = createMockDocumentHub('normal');
+    const listed = await real.listDocuments({});
+    const id = listed.ok ? listed.value.items[0].id : '';
+    render(
+      <MemoryRouter initialEntries={[`/documents/${id}/edit`]}>
+        <Routes>
+          <Route
+            path="/documents/*"
+            element={<DocumentHubApp client={real} onCloseKept={() => {}} />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('다른 계정으로 바뀌어 저장할 수 없어요.')).toBeVisible();
+    expect(
+      screen.queryByText('고른 카테고리가 삭제됐어요. 다른 카테고리를 골라 주세요.'),
+    ).toBeNull();
+  });
+
+  it('카테고리 한도가 찬 저장 화면은 다른 카테고리를 고르라고 덧붙인다', async () => {
+    const real = createMockDocumentHub('normal');
+    open(
+      { ...real, createDocument: async () => ({ ok: false, error: 'CATEGORY_LIMIT_REACHED' }) },
+      '/documents/new',
+    );
+    await screen.findByLabelText('제목');
+    type('제목', '글');
+    press('저장하기');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '카테고리를 더 만들 수 없어요. 안 쓰는 카테고리를 정리해 주세요. 다른 카테고리를 골라 저장해 주세요.',
+    );
   });
 
   it('gives the focus back to the save button when saving fails', async () => {
