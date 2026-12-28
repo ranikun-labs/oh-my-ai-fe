@@ -128,6 +128,10 @@ function Editor({ current, first, onReload }: EditorProps) {
   const [saver] = useState(() => createDocumentSaver(client, current));
   // 보낸 글이 저장됐는지 모르는 채 실패했는지.
   const [unsure, setUnsure] = useState(false);
+  // 결과를 모르게 된 요청이 보낸 카테고리. undefined면 카테고리 항목 없이 보낸 것이다.
+  const [sentTo, setSentTo] = useState<string | undefined>(undefined);
+  // 보낸 카테고리가 지워졌으면 결과를 모르는 중에도 풀어 다시 고르게 한다. 저장 전까지 몇 번이든 바꿀 수 있다.
+  const sentGone = unsure && sentTo !== undefined && !categories.some((c) => c.id === sentTo);
 
   const titleMissing = attempted && title.trim() === '';
   const dirty =
@@ -182,6 +186,7 @@ function Editor({ current, first, onReload }: EditorProps) {
     setError(null);
     setCopied(null);
     setResumeNote(null);
+    setSentTo(chosen);
     const saved = await safely(() =>
       saver.save({ title, categoryId: chosen, content }, { asNew, wanted: () => here.current }),
     );
@@ -465,7 +470,7 @@ function Editor({ current, first, onReload }: EditorProps) {
                 value={shown}
                 // 저장 결과를 모르는 동안에는 바꾸지 않는다. 결과가 정해지면 다시 고를 수 있다.
                 // 고른 카테고리가 지워졌으면 풀어 다른 카테고리를 고르게 한다. 이전 요청은 같은 키로 먼저 확인한다.
-                disabled={busy || (unsure && !mustPick)}
+                disabled={busy || (unsure && !sentGone)}
                 aria-invalid={mustPick || undefined}
                 aria-describedby={mustPick ? 'dh-category-gone' : undefined}
                 onChange={(event) => setPicked(event.target.value)}
@@ -491,9 +496,7 @@ function Editor({ current, first, onReload }: EditorProps) {
             {mustPick ? (
               <p id="dh-category-gone" className="dh-field-error" role="alert">
                 고른 카테고리가 삭제됐어요. 다른 카테고리를 골라 주세요.
-                {unsure
-                  ? ' 이전 저장이 됐을 수도 있어요. 저장하기 전에 목록에서 먼저 확인해 주세요.'
-                  : null}
+                {unsure ? ' 저장하면 이전 저장이 됐는지 Dev AI가 먼저 확인해요.' : null}
               </p>
             ) : null}
           </>

@@ -755,7 +755,7 @@ describe('document hub screens', () => {
     await real.deleteCategory(made.value.id, made.value.version);
     rerender(withCategories(listed.value.items));
     expect(await screen.findByText(/고른 카테고리가 삭제됐어요/)).toHaveTextContent(
-      '목록에서 먼저 확인해 주세요',
+      '저장하면 이전 저장이 됐는지 Dev AI가 먼저 확인해요.',
     );
     const select = screen.getByLabelText<HTMLSelectElement>('카테고리');
     expect(select).toBeEnabled();
@@ -763,6 +763,105 @@ describe('document hub screens', () => {
     press('저장하기');
     // 먼저 앞 요청을 같은 키와 같은 내용으로 다시 보내 확인하고(X는 지워져 거절), 그다음 고른 카테고리로 새로 만든다.
     await waitFor(() => expect(createDocument.mock.calls.length).toBeGreaterThanOrEqual(3));
+    expect(createDocument.mock.calls[1][0].categoryId).toBe(made.value.id);
+    expect(createDocument.mock.calls[2][0].categoryId).toBe(listed.value.items[0].id);
+    const all = await real.listDocuments({});
+    expect(all.ok && all.value.items.filter((d) => d.title === '국수')).toHaveLength(1);
+  });
+
+  // 결과를 모르는 채 카테고리가 지워진 뒤에는, 저장 전까지 고르기를 몇 번이든 바꿔도 잠기지 않는다.
+  it('MINOR-5: 다시 고른 뒤에도 키보드 초점을 잃지 않고 또 바꿀 수 있다', async () => {
+    const real = createMockDocumentHub('normal');
+    const listed = await real.listCategories();
+    if (!listed.ok) throw new Error('no categories');
+    const made = await real.createCategory('레시피', 'k');
+    if (!made.ok) throw new Error('not created');
+    let first = true;
+    const createDocument = vi.fn<DocumentHubClient['createDocument']>((draft, key) => {
+      if (first) {
+        first = false;
+        return Promise.resolve({ ok: false, error: 'TEMPORARILY_UNAVAILABLE' });
+      }
+      return real.createDocument(draft, key);
+    });
+    const client: DocumentHubClient = { ...real, createDocument };
+    const withCategories = (items: Category[]) => (
+      <MemoryRouter initialEntries={[`/documents/new?category=${made.value.id}`]}>
+        <Routes>
+          <Route element={<HubHarness client={client} categories={items} />}>
+            <Route path="/documents/new" element={<DocumentEditPage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+    const { rerender } = render(withCategories([...listed.value.items, made.value]));
+    await screen.findByLabelText('제목');
+    type('제목', '국수');
+    type('내용', '쓰던 글');
+    press('저장하기');
+    expect(await screen.findByRole('alert')).toHaveTextContent('저장됐는지 확인하지 못했어요');
+    await real.deleteCategory(made.value.id, made.value.version);
+    rerender(withCategories(listed.value.items));
+    await screen.findByText(/고른 카테고리가 삭제됐어요/);
+    const select = screen.getByLabelText<HTMLSelectElement>('카테고리');
+    select.focus();
+    fireEvent.change(select, { target: { value: listed.value.items[0].id } });
+    expect(select).toBeEnabled();
+    expect(select).toHaveFocus();
+    expect(select.value).toBe(listed.value.items[0].id);
+    fireEvent.change(select, { target: { value: listed.value.items[1].id } });
+    expect(select).toBeEnabled();
+    expect(select).toHaveFocus();
+    expect(select.value).toBe(listed.value.items[1].id);
+    press('저장하기');
+    await waitFor(() => expect(createDocument.mock.calls.length).toBeGreaterThanOrEqual(3));
+    expect(createDocument.mock.calls[2][0].categoryId).toBe(listed.value.items[1].id);
+    const all = await real.listDocuments({});
+    expect(all.ok && all.value.items.filter((d) => d.title === '국수')).toHaveLength(1);
+  });
+
+  it('MINOR-6: 고른 카테고리가 지워졌을 때 고르지 않음으로 바꿨다가 다른 카테고리로 끝낼 수 있다', async () => {
+    const real = createMockDocumentHub('normal');
+    const listed = await real.listCategories();
+    if (!listed.ok) throw new Error('no categories');
+    const made = await real.createCategory('레시피', 'k');
+    if (!made.ok) throw new Error('not created');
+    let first = true;
+    const createDocument = vi.fn<DocumentHubClient['createDocument']>((draft, key) => {
+      if (first) {
+        first = false;
+        return Promise.resolve({ ok: false, error: 'TEMPORARILY_UNAVAILABLE' });
+      }
+      return real.createDocument(draft, key);
+    });
+    const client: DocumentHubClient = { ...real, createDocument };
+    const withCategories = (items: Category[]) => (
+      <MemoryRouter initialEntries={[`/documents/new?category=${made.value.id}`]}>
+        <Routes>
+          <Route element={<HubHarness client={client} categories={items} />}>
+            <Route path="/documents/new" element={<DocumentEditPage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+    const { rerender } = render(withCategories([...listed.value.items, made.value]));
+    await screen.findByLabelText('제목');
+    type('제목', '국수');
+    type('내용', '쓰던 글');
+    press('저장하기');
+    expect(await screen.findByRole('alert')).toHaveTextContent('저장됐는지 확인하지 못했어요');
+    await real.deleteCategory(made.value.id, made.value.version);
+    rerender(withCategories(listed.value.items));
+    await screen.findByText(/고른 카테고리가 삭제됐어요/);
+    const select = screen.getByLabelText<HTMLSelectElement>('카테고리');
+    // 목록에 '내 문서'가 없으니 '고르지 않음' 항목이 있다.
+    fireEvent.change(select, { target: { value: '' } });
+    expect(select).toBeEnabled();
+    fireEvent.change(select, { target: { value: listed.value.items[0].id } });
+    expect(select).toBeEnabled();
+    press('저장하기');
+    await waitFor(() => expect(createDocument.mock.calls.length).toBeGreaterThanOrEqual(3));
+    // 앞 요청은 지워진 카테고리로 같은 키 재확인, 그다음 마지막으로 고른 카테고리로 한 번만 만든다.
     expect(createDocument.mock.calls[1][0].categoryId).toBe(made.value.id);
     expect(createDocument.mock.calls[2][0].categoryId).toBe(listed.value.items[0].id);
     const all = await real.listDocuments({});
