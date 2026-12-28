@@ -154,7 +154,7 @@ describe('/login form', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('이메일 또는 아이디를 입력해 주세요.');
     const email = screen.getByLabelText('이메일');
     expect(email).toHaveAttribute('aria-invalid', 'true');
-    expect(email).toHaveAttribute('aria-describedby', 'login-missing');
+    expect(email).toHaveAttribute('aria-describedby', 'login-id-note login-missing');
   });
 
   it('keeps the credentials out of the URL and both storages', async () => {

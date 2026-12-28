@@ -2,9 +2,17 @@
 // 별표 수는 고정이라 길이가 드러나지 않는다. 서버의 아이디 규칙(영문 소문자·숫자·`.`·`_`·`-`, 4~32자)과 다르면 표시하지 않는다.
 const LOGIN_ID = /^[a-z0-9._-]{4,32}$/;
 const MASKED_EMAIL = /^[^\s@*]{1,2}\*{3}@[^\s@*]+$/u;
+const EMAIL = /^([^\s@*]+)@([^\s@*]+\.[^\s@*]+)$/u;
 
+// 이메일로 로그인하면 서버의 Google 표시와 같은 모양(첫 글자 + *** + @도메인)으로 가린다. 원래 이메일은 저장하지 않는다.
 export function maskLoginId(loginId: string): string | null {
-  const id = loginId.toLowerCase();
+  const value = loginId.trim();
+  const mail = EMAIL.exec(value);
+  if (mail !== null) {
+    const [, local, domain] = mail;
+    return `${local.charAt(0).toLowerCase()}***@${domain.toLowerCase()}`;
+  }
+  const id = value.toLowerCase();
   if (!LOGIN_ID.test(id)) return null;
   // 짧은 아이디는 거의 다 보이게 되므로 두 글자만 남긴다.
   return `${id.slice(0, id.length >= 8 ? 4 : 2)}****`;

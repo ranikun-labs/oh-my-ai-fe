@@ -12,12 +12,23 @@ describe('maskLoginId', () => {
     expect(maskLoginId(loginId)).toBe(shown);
   });
 
-  it.each(['', 'abc', 'a'.repeat(33), 'user@example.test', 'ab cd', '합성아이디'])(
+  it.each(['', 'abc', 'a'.repeat(33), 'user@example', 'a*@example.test', 'ab cd', '합성아이디'])(
     'shows nothing for a value outside the id rule: %s',
     (loginId) => {
       expect(maskLoginId(loginId)).toBeNull();
     },
   );
+});
+
+describe('maskLoginId: 이메일 로그인', () => {
+  it.each([
+    ['person@example.test', 'p***@example.test'],
+    ['Person@Example.test', 'p***@example.test'],
+    ['p@example.test', 'p***@example.test'],
+  ])('%s -> %s, 서버가 가린 이메일과 같은 모양', (email, shown) => {
+    expect(maskLoginId(email)).toBe(shown);
+    expect(readMaskedEmail(maskLoginId(email))).toBe(shown);
+  });
 });
 
 describe('readMaskedEmail', () => {
