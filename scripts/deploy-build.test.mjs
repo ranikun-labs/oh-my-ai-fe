@@ -1,19 +1,26 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
-  PUBLIC_VARS,
+  CANONICAL_FILE,
   HUB_VARS,
+  REQUIRED_PUBLIC_VARS,
+  failureMessages,
   publicEnvProblems,
+  readCanonicalAddresses,
   runDeployBuild,
   withoutViteVars,
 } from './deploy-build.mjs';
 
+// 정본 파일을 실제로 읽는다. 시험 값이 정본과 어긋나면 여기서 먼저 실패한다.
+const CANON = readCanonicalAddresses(readFileSync(resolve(CANONICAL_FILE), 'utf8'));
+
 const VALUES = {
-  VITE_BETA_API_ORIGIN: 'https://api.devai.ranikunlabs.com',
-  VITE_MCP_SERVER_URL: 'https://mcp.devai.ranikunlabs.com/mcp',
-  VITE_OAUTH_ISSUER_ORIGIN: 'https://oauth.devai.ranikunlabs.com',
+  VITE_BETA_API_ORIGIN: CANON.api,
+  VITE_MCP_SERVER_URL: `https://${CANON.mcpHost}/mcp`,
+  VITE_OAUTH_ISSUER_ORIGIN: CANON.oauth,
   VITE_DEVAI_SIGNUP_OPEN: 'true',
   VITE_DEVAI_DISCONNECT_ENABLED: 'true',
   VITE_DEVAI_PASSWORD_RESET_ENABLED: 'true',
@@ -32,32 +39,60 @@ function fakeRun(fail = null) {
   return { calls, run };
 }
 
-describe('deploy:build 공개 변수 검사', () => {
-  it('8개가 모두 있으면 문제가 없다', () => {
-    expect(PUBLIC_VARS).toHaveLength(8);
-    const problems = publicEnvProblems(full());
-    expect(problems).toEqual({ missing: [], notTrue: [], hub: [] });
+const go = (env, run = fakeRun().run) => runDeployBuild({ env, run, canonical: CANON });
+
+describe('정본 주소 읽기', () => {
+  it('정본 파일에서 승인 주소 3개를 읽는다', () => {
+    expect(CANON).toEqual({
+      api: 'https://api.devai.ranikunlabs.com',
+      oauth: 'https://oauth.devai.ranikunlabs.com',
+      mcpHost: 'mcp.devai.ranikunlabs.com',
+    });
   });
 
-  it.each(PUBLIC_VARS)('%s가 없으면 실패하고, 빌드·검사는 돌지 않는다', (name) => {
+  it('선언이 없으면 null을 넣고, 그러면 배포 검사가 정본 오류로 실패한다', () => {
+    const none = readCanonicalAddresses('export const OTHER = 1;');
+    expect(none).toEqual({ api: null, oauth: null, mcpHost: null });
+    const { calls, run } = fakeRun();
+    expect(runDeployBuild({ env: full(), run, canonical: none })).toEqual({
+      ok: false,
+      stage: 'canonical',
+    });
+    expect(calls).toEqual([]);
+  });
+});
+
+describe('deploy:build 공개 변수 검사', () => {
+  it('필수 공개 변수는 8개다', () => {
+    expect(REQUIRED_PUBLIC_VARS).toHaveLength(8);
+  });
+
+  it('8개가 모두 승인 값으로 있으면 문제가 없다', () => {
+    expect(publicEnvProblems(full(), CANON)).toEqual({
+      missing: [],
+      notTrue: [],
+      address: [],
+      hub: [],
+    });
+  });
+
+  it.each(REQUIRED_PUBLIC_VARS)('%s가 없으면 실패하고, 빌드·검사는 돌지 않는다', (name) => {
     const env = full();
     delete env[name];
     const { calls, run } = fakeRun();
-    const result = runDeployBuild({ env, run });
+    const result = runDeployBuild({ env, run, canonical: CANON });
     expect(result).toMatchObject({ ok: false, stage: 'env', problems: { missing: [name] } });
     expect(calls).toEqual([]);
   });
 
   it('모두 빠져도 이름만 알리고 값은 결과에 넣지 않는다', () => {
-    const { run } = fakeRun();
-    const result = runDeployBuild({ env: { PATH: '/bin' }, run });
-    expect(result.problems.missing).toEqual(PUBLIC_VARS);
+    const result = go({ PATH: '/bin' });
+    expect(result.problems.missing).toEqual(REQUIRED_PUBLIC_VARS);
     expect(JSON.stringify(result)).not.toContain('api.devai.ranikunlabs.com');
   });
 
   it("스위치 값이 정확히 'true'가 아니면 실패한다", () => {
-    const { run } = fakeRun();
-    const result = runDeployBuild({ env: { ...full(), VITE_DEVAI_SIGNUP_OPEN: 'TRUE' }, run });
+    const result = go({ ...full(), VITE_DEVAI_SIGNUP_OPEN: 'TRUE' });
     expect(result).toMatchObject({
       ok: false,
       stage: 'env',
@@ -65,18 +100,71 @@ describe('deploy:build 공개 변수 검사', () => {
     });
   });
 
+  it.each([
+    ['API 끝에 슬래시', 'VITE_BETA_API_ORIGIN', `${CANON.api}/`],
+    ['API 주소가 다른 호스트', 'VITE_BETA_API_ORIGIN', 'https://api.example.invalid'],
+    ['OAuth 주소에 경로', 'VITE_OAUTH_ISSUER_ORIGIN', `${CANON.oauth}/callback`],
+    ['MCP 호스트가 다름', 'VITE_MCP_SERVER_URL', 'https://mcp.example.invalid/mcp'],
+    ['MCP가 http', 'VITE_MCP_SERVER_URL', `http://${CANON.mcpHost}/mcp`],
+    ['MCP에 사용자 정보', 'VITE_MCP_SERVER_URL', `https://user@${CANON.mcpHost}/mcp`],
+    ['MCP 주소가 깨짐', 'VITE_MCP_SERVER_URL', 'not a url'],
+  ])('%s면 주소 불일치로 실패하고 값은 결과에 없다', (_label, name, bad) => {
+    const result = go({ ...full(), [name]: bad });
+    expect(result).toMatchObject({ ok: false, stage: 'env', problems: { address: [name] } });
+    expect(JSON.stringify(result)).not.toContain(bad);
+  });
+
   it.each(HUB_VARS)('허브 변수 %s가 있으면 실패한다', (name) => {
     const { calls, run } = fakeRun();
-    const result = runDeployBuild({ env: { ...full(), [name]: 'true' }, run });
+    const result = runDeployBuild({ env: { ...full(), [name]: 'true' }, run, canonical: CANON });
     expect(result).toMatchObject({ ok: false, stage: 'env', problems: { hub: [name] } });
     expect(calls).toEqual([]);
+  });
+});
+
+describe('실패 안내 문장', () => {
+  it('빠진 변수 안내는 이름과 "지우지 마세요"를 말하고 허브 안내는 없다', () => {
+    const lines = failureMessages({
+      ok: false,
+      stage: 'env',
+      problems: { missing: ['VITE_BETA_API_ORIGIN'], notTrue: [], address: [], hub: [] },
+    });
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('VITE_BETA_API_ORIGIN');
+    expect(lines[0]).toContain('공개 변수는 지우지 마세요');
+    expect(lines.join('\n')).not.toContain('허브');
+  });
+
+  it('허브 안내는 Cloudflare 설정에서 지우라고 하고 공개 변수 문장을 붙이지 않는다', () => {
+    const lines = failureMessages({
+      ok: false,
+      stage: 'env',
+      problems: { missing: [], notTrue: [], address: [], hub: ['VITE_DEVAI_DOCUMENT_HUB_API'] },
+    });
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('Cloudflare 설정에서 지우세요');
+    expect(lines[0]).not.toContain('값을');
+  });
+
+  it('주소 불일치 안내는 값을 출력하지 않는다', () => {
+    const bad = 'https://leak.example.invalid/secret-looking';
+    const result = go({ ...full(), VITE_OAUTH_ISSUER_ORIGIN: bad });
+    const text = failureMessages(result).join('\n');
+    expect(text).toContain('VITE_OAUTH_ISSUER_ORIGIN');
+    expect(text).not.toContain(bad);
+  });
+
+  it('단계 실패 안내는 공개 변수를 지우지 말라고 한다', () => {
+    const lines = failureMessages({ ok: false, stage: 'lint', code: 1 });
+    expect(lines[0]).toContain('lint');
+    expect(lines[0]).toContain('공개 변수는 지우지 마세요');
   });
 });
 
 describe('deploy:build 단계 순서와 환경', () => {
   it('검사는 VITE_ 변수를 뺀 환경에서, 빌드는 원래 변수로 돌고 순서가 정해져 있다', () => {
     const { calls, run } = fakeRun();
-    const result = runDeployBuild({ env: full(), run });
+    const result = runDeployBuild({ env: full(), run, canonical: CANON });
     expect(result).toEqual({ ok: true });
     expect(calls.map((call) => call.name)).toEqual([
       'format:check',
@@ -103,7 +191,7 @@ describe('deploy:build 단계 순서와 환경', () => {
     ['verify:leakage', []],
   ])('%s가 실패하면 그 자리에서 멈추고 0이 아닌 결과를 낸다', (fail, notCalled) => {
     const { calls, run } = fakeRun(fail);
-    const result = runDeployBuild({ env: full(), run });
+    const result = runDeployBuild({ env: full(), run, canonical: CANON });
     expect(result).toMatchObject({ ok: false, stage: fail, code: 1 });
     const names = calls.map((call) => call.name);
     for (const step of notCalled) expect(names).not.toContain(step);
