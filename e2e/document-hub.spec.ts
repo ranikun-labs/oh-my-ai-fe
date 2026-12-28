@@ -22,7 +22,8 @@ async function login(page: Page) {
   await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
   await page.getByLabel('비밀번호', { exact: true }).fill('synthetic-pw-123');
   // 로그인 단추가 '준비 중'이면 API 주소(VITE_BETA_API_ORIGIN) 없이 만든 빌드다. 기다리다 시간 초과로 실패하지 않게 바로 알린다.
-  const submit = page.getByRole('button', { name: /^로그인( 준비 중)?$/ });
+  // 제출 단추만 고른다. 같은 이름의 다른 단추(예: 소셜 로그인)와 섞이지 않게 한다.
+  const submit = page.locator('button[type="submit"]').filter({ hasText: /^로그인( 준비 중)?$/ });
   await expect(submit).toBeVisible();
   if ((await submit.textContent())?.includes('준비 중')) {
     throw new Error(
