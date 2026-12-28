@@ -164,10 +164,10 @@ describe.each(SCREENS)('%s: 로그인 실패 안내', (_name, path) => {
 
   it('아이디 형식이 아닌 입력은 state에 넣지 않고 인증 화면에서 새로 입력받는다', async () => {
     open(path, json(401));
-    login('someone@example.test');
+    login('ali ce');
     fireEvent.click(await screen.findByRole('link', { name: LINK }));
     expect(await screen.findByTestId('state')).toHaveTextContent('null');
-    expect(JSON.stringify(window.history.state)).not.toContain('someone');
+    expect(JSON.stringify(window.history.state)).not.toContain('ali ce');
     expect(screen.getByLabelText('아이디')).toHaveValue('');
   });
 

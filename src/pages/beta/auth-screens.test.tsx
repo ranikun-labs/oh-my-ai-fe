@@ -23,7 +23,7 @@ import { SignupPage } from '@/pages/beta/SignupPage';
 
 // 모든 값은 합성 데이터다. 실제 주소·계정·토큰을 쓰지 않는다.
 const SYNTHETIC_TARGET = 'https://synthetic.example.test/auth';
-const SYNTHETIC_EMAIL = 'synthetic-user@example.test';
+const SYNTHETIC_EMAIL = 'synthetic01'; // 로그인 아이디(이메일 아님. 이메일을 넣으면 서버로 보내지 않는다)
 const SYNTHETIC_PASSWORD = 'synthetic-pw-123';
 const SYNTHETIC_TOKEN = 'synthetic-ticket-xyz';
 

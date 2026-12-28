@@ -198,3 +198,29 @@ describe('login flow: submit and consent handoff', () => {
     for (const spy of spies) expect(JSON.stringify(spy.mock.calls)).not.toMatch(/synthetic/);
   });
 });
+
+describe('login flow: 이메일을 아이디 칸에 넣은 경우', () => {
+  it('@가 있으면 서버로 보내지 않고 아이디 칸 아래에 안내하며 칸으로 초점을 옮긴다', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    renderLogin('/login', { submitTarget: TARGET });
+    fill('person@example.test');
+    submit();
+    expect(fetchSpy).toHaveBeenCalledTimes(0);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '이메일이 아니라 가입할 때 정한 아이디를 넣어 주세요.',
+    );
+    const input = screen.getByLabelText('아이디');
+    expect(input).toHaveAttribute('aria-describedby', 'login-id-hint');
+    expect(input).toHaveFocus();
+  });
+
+  it('@가 없는 아이디는 그대로 보낸다', async () => {
+    const fetchSpy = vi.fn(async () => okResponse());
+    vi.stubGlobal('fetch', fetchSpy);
+    renderLogin('/login', { submitTarget: TARGET });
+    fill('synthetic-id');
+    submit();
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+  });
+});
