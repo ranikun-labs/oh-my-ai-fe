@@ -64,9 +64,12 @@ async function withRecovery(call: () => Promise<ConnectCodeResult>): Promise<Out
 // 같은 연결 요청의 메일 요청 결과(갱신과 재요청까지 끝난 최종 값). 화면을 떠났다 돌아와도 다시 보내지 않도록
 // 메모리에만 둔다. 이메일·코드·동의 토큰은 여기에도 두지 않는다. 새로고침하면 비워진다.
 const requestRecords = new Map<string, Promise<Outcome>>();
+// 코드 확인에 성공한 연결 요청. 기록은 남겨 다시 보내지 않고, 돌아오면 코드를 새로 보내지 않았다고 안내한다.
+const spentKeys = new Set<string>();
 // 시험에서 같은 연결 요청을 여러 번 쓸 때 기록을 비운다. 화면 코드는 쓰지 않는다.
 export function resetConnectCodeRecordsForTest(): void {
   requestRecords.clear();
+  spentKeys.clear();
 }
 
 const recordKey = (entry: ConsentEntry) =>
@@ -120,7 +123,9 @@ export function ConnectCodeStep({
     title?.focus();
   }, []);
 
-  async function applyRequest(outcome: Outcome) {
+  // 기록을 이어받을 때(restored)는 쓸 수 없는 코드를 보냈다고 말하지 않는다.
+  // 확인에 성공했거나 유효 시간이 지났으면 새로 보내지 않았다고 안내한다.
+  async function applyRequest(outcome: Outcome, restored: boolean) {
     if (outcome.kind === 'signed_out') {
       await signOut();
       onSignedOut();
@@ -136,6 +141,10 @@ export function ConnectCodeStep({
       return;
     }
     if (result.kind === 'sent') {
+      if (restored && (spentKeys.has(key) || Date.now() >= at + result.expiresIn * 1000)) {
+        setNotSent(true);
+        return;
+      }
       setSent({
         to: result.maskedEmail,
         minutes: Math.max(1, Math.floor(result.expiresIn / 60)),
@@ -156,16 +165,28 @@ export function ConnectCodeStep({
   }
 
   // 메일 요청 하나를 화면에 붙인다. 진행 중이면 표시만 켜고, 끝나면 결과를 보인다.
-  function attach(promise: Promise<Outcome>) {
+  function attach(promise: Promise<Outcome>, restored = false) {
     setSending(true);
     setMessage(null);
-    void promise.then((outcome) => applyRequest(outcome)).finally(() => setSending(false));
+    void promise
+      .then((outcome) => applyRequest(outcome, restored))
+      .finally(() => setSending(false));
+  }
+
+  // 기록을 남긴다. 로그아웃으로 끝난 결과는 남기지 않아 돌아와도 다시 로그아웃 처리하지 않는다.
+  function remember(promise: Promise<Outcome>) {
+    requestRecords.set(key, promise);
+    void promise.then((outcome) => {
+      if (outcome.kind === 'signed_out' && requestRecords.get(key) === promise) {
+        requestRecords.delete(key);
+      }
+    });
   }
 
   // 새 코드 받기. 사용자가 누를 때만 보낸다.
   function requestManual() {
     const promise = withRecovery(() => api.requestConnectCode(entry));
-    requestRecords.set(key, promise);
+    remember(promise);
     attach(promise);
   }
 
@@ -179,7 +200,7 @@ export function ConnectCodeStep({
     void (async () => {
       const existing = requestRecords.get(key);
       if (existing !== undefined) {
-        attach(existing);
+        attach(existing, true);
         return;
       }
       let name: string;
@@ -192,7 +213,7 @@ export function ConnectCodeStep({
       // 계산하는 사이에 다른 화면이 같은 요청을 이미 보냈으면 그 기록을 잇는다.
       const late = requestRecords.get(key);
       if (late !== undefined) {
-        attach(late);
+        attach(late, true);
         return;
       }
       let fresh = false;
@@ -211,7 +232,7 @@ export function ConnectCodeStep({
       }
       // 표시를 남긴 바로 뒤에 보낸다. 기록은 같은 동기 구간에서 만든다.
       const promise = withRecovery(() => api.requestConnectCode(entry));
-      requestRecords.set(key, promise);
+      remember(promise);
       attach(promise);
     })();
     // 진입마다 한 번만 실행한다. api와 entry는 같은 화면 안에서 바뀌지 않는다.
@@ -236,6 +257,7 @@ export function ConnectCodeStep({
       }
       const { result } = outcome;
       if (result.kind === 'verified') {
+        spentKeys.add(key);
         onVerified();
         return;
       }
