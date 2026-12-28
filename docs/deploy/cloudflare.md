@@ -30,7 +30,7 @@
 ## 3. 보안 헤더: `public/_headers`
 
 - Workers Static Assets도 `_headers`를 자산 응답에 적용한다(Worker 응답에는 적용되지 않는다). 공식 문서: https://developers.cloudflare.com/workers/static-assets/headers/
-- 현재 값(`X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`)은 그대로 둔다. CSP는 아직 정하지 않았다.
+- 현재 값(`X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`)은 그대로 둔다. CSP는 막지 않고 위반만 확인하는 단계로 `Content-Security-Policy-Report-Only`를 추가했다(RPL-633). 강제 CSP는 아직 없다. 정책 값과 시험은 `src/constants/csp-report-only.test.ts`와 `e2e/csp-report-only.spec.ts`다.
 - 헤더가 실제 응답에 붙는지는 배포 후 응답으로만 확인한다(아래 5장 배포 완료 조건). 이 PR의 로컬 확인은 `wrangler dev --local` 응답 기준이다.
 - Worker 코드를 추가하면 Worker 응답에는 `_headers`가 적용되지 않으므로 헤더를 Worker에서 따로 붙이고 다시 확인한다.
 
