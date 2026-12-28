@@ -56,13 +56,13 @@ describe('미리 만든 로그인 화면 이어받기', () => {
     async (_l, search, note) => {
       const submit = vi.fn(async () => 'failed' as const);
       placePrerendered(submit);
-      const id = screen.getByLabelText('아이디');
+      const id = screen.getByLabelText('이메일');
       expect(id).toBeDisabled();
       expect(screen.getByLabelText('비밀번호')).toBeDisabled();
       expect(screen.getByRole('button', { name: '로그인' })).toBeDisabled();
 
       expect(await hydrate(search, submit)).toEqual([]);
-      expect(screen.getByLabelText('아이디')).toBe(id);
+      expect(screen.getByLabelText('이메일')).toBe(id);
       expect(id).toBeEnabled();
       expect(screen.getByLabelText('비밀번호')).toBeEnabled();
       expect(screen.getByRole('button', { name: '로그인' })).toBeEnabled();
@@ -74,7 +74,7 @@ describe('미리 만든 로그인 화면 이어받기', () => {
     const submit = vi.fn(async () => 'failed' as const);
     placePrerendered(submit);
     await hydrate(ENTRY, submit);
-    fireEvent.input(screen.getByLabelText('아이디'), { target: { value: 'synthetic01' } });
+    fireEvent.input(screen.getByLabelText('이메일'), { target: { value: 'synthetic01' } });
     fireEvent.input(screen.getByLabelText('비밀번호'), { target: { value: 'synthetic-pw-123' } });
     await act(async () => fireEvent.click(screen.getByRole('button', { name: '로그인' })));
     expect(submit).toHaveBeenCalledExactlyOnceWith(TARGET, {

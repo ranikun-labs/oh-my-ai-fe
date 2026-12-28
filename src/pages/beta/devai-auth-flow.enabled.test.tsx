@@ -174,7 +174,7 @@ function expectOnlyLoading() {
 }
 
 async function login() {
-  fireEvent.change(screen.getByLabelText('아이디'), { target: { value: 'synthetic-user' } });
+  fireEvent.change(screen.getByLabelText('이메일'), { target: { value: 'synthetic-user' } });
   fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: 'synthetic-pw' } });
   fireEvent.click(screen.getByRole('button', { name: /로그인/ }));
 }

@@ -19,7 +19,7 @@ async function login(page: Page) {
       : route.fulfill({ status: 404, contentType: 'application/json', body: '{}' }),
   );
   await page.goto('/login');
-  await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
+  await page.getByLabel('이메일', { exact: true }).fill('synthetic01');
   await page.getByLabel('비밀번호', { exact: true }).fill('synthetic-pw-123');
   // 로그인 단추가 '준비 중'이면 API 주소(VITE_BETA_API_ORIGIN) 없이 만든 빌드다. 기다리다 시간 초과로 실패하지 않게 바로 알린다.
   // 제출 단추만 고른다. 같은 이름의 다른 단추(예: 소셜 로그인)와 섞이지 않게 한다.

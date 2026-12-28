@@ -344,20 +344,23 @@ export function DisconnectReturnPage() {
         title="연결 해제"
         lead="연결 해제를 계속하려면 로그인해 주세요."
       >
-        <form className="beta-form" aria-label="연결 해제 로그인" onSubmit={onSubmit}>
+        {/* type=email이어도 예전 아이디가 브라우저 검사로 막히지 않게 noValidate를 쓴다. 빈 입력은 서버의 입력 검증 안내로 간다. */}
+        <form className="beta-form" aria-label="연결 해제 로그인" noValidate onSubmit={onSubmit}>
           <div className="beta-field">
             <label className="beta-label" htmlFor="disconnect-login-id">
-              아이디
+              이메일
             </label>
             <Input
               id="disconnect-login-id"
               name="userId"
+              type="email"
+              inputMode="email"
               className="beta-input"
               autoComplete="username"
               onChange={(event) => setLoginId(event.target.value)}
-              required
               disabled={busy}
             />
+            <p className="beta-note">예전에 만든 아이디로도 로그인할 수 있어요.</p>
           </div>
           <div className="beta-field">
             <label className="beta-label" htmlFor="disconnect-login-password">

@@ -88,8 +88,6 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
   const [missing, setMissing] = useState<'userId' | 'password' | null>(null);
-  // 아이디 칸에 @가 있으면 이메일을 넣은 것이다. 서버로 보내지 않고 아이디 칸 아래에 안내한다(계정 존재는 알리지 않는다).
-  const [emailInId, setEmailInId] = useState(false);
   const [failure, setFailure] = useState<LoginFailure | null>(null);
   const [limited, setLimited] = useState<string | null>(null);
   const pageReady = usePageReady();
@@ -166,13 +164,6 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    if (userId.includes('@')) {
-      setEmailInId(true);
-      setMissing(null);
-      document.getElementById('login-user-id')?.focus();
-      return;
-    }
-    setEmailInId(false);
     if (userId.trim() === '') {
       setMissing('userId');
       return;
@@ -258,7 +249,7 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
       {pageReady && entry.kind !== 'invalid' && googleButtonVisible() ? (
         <>
           <GoogleLoginButton entry={entry} />
-          <p className="auth-or">또는 아이디로 로그인</p>
+          <p className="auth-or">또는 이메일로 로그인</p>
         </>
       ) : null}
 
@@ -275,32 +266,25 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
       >
         <div className="beta-field">
           <label htmlFor="login-user-id" className="beta-label">
-            아이디
+            이메일
           </label>
+          {/* type=email이어도 form은 noValidate라 예전 아이디 입력이 브라우저 검사로 막히지 않는다. */}
           <Input
             id="login-user-id"
             name="userId"
-            type="text"
+            type="email"
+            inputMode="email"
             className="beta-input"
             autoComplete="username"
             disabled={!pageReady}
             value={userId}
-            onChange={(event) => {
-              setUserId(event.target.value);
-              setEmailInId(false);
-            }}
-            aria-invalid={missing === 'userId' || emailInId ? true : undefined}
-            aria-describedby={
-              emailInId ? 'login-id-hint' : missing === 'userId' ? 'login-missing' : undefined
-            }
+            onChange={(event) => setUserId(event.target.value)}
+            aria-invalid={missing === 'userId' ? true : undefined}
+            aria-describedby={missing === 'userId' ? 'login-missing' : undefined}
           />
-          {emailInId ? (
-            <p id="login-id-hint" className="beta-note" role="alert">
-              이메일이 아니라 가입할 때 정한 아이디를 넣어 주세요. Google로 가입했다면 'Google로
-              계속하기'를 눌러 주세요. 아이디가 기억나지 않으면 비밀번호 재설정 코드 메일에서 볼 수
-              있어요.
-            </p>
-          ) : null}
+          <p id="login-id-note" className="beta-note">
+            예전에 만든 아이디로도 로그인할 수 있어요.
+          </p>
         </div>
         <div className="beta-field">
           <label htmlFor="login-password" className="beta-label">
@@ -321,7 +305,9 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
         </div>
         {missing !== null ? (
           <p id="login-missing" className="beta-note" role="alert">
-            {missing === 'userId' ? '아이디를 입력해 주세요.' : '비밀번호를 입력해 주세요.'}
+            {missing === 'userId'
+              ? '이메일 또는 아이디를 입력해 주세요.'
+              : '비밀번호를 입력해 주세요.'}
           </p>
         ) : null}
 

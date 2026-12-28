@@ -59,7 +59,7 @@ test('가입 → 이메일 인증 → 로그인 → 로그인 실패 안내 (API
 
   await page.getByRole('banner').getByRole('link', { name: '로그인', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
-  await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
+  await page.getByLabel('이메일', { exact: true }).fill('synthetic01');
   await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(

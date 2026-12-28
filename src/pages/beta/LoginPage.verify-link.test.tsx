@@ -32,7 +32,7 @@ function fillAndSubmit(submit: SubmitFn<LoginInput>) {
       <LoginPage submitTarget="synthetic-target" submit={submit} />
     </MemoryRouter>,
   );
-  fireEvent.change(screen.getByLabelText('아이디'), { target: { value: 'synthetic01' } });
+  fireEvent.change(screen.getByLabelText('이메일'), { target: { value: 'synthetic01' } });
   fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: 'synthetic-pw-123' } });
   fireEvent.click(screen.getByRole('button', { name: '로그인' }));
 }

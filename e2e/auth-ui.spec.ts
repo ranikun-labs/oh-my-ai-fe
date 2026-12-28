@@ -53,7 +53,7 @@ async function mockApi(page: Page, replies: Record<string, Reply> = {}) {
 }
 
 async function submitLogin(page: Page) {
-  await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
+  await page.getByLabel('이메일', { exact: true }).fill('synthetic01');
   await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: '로그인', exact: true }).click();
 }
@@ -172,7 +172,7 @@ const SCREENS: Screen[] = [
   {
     name: 'login-missing',
     when: 'login',
-    see: '아이디를 입력해 주세요.',
+    see: '이메일 또는 아이디를 입력해 주세요.',
     open: async (page) => {
       await page.goto('/login');
       await page.getByRole('button', { name: '로그인', exact: true }).click();
