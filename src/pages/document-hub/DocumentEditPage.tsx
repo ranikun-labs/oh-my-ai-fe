@@ -464,7 +464,8 @@ function Editor({ current, first, onReload }: EditorProps) {
                 className="dh-select"
                 value={shown}
                 // 저장 결과를 모르는 동안에는 바꾸지 않는다. 결과가 정해지면 다시 고를 수 있다.
-                disabled={busy || unsure}
+                // 고른 카테고리가 지워졌으면 풀어 다른 카테고리를 고르게 한다. 이전 요청은 같은 키로 먼저 확인한다.
+                disabled={busy || (unsure && !mustPick)}
                 aria-invalid={mustPick || undefined}
                 aria-describedby={mustPick ? 'dh-category-gone' : undefined}
                 onChange={(event) => setPicked(event.target.value)}
@@ -490,6 +491,9 @@ function Editor({ current, first, onReload }: EditorProps) {
             {mustPick ? (
               <p id="dh-category-gone" className="dh-field-error" role="alert">
                 고른 카테고리가 삭제됐어요. 다른 카테고리를 골라 주세요.
+                {unsure
+                  ? ' 이전 저장이 됐을 수도 있어요. 저장하기 전에 목록에서 먼저 확인해 주세요.'
+                  : null}
               </p>
             ) : null}
           </>
