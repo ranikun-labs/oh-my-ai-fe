@@ -222,3 +222,72 @@ describe('연결 확인 코드 화면의 자동 발송', () => {
     expect(signOut).not.toHaveBeenCalled();
   });
 });
+
+describe('연결 확인 코드 기록의 수명', () => {
+  beforeEach(() => {
+    resetConnectCodeRecordsForTest();
+    sessionStorage.clear();
+    vi.mocked(recoverFromUnauthenticated).mockReset();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('코드 확인에 성공한 기록은 돌아와도 보냈다고 하지 않고, 다시 보내지 않는다', async () => {
+    const e = entry();
+    const { api, requestConnectCode } = fakeApi(async () => SENT);
+    const p = props(api, e);
+    const first = render(<ConnectCodeStep {...p} />);
+    expect(await screen.findByText(/주소로 코드를 보냈어요/)).toBeVisible();
+    fireEvent.change(screen.getByLabelText('확인 코드 6자리'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: '코드 확인하기' }));
+    await waitFor(() => expect(p.onVerified).toHaveBeenCalledTimes(1));
+    first.unmount();
+    render(<ConnectCodeStep {...props(api, e)} />);
+    expect(
+      await screen.findByText(
+        '코드를 새로 보내지 않았어요. 받은 코드가 없으면 새 코드 받기를 눌러 주세요.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/보냈어요/)).toBeNull();
+    expect(requestConnectCode).toHaveBeenCalledTimes(1);
+  });
+
+  it('expiresIn이 지난 기록은 돌아오면 보냈다고 하지 않고, 다시 보내지 않는다', async () => {
+    const clock = { now: 1_000_000 };
+    vi.spyOn(Date, 'now').mockImplementation(() => clock.now);
+    const e = entry();
+    const { api, requestConnectCode } = fakeApi(async () => SENT);
+    const first = render(<ConnectCodeStep {...props(api, e)} />);
+    expect(await screen.findByText(/주소로 코드를 보냈어요/)).toBeVisible();
+    first.unmount();
+    clock.now += 301_000;
+    render(<ConnectCodeStep {...props(api, e)} />);
+    expect(
+      await screen.findByText(
+        '코드를 새로 보내지 않았어요. 받은 코드가 없으면 새 코드 받기를 눌러 주세요.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/보냈어요/)).toBeNull();
+    expect(screen.getByRole('button', { name: '새 코드 받기' })).toBeEnabled();
+    expect(requestConnectCode).toHaveBeenCalledTimes(1);
+  });
+
+  it('로그아웃으로 끝난 결과는 기록에 남기지 않아, 돌아와도 다시 로그아웃 처리하지 않는다', async () => {
+    const e = entry();
+    const { api, requestConnectCode } = fakeApi(async () => UNAUTH);
+    vi.mocked(recoverFromUnauthenticated).mockResolvedValue('signed_out');
+    const p = props(api, e);
+    const first = render(<ConnectCodeStep {...p} />);
+    await waitFor(() => expect(p.onSignedOut).toHaveBeenCalledTimes(1));
+    first.unmount();
+    render(<ConnectCodeStep {...p} />);
+    expect(
+      await screen.findByText(
+        '코드를 새로 보내지 않았어요. 받은 코드가 없으면 새 코드 받기를 눌러 주세요.',
+      ),
+    ).toBeVisible();
+    expect(p.onSignedOut).toHaveBeenCalledTimes(1);
+    expect(requestConnectCode).toHaveBeenCalledTimes(1);
+  });
+});
