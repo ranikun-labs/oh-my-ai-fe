@@ -244,3 +244,94 @@ describe('이메일 가입 화면 보강(RPL-673 2차)', () => {
     expect(screen.getByText('아이디로 가입하고 이메일 인증을 못 마쳤나요?')).toBeVisible();
   });
 });
+
+describe('이메일 가입 화면 검수 수정(RPL-673 3차)', () => {
+  const LIVE = 'omai.devai.signupMarker';
+  beforeEach(() => {
+    googleState.on = false;
+    window.sessionStorage.clear();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.sessionStorage.clear();
+  });
+
+  it('다시 가입 링크는 살아 있는 표식을 지우지 않고, 이어서 하기 버튼을 보인다', () => {
+    window.sessionStorage.setItem(LIVE, MARKER);
+    renderAt([{ pathname: '/beta/signup/code', state: { email: EMAIL, sent: true } }]);
+    fireEvent.click(screen.getByRole('link', { name: '다시 가입' }));
+    expect(screen.getByLabelText('이메일', { exact: true })).toHaveValue(EMAIL);
+    expect(screen.getByRole('link', { name: '인증번호 입력 이어서 하기' })).toBeVisible();
+    expect(readSignupMarker()).toBe(MARKER);
+    expect(document.body.textContent).not.toMatch(/이미 가입 중|이미 가입된|가입되어 있/);
+  });
+
+  it('진행 중인 표식이 있으면 가입하기를 한 번 더 눌러야 새 가입이 가고, 처음에는 표식을 덮지 않는다', async () => {
+    window.sessionStorage.setItem(LIVE, MARKER);
+    const signup = vi
+      .spyOn(devAiAuth, 'signupByEmail')
+      .mockResolvedValue({ kind: 'ok', signupMarker: 'synthetic-marker-new-0123456789' });
+    vi.spyOn(devAiAuth, 'requestSignupCode').mockResolvedValue({ kind: 'ok' });
+    renderAt(['/beta/signup']);
+    fillForm();
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    expect(signup).not.toHaveBeenCalled();
+    expect(readSignupMarker()).toBe(MARKER);
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    expect(await screen.findByRole('heading', { name: '인증번호를 입력해 주세요' })).toBeVisible();
+    expect(signup).toHaveBeenCalledTimes(1);
+    expect(readSignupMarker()).toBe('synthetic-marker-new-0123456789');
+  });
+
+  it('서버 오류·네트워크 오류는 번호 오류가 아니라 잠시 뒤 다시 시도 안내다', async () => {
+    window.sessionStorage.setItem(LIVE, MARKER);
+    vi.spyOn(devAiAuth, 'confirmSignupCode').mockResolvedValue({
+      kind: 'error',
+      reason: 'temporarily_unavailable',
+    } as never);
+    renderAt([{ pathname: '/beta/signup/code', state: { email: EMAIL, sent: true } }]);
+    fireEvent.change(screen.getByLabelText('인증번호 6자리'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: '인증 확인하기' }));
+    expect(
+      await screen.findByText('지금은 처리할 수 없어요. 잠시 뒤 다시 시도해 주세요.'),
+    ).toBeVisible();
+    expect(screen.queryByText(/더 이상 쓸 수 없어요/)).toBeNull();
+  });
+
+  it('인증을 마친 뒤 새로고침해도(state done) 완료 화면이 유지된다', () => {
+    renderAt([{ pathname: '/beta/signup/code', state: { email: EMAIL, done: true } }]);
+    expect(screen.getByRole('heading', { name: '이메일 인증이 끝났어요' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Claude에 연결하기' })).toHaveAttribute(
+      'href',
+      BETA_ROUTE_PATHS.connect,
+    );
+  });
+
+  it('코드 화면과 완료 화면은 제목으로 초점을 옮긴다', () => {
+    window.sessionStorage.setItem(LIVE, MARKER);
+    renderAt([{ pathname: '/beta/signup/code', state: { email: EMAIL, sent: true } }]);
+    expect(document.getElementById('signup-code-title')).toHaveFocus();
+  });
+
+  it('인증번호 재요청 접수는 오류 상자가 아니라 안내이고 60초·15분·5번 조건을 말한다', async () => {
+    window.sessionStorage.setItem(LIVE, MARKER);
+    vi.spyOn(devAiAuth, 'requestSignupCode').mockResolvedValue({ kind: 'ok' });
+    renderAt([{ pathname: '/beta/signup/code', state: { email: EMAIL, sent: true } }]);
+    fireEvent.click(screen.getByRole('button', { name: '인증번호 다시 받기' }));
+    const note = await screen.findByText(/인증번호 요청을 접수했어요/);
+    expect(note).toHaveAttribute('role', 'status');
+    expect(note.textContent).toMatch(/15분[\s\S]*60초[\s\S]*5번/);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('약관이 바뀌면 기존 약관 변경 안내를 쓴다', async () => {
+    vi.spyOn(devAiAuth, 'signupByEmail').mockResolvedValue({
+      kind: 'error',
+      reason: 'terms_changed',
+    } as never);
+    renderAt(['/beta/signup']);
+    fillForm();
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    expect(await screen.findByText('이용약관이 바뀌었어요')).toBeVisible();
+  });
+});
