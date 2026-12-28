@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
+  LEGAL_HASH_VAR,
   CANONICAL_FILE,
   HUB_VARS,
   REQUIRED_PUBLIC_VARS,
@@ -27,7 +28,9 @@ const VALUES = {
   VITE_DEVAI_GOOGLE_LOGIN_ENABLED: 'true',
   VITE_DEVAI_GOOGLE_BUTTON_ENABLED: 'true',
 };
-const full = () => ({ PATH: '/bin', CI: 'true', ...VALUES });
+const LEGAL_OK = 'ab'.repeat(32);
+const LEGAL = { hash: LEGAL_OK };
+const full = () => ({ PATH: '/bin', CI: 'true', DEVAI_LEGAL_APPROVED_SHA256: LEGAL_OK, ...VALUES });
 
 // 호출을 기록하는 가짜 실행기. fail에 든 단계는 종료 코드 1을 돌려준다.
 function fakeRun(fail = null) {
@@ -39,7 +42,8 @@ function fakeRun(fail = null) {
   return { calls, run };
 }
 
-const go = (env, run = fakeRun().run) => runDeployBuild({ env, run, canonical: CANON });
+const go = (env, run = fakeRun().run) =>
+  runDeployBuild({ env, run, canonical: CANON, legal: LEGAL });
 
 describe('정본 주소 읽기', () => {
   it('정본 파일에서 승인 주소 3개를 읽는다', () => {
@@ -60,7 +64,7 @@ describe('정본 주소 읽기', () => {
     const none = readCanonicalAddresses('export const OTHER = 1;');
     expect(none).toEqual({ api: null, oauth: null, mcpHost: null });
     const { calls, run } = fakeRun();
-    expect(runDeployBuild({ env: full(), run, canonical: none })).toEqual({
+    expect(runDeployBuild({ env: full(), run, canonical: none, legal: LEGAL })).toEqual({
       ok: false,
       stage: 'canonical',
     });
@@ -86,13 +90,13 @@ describe('deploy:build 공개 변수 검사', () => {
     const env = full();
     delete env[name];
     const { calls, run } = fakeRun();
-    const result = runDeployBuild({ env, run, canonical: CANON });
+    const result = runDeployBuild({ env, run, canonical: CANON, legal: LEGAL });
     expect(result).toMatchObject({ ok: false, stage: 'env', problems: { missing: [name] } });
     expect(calls).toEqual([]);
   });
 
   it('모두 빠져도 이름만 알리고 값은 결과에 넣지 않는다', () => {
-    const result = go({ PATH: '/bin' });
+    const result = go({ PATH: '/bin', DEVAI_LEGAL_APPROVED_SHA256: LEGAL_OK });
     expect(result.problems.missing).toEqual(REQUIRED_PUBLIC_VARS);
     expect(JSON.stringify(result)).not.toContain('api.devai.ranikunlabs.com');
   });
@@ -130,7 +134,12 @@ describe('deploy:build 공개 변수 검사', () => {
 
   it.each(HUB_VARS)('허브 변수 %s가 있으면 실패한다', (name) => {
     const { calls, run } = fakeRun();
-    const result = runDeployBuild({ env: { ...full(), [name]: 'true' }, run, canonical: CANON });
+    const result = runDeployBuild({
+      env: { ...full(), [name]: 'true' },
+      run,
+      canonical: CANON,
+      legal: LEGAL,
+    });
     expect(result).toMatchObject({ ok: false, stage: 'env', problems: { hub: [name] } });
     expect(calls).toEqual([]);
   });
@@ -178,7 +187,7 @@ describe('실패 안내 문장', () => {
 describe('deploy:build 단계 순서와 환경', () => {
   it('검사는 VITE_ 변수를 뺀 환경에서, 빌드는 원래 변수로 돌고 순서가 정해져 있다', () => {
     const { calls, run } = fakeRun();
-    const result = runDeployBuild({ env: full(), run, canonical: CANON });
+    const result = runDeployBuild({ env: full(), run, canonical: CANON, legal: LEGAL });
     expect(result).toEqual({ ok: true });
     expect(calls.map((call) => call.name)).toEqual([
       'format:check',
@@ -205,7 +214,7 @@ describe('deploy:build 단계 순서와 환경', () => {
     ['verify:leakage', []],
   ])('%s가 실패하면 그 자리에서 멈추고 0이 아닌 결과를 낸다', (fail, notCalled) => {
     const { calls, run } = fakeRun(fail);
-    const result = runDeployBuild({ env: full(), run, canonical: CANON });
+    const result = runDeployBuild({ env: full(), run, canonical: CANON, legal: LEGAL });
     expect(result).toMatchObject({ ok: false, stage: fail, code: 1 });
     const names = calls.map((call) => call.name);
     for (const step of notCalled) expect(names).not.toContain(step);
@@ -230,7 +239,69 @@ describe('deploy:build 실행 파일', () => {
       encoding: 'utf8',
     });
     expect(child.status).not.toBe(0);
-    expect(child.stderr).toContain('VITE_BETA_API_ORIGIN');
+    expect(child.stderr).toContain('DEVAI_LEGAL_APPROVED_SHA256');
     expect(child.stderr + child.stdout).not.toContain('api.devai.ranikunlabs.com');
+  });
+});
+
+describe('법률 문구 승인 해시 검사 (RPL-647)', () => {
+  const env = () => full();
+  const run = () => fakeRun().run;
+
+  it('변수가 없으면 아무 검사도 돌지 않고 이름과 해결 방법만 알린다', () => {
+    const e = env();
+    delete e.DEVAI_LEGAL_APPROVED_SHA256;
+    const { calls, run: r } = fakeRun();
+    const result = runDeployBuild({ env: e, run: r, canonical: CANON, legal: LEGAL });
+    expect(result).toMatchObject({ ok: false, stage: 'legal', kind: 'missing' });
+    expect(calls).toEqual([]);
+    const text = failureMessages(result).join('\n');
+    expect(text).toContain('DEVAI_LEGAL_APPROVED_SHA256');
+    expect(text).toContain('Cloudflare');
+  });
+
+  it('형식이 틀리면(대문자, 짧음, 빈칸 포함) 실패하고 값을 출력하지 않는다', () => {
+    for (const bad of ['AB'.repeat(32), 'ab'.repeat(31), `${'ab'.repeat(32)} `, 'xyz']) {
+      const e = { ...env(), DEVAI_LEGAL_APPROVED_SHA256: bad };
+      const result = runDeployBuild({ env: e, run: run(), canonical: CANON, legal: LEGAL });
+      expect(result).toMatchObject({ ok: false, stage: 'legal', kind: 'format' });
+      expect(failureMessages(result).join('\n')).not.toContain(bad.trim());
+    }
+  });
+
+  it('법률 파일을 읽지 못하면(hash가 null) 실패한다', () => {
+    const result = runDeployBuild({
+      env: env(),
+      run: run(),
+      canonical: CANON,
+      legal: { hash: null },
+    });
+    expect(result).toMatchObject({ ok: false, stage: 'legal', kind: 'file' });
+  });
+
+  it('승인 값과 다르면 실패하고 값을 출력하지 않는다', () => {
+    const e = { ...env(), DEVAI_LEGAL_APPROVED_SHA256: 'cd'.repeat(32) };
+    const result = runDeployBuild({ env: e, run: run(), canonical: CANON, legal: LEGAL });
+    expect(result).toMatchObject({ ok: false, stage: 'legal', kind: 'mismatch' });
+    expect(JSON.stringify(result)).not.toContain('cd'.repeat(32));
+    expect(failureMessages(result).join('\n')).toContain('pnpm legal:hash');
+  });
+
+  it('승인 값과 같으면 통과하고 법률 검사가 먼저 돈다', () => {
+    const { calls, run: r } = fakeRun();
+    const result = runDeployBuild({ env: env(), run: r, canonical: CANON, legal: LEGAL });
+    expect(result).toEqual({ ok: true });
+    expect(calls[0].name).toBe('format:check');
+  });
+
+  it('법률 검사는 canonical·공개 변수 검사보다 먼저 실패한다', () => {
+    const e = { PATH: '/bin' };
+    const result = runDeployBuild({ env: e, run: run(), canonical: null, legal: LEGAL });
+    expect(result).toMatchObject({ stage: 'legal', kind: 'missing' });
+  });
+
+  it('법률 해시 변수는 화면 번들용 VITE_ 변수가 아니다', () => {
+    expect(LEGAL_HASH_VAR.startsWith('VITE_')).toBe(false);
+    expect(LEGAL_HASH_VAR).toBe('DEVAI_LEGAL_APPROVED_SHA256');
   });
 });
