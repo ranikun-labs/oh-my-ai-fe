@@ -27,6 +27,7 @@
     "test:e2e": "playwright test",
     "verify:leakage": "node scripts/verify-leakage.mjs",
     "deploy:build": "node scripts/deploy-build.mjs",
+    "legal:hash": "node scripts/legal-hash.mjs",
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm verify:leakage",
     "verify:full": "pnpm verify && pnpm test:e2e",
     "cap:sync": "pnpm build && cap sync"

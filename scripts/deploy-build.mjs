@@ -7,6 +7,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { HASH_FORMAT, LEGAL_HASH_VAR, legalHash, readLegalFiles } from './legal-hash.mjs';
+
+export { LEGAL_HASH_VAR };
+
 // 자동 배포 빌드가 요구하는 공개 변수. 여기서 빼면 그 변수 없이도 배포가 통과한다(4장 "필수 목록" 참고).
 export const REQUIRED_PUBLIC_VARS = [
   'VITE_BETA_API_ORIGIN',
@@ -83,7 +87,20 @@ const CHECK_STEPS = ['format:check', 'lint', 'typecheck', 'test'];
 const BUILD_STEPS = ['build', 'verify:leakage'];
 
 // run(name, command, args, env)는 종료 코드를 돌려준다. 실패한 첫 단계에서 멈춘다.
-export function runDeployBuild({ env, run, canonical }) {
+// 법률 문구 승인 해시(RPL-647). 변수가 없거나 형식이 틀리거나 파일을 못 읽거나 값이 다르면 실패한다.
+// 값과 해시는 출력하지 않는다. 승인 값이 바뀌었는지는 Owner가 Cloudflare에서 확인한다.
+export function legalApprovalProblem(env, currentHash) {
+  const value = env[LEGAL_HASH_VAR];
+  if (typeof value !== 'string' || value.trim() === '') return 'missing';
+  if (!HASH_FORMAT.test(value)) return 'format';
+  if (currentHash === null || currentHash === undefined) return 'file';
+  if (value !== currentHash) return 'mismatch';
+  return null;
+}
+
+export function runDeployBuild({ env, run, canonical, legal }) {
+  const legalKind = legalApprovalProblem(env, legal?.hash ?? null);
+  if (legalKind !== null) return { ok: false, stage: 'legal', kind: legalKind };
   if (!canonical || !canonical.api || !canonical.oauth || !canonical.mcpHost) {
     return { ok: false, stage: 'canonical' };
   }
@@ -106,6 +123,15 @@ export function runDeployBuild({ env, run, canonical }) {
 
 // 실패 종류마다 맞는 문장만 낸다. 공개 변수는 지우지 않는다. 허브 변수만 Cloudflare 설정에서 지운다.
 export function failureMessages(result) {
+  if (result.stage === 'legal') {
+    const text = {
+      missing: `[deploy:build] 법률 승인 값(${LEGAL_HASH_VAR})이 없습니다. Owner가 승인한 해시를 Cloudflare 빌드 변수에 VITE_ 없이 넣으세요.`,
+      format: `[deploy:build] ${LEGAL_HASH_VAR} 형식이 틀립니다. 소문자 16진수 64자여야 합니다(값은 출력하지 않습니다). 승인된 해시를 다시 넣으세요.`,
+      file: '[deploy:build] 법률 문구 파일을 읽지 못했습니다. scripts/legal-hash.mjs의 파일 목록과 저장소 구조를 확인하세요.',
+      mismatch: `[deploy:build] 법률 문구가 승인 값과 다릅니다. 약관·처리방침이 바뀌었다면 Owner가 승인한 뒤 ${LEGAL_HASH_VAR}를 새 해시로 바꾸고 다시 빌드하세요. 현재 해시는 pnpm legal:hash로 확인합니다(값은 출력하지 않습니다).`,
+    };
+    return [text[result.kind] ?? text.mismatch];
+  }
   if (result.stage === 'canonical') {
     return [
       `[deploy:build] 승인 주소 정본(${CANONICAL_FILE})을 읽지 못했습니다. 저장소 구조를 확인하세요.`,
@@ -147,12 +173,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   } catch {
     canonical = null;
   }
+  let legal = { hash: null };
+  try {
+    legal = { hash: legalHash(readLegalFiles(root)) };
+  } catch {
+    legal = { hash: null };
+  }
   const run = (name, command, args, env) => {
     console.log(`[deploy:build] ${name}`);
     const result = spawnSync(command, args, { stdio: 'inherit', env });
     return result.status ?? 1;
   };
-  const result = runDeployBuild({ env: process.env, run, canonical });
+  const result = runDeployBuild({ env: process.env, run, canonical, legal });
   if (!result.ok) {
     for (const line of failureMessages(result)) console.error(line);
   }
