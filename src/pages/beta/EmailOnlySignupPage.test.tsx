@@ -224,7 +224,7 @@ describe('이메일 가입 화면 보강(RPL-673 2차)', () => {
     googleState.on = true;
     renderAt(['/beta/signup']);
     expect(
-      screen.getByText('Google로 가입하면 아이디·비밀번호 입력과 이메일 인증이 필요 없어요.'),
+      screen.getByText('Google로 가입하면 비밀번호 입력과 이메일 인증이 필요 없어요.'),
     ).toBeVisible();
     expect(screen.getByText('또는 이메일로 가입')).toBeVisible();
   });
@@ -254,6 +254,12 @@ describe('이메일 가입 화면 검수 수정(RPL-673 3차)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     window.sessionStorage.clear();
+  });
+
+  it('인증번호 화면은 입력한 이메일을 별도 줄에 보여 준다', () => {
+    window.sessionStorage.setItem(LIVE, MARKER);
+    renderAt([{ pathname: '/beta/signup/code', state: { email: EMAIL, sent: true } }]);
+    expect(screen.getByText(`입력한 이메일: ${EMAIL}`)).toBeVisible();
   });
 
   it('다시 가입 링크는 살아 있는 표식을 지우지 않고, 이어서 하기 버튼을 보인다', () => {
@@ -313,14 +319,14 @@ describe('이메일 가입 화면 검수 수정(RPL-673 3차)', () => {
     expect(document.getElementById('signup-code-title')).toHaveFocus();
   });
 
-  it('인증번호 재요청 접수는 오류 상자가 아니라 안내이고 60초·15분·5번 조건을 말한다', async () => {
+  it('인증번호 재요청 접수는 오류 상자가 아니라 안내이고, 확인되지 않은 시간·횟수를 말하지 않는다', async () => {
     window.sessionStorage.setItem(LIVE, MARKER);
     vi.spyOn(devAiAuth, 'requestSignupCode').mockResolvedValue({ kind: 'ok' });
     renderAt([{ pathname: '/beta/signup/code', state: { email: EMAIL, sent: true } }]);
     fireEvent.click(screen.getByRole('button', { name: '인증번호 다시 받기' }));
     const note = await screen.findByText(/인증번호 요청을 접수했어요/);
     expect(note).toHaveAttribute('role', 'status');
-    expect(note.textContent).toMatch(/15분[\s\S]*60초[\s\S]*5번/);
+    expect(note.textContent).not.toMatch(/\d+\s*(분|초|번)/);
     expect(screen.queryByRole('alert')).toBeNull();
   });
 

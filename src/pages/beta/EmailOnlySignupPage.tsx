@@ -33,8 +33,7 @@ const CONFIRM_TARGET = 'email-signup-code';
 const LATER = '지금은 처리할 수 없어요. 잠시 뒤 다시 시도해 주세요.';
 const WRONG_CODE =
   '인증번호가 맞지 않거나 더 이상 쓸 수 없어요. 가장 최근 메일의 번호를 입력하거나 인증번호를 다시 받아 주세요.';
-const RECEIVED =
-  '인증번호 요청을 접수했어요. 메일이 오지 않으면 스팸함을 확인해 주세요. 인증번호는 15분 동안 쓸 수 있어요. 다시 받기는 60초 뒤에 할 수 있고, 5번까지 받을 수 있어요.';
+const RECEIVED = '인증번호 요청을 접수했어요. 메일이 오지 않으면 스팸함을 확인해 주세요.';
 const OVERWRITE_NOTE =
   '지금 진행 중인 인증번호 입력이 끝나요. 새로 가입하려면 가입하기를 한 번 더 눌러 주세요.';
 
@@ -196,7 +195,7 @@ export function EmailOnlySignupForm() {
         <>
           <GoogleLoginButton />
           <p className="auth-center">
-            Google로 가입하면 아이디·비밀번호 입력과 이메일 인증이 필요 없어요.
+            Google로 가입하면 비밀번호 입력과 이메일 인증이 필요 없어요.
           </p>
           <p className="auth-or">또는 이메일로 가입</p>
         </>
@@ -501,8 +500,9 @@ export function EmailOnlySignupCodePage() {
       titleId="signup-code-title"
       titleFocusable
       title="인증번호를 입력해 주세요"
-      lead={`${email} 주소로 보낸 6자리 인증번호를 입력해 주세요.`}
+      lead="메일로 받은 6자리 인증번호를 입력해 주세요."
     >
+      <p className="beta-note">입력한 이메일: {email}</p>
       <form
         method="post"
         className="beta-form"
@@ -576,13 +576,12 @@ export function EmailOnlySignupCodePage() {
         </p>
       ) : null}
       <p className="beta-note">
-        인증번호가 맞지 않거나 시간이 지났다면 &apos;인증번호 다시 받기&apos;를 눌러 주세요. 여러 번
-        해도 안 되면 잠시 뒤{' '}
-        <Link className="beta-link" to={BETA_ROUTE_PATHS.signup} state={{ email }}>
-          다시 가입
-        </Link>
-        해 주세요. 인증은 가입하던 화면에서 마쳐 주세요.
+        인증번호가 맞지 않거나 시간이 지났다면 '인증번호 다시 받기'를 눌러 주세요. 여러 번 해도 안
+        되면 잠시 뒤 다시 가입해 주세요. 인증은 가입하던 화면에서 마쳐 주세요.
       </p>
+      <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.signup} state={{ email }}>
+        다시 가입
+      </Link>
     </AuthFrame>
   );
 }
