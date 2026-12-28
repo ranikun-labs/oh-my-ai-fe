@@ -14,11 +14,12 @@ import { useColumns } from './useColumns';
 import { useDocumentPages } from './useDocumentPages';
 import { askBeforeLeaving } from './useLeaveGuard';
 import { useLoad } from './useLoad';
+import { clearSearchText, useSearchText } from './search-text';
 
-const searchOf = (categoryId: string, q: string) => {
+// 주소에는 카테고리만 둔다. 찾기 말은 search-text에 있다.
+const searchOf = (categoryId: string) => {
   const kept = new URLSearchParams();
   if (categoryId) kept.set('category', categoryId);
-  if (q) kept.set('q', q);
   return kept.size > 0 ? `?${kept}` : '';
 };
 
@@ -39,7 +40,7 @@ export function HubLayout({ client, onResume, onCloseKept }: HubLayoutProps) {
   const fits = useColumns();
   const { pathname } = location;
   const categoryId = params.get('category') ?? '';
-  const q = params.get('q') ?? '';
+  const [q, setQ] = useSearchText();
   const atHome = matchPath(DOCUMENT_HUB_PATHS.home, pathname) !== null;
   const openId =
     matchPath({ path: DOCUMENT_HUB_PATHS.read, end: false }, pathname)?.params.documentId ?? '';
@@ -51,6 +52,20 @@ export function HubLayout({ client, onResume, onCloseKept }: HubLayoutProps) {
     return { ok: true, value: { categories: categories.value.items, usage: usage.value } } as const;
   }, [client]);
   const overview = useLoad(loadOverview);
+  // 찾기 말이 주소에 남지 않게 한다. 옛 ?q= 주소로 들어오면 그 값은 쓰지 않고 주소에서만 지운다.
+  useEffect(() => {
+    if (!params.has('q')) return;
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete('q');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [params, setParams]);
+  // 허브를 떠나면 찾기 말을 비운다.
+  useEffect(() => clearSearchText, []);
   const pages = useDocumentPages(client, categoryId, q);
   const reloadOverview = overview.reload;
   const reloadPages = pages.reload;
@@ -59,22 +74,10 @@ export function HubLayout({ client, onResume, onCloseKept }: HubLayoutProps) {
     reloadPages();
   }, [reloadOverview, reloadPages]);
 
-  // 찾기는 목록만 바꾼다. 읽거나 쓰던 화면의 주소에서 q만 바꿔 쓴다.
-  const searchFor = useCallback(
-    (value: string) =>
-      setParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          if (value) next.set('q', value);
-          else next.delete('q');
-          return next;
-        },
-        { replace: true },
-      ),
-    [setParams],
-  );
+  // 찾기는 목록만 바꾼다. 주소와 방문 기록은 건드리지 않는다.
+  const searchFor = useCallback((value: string) => setQ(value), [setQ]);
   // 카테고리를 고르면 그 목록으로 간다. 문서를 열어 둔 때만 방문 기록에 쌓는다.
-  const categoryPath = (id: string) => `${DOCUMENT_HUB_PATHS.home}${searchOf(id, q)}`;
+  const categoryPath = (id: string) => `${DOCUMENT_HUB_PATHS.home}${searchOf(id)}`;
   function openCategory(id: string) {
     const to = categoryPath(id);
     if (!askBeforeLeaving(to)) void navigate(to, { replace: atHome });
@@ -155,7 +158,7 @@ export function HubLayout({ client, onResume, onCloseKept }: HubLayoutProps) {
     );
   }
 
-  const search = kept ? '' : searchOf(categoryId, q);
+  const search = kept ? '' : searchOf(categoryId);
   // PC에서 목록만 열면 첫 글을 보인다. 주소와 방문 기록은 그대로 두고 초점도 옮기지 않는다.
   const previewId = atHome && columns > 1 ? pages.items[0]?.id : undefined;
   const context: HubContext = {
@@ -293,7 +296,7 @@ export function HubLayout({ client, onResume, onCloseKept }: HubLayoutProps) {
             openCategory(id);
           }}
           onDeleted={(id) => {
-            if (id === categoryId) setParams(q ? { q } : {}, { replace: true });
+            if (id === categoryId) setParams({}, { replace: true });
           }}
           onClose={() => setManaging(false)}
         />

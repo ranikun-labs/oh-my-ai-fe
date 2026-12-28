@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { Link, MemoryRouter, Outlet, Route, Routes } from 'react-router';
+import { Link, MemoryRouter, Outlet, Route, Routes, useLocation } from 'react-router';
+import { useEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createMockDocumentHub, type MockScenario } from '@/lib/document-hub/mock';
@@ -11,6 +12,27 @@ import { DocumentEditPage } from './DocumentEditPage';
 import { dayGroup, excerptOf, usageText } from './copy';
 import { DocumentHubApp } from './DocumentHubApp';
 import { parser } from './markdown-parser';
+
+// 현재 주소를 기록해 찾기 말이 주소에 남는지 본다.
+function Where({ onLocation }: { onLocation: (value: string) => void }) {
+  const location = useLocation();
+  useEffect(() => {
+    onLocation(`${location.pathname}${location.search}`);
+  }, [location, onLocation]);
+  return null;
+}
+function openTracked(client: DocumentHubClient, path = '/documents') {
+  const seen = { current: '' };
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Where onLocation={(value) => (seen.current = value)} />
+      <Routes>
+        <Route path="/documents/*" element={<DocumentHubApp client={client} />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  return seen;
+}
 
 function open(client: DocumentHubClient, path = '/documents') {
   return render(
@@ -66,6 +88,36 @@ describe('document hub screens', () => {
     expect(container.textContent).not.toMatch(/\d\s*(바이트|[KMG]i?B)/i);
     const counts = { documentCount: 1, categoryCount: 1 };
     expect(usageText({ usedPercent: 0, state: 'normal', ...counts })).toBe('1% 미만 사용 중');
+  });
+
+  it('keeps the search text out of the address', async () => {
+    const where = openTracked(createMockDocumentHub('normal'), '/documents');
+    await screen.findByText('1월 고객 설문 정리');
+    type('제목으로 찾기', '회의');
+    await waitFor(() => expect(screen.queryByText('1월 고객 설문 정리')).toBeNull());
+    expect(where.current).not.toContain('q=');
+    expect(where.current).not.toContain('회의');
+  });
+
+  it('ignores an old ?q= address and removes it from the address', async () => {
+    const where = openTracked(createMockDocumentHub('normal'), '/documents?q=회의');
+    expect(await screen.findByText('1월 고객 설문 정리')).toBeVisible();
+    await waitFor(() => expect(where.current).not.toContain('q='));
+    expect(screen.getByLabelText('제목으로 찾기')).toHaveValue('');
+  });
+
+  it('keeps the search after opening a document, going back, and changing category', async () => {
+    openTracked(createMockDocumentHub('normal'), '/documents');
+    await screen.findByText('1월 고객 설문 정리');
+    type('제목으로 찾기', '회의');
+    await waitFor(() => expect(screen.queryByText('1월 고객 설문 정리')).toBeNull());
+    fireEvent.click((await screen.findAllByRole('link', { name: /주간 회의 메모/ }))[0]);
+    fireEvent.click((await screen.findAllByRole('link', { name: '← 문서 목록' }))[0]);
+    expect(await screen.findByText('주간 회의 메모')).toBeVisible();
+    expect(screen.queryByText('1월 고객 설문 정리')).toBeNull();
+    expect(screen.getByLabelText('제목으로 찾기')).toHaveValue('회의');
+    pick(/^여행/);
+    expect(await screen.findByText('찾는 문서가 없어요')).toBeVisible();
   });
 
   it('searches titles and filters by category', async () => {
