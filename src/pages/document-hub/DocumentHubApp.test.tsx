@@ -979,6 +979,48 @@ describe('document hub screens', () => {
     expect(all.ok && all.value.items.filter((d) => d.title === '국수')).toHaveLength(1);
   });
 
+  // 새 글에서 답을 잃은 저장 뒤 다른 곳에서 고쳐져 충돌이 난다. 그다음 '새 문서로 저장하기'는 새 글을 연다.
+  it('충돌이 난 새 글에서 새 문서로 저장하면 새 글이 열리고 원래 글은 그대로다', async () => {
+    const real = createMockDocumentHub('normal');
+    let first = true;
+    const createDocument = vi.fn<DocumentHubClient['createDocument']>(async (draft, key) => {
+      if (first) {
+        first = false;
+        await real.createDocument(draft, key);
+        return { ok: false, error: 'TEMPORARILY_UNAVAILABLE' };
+      }
+      return real.createDocument(draft, key);
+    });
+    open({ ...real, createDocument }, '/documents/new');
+    await screen.findByLabelText('제목');
+    type('제목', '국수');
+    type('내용', '쓰던 글');
+    press('저장하기');
+    expect(await screen.findByRole('alert')).toHaveTextContent('저장됐는지 확인하지 못했어요');
+    const listed = await real.listDocuments({});
+    const original = listed.ok ? listed.value.items.find((d) => d.title === '국수') : undefined;
+    if (!original) throw new Error('not saved');
+    // 다른 곳에서 그 글을 고친다. 이 화면의 다음 저장은 충돌한다.
+    await real.updateDocument(original.id, {
+      title: '국수',
+      content: '다른 곳에서 고친 글',
+      expectedVersion: original.version,
+    });
+    type('내용', '내가 고친 글');
+    press('저장하기');
+    await screen.findByRole('button', { name: '새 문서로 저장하기' });
+    press('새 문서로 저장하기');
+    expect(await screen.findByRole('heading', { level: 1, name: '국수' })).toBeVisible();
+    // 읽기 화면에 새 글의 본문이 있고, 쓰던 칸은 더 없다.
+    expect((await screen.findAllByText('내가 고친 글')).length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText('내용')).toBeNull();
+    const all = await real.listDocuments({});
+    const mine = (all.ok ? all.value.items : []).filter((item) => item.title === '국수');
+    const read = await Promise.all(mine.map((item) => real.getDocument(item.id)));
+    const contents = read.flatMap((r) => (r.ok ? [r.value.content] : []));
+    expect(contents.sort()).toEqual(['내가 고친 글', '다른 곳에서 고친 글'].sort());
+  });
+
   it.each([
     ['알 수 없는 실패', 'TEMPORARILY_UNAVAILABLE'],
     ['저장 공간 초과', 'STORAGE_QUOTA_EXCEEDED'],
