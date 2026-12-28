@@ -264,7 +264,9 @@ test.describe('켠 시험용 빌드', () => {
 
     await page.getByLabel('카테고리 고르기').selectOption({ label: '업무 2' });
     await page.getByLabel('제목으로 찾기').fill('회의');
-    await expect(page).toHaveURL(/q=/);
+    await expect(page.getByLabel('제목으로 찾기')).toHaveValue('회의');
+    await expect(page.getByRole('link', { name: /주간 회의/ })).toBeVisible();
+    await expect(page).not.toHaveURL(/q=/);
     await page.getByRole('link', { name: /주간 회의/ }).click();
     await page.getByRole('link', { name: '수정', exact: true }).click();
     await expect(page.getByLabel('내용')).toBeVisible();
@@ -308,7 +310,8 @@ test.describe('켠 시험용 빌드', () => {
     await expect(title).toHaveText(/제주 3박/);
     // 카테고리를 고르면 그 목록으로 가고, 뒤로 가면 읽던 글이다.
     await search.fill('');
-    await expect(page).not.toHaveURL(/q=/);
+    await expect(search).toHaveValue('');
+    await expect.poll(() => page.locator('.dh-list li').count()).toBeGreaterThan(1);
     await page.getByRole('link', { name: /^공부/ }).click();
     await expect(page.locator('.dh-list li')).toHaveCount(2);
     await expect(page.locator('#dh-doc-title')).toHaveText(/영어 이메일/);
@@ -343,10 +346,10 @@ test.describe('켠 시험용 빌드', () => {
 
     await page.getByLabel('제목으로 찾기').fill('회의');
     await expect(page.locator('.dh-list li')).toHaveCount(1);
-    await expect(page).toHaveURL(/q=/);
+    await expect(page.getByLabel('제목으로 찾기')).toHaveValue('회의');
     await expect(ask).toHaveCount(0);
 
-    // 주소의 찾기 말이 바뀐 뒤에도 한 번만 묻고 제자리에 남는다.
+    // 찾기 말이 있어도 떠나는 길마다 한 번만 묻고 제자리에 남는다.
     const stays = async (move: () => Promise<unknown>) => {
       await move();
       await expect(ask).toBeVisible();
@@ -354,7 +357,7 @@ test.describe('켠 시험용 빌드', () => {
       await expect(stay).toBeFocused();
       await stay.click();
       await expect(ask).toHaveCount(0);
-      await expect(page).toHaveURL(/\/documents\/new\?/);
+      await expect(page).toHaveURL(/\/documents\/new(\?|$)/);
       await expect(text).toHaveValue('쓰던 글이에요');
     };
     await stays(() => page.evaluate(() => window.history.back()));

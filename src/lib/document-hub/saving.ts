@@ -242,6 +242,9 @@ export function createDocumentSaver(
     },
     // 보낸 글이 저장됐는지 아직 모르는지.
     unsure: () => creating !== null || updating.length > 0,
+    // 결과를 모르는 요청이 보낸 카테고리. 고르지 않았으면 undefined다. 수정은 카테고리를 바꾼 때만 보내므로 그때의 값이다.
+    pendingCategory: (): string | undefined =>
+      creating !== null ? creating.draft.categoryId : updating[updating.length - 1]?.categoryId,
     // 지금 이어 저장하고 있는 문서. 새 문서가 이미 만들어진 것을 알았으면 그 문서다.
     documentId: () => target?.id,
   };

@@ -9,6 +9,7 @@ import {
 } from '@/lib/document-hub/api-session';
 
 import { DocumentHubApp } from './DocumentHubApp';
+import { clearSearchText } from './search-text';
 import { hasUnsavedText } from './useLeaveGuard';
 
 interface ApiDocumentHubProps {
@@ -34,6 +35,8 @@ export function ApiDocumentHub(props: ApiDocumentHubProps) {
 
   const restart = useCallback(
     (reason: EndReason) => {
+      // 새 계정의 첫 요청에 앞 계정의 찾기 말이 실리지 않도록 새 화면을 그리기 전에 비운다.
+      clearSearchText();
       setKeptAt(null);
       setRound((value) => value + 1);
       // 앞 계정의 문서 번호와 찾기 말을 주소에 남기지 않는다.
@@ -46,8 +49,11 @@ export function ApiDocumentHub(props: ApiDocumentHubProps) {
   );
   const onEnded = useCallback(
     (reason: EndReason) => {
-      if (reason === 'switched' && hasUnsavedText()) setKeptAt(here.current);
-      else restart(reason);
+      if (reason === 'switched' && hasUnsavedText()) {
+        // 남겨 둔 화면에는 찾는 칸이 없다. 앞 계정의 찾기 말이 그 화면의 요청에 남지 않게 먼저 비운다.
+        clearSearchText();
+        setKeptAt(here.current);
+      } else restart(reason);
     },
     [restart],
   );

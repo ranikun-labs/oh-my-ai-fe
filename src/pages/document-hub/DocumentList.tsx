@@ -19,7 +19,7 @@ interface DocumentListProps {
   categories: Category[];
   categoryId: string;
   q: string;
-  // 고른 카테고리와 찾기 말. 문서 링크에 이어 붙인다.
+  // 고른 카테고리. 문서 링크에 이어 붙인다. 찾기 말은 메모리에 있어 링크에 넣지 않는다.
   search: string;
   // 옆 칸에 열린 문서.
   openId: string;

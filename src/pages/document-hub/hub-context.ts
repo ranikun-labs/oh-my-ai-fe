@@ -22,7 +22,7 @@ export interface HubContext {
   previewId: string | undefined;
   // 다른 계정으로 바뀌어 쓰던 글만 남겨 둔 화면을 닫는 길. 값이 있으면 저장할 수 없다.
   closeKept: (() => void) | undefined;
-  // 고른 카테고리와 찾기 말. 문서 허브 안의 모든 링크에 이어 붙여 뒤로 가도 남게 한다.
+  // 고른 카테고리. 문서 허브 안의 링크에 이어 붙여 뒤로 가도 남게 한다. 찾기 말은 search-text에 따로 있다.
   search: string;
   // 문서가 바뀌었을 때 목록과 사용량을 새로 읽는다.
   refresh: () => void;
