@@ -46,6 +46,8 @@
 | 가입 공개     | 위 3개 + `VITE_DEVAI_SIGNUP_OPEN=true`                                    | 위 전부 + 새 이메일 가입                                                                        | 처리방침·이용약관에 빈칸이나 임시 값이 있으면 실패 |
 | 전체 공개     | 아래 '전체 공개 빌드 변수' 8개                                            | 위 전부 + Google 가입·로그인, 연결 해제, 비밀번호 재설정                                        | 위 조건과 Google 조건을 모두 지켜야 통과           |
 
+자동 배포로 바꾼 뒤에는 `deploy:build`가 8개를 모두 요구한다. 일부 기능만 끄려면 `scripts/deploy-build.mjs`의 필수 목록(`REQUIRED_PUBLIC_VARS`)에서 그 변수를 빼는 PR을 먼저 병합한다. 급하면 서버 기능을 끄거나 이전 Version으로 되돌린다.
+
 ### 전체 공개 빌드 변수
 
 모두 번들에 공개되는 값이며 비밀값이 아니다. 이름과 값을 그대로 넣는다. `true`는 소문자이고 앞뒤 공백이 없어야 한다.
@@ -293,18 +295,18 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 - `git diff --name-only origin/main origin/dev`로 변경 파일을 본다. 법률 파일(`src/constants/privacy-policy.ts`, `terms.ts`, `terms-version.ts`, `legal-owner-fields.ts`, `document-hub-legal.ts`)이 목록에 있으면 중단하고 Owner에게 확인받는다.
 - 이용자가 보는 화면 변경을 Owner에게 목록으로 보인다.
 
-| 변수                                | 값                                      | 없으면                                                             |
-| ----------------------------------- | --------------------------------------- | ------------------------------------------------------------------ |
-| `VITE_BETA_API_ORIGIN`              | `https://api.devai.ranikunlabs.com`     | `deploy:build` 실패. `pnpm build`도 가입 스위치와 함께면 실패      |
-| `VITE_MCP_SERVER_URL`               | `https://mcp.devai.ranikunlabs.com/mcp` | 빌드는 통과. 연결 화면에서 서버 주소를 복사할 수 없다(조용히 빠짐) |
-| `VITE_OAUTH_ISSUER_ORIGIN`          | `https://oauth.devai.ranikunlabs.com`   | 빌드는 통과. 허용 뒤 Claude로 돌아가지 못한다(조용히 빠짐)         |
-| `VITE_DEVAI_SIGNUP_OPEN`            | `true`                                  | `deploy:build` 실패                                                |
-| `VITE_DEVAI_DISCONNECT_ENABLED`     | `true`                                  | `deploy:build` 실패                                                |
-| `VITE_DEVAI_PASSWORD_RESET_ENABLED` | `true`                                  | 빌드는 통과. 재설정 화면이 준비 중으로 나온다(조용히 빠짐)         |
-| `VITE_DEVAI_GOOGLE_LOGIN_ENABLED`   | `true`                                  | `deploy:build` 실패                                                |
-| `VITE_DEVAI_GOOGLE_BUTTON_ENABLED`  | `true`                                  | 빌드는 통과. Google 버튼만 숨는다(조용히 빠짐)                     |
+| 변수                                | 값                                      | `pnpm build`만 썼을 때 없으면                                                                                                         | `deploy:build`(자동 배포) |
+| ----------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `VITE_BETA_API_ORIGIN`              | `https://api.devai.ranikunlabs.com`     | `VITE_DEVAI_SIGNUP_OPEN=true`이면 빌드 실패(`[signup-gate]`). 아니면 통과하고 로그인·인증이 준비 중으로 바뀐다(조용히 빠짐)           | 실패                      |
+| `VITE_MCP_SERVER_URL`               | `https://mcp.devai.ranikunlabs.com/mcp` | 통과. 연결 화면에서 서버 주소를 복사할 수 없다(조용히 빠짐)                                                                           | 실패                      |
+| `VITE_OAUTH_ISSUER_ORIGIN`          | `https://oauth.devai.ranikunlabs.com`   | 통과. 허용 뒤 Claude로 돌아가지 못한다(조용히 빠짐)                                                                                   | 실패                      |
+| `VITE_DEVAI_SIGNUP_OPEN`            | `true`                                  | `VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true`이면 빌드 실패(`[signup-gate]`). 아니면 통과하고 가입이 준비 중이다(조용히 빠짐)                | 실패                      |
+| `VITE_DEVAI_DISCONNECT_ENABLED`     | `true`                                  | `VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true`이면 빌드 실패(`[google-gate]`). 아니면 통과하고 연결 해제 대신 제거 안내가 나온다(조용히 빠짐) | 실패                      |
+| `VITE_DEVAI_PASSWORD_RESET_ENABLED` | `true`                                  | 통과. 재설정 화면이 준비 중으로 나온다(조용히 빠짐)                                                                                   | 실패                      |
+| `VITE_DEVAI_GOOGLE_LOGIN_ENABLED`   | `true`                                  | `VITE_DEVAI_GOOGLE_BUTTON_ENABLED=true`이면 빌드 실패(`[google-gate]`). 아니면 통과하고 Google 화면이 없다(조용히 빠짐)               | 실패                      |
+| `VITE_DEVAI_GOOGLE_BUTTON_ENABLED`  | `true`                                  | 통과. Google 버튼만 숨는다(조용히 빠짐)                                                                                               | 실패                      |
 
-- 8개가 모두 빠져도 `pnpm build`는 통과한다. 그래서 `deploy:build`가 8개를 먼저 확인한다.
+- 8개가 모두 빠져도 `pnpm build`는 통과한다. 그래서 `deploy:build`가 8개를 먼저 확인한다. 주소 3개는 승인 값(`src/lib/beta-api/origin.ts`)과 같은지도 확인한다.
 - 첫 공개 뒤 확인(9장 smoke와 함께 본다):
   - `/beta/signup`: 이메일 입력 칸이 보인다.
   - `/login`: Google 단추와 비밀번호 재설정 링크가 보인다.
