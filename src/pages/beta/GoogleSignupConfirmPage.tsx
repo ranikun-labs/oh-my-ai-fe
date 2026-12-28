@@ -183,17 +183,16 @@ export function GoogleSignupConfirmPage() {
   const isTerms = view !== null && view.kind === 'terms';
   if (stage === 'signed_in') return <SignedInPanel account={view?.maskedEmail} />;
 
+  // 제목은 지금 상태를 말한다. 멈춘 상태는 실패 이유가 제목이다(본문 안내는 보통 글자).
+  const title =
+    stage === 'form'
+      ? isTerms
+        ? '이용약관에 다시 동의해 주세요'
+        : 'Google로 계정 만들기'
+      : (STOP_TITLE[stage] ?? 'Google 로그인');
+
   return (
-    <AuthFrame
-      titleId="google-confirm-title"
-      title={
-        stage !== 'form'
-          ? 'Google 로그인'
-          : isTerms
-            ? '이용약관에 다시 동의해 주세요'
-            : 'Google로 계정 만들기'
-      }
-    >
+    <AuthFrame titleId="google-confirm-title" title={title} flow>
       {stage === 'checking' ? (
         <p className="auth-center" role="status">
           Google 계정을 확인하고 있어요. 잠시만 기다려 주세요.
@@ -233,6 +232,7 @@ export function GoogleSignupConfirmPage() {
               termsError={attempted && !termsAgreed}
               onAgeChange={setAgeConfirmed}
               onTermsChange={setTermsAgreed}
+              plainLabels
             />
             <button
               type="submit"
@@ -244,7 +244,7 @@ export function GoogleSignupConfirmPage() {
             </button>
           </form>
           {message !== null ? (
-            <p className="beta-alert beta-alert-danger" role="alert">
+            <p className="auth-status" role="alert">
               {message}
             </p>
           ) : null}
@@ -253,7 +253,7 @@ export function GoogleSignupConfirmPage() {
       ) : null}
 
       {stage === 'restart' ? (
-        <StopNotice title="Google로 다시 시작해 주세요">
+        <StopNotice>
           확인 시간이 지났거나 이미 처리된 요청이에요.
           {googleButtonVisible()
             ? ' 이미 가입됐다면 Google로 계속하기를 눌러 로그인할 수 있어요.'
@@ -261,21 +261,18 @@ export function GoogleSignupConfirmPage() {
         </StopNotice>
       ) : null}
       {stage === 'account_changed' ? (
-        <StopNotice title="Google 계정이 바뀌어 멈췄어요">
+        <StopNotice>
           처음에 보여 드린 계정과 지금 확인 중인 계정이 달라요. 이 화면에서는 아무것도 처리하지
           않았어요. 쓸 계정으로 다시 시작해 주세요.
         </StopNotice>
       ) : null}
       {stage === 'terms_changed' ? <TermsChangedNotice /> : null}
       {stage === 'email_in_use' ? (
-        <div className="beta-alert beta-alert-warn" role="alert">
+        <div className="auth-status" role="alert">
+          <p>기존 방법으로 로그인하세요.</p>
           <p>
-            <strong>이미 가입된 계정이 있습니다</strong>
-          </p>
-          <p>
-            기존 방법으로 로그인하세요.{' '}
             <Link
-              className="beta-link"
+              className="beta-btn beta-btn-primary"
               to={loginEntry === null ? BETA_ROUTE_PATHS.login : buildLoginPath(loginEntry)}
             >
               로그인 화면으로
@@ -285,18 +282,15 @@ export function GoogleSignupConfirmPage() {
       ) : null}
       {stage === 'not_granted' ? <AuthStatusGuidance kind="DEV_AI_NOT_GRANTED" /> : null}
       {stage === 'error' ? (
-        <StopNotice title="Google 로그인을 마치지 못했어요">
+        <StopNotice>
           처리하지 못했어요. 다시 시작해도 안 되면 {PRIVACY_NOTICE.generalContactChannel}으로 문의해
           주세요.
         </StopNotice>
       ) : null}
       {stage === 'load_failed' ? (
-        <div className="beta-alert beta-alert-danger" role="alert">
-          <p>
-            <strong>Google 계정을 확인하지 못했어요</strong>
-          </p>
+        <div className="auth-status" role="alert">
           <p>{loadLimited ?? '일시적인 문제일 수 있어요. 잠시 뒤 다시 시도해 주세요.'}</p>
-          <button type="button" className="beta-btn beta-btn-second" onClick={() => void load()}>
+          <button type="button" className="beta-btn beta-btn-primary" onClick={() => void load()}>
             다시 확인하기
           </button>
         </div>
@@ -324,14 +318,20 @@ function RestartLinks({ lead }: { lead: string }) {
   );
 }
 
+// 멈춘 상태의 제목. 실패 이유를 제목으로 쓴다.
+const STOP_TITLE: Partial<Record<Stage, string>> = {
+  restart: 'Google로 다시 시작해 주세요',
+  account_changed: 'Google 계정이 바뀌어 멈췄어요',
+  email_in_use: '이미 가입된 계정이 있습니다',
+  error: 'Google 로그인을 마치지 못했어요',
+  load_failed: 'Google 계정을 확인하지 못했어요',
+};
+
 // 이 대기로는 더 진행할 수 없는 경우. 연결 요청 정보는 남아 있지 않으므로 연결 중이었다면 Claude에서 새로 시작한다.
-function StopNotice({ title, children }: { title: string; children: ReactNode }) {
+function StopNotice({ children }: { children: ReactNode }) {
   return (
     <>
-      <div className="beta-alert beta-alert-warn" role="alert">
-        <p>
-          <strong>{title}</strong>
-        </p>
+      <div className="auth-status" role="alert">
         <p>{children}</p>
         <p>Claude에서 연결하던 중이었다면 Claude에서 연결을 처음부터 다시 시작해 주세요.</p>
       </div>
@@ -407,11 +407,11 @@ function DeclineTerms() {
         </p>
       )}
       {blocked ? (
-        <p className="beta-alert beta-alert-danger" role="alert">
+        <p className="auth-status" role="alert">
           {STORAGE_BLOCKED_COPY}
         </p>
       ) : failed ? (
-        <p className="beta-alert beta-alert-danger" role="alert">
+        <p className="auth-status" role="alert">
           연결 끊기를 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요.
         </p>
       ) : null}

@@ -135,8 +135,10 @@ export function GoogleLoginCompletePage({
 
   if (outcome === 'signed_in') return <SignedInPanel />;
 
+  // 제목은 지금 상태를 말한다. 실패 이유가 제목이고, 본문은 보통 글자로 다음 행동 하나를 보여 준다.
+  const title = OUTCOME_TITLE[outcome] ?? 'Google 로그인';
   return (
-    <AuthFrame titleId="google-complete-title" title="Google 로그인">
+    <AuthFrame titleId="google-complete-title" title={title} flow>
       {outcome === 'checking' ? (
         <p className="auth-center" role="status">
           로그인을 확인하고 있어요. 잠시만 기다려 주세요.
@@ -145,14 +147,11 @@ export function GoogleLoginCompletePage({
       {outcome === 'disconnect' ? <DisconnectNext account={account} /> : null}
       {outcome === 'disconnect_unknown' ? <GoogleRelogin notice={notice} /> : null}
       {outcome === 'later' ? (
-        <div className="beta-alert beta-alert-warn" role="alert">
-          <p>
-            <strong>로그인을 아직 확인하지 못했어요</strong>
-          </p>
+        <div className="auth-status" role="alert">
           <p>{notice}</p>
           <button
             type="button"
-            className="beta-btn beta-btn-second"
+            className="beta-btn beta-btn-primary"
             onClick={() => {
               setOutcome('checking');
               setNotice(null);
@@ -164,7 +163,7 @@ export function GoogleLoginCompletePage({
         </div>
       ) : null}
       {disconnecting && ['email_in_use', 'not_granted', 'error'].includes(outcome) ? (
-        <p className="beta-alert beta-alert-warn" role="status">
+        <p className="auth-status" role="status">
           연결은 끊기지 않았어요.{' '}
           <Link className="beta-link" to={buildConnectSectionPath('disconnect')}>
             AI 연결 관리로 돌아가기
@@ -172,13 +171,10 @@ export function GoogleLoginCompletePage({
         </p>
       ) : null}
       {outcome === 'email_in_use' ? (
-        <div className="beta-alert beta-alert-warn" role="alert">
+        <div className="auth-status" role="alert">
+          <p>기존 방법으로 로그인하세요.</p>
           <p>
-            <strong>이미 가입된 계정이 있습니다</strong>
-          </p>
-          <p>
-            기존 방법으로 로그인하세요.{' '}
-            <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
+            <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.login}>
               로그인 화면으로
             </Link>
           </p>
@@ -198,32 +194,28 @@ export function GoogleLoginCompletePage({
       ) : null}
       {outcome === 'error' ? (
         // 취소·만료·가입 닫힘·지원하지 않는 이메일·서버 장애가 모두 여기로 온다. 원인을 단정하지 않는다.
-        <div className="beta-alert beta-alert-danger" role="alert">
-          <p>
-            <strong>Google 로그인을 마치지 못했어요</strong>
-          </p>
-          <p>
-            로그인 화면에서 다시 시도해 주세요. 계속 안 되면 지금 새 가입을 받지 않거나, 지원하지
-            않는 이메일이거나, 일시적인 문제일 수 있어요.
-          </p>
-          <p>AI 앱에서 연결하던 중이었다면 AI 앱에서 연결을 처음부터 다시 시작해 주세요.</p>
-          <div className="beta-row">
-            <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
-              로그인 화면으로
-            </Link>
-            {SIGNUP_OPEN ? (
+        <>
+          <div className="auth-status" role="alert">
+            <p>
+              로그인 화면에서 다시 시도해 주세요. 계속 안 되면 지금 새 가입을 받지 않거나, 지원하지
+              않는 이메일이거나, 일시적인 문제일 수 있어요.
+            </p>
+            <p>AI 앱에서 연결하던 중이었다면 AI 앱에서 연결을 처음부터 다시 시작해 주세요.</p>
+          </div>
+          <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.login}>
+            로그인 화면으로
+          </Link>
+          {SIGNUP_OPEN ? (
+            <p className="auth-center">
               <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
                 이메일로 회원가입
               </Link>
-            ) : null}
-          </div>
-        </div>
+            </p>
+          ) : null}
+        </>
       ) : null}
       {outcome === 'invalid' ? (
-        <div className="beta-alert beta-alert-warn" role="alert">
-          <p>
-            <strong>연결 요청 정보가 올바르지 않아요</strong>
-          </p>
+        <div className="auth-status" role="alert">
           <p>AI 앱에서 연결을 처음부터 다시 시작해 주세요.</p>
         </div>
       ) : null}
@@ -239,6 +231,14 @@ export function GoogleLoginCompletePage({
   );
 }
 
+// 상태별 제목. 실패는 이유를 제목으로 쓴다.
+const OUTCOME_TITLE: Partial<Record<Outcome, string>> = {
+  error: 'Google 로그인을 마치지 못했어요',
+  later: '로그인을 아직 확인하지 못했어요',
+  invalid: '연결 요청 정보가 올바르지 않아요',
+  email_in_use: '이미 가입된 계정이 있습니다',
+};
+
 // 새 Google 로그인을 마친 뒤 해제를 시작한다. 이동하기 전에 어느 계정인지 먼저 보여 준다.
 function DisconnectNext({ account }: { account: string }) {
   const [phase, setPhase] = useState<'idle' | 'moving' | 'failed' | 'blocked'>('idle');
@@ -246,10 +246,12 @@ function DisconnectNext({ account }: { account: string }) {
   const moving = useRef(false);
   return (
     <>
-      <p className="beta-alert" role="status">
-        {account} 계정으로 로그인했어요. 이 계정의 AI 연결을 끊으려면 계속해 주세요. 아직 끊기지
-        않았어요.
-      </p>
+      <div className="auth-status" role="status">
+        <p>
+          {account} 계정으로 로그인했어요. 이 계정의 AI 연결을 끊으려면 계속해 주세요. 아직 끊기지
+          않았어요.
+        </p>
+      </div>
       <button
         type="button"
         className="beta-btn beta-btn-primary"
@@ -288,7 +290,7 @@ function DisconnectNext({ account }: { account: string }) {
         </Link>
       </p>
       {phase === 'failed' || phase === 'blocked' ? (
-        <p className="beta-alert beta-alert-danger" role="alert">
+        <p className="auth-status" role="alert">
           {phase === 'blocked'
             ? STORAGE_BLOCKED_COPY
             : '연결 끊기를 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요.'}

@@ -20,6 +20,8 @@ export interface SignupNoticeProps {
   termsError: boolean;
   onAgeChange: (checked: boolean) => void;
   onTermsChange: (checked: boolean) => void;
+  // 흐름 화면에서 항목 이름표의 끝 콜론을 뺀다. 글은 그대로 둔다(뜻 변화 없음, 이름표만 줄 머리로 보임).
+  plainLabels?: boolean;
 }
 
 // 가입 버튼 위 안내와 필수 확인란. 처리방침은 동의를 받지 않고 안내만 한다.
@@ -34,6 +36,7 @@ export function SignupNotice({
   termsError,
   onAgeChange,
   onTermsChange,
+  plainLabels = false,
 }: SignupNoticeProps) {
   const { age, terms } = SIGNUP_CONFIRMATIONS;
   return (
@@ -45,7 +48,8 @@ export function SignupNotice({
         <ul className="beta-list">
           {items.map((item) => (
             <li key={item.label}>
-              <strong>{item.label}</strong> {legalDisplayText(item.text)}
+              <strong>{plainLabels ? item.label.replace(/:$/, '') : item.label}</strong>{' '}
+              {legalDisplayText(item.text)}
             </li>
           ))}
         </ul>

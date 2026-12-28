@@ -308,6 +308,12 @@
   text-align: center;
 }
 
+/* 가입 방법 이름은 버튼 위의 제목처럼 한 단계 크게 보이게 한다(글자 크기는 rem을 따른다). */
+.look-ways > div > .beta-label {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
 /* 좁은 폭·글자 200%에서는 버튼 글자가 줄바꿈되고, 둥근 끝(pill) 대신 제어 모서리를 써서 글자가 테두리에 닿지 않게 한다. */
 .look-ways .beta-btn {
   white-space: normal;

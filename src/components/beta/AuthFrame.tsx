@@ -14,6 +14,8 @@ interface AuthFrameProps {
   step?: ReactNode;
   // 본문 구역 다음에 오는 안내.
   below?: ReactNode;
+  // 가입·재인증·연결 해제 흐름 화면. 제목을 왼쪽에 두고 흐름 전용 간격·버튼 높이를 켠다(styles/auth-frame.css .auth-flow).
+  flow?: boolean;
   children?: ReactNode;
 }
 
@@ -26,10 +28,11 @@ export function AuthFrame({
   leadRole,
   step,
   below,
+  flow = false,
   children,
 }: AuthFrameProps) {
   return (
-    <div className="beta-section auth-frame">
+    <div className={flow ? 'beta-section auth-frame auth-flow' : 'beta-section auth-frame'}>
       <section aria-labelledby={titleId} className="auth-panel">
         <div className="auth-head">
           <h1 id={titleId} className="beta-h2" tabIndex={titleFocusable ? -1 : undefined}>

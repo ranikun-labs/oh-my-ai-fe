@@ -41,9 +41,9 @@ export function GoogleDisconnectConfirm({ onAccess }: GoogleDisconnectConfirmPro
   if (account === null) return <GoogleRelogin notice={notice} />;
   return (
     <>
-      <p className="beta-alert" role="status">
-        {account} 계정의 AI 연결을 끊을까요? 본인 계정이 맞는지 확인해 주세요.
-      </p>
+      <div className="auth-status" role="status">
+        <p>{account} 계정의 AI 연결을 끊을까요? 본인 계정이 맞는지 확인해 주세요.</p>
+      </div>
       <button
         type="button"
         className="beta-btn beta-btn-primary"
@@ -71,17 +71,21 @@ export function GoogleDisconnectConfirm({ onAccess }: GoogleDisconnectConfirmPro
 export function GoogleRelogin({ notice = null }: { notice?: string | null }) {
   return (
     <>
-      <div className="beta-alert beta-alert-warn" role="alert">
+      <div className="auth-status" role="alert">
         <p>
           <strong>Google로 다시 로그인해 주세요</strong>
         </p>
+        <ol className="auth-steps">
+          <li>Google 확인 화면에서 로그인해요.</li>
+          <li>로그인한 계정을 확인한 뒤 연결 끊기를 이어가요.</li>
+        </ol>
         <p>
           연결은 아직 끊기지 않았어요. 연결을 끊으려면 Google로 로그인한 지 10분이 지나지 않아야
           해요.
         </p>
         {notice !== null ? <p>{notice}</p> : null}
       </div>
-      <GoogleDisconnectStart label="Google로 로그인하고 다시 시작" />
+      <GoogleDisconnectStart label="Google로 로그인하고 다시 시작" primary />
       <CancelLink />
     </>
   );

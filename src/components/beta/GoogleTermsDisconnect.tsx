@@ -76,7 +76,7 @@ export function GoogleTermsDisconnect({ disabled, onAccess }: GoogleTermsDisconn
         {account === null ? 'Google 계정 확인하기' : '이 계정의 연결 끊기'}
       </button>
       {message !== null ? (
-        <p className="beta-alert beta-alert-danger" role="alert">
+        <p className="auth-status" role="alert">
           {message}
         </p>
       ) : null}

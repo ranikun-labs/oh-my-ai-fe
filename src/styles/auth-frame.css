@@ -366,3 +366,110 @@
     font-size: 1.1875rem;
   }
 }
+
+/* 가입·재인증·연결 해제 흐름(AuthFrame flow). 아이디 로그인과 연결 허용 화면은 이 규칙을 받지 않는다.
+   제목은 왼쪽, 주 버튼 52px, 확인란 24px, 안내 항목은 이름표 한 줄과 내용 한 줄로 나눈다.
+   묶음 사이 간격(--beta-space-32)은 묶음 안 간격(--beta-space-4 줄 사이)보다 분명히 크다. */
+.auth-frame.auth-flow .auth-head {
+  text-align: left;
+}
+
+.auth-frame.auth-flow .beta-btn-primary {
+  min-height: 3.25rem;
+}
+
+.auth-frame.auth-flow .beta-form {
+  gap: var(--beta-space-32);
+}
+
+/* 계정 줄: 회색 이름표와 굵은 값. */
+.auth-frame.auth-flow .beta-kv {
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+}
+
+.auth-frame.auth-flow .beta-kv dt {
+  color: var(--beta-secondary);
+  font-weight: 600;
+}
+
+.auth-frame.auth-flow .beta-kv dd {
+  color: var(--beta-strong);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* 가입 전 확인 네 항목: 글머리 기호와 콜론 없이, 이름표(굵게) 한 줄과 내용(보조 글자색) 한 줄. */
+.auth-frame.auth-flow .signup-notice ul.beta-list {
+  display: grid;
+  gap: var(--beta-space-20);
+  padding-left: 0;
+  list-style: none;
+}
+
+.auth-frame.auth-flow .signup-notice ul.beta-list > li {
+  display: grid;
+  gap: 4px;
+  color: var(--beta-secondary);
+}
+
+.auth-frame.auth-flow .signup-notice ul.beta-list > li > strong {
+  display: block;
+  color: var(--beta-strong);
+}
+
+/* 확인란 체크 칸은 24px, 누르는 줄은 44px 이상을 지킨다. */
+.auth-frame.auth-flow .signup-check input {
+  width: 24px;
+  height: 24px;
+  margin-top: 0;
+}
+
+.auth-frame.auth-flow .signup-check {
+  min-height: 44px;
+  align-items: center;
+}
+
+/* 실패·멈춤·재인증 안내: 붉은 상자 대신 보통 글자. 다음 행동은 주 버튼 하나, 나머지는 링크다. */
+.auth-frame .auth-status {
+  display: grid;
+  gap: var(--beta-space-12);
+  color: var(--beta-body);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.auth-frame .auth-status p {
+  margin: 0;
+}
+
+/* 재인증 번호 단계 두 개. 번호 칸은 글자 크기에 맞춰 원 밖으로 나가지 않는다. */
+.auth-frame .auth-steps {
+  display: grid;
+  gap: var(--beta-space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: auth-step;
+}
+
+.auth-frame .auth-steps > li {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--beta-space-12);
+  color: var(--beta-body);
+}
+
+.auth-frame .auth-steps > li::before {
+  content: counter(auth-step);
+  counter-increment: auth-step;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  background: var(--beta-line);
+  color: var(--beta-strong);
+  font-weight: 700;
+}
