@@ -110,9 +110,16 @@ describe('비밀번호 재설정', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('비밀번호를 바꿨어요');
     expect(screen.getByText(/최대 30분 동안 보일 수 있어요/)).toBeVisible();
     expect(document.body.textContent).not.toMatch(/즉시/);
-    expect(screen.getByRole('button', { name: '로그인 화면으로' })).toBeDisabled();
+    // 기다리는 동안 숫자는 보이지 않고, 버튼은 누를 수 없다.
+    const waiting = screen.getByRole('button', { name: '로그인을 준비하고 있어요' });
+    expect(waiting).toBeDisabled();
+    expect(document.body.textContent).not.toMatch(/\d+초/);
+    const notice = screen.getByRole('status');
     await act(async () => vi.advanceTimersByTime(10_000));
     expect(screen.queryByRole('link', { name: '로그인 화면으로' })).toBeNull();
+    // 낭독 문구는 시간이 가도 같은 요소·같은 글이다(매초 다시 알리지 않는다).
+    expect(screen.getByRole('status')).toBe(notice);
+    expect(notice).toHaveTextContent('잠시 뒤 로그인 화면으로 가는 버튼이 켜져요.');
     await act(async () => vi.advanceTimersByTime(1_500));
     expect(screen.getByRole('link', { name: '로그인 화면으로' })).toHaveAttribute('href', '/login');
     expect(setItem).not.toHaveBeenCalled();
@@ -122,6 +129,17 @@ describe('비밀번호 재설정', () => {
       state: null,
     });
     expect(document.body.innerHTML).not.toMatch(new RegExp(`${EMAIL}|${PASSWORD}|${CODE}`));
+  });
+
+  it('기다림이 20초를 넘으면 숫자 안내를 그대로 보인다', async () => {
+    await toConfirm();
+    mocks.confirm.mockResolvedValue({ kind: 'ok', loginAvailableAfter: 30 });
+    fillConfirm();
+    await press('비밀번호 바꾸기');
+    expect(screen.getByRole('button', { name: '로그인 화면으로' })).toBeDisabled();
+    expect(screen.getByText(/30초 뒤에 로그인할 수 있어요/)).toBeVisible();
+    await act(async () => vi.advanceTimersByTime(31_000));
+    expect(screen.getByRole('link', { name: '로그인 화면으로' })).toHaveAttribute('href', '/login');
   });
 
   it('입력이 틀리면 확인 요청을 보내지 않는다', async () => {
