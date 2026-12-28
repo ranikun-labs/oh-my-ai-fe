@@ -143,6 +143,7 @@ Google 로그인(`VITE_DEVAI_GOOGLE_LOGIN_ENABLED`, `VITE_DEVAI_GOOGLE_BUTTON_EN
   - workers.dev: OFF(`wrangler.jsonc`의 `workers_dev: false`와 대시보드 설정이 같아야 한다).
 - 문서만 바꾼 PR은 JS 해시가 같아도 운영 반영 여부를 판정할 수 없다. 운영 반영 판정은 Version ID와 Merge SHA 기록으로만 한다.
 - 향후: main 보호와 승격 승인 체계가 실제로 강제되면 운영 자동 배포 복귀를 검토한다. 지금은 복귀하지 않는다.
+- dev 병합 자동 공개로 바꾸는 준비와 위험은 11장을 본다(아직 켜지 않음).
 
 ## 7. 배포 전 민감정보 검사 (실제 dist 기준)
 
@@ -239,3 +240,59 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 ## 10. 알려진 한계
 
 - 존재하지 않는 `/assets/*.js`도 SPA shell(200 HTML)을 받는다. 배포 직후 버전 불일치 때 JS 요청이 HTML로 응답될 수 있다. `not_found_handling` 옵션의 범위라서 이 PR에서는 막지 않았다. 9장의 자산 확인으로 배포 후 점검한다.
+
+## 11. 자동 공개 전환 준비 (RPL-647, 아직 켜지 않음)
+
+Owner 목표: `dev` 병합 뒤 공개 DEV 웹을 자동으로 배포하고, `main`은 출시 기준선으로 둔다. 이 절은 전환에 필요한 것을 적는다. Cloudflare 설정과 `.github/workflows`는 이 PR에서 바꾸지 않았다(NOT_RUN).
+
+### 11.1 현재 상태와 바뀔 상태
+
+| 항목                | 현재 (이 문서 기준)                               | 바뀔 상태                                       | Cloudflare 실제 값 |
+| ------------------- | ------------------------------------------------- | ----------------------------------------------- | ------------------ |
+| Production branch   | `main` (6장)                                      | `dev`                                           | 확인 필요          |
+| Deploy command      | `pnpm dlx wrangler@4.173.1 versions upload` (4장) | 자동 공개 명령(11.2 추천안)                     | 확인 필요          |
+| Build command       | 확인 필요 (저장소에 정의 없음)                    | `pnpm install --frozen-lockfile && pnpm verify` | 확인 필요          |
+| 빌드 변수           | 이 문서의 '빌드 종류' 중 하나                     | 공개 DEV에 넣을 목록을 Owner가 확정             | 확인 필요          |
+| Preview·workers.dev | OFF (`wrangler.jsonc`)                            | 그대로 OFF                                      | 확인 필요          |
+| 대상 Worker         | `devai` 하나 (운영 주소)                          | 공개 DEV는 별도 Worker로 분리하는 것을 추천     | 확인 필요          |
+
+### 11.2 Owner가 Cloudflare에서 할 것
+
+1. 공개 DEV 대상을 정한다. 지금 `devai`는 운영 주소의 Worker다. dev 병합을 이 Worker에 자동 반영하면 "개발 웹"이 아니라 운영이 바뀐다. 추천: 별도 Worker(이름은 Owner가 정함)를 만들고 그 Worker에만 자동 공개를 건다. 이 결정이 없으면 아래 항목을 시작하지 않는다.
+2. Production branch를 `dev`로 바꾼다(별도 Worker 기준).
+3. Build command에 `pnpm install --frozen-lockfile && pnpm verify`를 넣는다. `verify`는 format, lint, typecheck, test, build, leakage를 모두 돈다. Node 22.23.1, pnpm 11.15.1은 `.nvmrc`·`packageManager`와 맞춘다(Workers Builds 환경 설정 확인 필요).
+4. Deploy command: 추천은 `pnpm dlx wrangler@4.173.1 deploy`(한 단계로 공개, 출력의 Version ID를 8장에 적는다). 대안은 `versions upload` 뒤 `versions deploy <id>`를 따로 두는 것인데, 자동화 목적과 맞지 않아 추천하지 않는다.
+5. 빌드 변수는 공개 DEV 목록을 Owner가 정해 넣는다. 허브 변수 2개(`VITE_DEVAI_DOCUMENT_HUB_*`)는 넣지 않는다(넣으면 빌드가 실패한다). 가입·Google·연결 해제 변수는 서버 준비 전에는 넣지 않는다(11.3 항목 6).
+6. Preview와 workers.dev는 계속 OFF다.
+
+### 11.3 자동 공개에서 새로 생기는 위험과 막는 방법
+
+| #   | 위험                                                                                                                                                                                                        | 막는 방법                                                                                                                                                                                                                                                                                                                                                                                  | 상태                                                    |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| 1   | 검사가 실패한 커밋이 공개된다. Workers Builds는 GitHub CI 결과를 기다리지 않는다. `pr-verify.yml`의 `push`는 `main`만 대상이라 dev 병합 커밋에는 검사 기록이 없다. rebase 병합은 PR 검사 때와 SHA가 다르다. | Build command에 `pnpm verify`를 넣어 실패하면 배포가 멈추게 한다(11.2 항목 3). 워크플로에 `dev` push를 추가하는 것은 11.5 제안.                                                                                                                                                                                                                                                            | 설정 필요 (Owner)                                       |
+| 2   | 운영 빌드 변수와 준비 중 스위치가 대시보드 값이라 저장소 밖에 있다. 값이 어긋나면 가입이나 허브가 열린 채 공개된다.                                                                                         | 허브 스위치는 기존 검사가 막는다: `scripts/document-hub-gate.ts`가 `VITE_DEVAI_DOCUMENT_HUB_ENABLED=true` 빌드를 거부하고, `pnpm build`의 `check-hub-off-bundle`이 꺼진 빌드의 후보 문구를 센다. 가입·Google 변수는 막는 검사가 없다(Google은 `google-server-check.ts`가 순서만 안내).                                                                                                     | 허브: 기존 검사. 가입·Google: 막는 장치 없음, 11.5 제안 |
+| 3   | 되돌릴 때 이전 Version이 필요하다. 최초 배포는 이전 Version이 없다.                                                                                                                                         | 배포 직전 운영 Version ID를 8장에 적는다. 되돌리기는 `versions deploy <이전 ID>`. 최초 배포 때는 `workers_dev` 등 공개 멈춤 방법을 미리 적는다(8장, Infra 확인).                                                                                                                                                                                                                           | 절차 있음, 실제 명령 NOT_RUN                            |
+| 4   | 되돌린 뒤 다음 `dev` 병합이 다시 공개해 되돌림을 덮는다.                                                                                                                                                    | 되돌리기 전에 자동 공개를 먼저 멈춘다(Production branch를 바꾸거나 Deploy command를 `versions upload`로 되돌린다). 원인을 고친 뒤 다시 켠다. 자동 공개를 잠시 멈추는 Workers Builds 기능이 있는지는 확인 필요.                                                                                                                                                                             | 확인 필요                                               |
+| 5   | 개인정보 처리방침·이용약관·시행일 변경이 dev 병합만으로 공개된다(발효).                                                                                                                                     | 현재 이 경로를 막는 장치가 없다. 대상 파일: `privacy-policy.ts`, `terms.ts`, `terms-version.ts`, `legal-owner-fields.ts`의 `effectiveDate`, `document-hub-legal.ts`. 최소안: 이 파일들은 Owner 승인 PR로만 바꾸게 하고(CODEOWNERS와 dev 보호 규칙은 Owner가 설정), 자동 공개 빌드가 이 파일의 시행일 `[확인 중]`을 막도록 한다. 그 전까지는 법률 파일 병합을 자동 공개와 함께 쓰지 않는다. | 막는 장치 없음, 최소안 제안                             |
+| 6   | 서버보다 웹이 먼저 공개된다. 웹 가입과 연결용 로그인은 서버 필드가 있어야 동작한다(4장 "서버를 먼저 배포한다").                                                                                             | 자동 공개 빌드에는 가입·Google·연결 해제 변수를 넣지 않는다. 서버 준비 뒤 Owner가 변수를 추가한다.                                                                                                                                                                                                                                                                                         | Owner 설정                                              |
+| 7   | 공개 DEV와 운영이 같은 Worker면 dev 병합이 곧 운영 변경이다.                                                                                                                                                | 11.2 항목 1: 별도 Worker를 먼저 정한다.                                                                                                                                                                                                                                                                                                                                                    | Owner 결정 필요                                         |
+
+### 11.4 전환 절차
+
+1. 켜기 전 확인: 별도 Worker 결정, 빌드 변수 목록 확정, Build command 설정, 운영 Version ID 기록(8장).
+2. Owner가 Cloudflare에서 Production branch, Deploy command, Build command, 빌드 변수를 설정한다.
+3. 첫 공개 확인: dev 병합 → 대시보드에 새 Version이 생겼는지 → 9장 smoke 중 `/`, `/connect`, `/privacy`, `/terms`, 보안 헤더 4개, 준비 중 화면. 실패하면 4단계.
+4. 되돌리기: 자동 공개를 멈춘다 → `versions deploy <이전 ID>` → 9장 smoke.
+5. 원래 방식으로 복귀: Production branch `main`, Deploy command `versions upload`, Build command를 원래 값으로. 자동 공개 Worker를 쓰면 그 Worker만 정리한다.
+
+### 11.5 저장소에서 할 일 (제안, 이번 PR에서 바꾸지 않음)
+
+- Owner 병합 경로로 따로 묶는다. `.github/workflows/pr-verify.yml`의 `push.branches`에 `dev`를 추가해 dev 병합 커밋에도 `pnpm run verify` 기록이 남게 한다.
+- 빌드 변수 허용 목록 검사 스크립트(예: `scripts/`)를 추가해 `pnpm build` 뒤에 실행한다. 가입·Google 변수가 허용 목록 밖이면 실패하게 한다.
+- 법률 파일 경로 보호(11.3 항목 5)는 `.github`의 CODEOWNERS와 dev 보호 규칙이 필요하므로 Owner 설정과 함께 정한다.
+
+### 11.6 확인 못 한 것 (NOT_RUN)
+
+- Cloudflare 대시보드의 실제 값(Production branch, Build command, Deploy command, 빌드 변수, 대상 Worker). 모두 "확인 필요".
+- Workers Builds의 자동 공개 일시 정지 방법과 빌드 환경(Node·pnpm 설정 방식).
+- 실제 배포, 되돌리기 명령의 실행, 9장 smoke. 이 PR은 문서만 바꿨다.
