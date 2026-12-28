@@ -55,7 +55,7 @@ const usePageReady = () =>
   );
 
 const FAILURE_MESSAGE: Partial<Record<LoginFailure, string>> = {
-  invalid_input: '아이디와 비밀번호 입력을 확인해 주세요.',
+  invalid_input: '이메일과 비밀번호를 확인해 주세요.',
   bad_credentials: LOGIN_FAILED_NOTICE,
   server: '로그인을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
   malformed: '로그인을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
@@ -183,7 +183,7 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
       ? '로그인하면 연결을 허용할지 물어봐요.'
       : '아직 준비 중이에요. 로그인이 열리면 이 화면에서 연결할 수 있어요.'
     : ready
-      ? '가입할 때 정한 아이디와 비밀번호로 로그인해 주세요.'
+      ? '가입한 이메일과 비밀번호로 로그인해 주세요.'
       : '계정 가입과 로그인은 공용 계정 서비스에서 처리해요. 이 화면은 그곳으로 가는 입구예요.';
 
   if (showPanel || panelOpen) return <SignedInPanel />;
