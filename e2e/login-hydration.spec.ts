@@ -42,7 +42,7 @@ for (const [name, query] of [
     const errors = collectErrors(page);
     const release = await holdScripts(page);
     await page.goto(`/login/${query}`, { waitUntil: 'commit' });
-    const id = page.getByLabel('아이디', { exact: true });
+    const id = page.getByLabel('이메일', { exact: true });
     const password = page.getByLabel('비밀번호', { exact: true });
     await expect(id).toBeDisabled();
     await expect(password).toBeDisabled();

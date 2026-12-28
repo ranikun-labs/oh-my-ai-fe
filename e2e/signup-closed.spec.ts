@@ -54,7 +54,7 @@ async function mockServer(
 }
 
 async function login(page: Page) {
-  await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
+  await page.getByLabel('이메일', { exact: true }).fill('synthetic01');
   await page.getByLabel('비밀번호', { exact: true }).fill('synthetic-pw-123');
   await page.getByRole('button', { name: '로그인', exact: true }).click();
 }

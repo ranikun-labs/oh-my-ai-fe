@@ -1,0 +1,152 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { devAiAuth } from '@/lib/devai-auth';
+import { clearSignupMarker, readSignupMarker } from '@/lib/devai-auth/signup-marker';
+import { EmailOnlySignupCodePage, EmailOnlySignupForm } from '@/pages/beta/EmailOnlySignupPage';
+
+const MARKER = 'synthetic-marker-0123456789';
+const EMAIL = 'person@example.test';
+
+function renderAt(entries: Parameters<typeof MemoryRouter>[0]['initialEntries']) {
+  return render(
+    <MemoryRouter initialEntries={entries}>
+      <Routes>
+        <Route path="/beta/signup" element={<EmailOnlySignupForm />} />
+        <Route path="/beta/signup/code" element={<EmailOnlySignupCodePage />} />
+        <Route path="/login" element={<p>로그인 화면</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+function fillForm(email = EMAIL) {
+  fireEvent.change(screen.getByLabelText('이메일'), { target: { value: email } });
+  fireEvent.change(screen.getByLabelText('비밀번호', { exact: true }), {
+    target: { value: 'synthetic-pw-123' },
+  });
+  fireEvent.change(screen.getByLabelText('비밀번호 확인'), {
+    target: { value: 'synthetic-pw-123' },
+  });
+  fireEvent.click(screen.getByRole('checkbox', { name: /만 14세 이상/ }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /이용약관/ }));
+}
+
+describe('이메일 가입 화면(RPL-673)', () => {
+  let signup: ReturnType<typeof vi.spyOn>;
+  let requestCode: ReturnType<typeof vi.spyOn>;
+  let confirmCode: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    signup = vi.spyOn(devAiAuth, 'signupByEmail');
+    requestCode = vi.spyOn(devAiAuth, 'requestSignupCode');
+    confirmCode = vi.spyOn(devAiAuth, 'confirmSignupCode');
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.sessionStorage.clear();
+  });
+
+  it('아이디 칸이 없고 이메일과 비밀번호, 동의만 묻는다', () => {
+    renderAt(['/beta/signup']);
+    expect(screen.queryByLabelText('아이디')).toBeNull();
+    expect(screen.getByLabelText('이메일')).toHaveAttribute('type', 'email');
+    expect(screen.getByRole('checkbox', { name: /만 14세 이상/ })).toBeVisible();
+    expect(screen.getByRole('checkbox', { name: /이용약관/ })).toBeVisible();
+  });
+
+  it('가입 요청에는 아이디가 없고, 성공하면 표식을 탭에 두고 인증번호를 한 번 요청한 뒤 코드 화면으로 간다', async () => {
+    signup.mockResolvedValue({ kind: 'ok', signupMarker: MARKER });
+    requestCode.mockResolvedValue({ kind: 'ok' });
+    renderAt(['/beta/signup']);
+    fillForm();
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    expect(await screen.findByRole('heading', { name: '인증번호를 입력해 주세요' })).toBeVisible();
+    const sent = signup.mock.calls[0][0] as Record<string, unknown>;
+    expect(sent).not.toHaveProperty('loginId');
+    expect(sent.email).toBe(EMAIL);
+    expect(requestCode).toHaveBeenCalledTimes(1);
+    expect(requestCode).toHaveBeenCalledWith(EMAIL, MARKER);
+    expect(readSignupMarker()).toBe(MARKER);
+    // 표식과 이메일은 주소에 남지 않는다.
+    expect(window.location.href).not.toContain(MARKER);
+    expect(window.location.href).not.toContain(EMAIL);
+  });
+
+  it('응답에 표식이 없으면 성공으로 보지 않고 가입을 완료하지 못했다고 알린다', async () => {
+    signup.mockResolvedValue({ kind: 'error', reason: 'malformed' });
+    renderAt(['/beta/signup']);
+    fillForm();
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('가입을 완료하지 못했어요');
+    expect(requestCode).not.toHaveBeenCalled();
+    expect(readSignupMarker()).toBeNull();
+    expect(screen.getByLabelText('이메일')).toHaveValue(EMAIL);
+  });
+
+  it('표식을 저장하지 못하면 인증으로 넘어가지 않는다', async () => {
+    signup.mockResolvedValue({ kind: 'ok', signupMarker: MARKER });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    renderAt(['/beta/signup']);
+    fillForm();
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('가입을 완료하지 못했어요');
+    expect(requestCode).not.toHaveBeenCalled();
+  });
+
+  it('표식이 이 탭에 없으면 입력칸 없이 가입을 시작한 창에서 이어 달라고 안내하고, 다시 가입하게 한다', () => {
+    renderAt(['/beta/signup/code']);
+    expect(
+      screen.getByText('가입을 시작한 창에서 이어서 해 주세요. 창을 닫았다면 다시 가입해 주세요.'),
+    ).toBeVisible();
+    expect(screen.queryByLabelText('인증번호 6자리')).toBeNull();
+    expect(screen.getByRole('link', { name: '다시 가입하기' })).toHaveAttribute(
+      'href',
+      '/beta/signup',
+    );
+  });
+
+  it('인증번호가 맞으면 표식을 지우고 끝났다고 알린다', async () => {
+    window.sessionStorage.setItem('omai.devai.signupMarker', MARKER);
+    confirmCode.mockResolvedValue({ kind: 'ok' });
+    renderAt([{ pathname: '/beta/signup/code', state: { email: EMAIL, sent: true } }]);
+    fireEvent.change(screen.getByLabelText('인증번호 6자리'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: '인증 확인하기' }));
+    expect(await screen.findByRole('heading', { name: '이메일 인증이 끝났어요' })).toBeVisible();
+    expect(confirmCode).toHaveBeenCalledWith({
+      email: EMAIL,
+      signupMarker: MARKER,
+      code: '123456',
+    });
+    expect(readSignupMarker()).toBeNull();
+  });
+
+  it('인증번호가 틀리거나 만료되면 같은 안내를 보이고 표식은 남긴다', async () => {
+    window.sessionStorage.setItem('omai.devai.signupMarker', MARKER);
+    confirmCode.mockResolvedValue({ kind: 'error', reason: 'invalid_input' });
+    renderAt([{ pathname: '/beta/signup/code', state: { email: EMAIL, sent: true } }]);
+    fireEvent.change(screen.getByLabelText('인증번호 6자리'), { target: { value: '000000' } });
+    fireEvent.click(screen.getByRole('button', { name: '인증 확인하기' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '인증번호가 맞지 않거나 더 이상 쓸 수 없어요',
+    );
+    expect(readSignupMarker()).toBe(MARKER);
+  });
+
+  it('인증번호 칸이 잘못되면 칸에 오류를 연결하고 서버에 보내지 않는다', () => {
+    window.sessionStorage.setItem('omai.devai.signupMarker', MARKER);
+    renderAt([{ pathname: '/beta/signup/code', state: { email: EMAIL, sent: true } }]);
+    fireEvent.change(screen.getByLabelText('인증번호 6자리'), { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('button', { name: '인증 확인하기' }));
+    const input = screen.getByLabelText('인증번호 6자리');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAttribute('aria-describedby', 'signup-code-error');
+    expect(input).toHaveFocus();
+    expect(confirmCode).not.toHaveBeenCalled();
+    clearSignupMarker();
+  });
+});

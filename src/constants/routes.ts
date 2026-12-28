@@ -27,6 +27,8 @@ export const BETA_ROUTE_PATHS = {
   googleSignupConfirm: '/login/google/confirm',
   // 초대받은 사용자의 가입 화면. 초대 수락 뒤 이어지는 화면이라 Beta 경로(/beta/*) 아래에 둔다.
   signup: '/beta/signup',
+  // 이메일 가입의 인증번호 입력(RPL-673). 가입 표식은 탭의 sessionStorage에만 있다. 스위치가 꺼지면 가입 화면으로 보낸다.
+  signupCode: '/beta/signup/code',
   // 이메일 인증 코드 입력 화면. 가입 뒤와 미인증 안내에서 이어진다. 계정 식별값(loginId)은 라우터 state로만 받는다.
   emailVerification: '/beta/verify-email',
   // 비밀번호 재설정. 이메일·코드·비밀번호는 화면 메모리에만 두므로 단계마다 주소를 나누지 않는다.
