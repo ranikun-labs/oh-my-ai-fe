@@ -107,6 +107,17 @@ function phaseOf(result: ResumeResult): Phase {
   return disconnectScreenOf(result);
 }
 
+// 실패 화면에서 연결 관리(/connect#disconnect)로 나가는 링크. 키보드로 Tab 이동이 된다.
+function ConnectExitLink() {
+  return (
+    <p className="auth-center">
+      <Link className="beta-link" to={buildConnectSectionPath('disconnect')}>
+        연결 관리로 돌아가기
+      </Link>
+    </p>
+  );
+}
+
 export function DisconnectReturnPage() {
   // 상태 값은 state에, fragment 값은 ref에만 둔다(첫 렌더에서 한 번만 읽는다).
   const [phase, setPhase] = useState<Phase>(() => initialPhase(window.location.hash));
@@ -414,6 +425,7 @@ export function DisconnectReturnPage() {
         <button type="button" className="beta-btn beta-btn-primary" onClick={retryWake}>
           다시 시도
         </button>
+        <ConnectExitLink />
       </AuthFrame>
     );
   }
@@ -444,12 +456,15 @@ export function DisconnectReturnPage() {
       </AuthFrame>
     );
   }
+  // 진행 중(in_progress) 화면은 이동 중이라 나가는 링크를 두지 않는다. 실패 화면(restart·unavailable)만 링크를 둔다.
   return (
     <AuthFrame
       titleId="disconnect-return-title"
       title="연결 해제"
       leadRole="status"
       lead={DISCONNECT_SCREEN_COPY[phase]}
-    />
+    >
+      {phase === 'in_progress' ? null : <ConnectExitLink />}
+    </AuthFrame>
   );
 }
