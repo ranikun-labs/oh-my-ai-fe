@@ -21,9 +21,12 @@ import {
   resolveSignupOpen,
 } from '../src/constants/signup-open-rule';
 import { buildTerms } from '../src/constants/terms';
+import { EMAIL_ONLY_SIGNUP_NOTICE_ITEMS } from '../src/constants/signup-notice';
 import { buildHubPrivacyPolicy, buildHubTerms } from '../src/constants/document-hub-candidates';
 import { DOCUMENT_HUB_LEGAL } from '../src/constants/document-hub-legal';
 import { TERMS_VERSION } from '../src/constants/terms-version';
+import { failureMessages, legalApprovalProblem, LEGAL_HASH_VAR } from './deploy-build.mjs';
+import { legalHash, readLegalFiles } from './legal-hash.mjs';
 
 // API를 가짜로 바꿔 돌리는 화면 시험용 빌드. 정해진 임시 폴더로 내보낼 때만 검사를 건너뛴다.
 // 배포 폴더(dist)로는 이 예외를 쓸 수 없다.
@@ -44,6 +47,48 @@ export const SIGNUP_NOTICE_DOCUMENT: LegalDocument = {
   ],
   sections: [],
 };
+
+// 이메일로만 가입하는 화면(RPL-673)을 켠 운영 빌드. 스위치가 정확히 'true'면 켠 것으로 본다.
+// 문안이 바뀌면 법률 문구 지문도 바뀌므로 승인 값(DEVAI_LEGAL_APPROVED_SHA256)이 현재 지문과 같아야 한다.
+// 판정은 deploy:build와 같은 함수(legalApprovalProblem)를 쓴다. 꺼진 빌드는 지금처럼 통과한다.
+export const EMAIL_SIGNUP_FLAG = 'VITE_DEVAI_EMAIL_SIGNUP_ENABLED';
+
+export const EMAIL_SIGNUP_NOTICE_DOCUMENT: LegalDocument = {
+  title: '가입 전 안내',
+  meta: '',
+  intro: [{ kind: 'list', items: EMAIL_ONLY_SIGNUP_NOTICE_ITEMS.map((item) => item.text) }],
+  sections: [],
+};
+
+export function currentLegalHash(root: string): string | null {
+  try {
+    return legalHash(readLegalFiles(root));
+  } catch {
+    return null;
+  }
+}
+
+export interface EmailSignupGateInput extends Pick<LegalGateInput, 'mode' | 'root' | 'outDir'> {
+  emailFlag: unknown;
+  approvedHash: unknown;
+  currentHash: string | null;
+  items?: readonly { label: string; text: string }[];
+}
+
+export function findEmailSignupGateError(input: EmailSignupGateInput): string | null {
+  if (input.emailFlag !== 'true' || isMockBuild(input)) return null;
+  const errors: string[] = [];
+  const kind = legalApprovalProblem({ [LEGAL_HASH_VAR]: input.approvedHash }, input.currentHash);
+  if (kind !== null) errors.push(...failureMessages({ ok: false, stage: 'legal', kind }));
+  const receive = (input.items ?? EMAIL_ONLY_SIGNUP_NOTICE_ITEMS).find(
+    (item) => item.label === '받는 정보:',
+  );
+  if (receive === undefined || receive.text.includes('아이디'))
+    errors.push(
+      `[email-signup-notice] 이메일로만 가입하는 화면을 켰는데 가입 전 안내의 "받는 정보"가 아이디를 받는다고 적혀 있거나 없습니다. 이메일 가입은 아이디를 받지 않으므로 src/constants/signup-notice.ts의 EMAIL_ONLY_SIGNUP_NOTICE_ITEMS를 고치세요.`,
+    );
+  return errors.length === 0 ? null : errors.join('\n');
+}
 
 export interface LegalGateInput {
   signupFlag: unknown;
@@ -209,6 +254,16 @@ export function legalFieldsGate(): Plugin {
         outDir: config.build.outDir,
       });
       if (hubCopyError !== null) throw new Error(hubCopyError);
+      const emailFlag = env[EMAIL_SIGNUP_FLAG];
+      const emailError = findEmailSignupGateError({
+        emailFlag,
+        approvedHash: process.env[LEGAL_HASH_VAR],
+        currentHash: currentLegalHash(config.root),
+        mode: config.mode,
+        root: config.root,
+        outDir: config.build.outDir,
+      });
+      if (emailError !== null) throw new Error(emailError);
       const error = findLegalGateError({
         signupFlag,
         googleFlag: env.VITE_DEVAI_GOOGLE_LOGIN_ENABLED,
@@ -222,6 +277,12 @@ export function legalFieldsGate(): Plugin {
           buildPrivacyPolicy(LEGAL_OWNER_FIELDS),
           buildTerms(LEGAL_OWNER_FIELDS),
           SIGNUP_NOTICE_DOCUMENT,
+          ...(emailFlag === 'true'
+            ? [
+                buildPrivacyPolicy(LEGAL_OWNER_FIELDS, { emailOnly: true }),
+                EMAIL_SIGNUP_NOTICE_DOCUMENT,
+              ]
+            : []),
         ],
       });
       if (error !== null) throw new Error(error);
