@@ -32,6 +32,12 @@ describe('document hub placeholders and white-background dividers', () => {
     expect(css).toMatch(/\.document-hub textarea::placeholder/);
   });
 
+  it('adds the same line color to the state cards and the first-write card', () => {
+    expect(css).toMatch(
+      /\.document-hub \.dh-empty,\s*\.document-hub \.dh-sheet\s*\{\s*border:\s*1px solid var\(--beta-line\);\s*\}/,
+    );
+  });
+
   it('adds only the existing line color for the list divider and the latest card', () => {
     expect(css).toMatch(
       /\.document-hub:not\(\[data-columns='1'\]\) > \.dh-main\s*\{\s*border-right:\s*1px solid var\(--beta-line\);\s*\}/,
