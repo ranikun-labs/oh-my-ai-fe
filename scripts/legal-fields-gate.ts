@@ -13,7 +13,7 @@ import {
   listBlankLegalFields,
   type LegalOwnerFields,
 } from '../src/constants/legal-owner-fields';
-import { buildPrivacyPolicy } from '../src/constants/privacy-policy';
+import { buildPrivacyPolicy, emailPrivacyPublished } from '../src/constants/privacy-policy';
 import { GOOGLE_SIGNUP_NOTICE_ITEMS, SIGNUP_NOTICE } from '../src/constants/signup-notice';
 import {
   isSignupRequested,
@@ -21,9 +21,13 @@ import {
   resolveSignupOpen,
 } from '../src/constants/signup-open-rule';
 import { buildTerms } from '../src/constants/terms';
+import { EMAIL_ONLY_SIGNUP_NOTICE_ITEMS } from '../src/constants/signup-notice';
+import { EMAIL_PRIVACY_EFFECTIVE_DATE } from '../src/constants/legal-owner-fields';
 import { buildHubPrivacyPolicy, buildHubTerms } from '../src/constants/document-hub-candidates';
 import { DOCUMENT_HUB_LEGAL } from '../src/constants/document-hub-legal';
 import { TERMS_VERSION } from '../src/constants/terms-version';
+import { failureMessages, legalApprovalProblem, LEGAL_HASH_VAR } from './deploy-build.mjs';
+import { legalHash, readLegalFiles } from './legal-hash.mjs';
 
 // API를 가짜로 바꿔 돌리는 화면 시험용 빌드. 정해진 임시 폴더로 내보낼 때만 검사를 건너뛴다.
 // 배포 폴더(dist)로는 이 예외를 쓸 수 없다.
@@ -44,6 +48,82 @@ export const SIGNUP_NOTICE_DOCUMENT: LegalDocument = {
   ],
   sections: [],
 };
+
+// 이메일로만 가입하는 화면(RPL-673)을 켠 운영 빌드. 스위치가 정확히 'true'면 켠 것으로 본다.
+// 문안이 바뀌면 법률 문구 지문도 바뀌므로 승인 값(DEVAI_LEGAL_APPROVED_SHA256)이 현재 지문과 같아야 한다.
+// 판정은 deploy:build와 같은 함수(legalApprovalProblem)를 쓴다. 꺼진 빌드는 지금처럼 통과한다.
+export const EMAIL_SIGNUP_FLAG = 'VITE_DEVAI_EMAIL_SIGNUP_ENABLED';
+
+export const EMAIL_SIGNUP_NOTICE_DOCUMENT: LegalDocument = {
+  title: '가입 전 안내',
+  meta: '',
+  intro: [{ kind: 'list', items: EMAIL_ONLY_SIGNUP_NOTICE_ITEMS.map((item) => item.text) }],
+  sections: [],
+};
+
+export function currentLegalHash(root: string): string | null {
+  try {
+    return legalHash(readLegalFiles(root));
+  } catch {
+    return null;
+  }
+}
+
+export interface EmailSignupGateInput extends Pick<LegalGateInput, 'mode' | 'root' | 'outDir'> {
+  emailFlag: unknown;
+  // 이메일 가입 화면은 가입이 열린 빌드(EMAIL_SIGNUP_OPEN과 같은 규칙)에서만 나온다. 스위치만 켜면 모순이므로 막는다.
+  signupFlag: unknown;
+  apiOrigin: string | null;
+  approvedHash: unknown;
+  currentHash: string | null;
+  items?: readonly { label: string; text: string }[];
+  // 이메일 가입 처리방침(1.1)의 시행일. 생략하면 legal-owner-fields의 값을 쓴다.
+  privacyDate?: string | null;
+  // 한국 시간 오늘(YYYY-MM-DD). 생략하면 지금 날짜를 쓴다. 시험은 고정 값을 넣는다.
+  today?: string;
+}
+
+// 한국 시간 기준 오늘 날짜(YYYY-MM-DD).
+export function koreaToday(now: number = Date.now()): string {
+  return new Date(now + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+export function findEmailSignupGateError(input: EmailSignupGateInput): string | null {
+  if (input.emailFlag !== 'true' || isMockBuild(input)) return null;
+  const errors: string[] = [];
+  if (!resolveSignupOpen(input.signupFlag, input.apiOrigin))
+    errors.push(
+      '[email-signup-gate] 이메일 가입 스위치(VITE_DEVAI_EMAIL_SIGNUP_ENABLED=true)를 켰지만 가입이 열리지 않았습니다. 화면은 가입이 열린 빌드에서만 나오므로 VITE_DEVAI_SIGNUP_OPEN=true와 승인된 VITE_BETA_API_ORIGIN을 함께 넣거나 스위치를 빼세요.',
+    );
+  const kind = legalApprovalProblem({ [LEGAL_HASH_VAR]: input.approvedHash }, input.currentHash);
+  if (kind !== null) errors.push(...failureMessages({ ok: false, stage: 'legal', kind }));
+  const receive = (input.items ?? EMAIL_ONLY_SIGNUP_NOTICE_ITEMS).find(
+    (item) => item.label === '받는 정보:',
+  );
+  if (receive === undefined || receive.text.includes('아이디'))
+    errors.push(
+      `[email-signup-notice] 이메일로만 가입하는 화면을 켰는데 가입 전 안내의 "받는 정보"가 아이디를 받는다고 적혀 있거나 없습니다. 이메일 가입은 아이디를 받지 않으므로 src/constants/signup-notice.ts의 EMAIL_ONLY_SIGNUP_NOTICE_ITEMS를 고치세요.`,
+    );
+  const privacyDate =
+    input.privacyDate === undefined ? EMAIL_PRIVACY_EFFECTIVE_DATE : input.privacyDate;
+  if (!emailPrivacyPublished(privacyDate))
+    errors.push(
+      '[email-privacy-date] 이메일 가입 처리방침(버전 1.1)의 시행일이 비어 있거나 달력 날짜(YYYY-MM-DD)가 아닙니다. src/constants/legal-owner-fields.ts의 EMAIL_PRIVACY_EFFECTIVE_DATE를 Owner와 법률 확인으로 정한 날짜로 채우세요. 날짜를 추측해 넣지 마세요.',
+    );
+  else if (privacyDate !== null && privacyDate > (input.today ?? koreaToday()))
+    errors.push(
+      `[email-privacy-date] 이메일 가입을 켠 빌드인데 처리방침 시행일(${privacyDate})이 오늘(한국 시간)보다 뒤입니다. 시행일이 지난 뒤에 켜세요.`,
+    );
+  return errors.length === 0 ? null : errors.join('\n');
+}
+
+// 처리방침 1.1 시행일의 형식 검사. 빈칸은 통과시키고(1.0이 나온다), 적었는데 달력 날짜가 아니면 스위치와 무관하게 막는다.
+export function findEmailPrivacyDateError(
+  date: string | null = EMAIL_PRIVACY_EFFECTIVE_DATE,
+): string | null {
+  if (date === null || emailPrivacyPublished(date)) return null;
+  return '[email-privacy-date] 처리방침 1.1 시행일이 달력 날짜(YYYY-MM-DD)가 아닙니다. src/constants/legal-owner-fields.ts의 EMAIL_PRIVACY_EFFECTIVE_DATE를 고치세요.';
+}
 
 export interface LegalGateInput {
   signupFlag: unknown;
@@ -209,6 +289,20 @@ export function legalFieldsGate(): Plugin {
         outDir: config.build.outDir,
       });
       if (hubCopyError !== null) throw new Error(hubCopyError);
+      const emailFlag = env[EMAIL_SIGNUP_FLAG];
+      const privacyDateError = findEmailPrivacyDateError(EMAIL_PRIVACY_EFFECTIVE_DATE);
+      if (privacyDateError !== null) throw new Error(privacyDateError);
+      const emailError = findEmailSignupGateError({
+        emailFlag,
+        signupFlag: env.VITE_DEVAI_SIGNUP_OPEN,
+        apiOrigin,
+        approvedHash: process.env[LEGAL_HASH_VAR],
+        currentHash: currentLegalHash(config.root),
+        mode: config.mode,
+        root: config.root,
+        outDir: config.build.outDir,
+      });
+      if (emailError !== null) throw new Error(emailError);
       const error = findLegalGateError({
         signupFlag,
         googleFlag: env.VITE_DEVAI_GOOGLE_LOGIN_ENABLED,
@@ -222,6 +316,12 @@ export function legalFieldsGate(): Plugin {
           buildPrivacyPolicy(LEGAL_OWNER_FIELDS),
           buildTerms(LEGAL_OWNER_FIELDS),
           SIGNUP_NOTICE_DOCUMENT,
+          ...(emailFlag === 'true' || emailPrivacyPublished()
+            ? [
+                buildPrivacyPolicy(LEGAL_OWNER_FIELDS, { emailOnly: true }),
+                EMAIL_SIGNUP_NOTICE_DOCUMENT,
+              ]
+            : []),
         ],
       });
       if (error !== null) throw new Error(error);

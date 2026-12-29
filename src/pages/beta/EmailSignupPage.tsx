@@ -15,6 +15,7 @@ import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { SIGNUP_LEAD } from '@/constants/signup-notice';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { TERMS_VERSION } from '@/constants/terms-version';
+import { usePrivacyVersionAtOpen } from '@/lib/privacy-version-at-open';
 import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
 import { googleButtonVisible } from '@/lib/beta-api/google-login';
 import { rateLimitedText } from '@/lib/beta-api/rate-limit';
@@ -111,6 +112,8 @@ function SignupForm({
   const navigate = useNavigate();
   const [reason, setReason] = useState<SignupReason | null>(null);
   const [retryAfter, setRetryAfter] = useState<number | undefined>(undefined);
+  // 화면을 연 순간의 적용 버전(RPL-673). 전송할 때 다시 계산하지 않는다.
+  const privacyVersion = usePrivacyVersionAtOpen();
   const [attempted, setAttempted] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState(false);
   const submittedLoginId = useRef('');
@@ -207,6 +210,7 @@ function SignupForm({
       ageConfirmed,
       termsAgreed,
       termsVersion: TERMS_VERSION,
+      privacyNoticeVersion: privacyVersion,
     });
   }
 

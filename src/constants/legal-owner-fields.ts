@@ -50,6 +50,13 @@ export const VISIT_STATISTICS_ENABLED: boolean | null = false;
 // 채우지 않은 칸 대신 화면에 보이는 말. 이 말을 값으로 넣어도 빈칸으로 본다.
 export const LEGAL_BLANK_TEXT = '확인 중';
 
+// 처리방침 1.1의 시행일(RPL-673). 이용약관 시행일과 따로 둔다.
+// null은 아직 정하지 않은 칸이다. 날짜를 추측해 넣지 않는다. 1.1 화면은 시행 전 예고로 먼저 게시할 수 있고,
+// 적용 버전(1.0 → 1.1)은 이 날짜 당일 한국 시간 0시부터 바뀐다. 가입을 켠 빌드는 이 값이 비었거나 형식이 틀리거나 미래면 빌드가 실패한다.
+export const EMAIL_PRIVACY_EFFECTIVE_DATE: string | null = '2026-12-30';
+// 처리방침 1.1의 변경 안내일(게시일, RPL-673). 시행일 옆에 적어 시행 전과 후 모두 보이게 한다. 표준 지침 제21조의 "변경 및 시행의 시기" 공개용.
+export const EMAIL_PRIVACY_NOTICE_DATE = '2026-12-29';
+
 // 공백과 보이지 않는 문자. 임시 표현 사이에 끼워 넣어도 걸리도록 비교 전에 지운다.
 const INVISIBLE = /[\s\p{C}\p{Default_Ignorable_Code_Point}]/gu;
 const PLACEHOLDER = /확인중|확인필요|미정|준비중|tbd|todo|\[확인/;
@@ -62,7 +69,7 @@ function isBlank(value: string | null): boolean {
 }
 
 // 달력에 실제로 있는 YYYY-MM-DD만 시행일로 받는다(2026-02-30 같은 값은 거부).
-function isCalendarDate(value: string): boolean {
+export function isCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;

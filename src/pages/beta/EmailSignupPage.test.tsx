@@ -19,6 +19,11 @@ vi.mock('@/lib/devai-auth', () => ({
   },
 }));
 
+vi.mock('@/constants/legal-owner-fields', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/constants/legal-owner-fields')>()),
+  EMAIL_PRIVACY_EFFECTIVE_DATE: null,
+}));
+
 import { StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -117,6 +122,7 @@ describe('가입 화면: 제출과 전환', () => {
       ageConfirmed: true,
       termsAgreed: true,
       termsVersion: '1.0',
+      privacyNoticeVersion: '1.0',
     });
     expect(locations.at(-1)?.pathname).toBe('/beta/verify-email');
     expect(locations.at(-1)?.state).toEqual({
@@ -157,7 +163,7 @@ describe('가입 화면: 제출과 전환', () => {
 
     mocks.signup.mockResolvedValueOnce({ kind: 'error', reason: 'terms_changed' });
     submit();
-    expect(await screen.findByText('이용약관이 바뀌었어요')).toBeVisible();
+    expect(await screen.findByText('약관이나 개인정보 처리방침이 바뀌었습니다')).toBeVisible();
     expect(screen.getByRole('button', { name: '화면 새로 열기' })).toBeEnabled();
     // 예전 약관에 한 동의는 풀린다. 다시 켜지 않으면 요청이 나가지 않는다.
     expect(terms()).not.toBeChecked();
@@ -399,6 +405,7 @@ describe('가입 화면 → 인증 화면: 대문자 아이디를 그대로 이�
       ageConfirmed: true,
       termsAgreed: true,
       termsVersion: '1.0',
+      privacyNoticeVersion: '1.0',
     });
     expect(mocks.requestVerification.mock.calls).toEqual([['Alice.Dev']]);
     expect(locations.at(-1)?.state).toMatchObject({ loginId: 'Alice.Dev' });

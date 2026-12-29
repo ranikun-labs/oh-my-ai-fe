@@ -59,6 +59,10 @@ interface SessionConfig {
   // 승인된 API 주소만 넘긴다(entry.tsx).
   origin: string;
   auth: HubAuth;
+  // 처음 열 때 로그인이 없으면 갱신 쿠키로 한 번 되살린다(RPL-633). 로그아웃 뒤 다시 시작할 때는 끈다.
+  restoreOnStart?: boolean;
+  // false면 되살리지 않는다. 로그아웃이 진행 중이거나 실패한 상태가 여기에 해당한다.
+  canRestore?: () => boolean;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
 }
@@ -179,12 +183,16 @@ export function createDocumentHubSession(config: SessionConfig) {
   const { auth } = config;
   const timeoutMs = config.timeoutMs ?? HUB_REQUEST_TIMEOUT_MS;
   let token = auth.getAccessToken();
-  const account = accountOf(token);
+  let account = accountOf(token);
+  // 처음부터 로그인이 없었던 연결만 복구한다. 나중에 토큰이 없어진 연결은 복구하지 않는다.
+  const startedSignedOut = token === null;
   let ended = false;
   let onEnded: ((reason: EndReason) => void) | null = null;
   // 여기서 시작한 갱신이 도는 동안 생긴 로그아웃은 '로그인이 풀린 것'으로 본다. 그 밖의 로그아웃은 사람이 한 것이다.
   let renewing = 0;
   const everything = new AbortController();
+  // 처음 열 때의 복구는 한 번만 시도한다. 동시에 온 요청은 같은 시도의 결과를 함께 기다린다.
+  let restoreAttempt: Promise<boolean> | null = null;
 
   function end(reason: EndReason): void {
     if (ended) return;
@@ -194,10 +202,21 @@ export function createDocumentHubSession(config: SessionConfig) {
   }
 
   // 지금 토큰이 이 연결을 시작한 계정의 것일 때만 돌려준다. 계정을 확인할 수 없는 새 토큰은 다른 계정으로 본다.
-  function currentToken(): string | null {
+  // adopt: 처음 열 때의 복구가 얻은 계정을 받아들일 때만 true다. 그 밖의 새 토큰은 다른 계정으로 보고 끝낸다.
+  function currentToken(adopt = false): string | null {
     if (ended) return null;
     const now = auth.getAccessToken();
     if (now !== null && now !== token) {
+      // 처음 열 때 로그인이 없었다면 복구로 얻은 계정을 이 연결의 계정으로 삼는다.
+      if (adopt && token === null && account === null) {
+        account = accountOf(now);
+        if (account === null) {
+          end('switched');
+          return null;
+        }
+        token = now;
+        return now;
+      }
       if (account === null || accountOf(now) !== account) {
         end('switched');
         return null;
@@ -258,7 +277,28 @@ export function createDocumentHubSession(config: SessionConfig) {
   async function run<T>(request: HubRequest<T>, signal: AbortSignal): Promise<Outcome<T>> {
     const unknown = request.method !== 'GET';
     let bearer = currentToken();
-    if (bearer === null) return signedOut;
+    if (bearer === null) {
+      if (ended || config.restoreOnStart === false || !startedSignedOut) return signedOut;
+      if (config.canRestore?.() === false) return signedOut;
+      restoreAttempt ??= renew(auth.restoreSession);
+      if (!(await restoreAttempt)) {
+        const issue = auth.getRefreshIssue();
+        if (issue === null) return signedOut;
+        // 잠깐 안 된 것이다(429, 5xx, 연결 끊김). 기록을 비워 다음 요청이 다시 복구하게 한다.
+        restoreAttempt = null;
+        return {
+          ok: false,
+          error: issue.reason === 'rate_limited' ? 'RATE_LIMITED' : 'TEMPORARILY_UNAVAILABLE',
+        };
+      }
+      // 기다리는 사이 로그아웃이 시작됐거나 실패했으면 복구 결과를 쓰지 않고 연결을 끝낸다.
+      if (config.canRestore?.() === false) {
+        end('signed_out');
+        return signedOut;
+      }
+      bearer = currentToken(true);
+      if (bearer === null) return signedOut;
+    }
     let answer = await attempt(request, bearer, signal);
     if (answer?.status === 401) {
       const now = currentToken();

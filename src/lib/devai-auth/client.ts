@@ -10,6 +10,7 @@
 // - 서버 message·본문 원문은 읽지 않는다. 비밀번호·토큰은 로그에 남기지 않는다.
 // - 응답 본문 필드명(accessToken 위치, 가입·인증 요청 필드)은 계약에 확정되지 않았다(UNKNOWN). 아래 값은 작성자 가정이며 서버 확정 뒤 맞춘다.
 import { isSameAccount, maskLoginId, readMaskedEmail } from '@/lib/devai-auth/account-label';
+import { isSignupMarker } from '@/lib/devai-auth/signup-marker';
 import {
   DEVAI_AUTH_LOGOUT_REFRESH_WAIT_MS,
   DEVAI_AUTH_REQUEST_TIMEOUT_MS,
@@ -85,7 +86,22 @@ export interface SignupInput {
   ageConfirmed: boolean;
   termsAgreed: boolean;
   termsVersion: string;
+  // 화면이 보여 준 개인정보 처리방침 버전(RPL-673). 서버 현재 버전과 다르면 409 TERMS_CHANGED.
+  privacyNoticeVersion: string;
 }
+
+// 이메일 가입(RPL-673). 아이디를 보내지 않는다. 서버가 내부 로그인 ID를 만들고 가입 표식 원문을 한 번 돌려준다.
+export interface EmailSignupInput {
+  email: string;
+  password: string;
+  ageConfirmed: boolean;
+  termsAgreed: boolean;
+  termsVersion: string;
+  privacyNoticeVersion: string;
+}
+
+export type EmailSignupResult =
+  { kind: 'ok'; signupMarker: string } | Exclude<DevAiAuthResult, { kind: 'ok' }>;
 
 export interface LoginInput {
   loginId: string;
@@ -121,6 +137,8 @@ export interface GoogleSignupConfirmInput {
   ageConfirmed?: boolean;
   termsAgreed: boolean;
   termsVersion: string;
+  // 신규 가입 확인에서만 넣는다. 약관 재동의 요청에는 넣지 않는다(RPL-673).
+  privacyNoticeVersion?: string;
 }
 
 export type GoogleSignupConfirmResult =
@@ -422,6 +440,9 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
           ...(input.ageConfirmed !== undefined ? { ageConfirmed: input.ageConfirmed } : {}),
           termsAgreed: input.termsAgreed,
           termsVersion: input.termsVersion,
+          ...(input.privacyNoticeVersion !== undefined
+            ? { privacyNoticeVersion: input.privacyNoticeVersion }
+            : {}),
         },
         credentials: 'include',
       });
@@ -477,6 +498,7 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
             ageConfirmed: input.ageConfirmed,
             termsAgreed: input.termsAgreed,
             termsVersion: input.termsVersion,
+            privacyNoticeVersion: input.privacyNoticeVersion,
           })
         : Promise.resolve({ kind: 'unavailable' }),
 
@@ -514,6 +536,40 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
       setAccess(null);
       return { kind: 'ok', loginAvailableAfter: wait };
     },
+
+    // 이메일 가입(RPL-673). 성공은 201과 가입 표식 원문뿐이다. 표식 형식이 틀리면 성공으로 보지 않는다.
+    async signupByEmail(input: EmailSignupInput): Promise<EmailSignupResult> {
+      if (config.signupOpen !== true || !base) return { kind: 'unavailable' };
+      const res = await send(config.paths.signup, {
+        body: {
+          email: input.email,
+          password: input.password,
+          ageConfirmed: input.ageConfirmed,
+          termsAgreed: input.termsAgreed,
+          termsVersion: input.termsVersion,
+          privacyNoticeVersion: input.privacyNoticeVersion,
+        },
+        credentials: 'omit',
+      });
+      if (!res) return { kind: 'error', reason: 'network' };
+      if (res.status !== 201) return await errorOf(res);
+      const body = (await readJson(res)) as { signupMarker?: unknown } | null;
+      const marker = body?.signupMarker;
+      if (!isSignupMarker(marker)) return { kind: 'error', reason: 'malformed' };
+      return { kind: 'ok', signupMarker: marker };
+    },
+
+    // 이메일 가입의 인증 코드 요청. 표식을 함께 보낸다. 202는 접수다.
+    requestSignupCode: (email: string, signupMarker: string) =>
+      postPlain(config.paths.emailVerificationRequest, { email, signupMarker }),
+
+    // 이메일 가입의 인증 코드 확인. 만료·불일치·표식 문제는 모두 400(invalid_input)이다.
+    confirmSignupCode: (input: { email: string; signupMarker: string; code: string }) =>
+      postPlain(config.paths.emailVerificationConfirm, {
+        email: input.email,
+        signupMarker: input.signupMarker,
+        code: input.code,
+      }),
 
     // 인증 코드 재발급 요청. 계정 존재·쿨다운과 무관하게 서버가 202를 준다. 2xx는 '접수'일 뿐 메일 발송 확정이 아니다.
     requestEmailVerification: (loginId: string) =>

@@ -2,6 +2,9 @@
 // 대괄호 숫자([130] 등)는 아직 확정하지 않은 기간이다. 값을 확정한 기록을 남긴 뒤 대괄호를 뺀다. 남아 있으면 초안 표시가 유지되고 가입이 열린 운영 빌드가 실패한다.
 // 운영자가 채우는 값은 여기에 적지 않고 legal-owner-fields.ts 한 곳에서 가져온다.
 import {
+  EMAIL_PRIVACY_EFFECTIVE_DATE,
+  EMAIL_PRIVACY_NOTICE_DATE,
+  isCalendarDate,
   LEGAL_BLANK_TEXT,
   legalFieldCell,
   legalFieldText,
@@ -30,20 +33,93 @@ export interface PolicyExtras {
 
 const NO_EXTRAS: PolicyExtras = { retentionRows: [], deleteItems: [] };
 
-export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
-  return buildPrivacyPolicyWith(fields, PUBLISHED_COPY, NO_EXTRAS);
+// 이메일로만 가입하는 문구(아이디 설명)를 쓸지 정한다. 처리방침 화면은 시행일이 정해졌는지로 정하고, 가입 스위치와는 무관하다(RPL-673).
+// 꺼진 기본 문서의 문구는 이 값과 상관없이 지금 그대로다(__fixtures__/legal-hub-off.json이 고정한다).
+export interface PolicyOptions {
+  emailOnly?: boolean;
+}
+
+// 처리방침 버전. 시행일이 정해진 문서는 1.1이고, 1.0 전체 내용을 화면 맨 아래에 접어 함께 보여 준다.
+// 1.1 화면은 시행일 전에 예고로 게시할 수 있다. 실제로 적용되는 버전은 appliedPrivacyVersion이 정한다.
+export const PRIVACY_VERSION_BEFORE_EMAIL = '1.0';
+export const PRIVACY_VERSION_EMAIL = '1.1';
+
+// 1.1에서 바뀐 점. 표준 지침(제21조)에 따라 변경 전·후를 나란히 적는다(RPL-673).
+// 두 문장은 아래 문안 상수와 같은 값이다. 시험이 실제 문안과 같은지 확인한다.
+const ID_BEFORE_TEXT = '아이디';
+const ID_AFTER_TEXT =
+  '아이디(직접 정한 아이디. 이메일로 가입하면 서버가 만든 내부 아이디이며 화면에 보이지 않습니다)';
+const EMAIL_CHANGE_NOTE = `1.1에서 바뀐 점: 아이디 설명. 변경 전(1.0): ${ID_BEFORE_TEXT}. 변경 후(1.1): ${ID_AFTER_TEXT}.`;
+// 시행일이 아직 오지 않았을 때도 읽는 사람이 알 수 있게 고정 문장으로 적는다. 날짜 비교로 바뀌지 않는다.
+const EMAIL_PENDING_NOTE = '시행일 전까지는 이 화면 맨 아래의 1.0이 적용됩니다.';
+
+// 1.1 처리방침을 보여 줄지 정한다. 시행일이 빈칸이 아니고 달력 날짜일 때만 참이다(앞뒤 빈칸도 거부). 가입 스위치와는 무관하다.
+// 예고 기간에도 참이다. 가입 요청이 보내는 버전은 appliedPrivacyVersion을 쓴다.
+export function emailPrivacyPublished(date: string | null = EMAIL_PRIVACY_EFFECTIVE_DATE): boolean {
+  return date !== null && isCalendarDate(date);
+}
+
+// 한국 시간(Asia/Seoul) 오늘 날짜를 YYYY-MM-DD로 돌려준다(RPL-673).
+export function koreaToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}
+
+// 지금 적용 중인 처리방침 버전(RPL-673). 시행일이 한국 시간 오늘 이전 또는 당일이면 1.1, 없거나 미래면 1.0이다.
+// 예고 기간의 1.1 화면도 1.0을 보낸다. 서버 버전이 1.0인 동안 1.1을 보내면 가입이 409로 막히기 때문이다.
+// 가입 화면은 연 순간 한 번만 이 값을 정하고, 전송할 때 다시 계산하지 않는다(usePrivacyVersionAtOpen).
+export function appliedPrivacyVersion(
+  date: string | null = EMAIL_PRIVACY_EFFECTIVE_DATE,
+  now: Date = new Date(),
+): string {
+  return emailPrivacyPublished(date) && date !== null && date <= koreaToday(now)
+    ? PRIVACY_VERSION_EMAIL
+    : PRIVACY_VERSION_BEFORE_EMAIL;
+}
+
+const ACCOUNT_INFO =
+  '아이디, 이메일, 비밀번호(원래 값은 저장하지 않음), 계정 번호, 가입 시각, 만 14세 확인과 약관 동의 기록(시각, 보여 준 약관과 안내의 버전), 계정 상태와 변경 이력';
+// 괄호는 "내부 아이디"에만 걸린다. 이메일로 가입하면 서버가 아이디를 만들어 저장하고, 그 값은 화면에 보이지 않는다.
+const ACCOUNT_INFO_EMAIL_ONLY = `${ID_AFTER_TEXT}, 이메일, 비밀번호(원래 값은 저장하지 않음), 계정 번호, 가입 시각, 만 14세 확인과 약관 동의 기록(시각, 보여 준 약관과 안내의 버전), 계정 상태와 변경 이력`;
+
+export function buildPrivacyPolicy(
+  fields: LegalOwnerFields,
+  options: PolicyOptions = {},
+): LegalDocument {
+  return buildPrivacyPolicyWith(fields, PUBLISHED_COPY, NO_EXTRAS, options);
 }
 
 export function buildPrivacyPolicyWith(
   fields: LegalOwnerFields,
   copy: CopyTable,
   extras: PolicyExtras,
+  options: PolicyOptions = {},
 ): LegalDocument {
   const text = (key: LegalOwnerFieldKey) => legalFieldText(fields, key);
+  const emailOnly = options.emailOnly === true;
+  // 켠 문서의 시행일은 약관 시행일과 따로 둔다. 정하지 않았으면 확인 중으로 나오고, 빌드 검사가 막는다.
+  const effective = emailOnly
+    ? (EMAIL_PRIVACY_EFFECTIVE_DATE ?? LEGAL_BLANK_TEXT)
+    : (extras.effectiveDate ?? text('effectiveDate'));
+  const version = emailOnly ? PRIVACY_VERSION_EMAIL : PRIVACY_VERSION_BEFORE_EMAIL;
+  // 1.1에는 변경 안내일을 시행일 옆에 둔다(시행 전후 모두 보인다). 1.0 문서는 이 줄을 바꾸지 않는다.
+  const meta = emailOnly
+    ? `시행일: ${effective} · 변경 안내일: ${EMAIL_PRIVACY_NOTICE_DATE} · 버전 ${version}`
+    : `시행일: ${effective} · 버전 ${version}`;
   return {
     title: '개인정보 처리방침',
-    meta: `시행일: ${extras.effectiveDate ?? text('effectiveDate')} · 버전 1.0`,
+    meta,
     intro: [
+      ...(emailOnly
+        ? [
+            { kind: 'text' as const, text: EMAIL_CHANGE_NOTE },
+            { kind: 'text' as const, text: EMAIL_PENDING_NOTE },
+          ]
+        : []),
       {
         kind: 'text',
         text: 'Ranikun Labs(개인 운영)가 제공하는 Dev AI 무료 Open Beta에 적용합니다. 이 문서는 개인정보를 어떻게 처리하는지 알리는 안내이며, 이 문서로 동의를 받지 않습니다.',
@@ -63,7 +139,7 @@ export function buildPrivacyPolicyWith(
             rows: [
               [
                 '가입·이용',
-                '아이디, 이메일, 비밀번호(원래 값은 저장하지 않음), 계정 번호, 가입 시각, 만 14세 확인과 약관 동의 기록(시각, 보여 준 약관과 안내의 버전), 계정 상태와 변경 이력',
+                options.emailOnly ? ACCOUNT_INFO_EMAIL_ONLY : ACCOUNT_INFO,
                 '계정 만들기, 본인 확인, 이용 가능 여부 확인',
                 '계약의 체결·이행(제15조 제1항 제4호)',
               ],

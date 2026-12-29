@@ -86,6 +86,7 @@ describe('가입 스위치', () => {
         ageConfirmed: true,
         termsAgreed: true,
         termsVersion: '1.0',
+        privacyNoticeVersion: '1.0',
       }),
     ).toEqual({ kind: 'unavailable' });
     expect(fetchSpy).not.toHaveBeenCalled();
