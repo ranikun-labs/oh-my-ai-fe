@@ -34,6 +34,11 @@ vi.mock('@/lib/beta-api/disconnect-handoff', () => ({
   startDisconnect: mocks.start,
 }));
 
+vi.mock('@/constants/legal-owner-fields', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/constants/legal-owner-fields')>()),
+  EMAIL_PRIVACY_EFFECTIVE_DATE: null,
+}));
+
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -142,7 +147,7 @@ describe('Google 가입 확인', () => {
     fireEvent.click(terms());
     await press('가입하기');
     expect(mocks.confirm.mock.calls).toEqual([
-      [{ ageConfirmed: true, termsAgreed: true, termsVersion: '1.0' }],
+      [{ ageConfirmed: true, termsAgreed: true, termsVersion: '1.0', privacyNoticeVersion: '1.0' }],
     ]);
     expect(screen.getByRole('heading', { level: 1, name: '로그인했어요' })).toHaveFocus();
     expect(screen.getByText(/^a\*\*\*@example\.test 계정이에요/)).toBeVisible();
@@ -188,7 +193,7 @@ describe('Google 가입 확인', () => {
   it('보여 줄 약관이 현재 약관이 아니면 동의를 받지 않는다', async () => {
     mocks.view.mockResolvedValue(ok({ termsVersion: '2.0' }));
     await open();
-    expect(screen.getByText('이용약관이 바뀌었어요')).toBeVisible();
+    expect(screen.getByText('약관이나 개인정보 처리방침이 바뀌었습니다')).toBeVisible();
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
@@ -250,7 +255,7 @@ describe('Google 가입 확인', () => {
 
   it.each([
     ['forbidden', 'Google로 다시 시작해 주세요'],
-    ['terms_changed', '이용약관이 바뀌었어요'],
+    ['terms_changed', '약관이나 개인정보 처리방침이 바뀌었습니다'],
     ['not_granted', '아직 이용할 수 없어요'],
     ['failed', 'Google 로그인을 마치지 못했어요'],
   ])('확정 거절(%s)이면 멈추고 안내한다', async (reason, copy) => {

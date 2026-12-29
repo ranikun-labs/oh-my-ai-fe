@@ -338,7 +338,7 @@ describe('이메일 가입 화면 검수 수정(RPL-673 3차)', () => {
     renderAt(['/beta/signup']);
     fillForm();
     fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
-    expect(await screen.findByText('이용약관이 바뀌었어요')).toBeVisible();
+    expect(await screen.findByText('약관이나 개인정보 처리방침이 바뀌었습니다')).toBeVisible();
   });
 });
 

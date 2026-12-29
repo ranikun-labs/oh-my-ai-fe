@@ -86,6 +86,8 @@ export interface SignupInput {
   ageConfirmed: boolean;
   termsAgreed: boolean;
   termsVersion: string;
+  // 화면이 보여 준 개인정보 처리방침 버전(RPL-673). 서버 현재 버전과 다르면 409 TERMS_CHANGED.
+  privacyNoticeVersion: string;
 }
 
 // 이메일 가입(RPL-673). 아이디를 보내지 않는다. 서버가 내부 로그인 ID를 만들고 가입 표식 원문을 한 번 돌려준다.
@@ -95,6 +97,7 @@ export interface EmailSignupInput {
   ageConfirmed: boolean;
   termsAgreed: boolean;
   termsVersion: string;
+  privacyNoticeVersion: string;
 }
 
 export type EmailSignupResult =
@@ -134,6 +137,8 @@ export interface GoogleSignupConfirmInput {
   ageConfirmed?: boolean;
   termsAgreed: boolean;
   termsVersion: string;
+  // 신규 가입 확인에서만 넣는다. 약관 재동의 요청에는 넣지 않는다(RPL-673).
+  privacyNoticeVersion?: string;
 }
 
 export type GoogleSignupConfirmResult =
@@ -435,6 +440,9 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
           ...(input.ageConfirmed !== undefined ? { ageConfirmed: input.ageConfirmed } : {}),
           termsAgreed: input.termsAgreed,
           termsVersion: input.termsVersion,
+          ...(input.privacyNoticeVersion !== undefined
+            ? { privacyNoticeVersion: input.privacyNoticeVersion }
+            : {}),
         },
         credentials: 'include',
       });
@@ -490,6 +498,7 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
             ageConfirmed: input.ageConfirmed,
             termsAgreed: input.termsAgreed,
             termsVersion: input.termsVersion,
+            privacyNoticeVersion: input.privacyNoticeVersion,
           })
         : Promise.resolve({ kind: 'unavailable' }),
 
@@ -538,6 +547,7 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
           ageConfirmed: input.ageConfirmed,
           termsAgreed: input.termsAgreed,
           termsVersion: input.termsVersion,
+          privacyNoticeVersion: input.privacyNoticeVersion,
         },
         credentials: 'omit',
       });

@@ -11,7 +11,12 @@ function json(status: number, body?: unknown): Response {
   return new Response(body === undefined ? null : JSON.stringify(body), { status });
 }
 
-const AGREEMENT = { ageConfirmed: true, termsAgreed: true, termsVersion: '1.0' };
+const AGREEMENT = {
+  ageConfirmed: true,
+  termsAgreed: true,
+  termsVersion: '1.0',
+  privacyNoticeVersion: '1.0',
+};
 
 function make(fetchImpl: typeof fetch, enabled = true) {
   return createDevAiAuthClient({
@@ -710,6 +715,7 @@ describe('이메일 가입 호출(RPL-673)', () => {
     ageConfirmed: true,
     termsAgreed: true,
     termsVersion: '1.0',
+    privacyNoticeVersion: '1.0',
   };
 
   it('아이디를 보내지 않고, 201과 표식 원문을 받으면 성공이다', async () => {

@@ -12,6 +12,11 @@ vi.mock('@/lib/devai-auth', () => ({
   },
 }));
 
+vi.mock('@/constants/legal-owner-fields', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/constants/legal-owner-fields')>()),
+  EMAIL_PRIVACY_EFFECTIVE_DATE: null,
+}));
+
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 
@@ -154,6 +159,7 @@ describe('가입 화면: 안내와 필수 확인', () => {
           ageConfirmed: true,
           termsAgreed: true,
           termsVersion: '1.0',
+          privacyNoticeVersion: '1.0',
         },
       ],
     ]);

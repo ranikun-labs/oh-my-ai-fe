@@ -42,9 +42,12 @@ export interface PolicyOptions {
 export const PRIVACY_VERSION_BEFORE_EMAIL = '1.0';
 export const PRIVACY_VERSION_EMAIL = '1.1';
 
-// 1.1에서 바뀐 점. 한 문장으로 적는다(RPL-673).
-const EMAIL_CHANGE_NOTE =
-  '1.1에서 바뀐 점: 이메일만으로 가입하는 경우, 서버가 내부 아이디를 만들어 저장합니다.';
+// 1.1에서 바뀐 점. 표준 지침(제21조)에 따라 변경 전·후를 나란히 적는다(RPL-673).
+// 두 문장은 아래 문안 상수와 같은 값이다. 시험이 실제 문안과 같은지 확인한다.
+const ID_BEFORE_TEXT = '아이디';
+const ID_AFTER_TEXT =
+  '아이디(직접 정한 아이디. 이메일로 가입하면 서버가 만든 내부 아이디이며 화면에 보이지 않습니다)';
+const EMAIL_CHANGE_NOTE = `1.1에서 바뀐 점: 아이디 설명. 변경 전(1.0): ${ID_BEFORE_TEXT}. 변경 후(1.1): ${ID_AFTER_TEXT}.`;
 // 시행일이 아직 오지 않았을 때도 읽는 사람이 알 수 있게 고정 문장으로 적는다. 날짜 비교로 바뀌지 않는다.
 const EMAIL_PENDING_NOTE = '시행일 전까지는 아래 1.0이 적용됩니다.';
 
@@ -53,11 +56,16 @@ export function emailPrivacyPublished(date: string | null = EMAIL_PRIVACY_EFFECT
   return date !== null && isCalendarDate(date.trim());
 }
 
+// 가입 요청이 보내는 처리방침 버전과 처리방침 화면의 버전 표기가 함께 쓰는 단일 원본(RPL-673).
+// 시행일이 정해졌으면 1.1, 아니면 1.0이다. 문자열을 다른 곳에 따로 적지 않는다.
+export function currentPrivacyVersion(): string {
+  return emailPrivacyPublished() ? PRIVACY_VERSION_EMAIL : PRIVACY_VERSION_BEFORE_EMAIL;
+}
+
 const ACCOUNT_INFO =
   '아이디, 이메일, 비밀번호(원래 값은 저장하지 않음), 계정 번호, 가입 시각, 만 14세 확인과 약관 동의 기록(시각, 보여 준 약관과 안내의 버전), 계정 상태와 변경 이력';
 // 괄호는 "내부 아이디"에만 걸린다. 이메일로 가입하면 서버가 아이디를 만들어 저장하고, 그 값은 화면에 보이지 않는다.
-const ACCOUNT_INFO_EMAIL_ONLY =
-  '아이디(직접 정한 아이디. 이메일로 가입하면 서버가 만든 내부 아이디이며 화면에 보이지 않습니다), 이메일, 비밀번호(원래 값은 저장하지 않음), 계정 번호, 가입 시각, 만 14세 확인과 약관 동의 기록(시각, 보여 준 약관과 안내의 버전), 계정 상태와 변경 이력';
+const ACCOUNT_INFO_EMAIL_ONLY = `${ID_AFTER_TEXT}, 이메일, 비밀번호(원래 값은 저장하지 않음), 계정 번호, 가입 시각, 만 14세 확인과 약관 동의 기록(시각, 보여 준 약관과 안내의 버전), 계정 상태와 변경 이력`;
 
 export function buildPrivacyPolicy(
   fields: LegalOwnerFields,

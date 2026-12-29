@@ -12,6 +12,7 @@ import { PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { GOOGLE_SIGNUP_NOTICE_ITEMS } from '@/constants/signup-notice';
 import { TERMS_VERSION } from '@/constants/terms-version';
+import { currentPrivacyVersion } from '@/constants/privacy-policy';
 import { buildLoginPath, reauthState, type ConsentEntry } from '@/lib/beta-api/consent-entry';
 import {
   STORAGE_BLOCKED_COPY,
@@ -129,6 +130,8 @@ export function GoogleSignupConfirmPage() {
       ...(shown.ageRequired ? { ageConfirmed } : {}),
       termsAgreed,
       termsVersion: TERMS_VERSION,
+      // 신규 가입 확인에서만 처리방침 버전을 보낸다. 재동의는 보내지 않는다.
+      ...(shown.kind === 'signup' ? { privacyNoticeVersion: currentPrivacyVersion() } : {}),
     });
     if (result.kind === 'ok') {
       if (result.entry === undefined) return setStage('signed_in');
