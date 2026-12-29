@@ -676,7 +676,10 @@
 }
 
 .document-hub .dh-title-box::placeholder,
-.document-hub .dh-content::placeholder {
+.document-hub .dh-content::placeholder,
+.document-hub #dh-search::placeholder,
+.document-hub input::placeholder,
+.document-hub textarea::placeholder {
   color: var(--beta-secondary);
   opacity: 1;
 }
@@ -945,4 +948,14 @@
 /* 나란히 둘 때만 공용 머리글과 본문 틀(1120px)을 함께 넓힌다. */
 .beta-landing:has(.document-hub:not([data-columns='1'])) :is(.beta-nav, #beta-main) {
   max-width: 85rem;
+}
+
+/* 흰 바탕(처음 화면 밖)에서 흰 칸이 묻히지 않도록 기존 구분선 색 1px 선만 더한다(RPL-633). */
+.document-hub:not([data-columns='1']) > .dh-main {
+  border-right: 1px solid var(--beta-line);
+}
+
+.document-hub .dh-lead,
+.document-hub .dh-loading-row {
+  border: 1px solid var(--beta-line);
 }
