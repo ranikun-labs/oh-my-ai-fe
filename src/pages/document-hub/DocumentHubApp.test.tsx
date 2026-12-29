@@ -1519,3 +1519,38 @@ describe('document hub screens', () => {
     expect(await screen.findByRole('heading', { name: '문서를 찾을 수 없어요' })).toBeVisible();
   });
 });
+
+// 삭제가 끝나면 목록과 사용량을 한 번만 새로 읽고, 지운 문서는 목록에 남지 않는다(RPL-633).
+describe('document hub delete reads (RPL-633)', () => {
+  it('reads the lists once after a delete, and the deleted document is gone', async () => {
+    const base = createMockDocumentHub('normal');
+    const counts = { categories: 0, usage: 0, documents: 0 };
+    const client: DocumentHubClient = {
+      ...base,
+      listCategories: () => {
+        counts.categories += 1;
+        return base.listCategories();
+      },
+      getUsage: () => {
+        counts.usage += 1;
+        return base.getUsage();
+      },
+      listDocuments: (query) => {
+        counts.documents += 1;
+        return base.listDocuments(query);
+      },
+    };
+    open(client);
+    fireEvent.click(await screen.findByText('1월 고객 설문 정리'));
+    await screen.findByRole('heading', { level: 1, name: '1월 고객 설문 정리' });
+    manage('삭제');
+    counts.categories = 0;
+    counts.usage = 0;
+    counts.documents = 0;
+    press('삭제하기');
+    expect(await screen.findByText('문서를 삭제했어요.')).toBeVisible();
+    await waitFor(() => expect(screen.queryByText('1월 고객 설문 정리')).toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(counts).toEqual({ categories: 1, usage: 1, documents: 1 });
+  });
+});

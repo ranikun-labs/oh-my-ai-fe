@@ -219,7 +219,7 @@ export function DocumentReadPage({ documentId, preview = false }: DocumentReadPa
                 void run(
                   () => client.deleteDocument(info.id, info.version),
                   () => {
-                    refresh();
+                    // 목록과 사용량은 허브로 돌아갈 때 HubLayout이 한 번 새로 읽는다. 여기서 또 읽지 않는다(RPL-633).
                     void navigate(`${DOCUMENT_HUB_PATHS.home}${search}`, {
                       replace: true,
                       state: { notice: '문서를 삭제했어요.' },
