@@ -63,6 +63,7 @@ const INCOMPLETE: [string, HubLegalRecord][] = [
   ['1.1 시행일과 같은 날', { ...DONE, effectiveDate: '2026-12-30', noticeDate: '2026-12-29' }],
   ['변경 안내일 없음', { ...DONE, noticeDate: null }],
   ['시행일보다 늦은 변경 안내일', { ...DONE, noticeDate: '2030-03-11' }],
+  ['시행일까지 7일이 안 되는 변경 안내일', { ...DONE, noticeDate: '2030-03-04' }],
   ...(['backup', 'withdrawal', 'deletionMark'] as const).map((name): [string, HubLegalRecord] => [
     `${name} 기간 미확정`,
     {
@@ -101,7 +102,7 @@ describe.each(INCOMPLETE)('기록이 덜 찼을 때: %s', (_name, legal) => {
     expect(container.textContent).not.toContain('버전 1.2');
     expect(appliedPrivacyVersion('2026-12-30', DAY_START, legal)).toBe('1.1');
     const clean: LegalDocument = { title: 'x', meta: '', intro: [], sections: [] };
-    expect(findHubPrivacyGateError(BUILD, legal, clean)).toMatch(/\[privacy-1\.2\]/);
+    expect(findHubPrivacyGateError(BUILD, legal, [clean])).toMatch(/\[privacy-1\.2\]/);
   });
 });
 
@@ -192,11 +193,11 @@ describe('처리방침 1.2 빌드 검사', () => {
 
   it('기록을 모두 채워도 본문에 [확인 중]이 남아 있으면 실패하고, 0개면 통과한다', () => {
     const doc = buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS, DONE);
-    expect(findHubPrivacyGateError(BUILD, DONE, doc)).toMatch(/본문의 확정 전 표시/);
+    expect(findHubPrivacyGateError(BUILD, DONE, [doc])).toMatch(/본문의 확정 전 표시/);
     const clean = JSON.parse(
       JSON.stringify(doc).replace(/\[확인 중[^\]]*\]/g, '확정 문구'),
     ) as LegalDocument;
-    expect(findHubPrivacyGateError(BUILD, DONE, clean)).toBeNull();
+    expect(findHubPrivacyGateError(BUILD, DONE, [clean])).toBeNull();
   });
 
   it('확정하지 않은 기간은 본문에 임시 값으로 나온다', () => {

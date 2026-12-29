@@ -5,18 +5,18 @@ import { describe, expect, it } from 'vitest';
 import { candidateLiterals } from '../../scripts/check-hub-off-bundle.mjs';
 import { DOCUMENT_HUB_LEGAL } from './document-hub-legal';
 import { HUB_PRIVACY_COPY } from './privacy-policy-hub';
-import {
-  CANDIDATE_COPY,
-  buildHubPrivacyPolicy,
-  buildHubTerms,
-  hubCandidate,
-} from './document-hub-candidates';
+import { buildHubTerms, HUB_TERMS_COPY } from './terms-hub';
+import { CANDIDATE_COPY, buildHubPrivacyPolicy, hubCandidate } from './document-hub-candidates';
 import { buildPrivacyPolicy } from './privacy-policy';
 import { PUBLISHED_COPY, type CopyKey } from './document-hub-copy';
 import { LEGAL_OWNER_FIELDS } from './legal-owner-fields';
 
-const ALL_COPY: Partial<Record<CopyKey, string>> = { ...HUB_PRIVACY_COPY, ...CANDIDATE_COPY };
-const SOURCE = ['document-hub-candidates.ts', 'privacy-policy-hub.ts']
+const ALL_COPY: Partial<Record<CopyKey, string>> = {
+  ...HUB_PRIVACY_COPY,
+  ...HUB_TERMS_COPY,
+  ...CANDIDATE_COPY,
+};
+const SOURCE = ['document-hub-candidates.ts', 'privacy-policy-hub.ts', 'terms-hub.ts']
   .map((name) => readFileSync(path.resolve(__dirname, name), 'utf8'))
   .join('\n');
 // 법률 확인으로 기간이 확정됐다고 가정한 기록. 문장이 확정값으로 읽히는지 볼 때만 쓴다.
@@ -45,6 +45,7 @@ describe('document hub candidate copy (RPL-633)', () => {
     for (const text of [
       HUB_PRIVACY_COPY.aiDelivery,
       JSON.stringify(buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS).sections[0]),
+      HUB_TERMS_COPY.termsUse,
       CANDIDATE_COPY.guideWho,
       CANDIDATE_COPY.guideRole,
     ]) {
@@ -75,12 +76,12 @@ describe('document hub candidate copy (RPL-633)', () => {
     expect(privacy).toContain('문서 허브 호출 횟수 기록');
     expect(privacy).toContain(HUB_PRIVACY_COPY.toolBullet);
     expect(privacy).toContain('시행일: [확인 중]');
-    expect(JSON.stringify(buildHubTerms(LEGAL_OWNER_FIELDS))).toContain(CANDIDATE_COPY.termsUse);
+    expect(JSON.stringify(buildHubTerms(LEGAL_OWNER_FIELDS))).toContain(HUB_TERMS_COPY.termsUse);
   });
 
   it('termsDisconnect says the AI can read until the granted access ends', () => {
-    expect(CANDIDATE_COPY.termsDisconnect).toContain('이미 받은 접근 권한이 끝난 뒤에는');
-    expect(CANDIDATE_COPY.termsDisconnect).toContain('그 전에는 가능합니다');
+    expect(HUB_TERMS_COPY.termsDisconnect).toContain('글 기능이 열린 뒤에');
+    expect(HUB_TERMS_COPY.termsDisconnect).toContain('이미 받은 접근 권한이 끝날 때까지');
   });
 
   it('says that a deleted document leaves a deletion mark and stays in backups for a period', () => {
@@ -100,7 +101,9 @@ describe('document hub candidate copy (RPL-633)', () => {
     const text = JSON.stringify([buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS, CONFIRMED)]);
     expect(text).not.toContain('5일 안에 지웁니다');
     expect(text).toContain('지우는 기한은 [확인 중]입니다');
-    expect(SOURCE).not.toContain('동의');
+    expect(readFileSync(path.resolve(__dirname, 'privacy-policy-hub.ts'), 'utf8')).not.toContain(
+      '동의',
+    );
     expect(text).not.toContain('법적 삭제 기한');
     expect(text).not.toContain('7일');
     expect(text).toContain('되살아난 문서 가운데 이미 지운 것은 지운 기록을 보고 다시 지웁니다');

@@ -12,8 +12,7 @@ import { Input } from '@/components/ui/input';
 import { DEVAI_SIGNUP_RULES } from '@/constants/devai-auth';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { EMAIL_ONLY_SIGNUP_NOTICE_ITEMS } from '@/constants/signup-notice';
-import { TERMS_VERSION } from '@/constants/terms-version';
-import { usePrivacyVersionAtOpen } from '@/lib/privacy-version-at-open';
+import { usePrivacyVersionAtOpen, useTermsVersionAtOpen } from '@/lib/privacy-version-at-open';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { rateLimitedText, rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
@@ -65,6 +64,7 @@ export function EmailOnlySignupForm() {
   const [liveMarker] = useState<string | null>(() => readSignupMarker());
   // 화면을 연 순간의 적용 버전(RPL-673). 전송할 때 다시 계산하지 않는다.
   const privacyVersion = usePrivacyVersionAtOpen();
+  const termsVersion = useTermsVersionAtOpen();
   const [email, setEmail] = useState(resumeEmail);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -174,7 +174,7 @@ export function EmailOnlySignupForm() {
       password,
       ageConfirmed,
       termsAgreed,
-      termsVersion: TERMS_VERSION,
+      termsVersion,
       privacyNoticeVersion: privacyVersion,
     });
   }

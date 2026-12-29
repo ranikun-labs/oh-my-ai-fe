@@ -43,7 +43,8 @@ describe('document hub legal gate (RPL-633)', () => {
 });
 
 import { findHubCopyGateError } from '../../scripts/legal-fields-gate';
-import { buildHubPrivacyPolicy, buildHubTerms } from './document-hub-candidates';
+import { buildHubPrivacyPolicy } from './privacy-policy-hub';
+import { buildHubTerms } from './terms-hub';
 import { LEGAL_OWNER_FIELDS } from './legal-owner-fields';
 
 describe('document hub copy gate (RPL-633)', () => {

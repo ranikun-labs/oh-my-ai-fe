@@ -5,7 +5,7 @@ import {
   type LegalOwnerFieldKey,
   type LegalOwnerFields,
 } from './legal-owner-fields';
-import type { LegalDocument } from './legal-document';
+import type { LegalBlock, LegalDocument } from './legal-document';
 import { TERMS_VERSION } from './terms-version';
 import { PUBLISHED_COPY, type CopyTable } from './document-hub-copy';
 
@@ -13,16 +13,26 @@ export function buildTerms(fields: LegalOwnerFields): LegalDocument {
   return buildTermsWith(fields, PUBLISHED_COPY);
 }
 
+// 새 버전의 머리말. 없으면 지금 공개된 1.0 규칙 그대로다.
+export interface TermsHead {
+  version: string;
+  effectiveDate: string;
+  noticeDate: string;
+  intro: LegalBlock[];
+}
+
 export function buildTermsWith(
   fields: LegalOwnerFields,
   copy: CopyTable,
-  effectiveDate?: string,
+  head?: TermsHead,
 ): LegalDocument {
   const text = (key: LegalOwnerFieldKey) => legalFieldText(fields, key);
   return {
     title: 'Dev AI 이용약관',
-    meta: `시행일: ${effectiveDate ?? text('effectiveDate')} · 버전 ${TERMS_VERSION}`,
-    intro: [],
+    meta: head
+      ? `시행일: ${head.effectiveDate} · 변경 안내일: ${head.noticeDate} · 버전 ${head.version}`
+      : `시행일: ${text('effectiveDate')} · 버전 ${TERMS_VERSION}`,
+    intro: head?.intro ?? [],
     sections: [
       {
         title: '꼭 읽어 주세요',

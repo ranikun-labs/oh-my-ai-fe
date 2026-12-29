@@ -23,6 +23,7 @@ export const LEGAL_FILES = [
   'src/constants/privacy-policy.ts',
   'src/constants/public-notice.ts',
   'src/constants/signup-notice.ts',
+  'src/constants/terms-hub.ts',
   'src/constants/terms-version.ts',
   'src/constants/terms.ts',
   'src/pages/beta/PrivacyPolicyPage.tsx',

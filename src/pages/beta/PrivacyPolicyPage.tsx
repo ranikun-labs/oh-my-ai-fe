@@ -1,5 +1,4 @@
-import { LegalDocumentBody, LegalDocumentView } from '@/components/beta/LegalDocumentView';
-import type { LegalDocument } from '@/constants/legal-document';
+import { LegalDocumentView, OtherVersion } from '@/components/beta/LegalDocumentView';
 import { listDocumentPlaceholders } from '@/constants/legal-document';
 import {
   LEGAL_OWNER_FIELDS,
@@ -14,29 +13,6 @@ import {
   PRIVACY_VERSION_EMAIL,
 } from '@/constants/privacy-policy';
 import { buildHubPrivacyPolicy } from '@/constants/privacy-policy-hub';
-
-// 이전 버전 전체 내용. 지금 문서 아래에 접혀 있고, 요약은 버튼처럼 키보드로 열 수 있다(RPL-673).
-function PreviousVersion({
-  id,
-  version,
-  doc,
-}: {
-  id: string;
-  version: string;
-  doc: LegalDocument;
-}) {
-  return (
-    <div className="beta-section">
-      <details className="beta-panel legal-previous">
-        <summary>버전 {version} 전체 내용 보기</summary>
-        <article aria-label={`${doc.title} 버전 ${version} 전체 내용`} className="legal-document">
-          <p className="beta-note">{doc.meta}</p>
-          <LegalDocumentBody id={id} document={doc} />
-        </article>
-      </details>
-    </div>
-  );
-}
 
 // 개인정보 처리방침(`/privacy`). 문구는 constants/privacy-policy.ts에 있다. SPA 라우트로만 연다(prerender 대상 아님).
 // 1.1은 이메일 가입 시행일(EMAIL_PRIVACY_EFFECTIVE_DATE)이 정해졌을 때만 나온다. 가입 스위치와는 무관하다(RPL-673).
@@ -55,10 +31,10 @@ export function PrivacyPolicyPage() {
     <>
       <LegalDocumentView id="privacy" document={doc} draft={draft} />
       {hub ? (
-        <PreviousVersion id="privacy-previous-email" version={PRIVACY_VERSION_EMAIL} doc={before} />
+        <OtherVersion id="privacy-previous-email" version={PRIVACY_VERSION_EMAIL} doc={before} />
       ) : null}
       {published ? (
-        <PreviousVersion
+        <OtherVersion
           id="privacy-previous"
           version={PRIVACY_VERSION_BEFORE_EMAIL}
           doc={buildPrivacyPolicy(LEGAL_OWNER_FIELDS)}
