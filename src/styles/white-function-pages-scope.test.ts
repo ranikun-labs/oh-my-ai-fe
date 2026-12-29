@@ -32,18 +32,17 @@ describe('document hub placeholders and white-background dividers', () => {
     expect(css).toMatch(/\.document-hub textarea::placeholder/);
   });
 
-  it('adds the same line color to the state cards and the first-write card', () => {
+  it('uses only a hairline for the state cards, first-write card and latest card (no boxes)', () => {
+    expect(css).toMatch(/\.document-hub \.dh-sheet\s*\{\s*border:\s*0;\s*\}/);
     expect(css).toMatch(
-      /\.document-hub \.dh-empty,\s*\.document-hub \.dh-sheet\s*\{\s*border:\s*1px solid var\(--beta-line\);\s*\}/,
+      /\.document-hub\[data-columns='1'\] \.dh-lead\s*\{[^}]*border-top:\s*1px solid var\(--beta-line\)/,
     );
+    expect(css).toMatch(/\.document-hub \.dh-empty\s*\{\s*border:\s*0;/);
   });
 
-  it('adds only the existing line color for the list divider and the latest card', () => {
+  it('keeps the list divider on the existing line color', () => {
     expect(css).toMatch(
-      /\.document-hub:not\(\[data-columns='1'\]\) > \.dh-main\s*\{\s*border-right:\s*1px solid var\(--beta-line\);\s*\}/,
-    );
-    expect(css).toMatch(
-      /\.document-hub \.dh-lead,\s*\.document-hub \.dh-loading-row\s*\{\s*border:\s*1px solid var\(--beta-line\);\s*\}/,
+      /\.document-hub:not\(\[data-columns='1'\]\) > \.dh-main\s*\{[^}]*border-right:\s*1px solid var\(--beta-line\);/,
     );
   });
 });
