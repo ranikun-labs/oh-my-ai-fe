@@ -21,6 +21,8 @@ import { LoginPage } from '@/pages/beta/LoginPage';
 import { GoogleLoginCompletePage } from '@/pages/beta/GoogleLoginCompletePage';
 import { GoogleSignupConfirmPage } from '@/pages/beta/GoogleSignupConfirmPage';
 import { OAuthConsentPage } from '@/pages/beta/OAuthPages';
+import { EMAIL_SIGNUP_OPEN } from '@/constants/email-signup-open';
+import { EmailOnlySignupCodePage, EmailOnlySignupForm } from '@/pages/beta/EmailOnlySignupPage';
 import { EmailSignupPage } from '@/pages/beta/EmailSignupPage';
 import { EmailVerificationPage } from '@/pages/beta/EmailVerificationPage';
 import { PasswordResetPage } from '@/pages/beta/PasswordResetPage';
@@ -58,7 +60,20 @@ export function AppRouter() {
         <Route path={BETA_ROUTE_PATHS.login} element={<LoginPage />} />
         <Route path={BETA_ROUTE_PATHS.googleLoginComplete} element={<GoogleLoginCompletePage />} />
         <Route path={BETA_ROUTE_PATHS.googleSignupConfirm} element={<GoogleSignupConfirmPage />} />
-        <Route path={BETA_ROUTE_PATHS.signup} element={<EmailSignupPage />} />
+        <Route
+          path={BETA_ROUTE_PATHS.signup}
+          element={EMAIL_SIGNUP_OPEN ? <EmailOnlySignupForm /> : <EmailSignupPage />}
+        />
+        <Route
+          path={BETA_ROUTE_PATHS.signupCode}
+          element={
+            EMAIL_SIGNUP_OPEN ? (
+              <EmailOnlySignupCodePage />
+            ) : (
+              <Navigate to={BETA_ROUTE_PATHS.signup} replace />
+            )
+          }
+        />
         <Route path={BETA_ROUTE_PATHS.emailVerification} element={<EmailVerificationPage />} />
         <Route path={BETA_ROUTE_PATHS.passwordReset} element={<PasswordResetPage />} />
         <Route path={BETA_ROUTE_PATHS.privacy} element={<PrivacyPolicyPage />} />

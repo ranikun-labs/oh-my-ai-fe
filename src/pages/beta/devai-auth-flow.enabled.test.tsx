@@ -241,6 +241,17 @@ describe('플래그 켜짐: 동의 화면 진입 -> G4 -> 버튼 활성 -> G2', 
     expect(document.body.innerHTML).not.toContain('synthetic-user');
   });
 
+  it('이메일로 로그인해도 로그인한 계정을 가려서 보이고 원래 이메일은 화면에 남기지 않는다', async () => {
+    const server = makeServer({ refreshOk: true, validBearer: () => 'tok-1' });
+    await setup(server);
+    fireEvent.change(screen.getByLabelText('이메일'), { target: { value: 'person@example.test' } });
+    fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: 'synthetic-pw' } });
+    fireEvent.click(screen.getByRole('button', { name: /로그인/ }));
+    expect(await screen.findByText('로그인한 계정')).toBeVisible();
+    expect(shownAccount()).toBe('p***@example.test');
+    expect(document.body.innerHTML).not.toContain('person@example.test');
+  });
+
   it('로그인 정보를 갱신하면 다른 계정일 수 있어 예전 표시를 이어 쓰지 않는다', async () => {
     const server = makeServer({ refreshOk: true, validBearer: () => 'tok-2' });
     await setup(server);
