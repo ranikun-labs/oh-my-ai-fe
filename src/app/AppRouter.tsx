@@ -31,7 +31,7 @@ import { TermsPage } from '@/pages/beta/TermsPage';
 
 // 문서 허브(RPL-633). DOCUMENT_HUB_OPEN과 같은 조건이지만 여기에 직접 써야 꺼진 빌드의 결과물에서 화면 코드가 통째로 빠진다.
 const DocumentHub =
-  import.meta.env.VITE_DEVAI_DOCUMENT_HUB_ENABLED === 'true'
+  import.meta.env.DOCUMENT_HUB_OPEN === 'true'
     ? lazy(() => import('@/pages/document-hub/entry'))
     : null;
 

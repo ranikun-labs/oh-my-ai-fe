@@ -1,5 +1,5 @@
 // RPL-633: 문서 허브 화면. 데이터는 모두 가짜라 실제 서버 검증이 아니다.
-// 켠 시험은 VITE_DEVAI_DOCUMENT_HUB_ENABLED=true로 만든 pnpm build:e2e-mock 결과에서 DEVAI_DOCUMENT_HUB_E2E=1일 때만 돈다.
+// 켠 시험은 pnpm build:e2e-mock-hub 결과에서 DEVAI_DOCUMENT_HUB_E2E=1일 때만 돈다.
 import { expect, test, type Page } from '@playwright/test';
 
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;

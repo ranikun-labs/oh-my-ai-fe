@@ -11,3 +11,9 @@ export function privacyBundleProblem(
   found: number,
   total: number,
 ): string | null;
+export function candidateBundleProblem(
+  reviewed: boolean,
+  expect: boolean,
+  found: number,
+  total: number,
+): string | null;

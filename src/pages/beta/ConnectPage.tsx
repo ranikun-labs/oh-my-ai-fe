@@ -216,7 +216,7 @@ export function ConnectPage() {
               <dt>Claude에서 제거</dt>
               <dd>
                 <p>
-                  {import.meta.env.VITE_DEVAI_DOCUMENT_HUB_ENABLED === 'true'
+                  {import.meta.env.DOCUMENT_HUB_OPEN === 'true'
                     ? hubCandidate('connectRemove')
                     : PUBLISHED_COPY.connectRemove}
                 </p>
