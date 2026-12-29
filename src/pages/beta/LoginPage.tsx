@@ -208,7 +208,6 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
           )}
           {!SIGNUP_OPEN ? (
             <p className="auth-center">
-              <span className="beta-status beta-status-preparing">가입 준비 중</span>
               <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
                 AI 연결 안내
               </Link>
@@ -317,9 +316,15 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
           {!ready ? '로그인 준비 중' : busy ? '확인 중' : '로그인'}
         </button>
       </form>
-      <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.signup}>
-        회원가입
-      </Link>
+      {SIGNUP_OPEN ? (
+        <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.signup}>
+          회원가입
+        </Link>
+      ) : (
+        <p className="auth-center">
+          <span className="beta-status beta-status-preparing">가입 준비 중</span>
+        </p>
+      )}
       {PASSWORD_RESET_OPEN ? (
         <p className="auth-center">
           <Link className="beta-link" to={BETA_ROUTE_PATHS.passwordReset}>
