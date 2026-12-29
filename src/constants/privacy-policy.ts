@@ -30,14 +30,30 @@ export interface PolicyExtras {
 
 const NO_EXTRAS: PolicyExtras = { retentionRows: [], deleteItems: [] };
 
-export function buildPrivacyPolicy(fields: LegalOwnerFields): LegalDocument {
-  return buildPrivacyPolicyWith(fields, PUBLISHED_COPY, NO_EXTRAS);
+// 이메일로만 가입하는 화면(RPL-673)의 스위치가 켜진 빌드에서만 가입·이용 행의 아이디 설명을 바꾼다.
+// 꺼진 빌드의 문구는 이 값과 상관없이 지금 그대로다(__fixtures__/legal-hub-off.json이 고정한다).
+export interface PolicyOptions {
+  emailOnly?: boolean;
+}
+
+const ACCOUNT_INFO =
+  '아이디, 이메일, 비밀번호(원래 값은 저장하지 않음), 계정 번호, 가입 시각, 만 14세 확인과 약관 동의 기록(시각, 보여 준 약관과 안내의 버전), 계정 상태와 변경 이력';
+// 괄호는 "내부 아이디"에만 걸린다. 이메일로 가입하면 서버가 아이디를 만들어 저장하고, 그 값은 이용자에게 보이지 않는다.
+const ACCOUNT_INFO_EMAIL_ONLY =
+  '로그인 아이디(이용자가 정한 아이디로 가입한 경우 그 아이디, 이메일로 가입한 경우 서버가 만든 내부 아이디(이용자 화면에는 보이지 않습니다)), 이메일, 비밀번호(원래 값은 저장하지 않음), 계정 번호, 가입 시각, 만 14세 확인과 약관 동의 기록(시각, 보여 준 약관과 안내의 버전), 계정 상태와 변경 이력';
+
+export function buildPrivacyPolicy(
+  fields: LegalOwnerFields,
+  options: PolicyOptions = {},
+): LegalDocument {
+  return buildPrivacyPolicyWith(fields, PUBLISHED_COPY, NO_EXTRAS, options);
 }
 
 export function buildPrivacyPolicyWith(
   fields: LegalOwnerFields,
   copy: CopyTable,
   extras: PolicyExtras,
+  options: PolicyOptions = {},
 ): LegalDocument {
   const text = (key: LegalOwnerFieldKey) => legalFieldText(fields, key);
   return {
@@ -63,7 +79,7 @@ export function buildPrivacyPolicyWith(
             rows: [
               [
                 '가입·이용',
-                '아이디, 이메일, 비밀번호(원래 값은 저장하지 않음), 계정 번호, 가입 시각, 만 14세 확인과 약관 동의 기록(시각, 보여 준 약관과 안내의 버전), 계정 상태와 변경 이력',
+                options.emailOnly ? ACCOUNT_INFO_EMAIL_ONLY : ACCOUNT_INFO,
                 '계정 만들기, 본인 확인, 이용 가능 여부 확인',
                 '계약의 체결·이행(제15조 제1항 제4호)',
               ],
