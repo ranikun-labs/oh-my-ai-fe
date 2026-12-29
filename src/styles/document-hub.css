@@ -959,3 +959,9 @@
 .document-hub .dh-loading-row {
   border: 1px solid var(--beta-line);
 }
+
+/* 흰 바탕에서 묻히는 상태 안내 카드와 첫 글 쓰기 카드에도 같은 구분선 1px만 더한다(RPL-633). */
+.document-hub .dh-empty,
+.document-hub .dh-sheet {
+  border: 1px solid var(--beta-line);
+}
