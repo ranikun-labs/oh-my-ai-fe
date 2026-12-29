@@ -218,6 +218,7 @@ describe('document hub screens on the api', () => {
     type('새 카테고리', '여행');
     switchElsewhere(state);
     press('만들기');
+    press('확인하고 저장하기');
     expect(await screen.findByText('다른 계정으로 바뀌어 저장할 수 없어요.')).toBeVisible();
     expect(screen.queryByLabelText('새 카테고리')).toBeNull();
     expect(screen.getByLabelText('내용')).toHaveValue('첫 글');
