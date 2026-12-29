@@ -12,7 +12,7 @@ import { PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { GOOGLE_SIGNUP_NOTICE_ITEMS } from '@/constants/signup-notice';
 import { TERMS_VERSION } from '@/constants/terms-version';
-import { currentPrivacyVersion } from '@/constants/privacy-policy';
+import { usePrivacyVersionAtOpen } from '@/lib/privacy-version-at-open';
 import { buildLoginPath, reauthState, type ConsentEntry } from '@/lib/beta-api/consent-entry';
 import {
   STORAGE_BLOCKED_COPY,
@@ -70,6 +70,8 @@ export function GoogleSignupConfirmPage() {
     !open ? 'unavailable' : validResult ? 'checking' : 'restart',
   );
   const [view, setView] = useState<GoogleSignupView | null>(null);
+  // 확인 화면을 연 순간의 적용 버전(RPL-673). 전송할 때 다시 계산하지 않는다.
+  const privacyVersion = usePrivacyVersionAtOpen();
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState(false);
   const [attempted, setAttempted] = useState(false);
@@ -131,7 +133,7 @@ export function GoogleSignupConfirmPage() {
       termsAgreed,
       termsVersion: TERMS_VERSION,
       // 신규 가입 확인에서만 처리방침 버전을 보낸다. 재동의는 보내지 않는다.
-      ...(shown.kind === 'signup' ? { privacyNoticeVersion: currentPrivacyVersion() } : {}),
+      ...(shown.kind === 'signup' ? { privacyNoticeVersion: privacyVersion } : {}),
     });
     if (result.kind === 'ok') {
       if (result.entry === undefined) return setStage('signed_in');

@@ -42,7 +42,7 @@ describe('시행일이 정해졌을 때 처리방침 화면', () => {
   it('1.1을 보이고, 시행일 전까지는 1.0이 적용된다는 고정 문장을 둔다', () => {
     const { container } = render(<PrivacyPolicyPage />);
     expect(container.textContent).toContain('시행일: 2030-01-31 · 버전 1.1');
-    expect(container.textContent).toContain('시행일 전까지는 아래 1.0이 적용됩니다.');
+    expect(container.textContent).toContain('시행일 전까지는 이 화면 맨 아래의 1.0이 적용됩니다.');
     expect(container.textContent).toContain(
       '변경 후(1.1): 아이디(직접 정한 아이디. 이메일로 가입하면 서버가 만든 내부 아이디이며 화면에 보이지 않습니다).',
     );
@@ -53,7 +53,7 @@ describe('시행일이 정해졌을 때 처리방침 화면', () => {
     const details = container.querySelector('details');
     expect(details).not.toBeNull();
     expect(details?.open).toBe(false);
-    expect(details?.querySelector('summary')?.textContent).toContain('이전 버전(1.0)');
+    expect(details?.querySelector('summary')?.textContent).toContain('버전 1.0 전체 내용 보기');
     expect(details?.textContent).toContain('시행일: 2026-12-24 · 버전 1.0');
   });
 

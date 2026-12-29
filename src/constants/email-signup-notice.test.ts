@@ -52,7 +52,9 @@ describe('이메일로만 가입하는 화면의 처리방침 (스위치 켜짐)
     expect(first.kind === 'text' && first.text).toContain('변경 후(1.1): 아이디(직접 정한 아이디.');
     expect(
       on.intro.some(
-        (b) => b.kind === 'text' && b.text.includes('시행일 전까지는 아래 1.0이 적용됩니다'),
+        (b) =>
+          b.kind === 'text' &&
+          b.text.includes('시행일 전까지는 이 화면 맨 아래의 1.0이 적용됩니다'),
       ),
     ).toBe(true);
   });

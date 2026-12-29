@@ -13,13 +13,16 @@ import {
   PRIVACY_VERSION_BEFORE_EMAIL,
 } from '@/constants/privacy-policy';
 
-// 이전 버전(1.0) 전체 내용. 기본은 접혀 있고, 요약은 버튼처럼 키보드로 열 수 있다(RPL-673).
+// 버전 1.0 전체 내용. 1.1 화면 맨 아래에 접혀 있고, 요약은 버튼처럼 키보드로 열 수 있다(RPL-673).
 function PreviousVersion({ doc }: { doc: LegalDocument }) {
   return (
     <div className="beta-section">
       <details className="beta-panel legal-previous">
-        <summary>이전 버전({PRIVACY_VERSION_BEFORE_EMAIL}) 전체 내용 보기</summary>
-        <article aria-label={`${doc.title} 이전 버전`} className="legal-document">
+        <summary>버전 {PRIVACY_VERSION_BEFORE_EMAIL} 전체 내용 보기</summary>
+        <article
+          aria-label={`${doc.title} 버전 ${PRIVACY_VERSION_BEFORE_EMAIL} 전체 내용`}
+          className="legal-document"
+        >
           <p className="beta-note">{doc.meta}</p>
           <LegalDocumentBody id="privacy-previous" document={doc} />
         </article>
