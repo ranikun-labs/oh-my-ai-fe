@@ -15,6 +15,7 @@ import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { SIGNUP_LEAD } from '@/constants/signup-notice';
 import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { TERMS_VERSION } from '@/constants/terms-version';
+import { currentPrivacyVersion } from '@/constants/privacy-policy';
 import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
 import { googleButtonVisible } from '@/lib/beta-api/google-login';
 import { rateLimitedText } from '@/lib/beta-api/rate-limit';
@@ -207,6 +208,7 @@ function SignupForm({
       ageConfirmed,
       termsAgreed,
       termsVersion: TERMS_VERSION,
+      privacyNoticeVersion: currentPrivacyVersion(),
     });
   }
 

@@ -44,7 +44,7 @@ describe('시행일이 정해졌을 때 처리방침 화면', () => {
     expect(container.textContent).toContain('시행일: 2030-01-31 · 버전 1.1');
     expect(container.textContent).toContain('시행일 전까지는 아래 1.0이 적용됩니다.');
     expect(container.textContent).toContain(
-      '이메일만으로 가입하는 경우, 서버가 내부 아이디를 만들어 저장합니다.',
+      '변경 후(1.1): 아이디(직접 정한 아이디. 이메일로 가입하면 서버가 만든 내부 아이디이며 화면에 보이지 않습니다).',
     );
   });
 

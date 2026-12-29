@@ -14,6 +14,7 @@ import { PASSWORD_RESET_OPEN } from '@/constants/password-reset-open';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { EMAIL_ONLY_SIGNUP_NOTICE_ITEMS } from '@/constants/signup-notice';
 import { TERMS_VERSION } from '@/constants/terms-version';
+import { currentPrivacyVersion } from '@/constants/privacy-policy';
 import { googleButtonVisible } from '@/lib/beta-api/google-login';
 import { rateLimitedText, rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
@@ -173,6 +174,7 @@ export function EmailOnlySignupForm() {
       ageConfirmed,
       termsAgreed,
       termsVersion: TERMS_VERSION,
+      privacyNoticeVersion: currentPrivacyVersion(),
     });
   }
 
