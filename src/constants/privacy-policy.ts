@@ -3,6 +3,7 @@
 // 운영자가 채우는 값은 여기에 적지 않고 legal-owner-fields.ts 한 곳에서 가져온다.
 import {
   EMAIL_PRIVACY_EFFECTIVE_DATE,
+  EMAIL_PRIVACY_NOTICE_DATE,
   isCalendarDate,
   LEGAL_BLANK_TEXT,
   legalFieldCell,
@@ -105,9 +106,13 @@ export function buildPrivacyPolicyWith(
     ? (EMAIL_PRIVACY_EFFECTIVE_DATE ?? LEGAL_BLANK_TEXT)
     : (extras.effectiveDate ?? text('effectiveDate'));
   const version = emailOnly ? PRIVACY_VERSION_EMAIL : PRIVACY_VERSION_BEFORE_EMAIL;
+  // 1.1에는 변경 안내일을 시행일 옆에 둔다(시행 전후 모두 보인다). 1.0 문서는 이 줄을 바꾸지 않는다.
+  const meta = emailOnly
+    ? `시행일: ${effective} · 변경 안내일: ${EMAIL_PRIVACY_NOTICE_DATE} · 버전 ${version}`
+    : `시행일: ${effective} · 버전 ${version}`;
   return {
     title: '개인정보 처리방침',
-    meta: `시행일: ${effective} · 버전 ${version}`,
+    meta,
     intro: [
       ...(emailOnly
         ? [
