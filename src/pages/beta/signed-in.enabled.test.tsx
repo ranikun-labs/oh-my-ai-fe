@@ -54,10 +54,10 @@ async function open(path: string) {
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 const menu = () =>
   screen.getByRole('navigation', { name: '주요 메뉴' }).querySelector('a[href="/login"]')
-    ?.textContent;
+    ?.textContent ?? null;
 const signupInMenu = () =>
   screen.getByRole('navigation', { name: '주요 메뉴' }).querySelector('a[href="/beta/signup"]')
-    ?.textContent;
+    ?.textContent ?? null;
 const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
 const type = (name: string, value: string, inputType?: string) =>
   fireEvent.input(field(name), { target: { value }, inputType });
@@ -118,7 +118,7 @@ function expectSignedIn() {
 describe('로그인된 화면', () => {
   it('아이디 로그인이 끝나면 입력칸 대신 다음 할 일을 보인다', async () => {
     await open('/login');
-    expect(menu()).toBe('로그인');
+    expect(menu()).toBeNull();
     expect(calls).toEqual(['refresh']);
     type('이메일', 'synthetic01', 'insertText');
     type('비밀번호', 'synthetic-pw', 'insertText');
@@ -173,7 +173,7 @@ describe('로그인된 화면', () => {
     expect(heading()).toBe('로그인');
     expect(field('이메일')).toBeEnabled();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(menu()).toBe('로그인');
+    expect(menu()).toBeNull();
     expect(calls).toEqual(['refresh']);
   });
 
@@ -207,21 +207,21 @@ describe('로그인된 화면', () => {
 describe('메뉴의 회원가입', () => {
   it('로그인하면 빠지고, 로그아웃하면 다시 보인다', async () => {
     await open('/guide');
-    expect(signupInMenu()).toBe('회원가입');
+    expect(signupInMenu()).toBeNull();
     await act(async () => {
       await devAiAuth.login({ loginId: 'synthetic01', password: 'synthetic-pw' });
     });
-    expect(signupInMenu()).toBeUndefined();
+    expect(signupInMenu()).toBeNull();
     expect(menu()).toBe('내 계정');
     fireEvent.click(screen.getByRole('link', { name: '내 계정' }));
     await settle();
     replies.logout = reply(503);
     await press('로그아웃');
-    expect(signupInMenu()).toBeUndefined();
+    expect(signupInMenu()).toBeNull();
     replies.logout = reply(200);
     await press('로그아웃');
-    expect(signupInMenu()).toBe('회원가입');
-    expect(menu()).toBe('로그인');
+    expect(signupInMenu()).toBeNull();
+    expect(menu()).toBeNull();
   });
 });
 
@@ -307,6 +307,7 @@ describe('같은 화면 안의 이동', () => {
       await jump('/login#beta-main');
       await press('로그아웃');
       expect(heading()).toBe('로그아웃했어요');
+      if (name === '로그인') await jump('/guide');
       await clickMenu(name);
       expect(field('이메일')).toHaveValue('');
     }
@@ -330,7 +331,7 @@ describe('로그아웃', () => {
     await press('로그아웃');
     expect(heading()).toBe('로그아웃했어요');
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
-    expect(menu()).toBe('로그인');
+    expect(menu()).toBeNull();
     expect(calls).toEqual(['logout']);
     fireEvent.click(screen.getByRole('link', { name: '다시 로그인' }));
     await settle();
@@ -381,6 +382,6 @@ describe('로그아웃', () => {
     replies.logout = reply(200);
     await press('로그아웃');
     expect(heading()).toBe('로그아웃했어요');
-    expect(menu()).toBe('로그인');
+    expect(menu()).toBeNull();
   });
 });

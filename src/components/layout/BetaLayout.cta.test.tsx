@@ -19,7 +19,7 @@ describe('header sign-up CTA', () => {
         <BetaLayout />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('button', { name: '가입 준비 중' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: '가입 준비 중' })).toBeNull();
     expect(screen.queryByRole('link', { name: '회원가입' })).toBeNull();
     expect(screen.queryByRole('link', { name: /신청/ })).toBeNull();
   });
@@ -35,7 +35,7 @@ describe('header sign-up CTA', () => {
   });
 
   it.each(['preparing', 'available'] as const)(
-    'links to sign-up when it is on (application %s)',
+    'keeps sign-up out of the header when it is on (application %s)',
     async (application) => {
       vi.resetModules();
       vi.doMock('@/lib/beta-api/auth-session', () => ({ DEVAI_LOGIN_TARGET: 'devai-auth:login' }));
@@ -50,10 +50,7 @@ describe('header sign-up CTA', () => {
           <OnLayout />
         </MemoryRouter>,
       );
-      expect(screen.getByRole('link', { name: '회원가입' })).toHaveAttribute(
-        'href',
-        BETA_ROUTE_PATHS.signup,
-      );
+      expect(screen.queryByRole('link', { name: '회원가입' })).toBeNull();
       expect(screen.queryByText('가입 준비 중')).toBeNull();
       expect(screen.queryByRole('link', { name: /신청/ })).toBeNull();
     },
