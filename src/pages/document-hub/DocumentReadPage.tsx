@@ -219,7 +219,9 @@ export function DocumentReadPage({ documentId, preview = false }: DocumentReadPa
                 void run(
                   () => client.deleteDocument(info.id, info.version),
                   () => {
-                    refresh();
+                    // 주소가 바뀌는 경우(문서 주소에서 목록으로)에는 HubLayout이 한 번 새로 읽는다.
+                    // 넓은 화면의 미리 보기는 주소가 그대로라 여기서 한 번 읽는다(RPL-633). 두 경로 모두 1회다.
+                    if (preview) refresh();
                     void navigate(`${DOCUMENT_HUB_PATHS.home}${search}`, {
                       replace: true,
                       state: { notice: '문서를 삭제했어요.' },
