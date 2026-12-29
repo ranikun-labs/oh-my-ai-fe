@@ -59,7 +59,6 @@ describe('document hub placeholders and white-background dividers', () => {
       ".document-hub:not([data-columns='1']) > .dh-main",
       '.document-hub .dh-side > .dh-usage',
       '.document-hub .dh-doc > .beta-h2 + .dh-sub',
-      '.document-hub .dh-title-box',
       '.document-hub .dh-help',
       '.document-hub #dh-preview',
     ])
@@ -71,6 +70,13 @@ describe('document hub placeholders and white-background dividers', () => {
       /@media \(min-width: 56\.25em\)\s*\{\s*\.beta-landing:has\(\.document-hub\) > header\s*\{\s*border-bottom:\s*1px solid var\(--beta-line\);/,
     );
     expect(strip(betaCss)).not.toMatch(/>\s*header\s*\{/);
+  });
+
+  it('underlines the title field with the input line color (3:1 on white), not the decorative line', () => {
+    expect(rule('.document-hub .dh-title-box')).toMatch(
+      /border-bottom:\s*1px solid var\(--beta-input-line\)/,
+    );
+    expect(rule('.document-hub .dh-title-box')).not.toMatch(/border-bottom:\s*1px solid var\(--beta-line\)/);
   });
 
   it('keeps the green focus line on the title field', () => {
