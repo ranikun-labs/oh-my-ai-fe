@@ -13,6 +13,8 @@ const press = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 function open(path: string, client = createMockDocumentHub('normal')) {
   const create = vi.spyOn(client, 'createDocument');
   const update = vi.spyOn(client, 'updateDocument');
+  const createCategory = vi.spyOn(client, 'createCategory');
+  const renameCategory = vi.spyOn(client, 'renameCategory');
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
@@ -20,7 +22,7 @@ function open(path: string, client = createMockDocumentHub('normal')) {
       </Routes>
     </MemoryRouter>,
   );
-  return { create, update };
+  return { create, update, createCategory, renameCategory };
 }
 async function write(title: string) {
   fireEvent.change(await screen.findByLabelText('제목'), { target: { value: title } });
@@ -68,5 +70,32 @@ describe('저장 안내 확인', () => {
     press('저장하기');
     expect(screen.getByRole('dialog', { name: TITLE })).toBeVisible();
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it.each(['만들기', '바꾸기'])('카테고리 %s도 확인하기 전에는 보내지 않는다', async (button) => {
+    const { createCategory, renameCategory } = open('/documents');
+    const sent = button === '만들기' ? createCategory : renameCategory;
+    fireEvent.click(await screen.findByRole('button', { name: '카테고리 관리' }));
+    if (button === '바꾸기')
+      fireEvent.click(screen.getAllByRole('button', { name: /이름 바꾸기$/ })[0]);
+    const name = () => screen.getByLabelText(button === '만들기' ? '새 카테고리' : '새 이름');
+    fireEvent.change(name(), { target: { value: '새 이름표' } });
+    press(button);
+    expect(screen.getByRole('dialog', { name: TITLE })).toBeVisible();
+    press('돌아가기');
+    expect(name()).toHaveValue('새 이름표');
+    expect(createCategory).not.toHaveBeenCalled();
+    expect(renameCategory).not.toHaveBeenCalled();
+
+    press(button);
+    press('확인하고 저장하기');
+    await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+    // 확인은 글 저장과 함께 쓴다. 이어서 만들 때는 다시 묻지 않는다.
+    await waitFor(() => expect(screen.getByLabelText('새 카테고리')).toHaveValue(''));
+    fireEvent.change(screen.getByLabelText('새 카테고리'), { target: { value: '둘째' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: '만들기' })).toBeEnabled());
+    press('만들기');
+    expect(screen.queryByRole('dialog', { name: TITLE })).toBeNull();
+    await waitFor(() => expect(createCategory).toHaveBeenCalledTimes(button === '만들기' ? 2 : 1));
   });
 });

@@ -25,7 +25,7 @@ import {
   readLegalReviewed,
   LEGAL_SOURCE,
 } from '../../scripts/check-hub-off-bundle.mjs';
-import { findHubPrivacyGateError } from '../../scripts/document-hub-gate';
+import { findHubPrivacyGateError, findHubReviewedMismatch } from '../../scripts/document-hub-gate';
 import { usePrivacyVersionAtOpen } from '@/lib/privacy-version-at-open';
 import { PrivacyPolicyPage } from '@/pages/beta/PrivacyPolicyPage';
 
@@ -189,6 +189,13 @@ const BUILD = { mode: 'production', root: '/repo', outDir: 'dist' };
 describe('처리방침 1.2 빌드 검사', () => {
   it('아무것도 채우지 않은 지금 기록은 통과한다(1.2가 나오지 않는다)', () => {
     expect(findHubPrivacyGateError(BUILD)).toBeNull();
+  });
+
+  it('법률 확인 상수와 기록의 reviewed가 다르면 실패한다', () => {
+    expect(findHubReviewedMismatch(false, true)).toMatch(/다릅니다/);
+    expect(findHubReviewedMismatch(true, false)).toMatch(/다릅니다/);
+    expect(findHubReviewedMismatch(false, false)).toBeNull();
+    expect(findHubReviewedMismatch(true, true)).toBeNull();
   });
 
   it('기록을 모두 채워도 본문에 [확인 중]이 남아 있으면 실패하고, 0개면 통과한다', () => {

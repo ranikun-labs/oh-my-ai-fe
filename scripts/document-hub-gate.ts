@@ -6,6 +6,7 @@ import type { Plugin } from 'vite';
 
 import {
   DOCUMENT_HUB_LEGAL,
+  HUB_LEGAL_REVIEWED,
   hubLegalProblems,
   type HubLegalRecord,
 } from '../src/constants/document-hub-legal';
@@ -14,6 +15,13 @@ import { LEGAL_OWNER_FIELDS } from '../src/constants/legal-owner-fields';
 import { buildHubPrivacyPolicy } from '../src/constants/privacy-policy-hub';
 import { buildHubTerms } from '../src/constants/terms-hub';
 import { isMockBuild } from './legal-fields-gate';
+
+// 화면은 상수(HUB_LEGAL_REVIEWED)를, 가입 요청은 기록(DOCUMENT_HUB_LEGAL.reviewed)을 본다.
+// 둘이 다르면 보이지 않은 버전으로 가입을 기록할 수 있어 시험용 빌드도 막는다.
+export function findHubReviewedMismatch(flag: boolean, reviewed: boolean): string | null {
+  if (flag === reviewed) return null;
+  return `[privacy-1.2] HUB_LEGAL_REVIEWED(${flag})와 DOCUMENT_HUB_LEGAL.reviewed(${reviewed})가 다릅니다. src/constants/document-hub-legal.ts에서 reviewed에 HUB_LEGAL_REVIEWED를 그대로 쓰세요.`;
+}
 
 // 확인 완료 표시나 날짜를 하나라도 적으면 게시하려는 것으로 본다. 기간만 하나씩 확정하는 것은 통과한다(새 문서는 아직 나오지 않는다).
 export function findHubPrivacyGateError(
@@ -56,6 +64,8 @@ export function documentHubGate(): Plugin {
     name: 'document-hub-gate',
     apply: 'build',
     configResolved(config) {
+      const mismatch = findHubReviewedMismatch(HUB_LEGAL_REVIEWED, DOCUMENT_HUB_LEGAL.reviewed);
+      if (mismatch !== null) throw new Error(mismatch);
       const privacyError = findHubPrivacyGateError({
         mode: config.mode,
         root: config.root,

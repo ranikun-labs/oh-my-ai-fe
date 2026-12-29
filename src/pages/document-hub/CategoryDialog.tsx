@@ -10,6 +10,7 @@ import type {
 
 import { errorText } from './copy';
 import { HubDialog } from './parts';
+import { StorageNoticeDialog } from './StorageNoticeDialog';
 import { useIdempotentSend } from './useIdempotentSend';
 import { useReturnFocus } from './useReturnFocus';
 
@@ -18,6 +19,9 @@ interface CategoryDialogProps {
   categories: Category[];
   // 목록을 새로 읽는 중이면 버전이 낡았을 수 있어 확정 버튼을 막는다.
   refreshing: boolean;
+  // 저장 안내를 확인했는지. 카테고리 이름도 서버에 저장되므로 확인하기 전에는 보내지 않는다(RPL-633).
+  noticeSeen: boolean;
+  confirmNotice: () => void;
   onChanged: () => void;
   onShowDocuments: (id: string) => void;
   onDeleted: (id: string) => void;
@@ -28,6 +32,8 @@ type Step = { kind: 'list' } | { kind: 'rename' | 'delete'; id: string };
 
 export function CategoryDialog(props: CategoryDialogProps) {
   const { client, categories, refreshing, onChanged, onShowDocuments, onDeleted, onClose } = props;
+  const { noticeSeen, confirmNotice } = props;
+  const [askingNotice, setAskingNotice] = useState(false);
   const [step, setStep] = useState<Step>({ kind: 'list' });
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -79,8 +85,13 @@ export function CategoryDialog(props: CategoryDialogProps) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (!name.trim() || waiting) return;
+    if (noticeSeen) send();
+    else setAskingNotice(true);
+  }
+
+  function send() {
     const value = name.trim();
-    if (!value || waiting) return;
     void run<Category>(() =>
       target
         ? client.renameCategory(target.id, value, target.version)
@@ -93,6 +104,20 @@ export function CategoryDialog(props: CategoryDialogProps) {
       {errorText(error)}
     </p>
   ) : null;
+
+  if (askingNotice) {
+    return (
+      <StorageNoticeDialog
+        key="notice"
+        onClose={() => setAskingNotice(false)}
+        onConfirm={() => {
+          setAskingNotice(false);
+          confirmNotice();
+          send();
+        }}
+      />
+    );
+  }
 
   if (step.kind === 'delete' && target) {
     const blocked = target.documentCount > 0 || error === 'CATEGORY_NOT_EMPTY';

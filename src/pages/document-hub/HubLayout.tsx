@@ -298,6 +298,8 @@ export function HubLayout({
 
       {managing && !kept ? (
         <CategoryDialog
+          noticeSeen={noticeSeen}
+          confirmNotice={confirmNotice}
           client={client}
           categories={categories}
           refreshing={overview.result === null}

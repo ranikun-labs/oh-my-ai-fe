@@ -577,6 +577,10 @@ test.describe('켠 시험용 빌드', () => {
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('새 카테고리').fill('공부');
     const make = dialog.getByRole('button', { name: '만들기' });
+    // 첫 저장이라 안내가 먼저 열린다. 확인한 뒤의 실패에서 초점을 본다.
+    await make.click();
+    await page.getByRole('button', { name: '확인하고 저장하기' }).click();
+    await expect(dialog.getByRole('alert')).toBeVisible();
     await make.focus();
     await page.keyboard.press('Enter');
     await expect(dialog.getByRole('alert')).toBeVisible();
