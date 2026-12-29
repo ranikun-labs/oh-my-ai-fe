@@ -32,13 +32,14 @@ export interface PolicyExtras {
 
 const NO_EXTRAS: PolicyExtras = { retentionRows: [], deleteItems: [] };
 
-// 이메일로만 가입하는 화면(RPL-673)의 스위치가 켜진 빌드에서만 가입·이용 행의 아이디 설명을 바꾼다.
-// 꺼진 빌드의 문구는 이 값과 상관없이 지금 그대로다(__fixtures__/legal-hub-off.json이 고정한다).
+// 이메일로만 가입하는 문구(아이디 설명)를 쓸지 정한다. 처리방침 화면은 시행일이 정해졌는지로 정하고, 가입 스위치와는 무관하다(RPL-673).
+// 꺼진 기본 문서의 문구는 이 값과 상관없이 지금 그대로다(__fixtures__/legal-hub-off.json이 고정한다).
 export interface PolicyOptions {
   emailOnly?: boolean;
 }
 
-// 처리방침 버전. 꺼진 문서는 1.0 그대로다. 이메일 가입을 켠 문서는 1.1이며, 1.0 전체 내용을 화면에서 함께 보여 준다.
+// 처리방침 버전. 시행일이 정해진 문서는 1.1이고, 1.0 전체 내용을 화면 맨 아래에 접어 함께 보여 준다.
+// 1.1 화면은 시행일 전에 예고로 게시할 수 있다. 실제로 적용되는 버전은 appliedPrivacyVersion이 정한다.
 export const PRIVACY_VERSION_BEFORE_EMAIL = '1.0';
 export const PRIVACY_VERSION_EMAIL = '1.1';
 
@@ -49,17 +50,34 @@ const ID_AFTER_TEXT =
   '아이디(직접 정한 아이디. 이메일로 가입하면 서버가 만든 내부 아이디이며 화면에 보이지 않습니다)';
 const EMAIL_CHANGE_NOTE = `1.1에서 바뀐 점: 아이디 설명. 변경 전(1.0): ${ID_BEFORE_TEXT}. 변경 후(1.1): ${ID_AFTER_TEXT}.`;
 // 시행일이 아직 오지 않았을 때도 읽는 사람이 알 수 있게 고정 문장으로 적는다. 날짜 비교로 바뀌지 않는다.
-const EMAIL_PENDING_NOTE = '시행일 전까지는 아래 1.0이 적용됩니다.';
+const EMAIL_PENDING_NOTE = '시행일 전까지는 이 화면 맨 아래의 1.0이 적용됩니다.';
 
-// 1.1 처리방침을 보여 줄지 정한다. 시행일이 빈칸이 아니고 달력 날짜일 때만 참이다. 가입 스위치와는 무관하다.
+// 1.1 처리방침을 보여 줄지 정한다. 시행일이 빈칸이 아니고 달력 날짜일 때만 참이다(앞뒤 빈칸도 거부). 가입 스위치와는 무관하다.
+// 예고 기간에도 참이다. 가입 요청이 보내는 버전은 appliedPrivacyVersion을 쓴다.
 export function emailPrivacyPublished(date: string | null = EMAIL_PRIVACY_EFFECTIVE_DATE): boolean {
-  return date !== null && isCalendarDate(date.trim());
+  return date !== null && isCalendarDate(date);
 }
 
-// 가입 요청이 보내는 처리방침 버전과 처리방침 화면의 버전 표기가 함께 쓰는 단일 원본(RPL-673).
-// 시행일이 정해졌으면 1.1, 아니면 1.0이다. 문자열을 다른 곳에 따로 적지 않는다.
-export function currentPrivacyVersion(): string {
-  return emailPrivacyPublished() ? PRIVACY_VERSION_EMAIL : PRIVACY_VERSION_BEFORE_EMAIL;
+// 한국 시간(Asia/Seoul) 오늘 날짜를 YYYY-MM-DD로 돌려준다(RPL-673).
+export function koreaToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}
+
+// 지금 적용 중인 처리방침 버전(RPL-673). 시행일이 한국 시간 오늘 이전 또는 당일이면 1.1, 없거나 미래면 1.0이다.
+// 예고 기간의 1.1 화면도 1.0을 보낸다. 서버 버전이 1.0인 동안 1.1을 보내면 가입이 409로 막히기 때문이다.
+// 가입 화면은 연 순간 한 번만 이 값을 정하고, 전송할 때 다시 계산하지 않는다(usePrivacyVersionAtOpen).
+export function appliedPrivacyVersion(
+  date: string | null = EMAIL_PRIVACY_EFFECTIVE_DATE,
+  now: Date = new Date(),
+): string {
+  return emailPrivacyPublished(date) && date !== null && date <= koreaToday(now)
+    ? PRIVACY_VERSION_EMAIL
+    : PRIVACY_VERSION_BEFORE_EMAIL;
 }
 
 const ACCOUNT_INFO =

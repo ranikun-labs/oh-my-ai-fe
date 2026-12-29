@@ -14,7 +14,7 @@ import { PASSWORD_RESET_OPEN } from '@/constants/password-reset-open';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { EMAIL_ONLY_SIGNUP_NOTICE_ITEMS } from '@/constants/signup-notice';
 import { TERMS_VERSION } from '@/constants/terms-version';
-import { currentPrivacyVersion } from '@/constants/privacy-policy';
+import { usePrivacyVersionAtOpen } from '@/lib/privacy-version-at-open';
 import { googleButtonVisible } from '@/lib/beta-api/google-login';
 import { rateLimitedText, rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
@@ -64,6 +64,8 @@ export function EmailOnlySignupForm() {
   // 코드 화면의 '다시 가입'에서 넘어온 경우에만 이메일을 채우고, 같은 탭에 표식이 남아 있으면 이어서 하기를 보인다.
   const resumeEmail = (location.state as Partial<CodeState> | null)?.email ?? '';
   const [liveMarker] = useState<string | null>(() => readSignupMarker());
+  // 화면을 연 순간의 적용 버전(RPL-673). 전송할 때 다시 계산하지 않는다.
+  const privacyVersion = usePrivacyVersionAtOpen();
   const [email, setEmail] = useState(resumeEmail);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -174,7 +176,7 @@ export function EmailOnlySignupForm() {
       ageConfirmed,
       termsAgreed,
       termsVersion: TERMS_VERSION,
-      privacyNoticeVersion: currentPrivacyVersion(),
+      privacyNoticeVersion: privacyVersion,
     });
   }
 
