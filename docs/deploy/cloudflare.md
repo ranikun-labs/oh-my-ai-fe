@@ -73,7 +73,7 @@
 
 먼저 주소 변수 3개만 넣은 빌드를 승격해 시행일을 공개하고 `/privacy`와 `/terms`를 확인한다. Owner가 공개를 승인하면 서버의 가입, Google, 연결 해제, 비밀번호 재설정을 켜고 확인한다. 그 뒤에만 나머지 변수 5개를 넣고 같은 커밋을 다시 빌드해 승격한다. `main` 병합과 주소 변수 3개만 넣은 빌드의 승격은 Claude 연결 시험을 기다리지 않는다. 이 빌드는 Claude 연결을 준비 중으로 안내한다. 서버 주소와 `VITE_DEVAI_SIGNUP_OPEN=true`를 함께 넣은 빌드는 홈·가이드·가입·연결 화면에서 Claude 웹을 '사용 가능'으로 안내한다. 그래서 가입을 여는 빌드는 지정 계정으로 실제 Claude 웹 연결 시험을 통과하고 서버를 켜서 확인한 뒤에만 승격한다. 서버 약관 목록의 버전과 시행일은 `src/constants/terms-version.ts`, `src/constants/legal-owner-fields.ts`의 `effectiveDate`와 같아야 하고, 서버 개인정보 고지의 버전은 처리방침에 적힌 버전과 같아야 한다. 시행일 전(한국 시각 0시 기준)에는 서버가 가입을 받지 않는다.
 
-이메일로만 가입하는 화면(`VITE_DEVAI_EMAIL_SIGNUP_ENABLED`, RPL-673)은 다음 순서로 켠다. ① 서버에서 이메일 가입을 켜고 확인한다. ② 새 문안의 승인 값을 `DEVAI_LEGAL_APPROVED_SHA256`에 등록한다. 문안 파일이 바뀌었으므로 이 값은 꺼진 빌드에도 필요하다. 값을 먼저 넣지 않으면 다음 빌드가 실패한다(11.8). ③ `VITE_DEVAI_EMAIL_SIGNUP_ENABLED=true`로 화면 스위치를 켜고 빌드해 공개한다. 끌 때는 화면 스위치를 먼저 끄고 빌드해 공개한 뒤에 서버 가입을 끈다. 이메일로만 가입한 사람이 생긴 뒤에는 이메일 로그인을 끄지 않는다. 승인 값 등록과 공개는 가입 공개 승인 묶음에서 Owner가 한다.
+이메일로만 가입하는 화면(`VITE_DEVAI_EMAIL_SIGNUP_ENABLED`, RPL-673)은 다음 순서로 켠다. ① 켜기 전에 서버의 이메일 가입과 이메일 로그인이 켜져 있고, 같은 버전의 탈퇴 처리 도구가 준비돼 있어야 한다. ② 새 승인 값을 `DEVAI_LEGAL_APPROVED_SHA256`에 등록한다. 이 값은 이 변경이 들어간 첫 `deploy:build` 전에 등록한다. 문안 파일이 바뀌었으므로 꺼진 빌드도 이 값이 필요하다(11.8). ③ `VITE_DEVAI_SIGNUP_OPEN=true`와 승인된 API 주소가 있는 상태에서 `VITE_DEVAI_EMAIL_SIGNUP_ENABLED=true`로 화면 스위치를 켜고 빌드해 공개한다. 가입이 열리지 않은 채 스위치만 켜면 `deploy:build`와 `pnpm build`가 실패한다. 끌 때는 화면 스위치를 먼저 끄고 빌드해 공개한 뒤, 인증 대기 시간이 지나면 서버 가입을 끈다. 이메일로만 가입한 사람이 생긴 뒤에는 이메일 로그인을 끄지 않는다. 승인 값 등록과 공개는 가입 공개 승인 묶음에서 Owner가 한다.
 
 되돌리거나 일부만 닫을 때:
 
@@ -335,7 +335,7 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
   2. 승인된 커밋에서 `pnpm legal:hash`를 실행해 64자리 값을 얻는다. 이 명령은 읽기 전용이다.
   3. Owner가 Cloudflare 빌드 변수 `DEVAI_LEGAL_APPROVED_SHA256`에 그 값을 넣는다. 값은 PR 본문과 로그에 옮기지 않는다.
   4. 그 뒤 빌드(자동 배포 또는 수동)를 진행한다.
-- `pnpm build`를 직접 쓰면 이 검사가 없다. 자동 배포의 Build command는 `pnpm deploy:build`여야 한다.
+- 이메일 가입 스위치가 꺼진 `pnpm build`에는 이 검사가 없다. 스위치를 켠 빌드는 `pnpm build`에서도 승인 값과 안내 검사를 한다. 자동 배포의 Build command는 `pnpm deploy:build`여야 한다.
 - 해시는 비밀값이 아니지만, 승인 기준을 Cloudflare 한 곳에 두려고 PR과 빌드 로그에 적지 않는다.
 - 주석이나 서식만 바꿔도 해시가 바뀐다. 그때도 새 승인 값이 필요하다.
 - 값이 없거나 형식이 틀리거나 법률 파일을 읽지 못하면 `deploy:build`가 다른 검사보다 먼저 실패한다. 값이 다르면 실패한다. 실패 메시지는 해결 방법만 말하고 값은 출력하지 않는다.
