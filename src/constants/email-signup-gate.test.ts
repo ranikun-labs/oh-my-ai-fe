@@ -28,8 +28,11 @@ describe('이메일 가입 스위치 꺼짐', () => {
 });
 
 describe('이메일 가입 스위치 켜짐 (운영 빌드)', () => {
-  const on = (approvedHash: unknown, items?: readonly { label: string; text: string }[]) =>
-    findEmailSignupGateError({ ...base, emailFlag: 'true', approvedHash, items });
+  const on = (
+    approvedHash: unknown,
+    items?: readonly { label: string; text: string }[],
+    privacyDate: string | null = '2030-01-31',
+  ) => findEmailSignupGateError({ ...base, emailFlag: 'true', approvedHash, items, privacyDate });
 
   it('현재 문안 해시와 같은 승인 값이면 통과한다', () => {
     expect(on(CURRENT)).toBeNull();
@@ -92,6 +95,13 @@ describe('이메일 가입 스위치 켜짐 (운영 빌드)', () => {
     expect(on(CURRENT, bad)).toContain('[email-signup-notice]');
   });
 
+  it('처리방침 시행일이 비었거나 달력 날짜가 아니면 실패한다', () => {
+    expect(on(CURRENT, undefined, null)).toContain('[email-privacy-date]');
+    expect(on(CURRENT, undefined, '2026-13-01')).toContain('[email-privacy-date]');
+    expect(on(CURRENT, undefined, '2026-02-30')).toContain('[email-privacy-date]');
+    expect(on(CURRENT, undefined, '2030-01-31')).toBeNull();
+  });
+
   it('받는 정보 항목이 없어도 실패한다', () => {
     expect(on(CURRENT, [])).toContain('[email-signup-notice]');
   });
@@ -113,17 +123,18 @@ describe('실제 저장소 문안 지문', () => {
   it('현재 파일로 계산한 지문을 승인 값으로 넣으면 켜진 운영 빌드가 통과한다', () => {
     const hash = currentLegalHash(process.cwd());
     expect(hash).toMatch(/^[0-9a-f]{64}$/);
-    expect(
-      findEmailSignupGateError({
-        mode: 'production',
-        root: process.cwd(),
-        outDir: 'dist',
-        emailFlag: 'true',
-        approvedHash: hash,
-        currentHash: hash,
-        signupFlag: 'true',
-        apiOrigin: APPROVED_BETA_API_ORIGIN,
-      }),
-    ).toBeNull();
+    const input = {
+      mode: 'production',
+      root: process.cwd(),
+      outDir: 'dist',
+      emailFlag: 'true',
+      approvedHash: hash,
+      currentHash: hash,
+      signupFlag: 'true',
+      apiOrigin: APPROVED_BETA_API_ORIGIN,
+    };
+    // 시행일을 정하기 전에는 실제 값(null)으로 막힌다. 정한 날짜를 넣은 경우에만 통과한다.
+    expect(findEmailSignupGateError(input)).toContain('[email-privacy-date]');
+    expect(findEmailSignupGateError({ ...input, privacyDate: '2030-01-31' })).toBeNull();
   });
 });

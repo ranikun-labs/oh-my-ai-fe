@@ -2,6 +2,7 @@
 // 대괄호 숫자([130] 등)는 아직 확정하지 않은 기간이다. 값을 확정한 기록을 남긴 뒤 대괄호를 뺀다. 남아 있으면 초안 표시가 유지되고 가입이 열린 운영 빌드가 실패한다.
 // 운영자가 채우는 값은 여기에 적지 않고 legal-owner-fields.ts 한 곳에서 가져온다.
 import {
+  EMAIL_PRIVACY_EFFECTIVE_DATE,
   LEGAL_BLANK_TEXT,
   legalFieldCell,
   legalFieldText,
@@ -36,6 +37,14 @@ export interface PolicyOptions {
   emailOnly?: boolean;
 }
 
+// 처리방침 버전. 꺼진 문서는 1.0 그대로다. 이메일 가입을 켠 문서는 1.1이며, 1.0 전체 내용을 화면에서 함께 보여 준다.
+export const PRIVACY_VERSION_BEFORE_EMAIL = '1.0';
+export const PRIVACY_VERSION_EMAIL = '1.1';
+
+// 1.1에서 바뀐 점. 한 문장으로 적는다(RPL-673).
+const EMAIL_CHANGE_NOTE =
+  '1.1에서 바뀐 점: 이메일만으로 가입하면 서버가 내부 아이디를 만들어 저장합니다.';
+
 const ACCOUNT_INFO =
   '아이디, 이메일, 비밀번호(원래 값은 저장하지 않음), 계정 번호, 가입 시각, 만 14세 확인과 약관 동의 기록(시각, 보여 준 약관과 안내의 버전), 계정 상태와 변경 이력';
 // 괄호는 "내부 아이디"에만 걸린다. 이메일로 가입하면 서버가 아이디를 만들어 저장하고, 그 값은 화면에 보이지 않는다.
@@ -56,10 +65,17 @@ export function buildPrivacyPolicyWith(
   options: PolicyOptions = {},
 ): LegalDocument {
   const text = (key: LegalOwnerFieldKey) => legalFieldText(fields, key);
+  const emailOnly = options.emailOnly === true;
+  // 켠 문서의 시행일은 약관 시행일과 따로 둔다. 정하지 않았으면 확인 중으로 나오고, 빌드 검사가 막는다.
+  const effective = emailOnly
+    ? (EMAIL_PRIVACY_EFFECTIVE_DATE ?? LEGAL_BLANK_TEXT)
+    : (extras.effectiveDate ?? text('effectiveDate'));
+  const version = emailOnly ? PRIVACY_VERSION_EMAIL : PRIVACY_VERSION_BEFORE_EMAIL;
   return {
     title: '개인정보 처리방침',
-    meta: `시행일: ${extras.effectiveDate ?? text('effectiveDate')} · 버전 1.0`,
+    meta: `시행일: ${effective} · 버전 ${version}`,
     intro: [
+      ...(emailOnly ? [{ kind: 'text' as const, text: EMAIL_CHANGE_NOTE }] : []),
       {
         kind: 'text',
         text: 'Ranikun Labs(개인 운영)가 제공하는 Dev AI 무료 Open Beta에 적용합니다. 이 문서는 개인정보를 어떻게 처리하는지 알리는 안내이며, 이 문서로 동의를 받지 않습니다.',

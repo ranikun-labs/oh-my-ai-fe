@@ -34,11 +34,22 @@ describe('이메일로만 가입하는 화면의 처리방침 (스위치 켜짐)
     expect(on).toContain('서버가 만든 내부 아이디이며 화면에 보이지 않습니다');
   });
 
-  it('바뀌는 곳은 가입·이용 행 한 칸뿐이다', () => {
-    const off = JSON.stringify(buildPrivacyPolicy(LEGAL_OWNER_FIELDS));
-    const on = JSON.stringify(buildPrivacyPolicy(LEGAL_OWNER_FIELDS, { emailOnly: true }));
-    expect(on).not.toBe(off);
-    expect(on.replace(ON_ID_ROW, OFF_ID_ROW)).toBe(off);
+  it('본문은 가입·이용 행 한 칸만 다르고, 버전과 머리말 문장만 더 바뀐다', () => {
+    const off = buildPrivacyPolicy(LEGAL_OWNER_FIELDS);
+    const on = buildPrivacyPolicy(LEGAL_OWNER_FIELDS, { emailOnly: true });
+    expect(JSON.stringify(on.sections).replace(ON_ID_ROW, OFF_ID_ROW)).toBe(
+      JSON.stringify(off.sections),
+    );
+    expect(on.meta).toContain('버전 1.1');
+    expect(off.meta).toContain('버전 1.0');
+    expect(off.meta).toBe('시행일: 2026-12-24 · 버전 1.0');
+  });
+
+  it('1.1 머리말 첫 문장은 내부 아이디를 설명하고, 시행일은 약관 날짜가 아니라 따로 비어 있다', () => {
+    const on = buildPrivacyPolicy(LEGAL_OWNER_FIELDS, { emailOnly: true });
+    const first = on.intro[0];
+    expect(first.kind === 'text' && first.text).toContain('서버가 내부 아이디를 만들어 저장합니다');
+    expect(on.meta).toContain('시행일: 확인 중');
   });
 });
 
