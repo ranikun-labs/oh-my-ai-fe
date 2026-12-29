@@ -22,6 +22,7 @@ import {
 } from '../src/constants/signup-open-rule';
 import { buildTerms } from '../src/constants/terms';
 import { EMAIL_ONLY_SIGNUP_NOTICE_ITEMS } from '../src/constants/signup-notice';
+import { EMAIL_PRIVACY_EFFECTIVE_DATE, isCalendarDate } from '../src/constants/legal-owner-fields';
 import { buildHubPrivacyPolicy, buildHubTerms } from '../src/constants/document-hub-candidates';
 import { DOCUMENT_HUB_LEGAL } from '../src/constants/document-hub-legal';
 import { TERMS_VERSION } from '../src/constants/terms-version';
@@ -76,6 +77,8 @@ export interface EmailSignupGateInput extends Pick<LegalGateInput, 'mode' | 'roo
   approvedHash: unknown;
   currentHash: string | null;
   items?: readonly { label: string; text: string }[];
+  // 이메일 가입 처리방침(1.1)의 시행일. 생략하면 legal-owner-fields의 값을 쓴다.
+  privacyDate?: string | null;
 }
 
 export function findEmailSignupGateError(input: EmailSignupGateInput): string | null {
@@ -93,6 +96,12 @@ export function findEmailSignupGateError(input: EmailSignupGateInput): string | 
   if (receive === undefined || receive.text.includes('아이디'))
     errors.push(
       `[email-signup-notice] 이메일로만 가입하는 화면을 켰는데 가입 전 안내의 "받는 정보"가 아이디를 받는다고 적혀 있거나 없습니다. 이메일 가입은 아이디를 받지 않으므로 src/constants/signup-notice.ts의 EMAIL_ONLY_SIGNUP_NOTICE_ITEMS를 고치세요.`,
+    );
+  const privacyDate =
+    input.privacyDate === undefined ? EMAIL_PRIVACY_EFFECTIVE_DATE : input.privacyDate;
+  if (privacyDate === null || !isCalendarDate(privacyDate.trim()))
+    errors.push(
+      '[email-privacy-date] 이메일 가입 처리방침(버전 1.1)의 시행일이 비어 있거나 달력 날짜(YYYY-MM-DD)가 아닙니다. src/constants/legal-owner-fields.ts의 EMAIL_PRIVACY_EFFECTIVE_DATE를 Owner와 법률 확인으로 정한 날짜로 채우세요. 날짜를 추측해 넣지 마세요.',
     );
   return errors.length === 0 ? null : errors.join('\n');
 }

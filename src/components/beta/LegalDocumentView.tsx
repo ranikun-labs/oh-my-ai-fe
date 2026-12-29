@@ -52,6 +52,31 @@ export interface LegalDocumentViewProps {
   draft: boolean;
 }
 
+// 머리말 뒤의 본문(도입 문단과 절). 화면 밖에서 이전 버전을 접어 보여 줄 때도 같은 마크업을 쓴다.
+export function LegalDocumentBody({ id, document: doc }: { id: string; document: LegalDocument }) {
+  return (
+    <>
+      {doc.intro.map((block, index) => (
+        <Block key={index} block={block} label={doc.title} />
+      ))}
+      {doc.sections.map((section, index) => (
+        <section
+          key={section.title}
+          aria-labelledby={`${id}-section-${index}`}
+          className="legal-section"
+        >
+          <h2 id={`${id}-section-${index}`} className="beta-h3">
+            {section.title}
+          </h2>
+          {section.blocks.map((block, blockIndex) => (
+            <Block key={blockIndex} block={block} label={section.title} />
+          ))}
+        </section>
+      ))}
+    </>
+  );
+}
+
 export function LegalDocumentView({ id, document: doc, draft }: LegalDocumentViewProps) {
   return (
     <div className="beta-section">
@@ -69,23 +94,7 @@ export function LegalDocumentView({ id, document: doc, draft }: LegalDocumentVie
           {doc.meta}
           {draft ? '(초안)' : ''}
         </p>
-        {doc.intro.map((block, index) => (
-          <Block key={index} block={block} label={doc.title} />
-        ))}
-        {doc.sections.map((section, index) => (
-          <section
-            key={section.title}
-            aria-labelledby={`${id}-section-${index}`}
-            className="legal-section"
-          >
-            <h2 id={`${id}-section-${index}`} className="beta-h3">
-              {section.title}
-            </h2>
-            {section.blocks.map((block, blockIndex) => (
-              <Block key={blockIndex} block={block} label={section.title} />
-            ))}
-          </section>
-        ))}
+        <LegalDocumentBody id={id} document={doc} />
       </article>
     </div>
   );
