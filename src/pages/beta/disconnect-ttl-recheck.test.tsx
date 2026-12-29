@@ -14,7 +14,7 @@ vi.mock('@/lib/beta-api/disconnect-handoff', async (importOriginal) => {
     ...actual,
     DISCONNECT_CONFIG: {
       enabled: true,
-      clientId: 'client-dev-ai',
+      clientId: 'devai-claude',
       oauthHost: 'https://oauth.example.test',
       startPath: '/disconnect/start',
       consumePath: '/disconnect/consume',
@@ -200,7 +200,7 @@ describe('login request re-check and submit lock (R-01, R-03)', () => {
     expect(nav.urls).toHaveLength(1);
     const url = new URL(nav.urls[0]!);
     expect(url.origin + url.pathname).toBe('https://oauth.example.test/disconnect/start');
-    expect(url.searchParams.get('clientId')).toBe('client-dev-ai');
+    expect(url.searchParams.get('clientId')).toBe('devai-claude');
     expect(url.searchParams.get('disconnectKey')).toBe('key-ttl-1');
   });
 });

@@ -7,6 +7,7 @@
 // 운영 상수가 null이거나 기능 플래그가 꺼져 있으면 어떤 이동도 하지 않는다.
 import { readRetryAfter } from '@/lib/beta-api/rate-limit';
 import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
+import { DEFAULT_CLIENT_ID, isAllowedClientId } from '@/lib/beta-api/client-apps';
 
 // 기능 플래그. 서버의 해제 기능이 열린 빌드에서만 'true'를 넣는다. 정확히 'true'가 아니면 꺼짐이고 어떤 이동이나 요청도 하지 않는다.
 export const DISCONNECT_FLOW_ENABLED: boolean =
@@ -27,7 +28,8 @@ export const DISCONNECT_HANDOFF_ORIGIN: string | null = APPROVED_BETA_API_ORIGIN
 
 // ② 요청 본문의 clientId. DEV 배포 env OAUTH_CLIENT_ID = devai-claude (Main이 DEV Lambda dev-platform-oauth에서 직접 확인, 2026-12-19).
 // 서버는 /disconnect/start에서 이 값과 다른 clientId를 400으로 거부한다(disconnect-flow.mjs).
-export const DISCONNECT_CLIENT_ID: string | null = 'devai-claude';
+// 허용 목록은 client-apps.ts 한 곳에만 있다. 여기 값은 기본 앱일 뿐이다.
+export const DISCONNECT_CLIENT_ID: string | null = DEFAULT_CLIENT_ID;
 
 // ①에서 시작한 interaction의 수명(초). 서버 TTL과 같다.
 export const DISCONNECT_INTERACTION_TTL_S = 600;
@@ -131,7 +133,7 @@ export function buildStartUrl(
   disconnectKey: string,
 ): string | null {
   if (!isDisconnectReady(config)) return null;
-  if (!isValidDisconnectValue(clientId) || !isValidDisconnectValue(disconnectKey)) return null;
+  if (!isAllowedClientId(clientId) || !isValidDisconnectValue(disconnectKey)) return null;
   const host = parseOauthHost(config.oauthHost);
   if (host === null || config.startPath === null) return null;
   const url = sameOriginUrl(host, config.startPath);
@@ -180,7 +182,7 @@ export function buildHandoffRequest(
   const origin = parseHandoffOrigin(approvedHandoffOrigin);
   if (origin === null) return null;
   if (typeof input.accessToken !== 'string' || input.accessToken.length === 0) return null;
-  if (!isValidDisconnectValue(input.clientId)) return null;
+  if (!isAllowedClientId(input.clientId)) return null;
   if (!isValidDisconnectValue(input.disconnectKey)) return null;
   if (!isValidDisconnectValue(input.interactionUid)) return null;
   if (!isValidBindingHash(input.bindingHash)) return null;
@@ -334,24 +336,29 @@ export interface FlowDeps {
 interface StoredSession {
   disconnectKey: string;
   startedAt: number;
+  // ①을 시작한 앱. 복귀(②)와 재시도는 이 앱과 같은 앱으로만 진행한다.
+  clientId: string;
 }
 
 function readStoredSession(store: KeyValueStore): StoredSession | null {
   const raw = store.getItem(DISCONNECT_SESSION_STORAGE_KEY);
   if (raw === null) return null;
-  let parsed: { disconnectKey?: unknown; startedAt?: unknown } | null;
+  let parsed: { disconnectKey?: unknown; startedAt?: unknown; clientId?: unknown } | null;
   try {
-    parsed = JSON.parse(raw) as { disconnectKey?: unknown; startedAt?: unknown };
+    parsed = JSON.parse(raw) as typeof parsed;
   } catch {
     parsed = null;
   }
+  // clientId가 없는 저장값은 기존 기본 앱(devai-claude) 흐름이 남긴 것이다. 있으면 허용 목록에 있어야 한다.
+  const clientId = parsed?.clientId === undefined ? DEFAULT_CLIENT_ID : parsed.clientId;
   if (
     parsed !== null &&
     isValidDisconnectValue(parsed.disconnectKey) &&
     typeof parsed.startedAt === 'number' &&
-    Number.isFinite(parsed.startedAt)
+    Number.isFinite(parsed.startedAt) &&
+    isAllowedClientId(clientId)
   ) {
-    return { disconnectKey: parsed.disconnectKey, startedAt: parsed.startedAt };
+    return { disconnectKey: parsed.disconnectKey, startedAt: parsed.startedAt, clientId };
   }
   // 저장값 자체가 깨졌을 때만 지운다. 복귀 값의 형식 오류로는 지우지 않는다.
   store.removeItem(DISCONNECT_SESSION_STORAGE_KEY);
@@ -371,7 +378,7 @@ function beginInteraction(
   if (url === null) return { kind: 'unavailable' };
   deps.store.setItem(
     DISCONNECT_SESSION_STORAGE_KEY,
-    JSON.stringify({ disconnectKey, startedAt: deps.now() }),
+    JSON.stringify({ disconnectKey, clientId, startedAt: deps.now() }),
   );
   deps.assign(url);
   return { kind: 'navigating' };
@@ -417,6 +424,8 @@ export function confirmRetry(
   if (!isDisconnectReady(config)) return { kind: 'unavailable' };
   const stored = readStoredSession(deps.store);
   if (stored === null) return { kind: 'no_session' };
+  // 앱을 바꿔 재시도하지 않는다. 저장된 앱과 다르면 아무것도 하지 않는다.
+  if (stored.clientId !== clientId) return { kind: 'unavailable' };
   return beginInteraction(deps, config, clientId, stored.disconnectKey);
 }
 
@@ -471,6 +480,8 @@ export async function resumeDisconnect(
 
   const stored = readStoredSession(deps.store);
   if (stored === null) return { kind: 'restart_required', reason: 'no_session' };
+  // 시작한 앱과 복귀 앱이 다르면 거부한다. 저장된 키는 지우지 않는다(같은 앱으로 다시 시도할 수 있게).
+  if (stored.clientId !== clientId) return { kind: 'failed', reason: 'app_mismatch' };
   // 600초가 지나도 키는 지우지 않는다. 만료 판정은 checkReturnSession과 같은 기준(음수 경과 포함)을 쓴다.
   if (checkReturnSession(deps.store, deps.now()) !== 'ok') {
     return { kind: 'restart_required', reason: 'expired' };

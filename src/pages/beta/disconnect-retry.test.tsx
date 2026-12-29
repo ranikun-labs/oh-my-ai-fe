@@ -10,7 +10,7 @@ vi.mock('@/lib/beta-api/disconnect-handoff', async (importOriginal) => {
     ...actual,
     DISCONNECT_CONFIG: {
       enabled: true,
-      clientId: 'client-dev-ai',
+      clientId: 'devai-claude',
       oauthHost: 'https://oauth.example.test',
       startPath: '/disconnect/start',
       consumePath: '/disconnect/consume',

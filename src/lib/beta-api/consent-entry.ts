@@ -5,6 +5,7 @@
 
 import { DEVAI_AUTH_ENABLED } from '@/constants/devai-auth-flag';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { OFFICIAL_CLIENT_URLS } from '@/lib/beta-api/client-apps';
 
 export interface ConsentEntry {
   clientId: string;
@@ -19,8 +20,12 @@ export type ConsentEntryParse =
 
 // 허용 파라미터 규칙 표. 파라미터를 추가하려면 이 표에 한 줄만 더하고 ConsentEntry 타입에 필드를 더한다.
 // 표에 없는 이름은 미지 이름으로 거부한다(예: 계약 발효 전의 scope).
+// clientId: 기존 형식([A-Za-z0-9_-]{1,64})에 공식 클라이언트 URL 두 개만 글자 그대로 더한다.
+const escapeForRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 const ENTRY_RULES = {
-  clientId: /^[A-Za-z0-9_-]{1,64}$/,
+  clientId: new RegExp(
+    `^(?:[A-Za-z0-9_-]{1,64}|${OFFICIAL_CLIENT_URLS.map(escapeForRegExp).join('|')})$`,
+  ),
   interactionUid: /^[\x21-\x7e]{1,128}$/,
   bindingHash: /^[0-9a-f]{64}$/,
 } as const satisfies Record<'clientId' | 'interactionUid' | 'bindingHash', RegExp>;

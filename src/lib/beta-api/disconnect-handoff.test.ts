@@ -37,7 +37,7 @@ const HANDOFF_ORIGIN = BETA_ORIGIN;
 const OAUTH = 'https://oauth.example.test';
 const READY: DisconnectConfig = {
   enabled: true,
-  clientId: 'client-dev-ai',
+  clientId: 'devai-claude',
   oauthHost: OAUTH,
   startPath: '/disconnect/start',
   consumePath: '/disconnect/consume',
@@ -47,7 +47,7 @@ const KEY = 'key-disconnect-1';
 const BINDING = 'a'.repeat(64);
 const UID = 'uid-1';
 const NONCE = 'NONCE-VALUE-0123456789';
-const CLIENT = 'client-dev-ai';
+const CLIENT = 'devai-claude';
 const ACCESS = 'access-token-value';
 const NOW = 1_800_000_000;
 const RETURN_PATH = '/connect';
@@ -243,8 +243,10 @@ describe('① top-level start: GET query carries clientId and disconnectKey only
       ['disconnectKey', KEY],
     ]);
     expect(url.hash).toBe('');
+    // 저장값에는 키·시각과 시작한 앱만 든다(nonce와 토큰은 없다).
     expect(JSON.parse(deps.store.map.get(DISCONNECT_SESSION_STORAGE_KEY)!)).toEqual({
       disconnectKey: KEY,
+      clientId: CLIENT,
       startedAt: NOW,
     });
   });
@@ -287,6 +289,7 @@ describe('① top-level start: GET query carries clientId and disconnectKey only
     expect(new URL(deps.assign.mock.calls[0][0]).searchParams.get('disconnectKey')).toBe(KEY);
     expect(JSON.parse(deps.store.map.get(DISCONNECT_SESSION_STORAGE_KEY)!)).toEqual({
       disconnectKey: KEY,
+      clientId: CLIENT,
       startedAt: NOW + 900,
     });
   });
