@@ -113,11 +113,34 @@ describe('앱 고르기가 켜진 빌드', () => {
       expect(radio).not.toBeChecked();
       return radio.closest('label')!.textContent;
     });
-    expect(names).toEqual(['ChatGPT', 'Claude', 'Claude (직접 연결)', 'ChatGPT (직접 연결)']);
+    expect(names).toEqual([
+      'ChatGPT',
+      'Claude',
+      'Claude (클라이언트 ID를 직접 넣음)',
+      'ChatGPT (클라이언트 ID를 직접 넣음)',
+    ]);
     expect(screen.getByText(OFFICIAL_APPS_COPY.pickFirst)).toBeVisible();
     expect(screen.getByRole('button', { name: '연결 해제 시작' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Google로 로그인하고 연결 끊기' })).toBeDisabled();
     expect(document.body.textContent).not.toContain('https://chatgpt.com/oauth');
+  });
+
+  it('모르면 둘 다 끊으라고 알리고, 위쪽 안내와 ChatGPT 고르기가 어긋나지 않는다', async () => {
+    await open('/connect');
+    expect(screen.getByText(/잘 모르겠으면 두 가지를 차례로 끊으세요/)).toBeVisible();
+    expect(screen.getByText(OFFICIAL_APPS_COPY.scope)).toBeVisible();
+    expect(screen.getByText(OFFICIAL_APPS_COPY.preparing)).toBeVisible();
+    expect(screen.getByText('ChatGPT에서 제거')).toBeVisible();
+    expect(screen.getByText(OFFICIAL_APPS_COPY.chatgptRemove)).toBeVisible();
+    expect(document.body.textContent).not.toMatch(
+      /Claude 웹에서만 연결할 수 있어요|ChatGPT는 준비 중|등록해도 지금은 연결되지 않아요/,
+    );
+  });
+
+  it('고른 표시는 브라우저 기본색이 아니라 브랜드 초록이다', async () => {
+    await open('/connect');
+    for (const radio of screen.getAllByRole('radio'))
+      expect(radio.style.accentColor).toBe('var(--beta-accent)');
   });
 
   it.each(DISCONNECT_APPS)(
@@ -226,6 +249,8 @@ describe.each(['', 'TRUE', '1', 'true '])('앱 고르기가 꺼진 빌드 (%j)',
     expect(section.queryByRole('radio')).toBeNull();
     for (const text of Object.values(OFFICIAL_APPS_COPY))
       expect(document.body.textContent).not.toContain(text.trim());
+    expect(screen.getByText(/ChatGPT는 준비 중이에요/)).toBeVisible();
+    expect(screen.getByText(/등록해도 지금은 연결되지 않아요/)).toBeVisible();
     await press('연결 해제 시작');
     expect(startedApp()).toBe('devai-claude');
   });

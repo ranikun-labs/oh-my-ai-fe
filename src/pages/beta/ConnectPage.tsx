@@ -84,7 +84,11 @@ export function ConnectPage() {
         </h1>
         <p className="beta-lead">이메일 인증을 마친 계정으로 Dev AI 도구를 Claude에서 연결해요.</p>
         {CONNECTION_STAGE ? <p className="beta-scope">{CONNECTION_STAGE}</p> : null}
-        <p className="beta-scope">{SCOPE_TEXT}</p>
+        <p className="beta-scope">
+          {import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true' && DISCONNECT_READY
+            ? OFFICIAL_APPS_COPY.scope
+            : SCOPE_TEXT}
+        </p>
         {LOGIN_READY ? null : <p className="beta-note">가입과 로그인은 준비 중이에요.</p>}
         {LOGIN_READY && !SIGNUP_OPEN ? (
           <p className="beta-note">
@@ -204,7 +208,9 @@ export function ConnectPage() {
                 여기 적힌 상태는 운영자가 직접 관리하는 값이에요. 실시간 상태가 아니에요.
               </p>
               <p className="beta-note">
-                준비 중인 AI는 서버 주소를 직접 등록해도 지금은 연결되지 않아요.
+                {import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true' && DISCONNECT_READY
+                  ? OFFICIAL_APPS_COPY.preparing
+                  : '준비 중인 AI는 서버 주소를 직접 등록해도 지금은 연결되지 않아요.'}
               </p>
               <p className="beta-note">
                 파일 작업·Hook·Worker·세션 관제는 이 연결에 포함되지 않아요.
@@ -248,6 +254,12 @@ export function ConnectPage() {
                     : '다시 쓰려면 로그인 연결이 열린 뒤 Dev AI를 다시 등록해요.'}
                 </p>
               </dd>
+              {import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true' && DISCONNECT_READY ? (
+                <>
+                  <dt>{OFFICIAL_APPS_COPY.chatgptTitle}</dt>
+                  <dd>{OFFICIAL_APPS_COPY.chatgptRemove}</dd>
+                </>
+              ) : null}
               <dt>Dev AI 권한 폐기</dt>
               <dd>
                 {DISCONNECT_READY

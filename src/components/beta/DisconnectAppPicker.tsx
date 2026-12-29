@@ -28,6 +28,7 @@ export function DisconnectAppPicker({ value, onChange, disabled }: DisconnectApp
               type="radio"
               name={'app-' + id}
               checked={value === app.clientId}
+              style={{ accentColor: 'var(--beta-accent)' }}
               onChange={() => onChange(app.clientId)}
             />
             <span>{app.name}</span>

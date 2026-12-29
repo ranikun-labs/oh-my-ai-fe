@@ -93,8 +93,8 @@ describe('허용 목록 (client-apps.ts 한 곳)', () => {
   it('names each app for the screen and never shows the address', () => {
     expect(disconnectAppName(CHATGPT_URL)).toBe('ChatGPT');
     expect(disconnectAppName(CLAUDE_URL)).toBe('Claude');
-    expect(disconnectAppName('devai-claude')).toBe('Claude (직접 연결)');
-    expect(disconnectAppName('devai-chatgpt')).toBe('ChatGPT (직접 연결)');
+    expect(disconnectAppName('devai-claude')).toBe('Claude (클라이언트 ID를 직접 넣음)');
+    expect(disconnectAppName('devai-chatgpt')).toBe('ChatGPT (클라이언트 ID를 직접 넣음)');
     expect(disconnectAppName('https://evil.example/x')).toBeNull();
     expect(DISCONNECT_APPS.map((app) => app.clientId as string).sort()).toEqual(
       [...ALLOWED_CLIENT_IDS].sort(),
