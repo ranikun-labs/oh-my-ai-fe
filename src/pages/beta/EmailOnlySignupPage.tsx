@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { DEVAI_SIGNUP_RULES } from '@/constants/devai-auth';
 import { PASSWORD_RESET_OPEN } from '@/constants/password-reset-open';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { EMAIL_ONLY_SIGNUP_NOTICE_ITEMS } from '@/constants/signup-notice';
 import { TERMS_VERSION } from '@/constants/terms-version';
 import { googleButtonVisible } from '@/lib/beta-api/google-login';
 import { rateLimitedText, rateLimitTextOf } from '@/lib/beta-api/rate-limit';
@@ -309,6 +310,7 @@ export function EmailOnlySignupForm() {
         </div>
 
         <SignupNotice
+          items={EMAIL_ONLY_SIGNUP_NOTICE_ITEMS}
           ageConfirmed={ageConfirmed}
           termsAgreed={termsAgreed}
           ageError={attempted && !ageConfirmed}

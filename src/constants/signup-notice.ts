@@ -19,6 +19,18 @@ export const SIGNUP_NOTICE = {
   privacyLink: '개인정보 처리방침 자세히 보기',
 } as const;
 
+// 이메일로만 가입하는 화면(RPL-673)의 안내. 아이디를 받지 않는다. 서버가 아이디를 만들어 저장하는 사실은 처리방침에 적는다.
+// 스위치가 꺼진 빌드는 이 값을 쓰지 않는다(EmailOnlySignupPage는 이메일 가입 화면이 열릴 때만 그린다).
+export const EMAIL_ONLY_SIGNUP_NOTICE_ITEMS = [
+  {
+    label: '받는 정보:',
+    text: '이메일, 비밀번호, 만 14세 확인과 약관 동의 기록, 접속 기록(IP, 브라우저 정보)',
+  },
+  SIGNUP_NOTICE.items[1],
+  SIGNUP_NOTICE.items[2],
+  SIGNUP_NOTICE.items[3],
+] as const;
+
 // Google로 가입하거나 다시 동의할 때의 안내. 비밀번호를 받지 않고 이메일 인증도 없다.
 export const GOOGLE_SIGNUP_NOTICE_ITEMS = [
   {

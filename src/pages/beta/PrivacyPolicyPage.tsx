@@ -13,7 +13,9 @@ export function PrivacyPolicyPage() {
   const doc =
     import.meta.env.VITE_DEVAI_DOCUMENT_HUB_ENABLED === 'true'
       ? buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS)
-      : buildPrivacyPolicy(LEGAL_OWNER_FIELDS);
+      : buildPrivacyPolicy(LEGAL_OWNER_FIELDS, {
+          emailOnly: import.meta.env.VITE_DEVAI_EMAIL_SIGNUP_ENABLED === 'true',
+        });
   return (
     <LegalDocumentView
       id="privacy"
