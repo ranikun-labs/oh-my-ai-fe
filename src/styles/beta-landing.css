@@ -1130,3 +1130,9 @@ textarea.beta-input {
 .beta-landing .home-footer p + p {
   margin-top: 4px;
 }
+
+/* 처음 화면(.dev-home)만 종이색 바탕을 쓴다. 나머지 공개 화면은 흰 바탕이다(Owner 2026-12-29, RPL-633).
+   머리글·본문·바닥글은 이 한 규칙으로 함께 바뀐다. 색은 같은 요소의 기존 흰색 토큰(--beta-card)을 쓴다. */
+.beta-landing:not(.dev-home) {
+  --beta-bg: var(--beta-card);
+}
