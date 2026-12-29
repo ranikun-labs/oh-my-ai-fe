@@ -55,7 +55,7 @@ const usePageReady = () =>
   );
 
 const FAILURE_MESSAGE: Partial<Record<LoginFailure, string>> = {
-  invalid_input: '아이디와 비밀번호 입력을 확인해 주세요.',
+  invalid_input: '이메일과 비밀번호를 확인해 주세요.',
   bad_credentials: LOGIN_FAILED_NOTICE,
   server: '로그인을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
   malformed: '로그인을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
@@ -166,10 +166,12 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
     if (busy) return;
     if (userId.trim() === '') {
       setMissing('userId');
+      document.getElementById('login-user-id')?.focus();
       return;
     }
     if (password === '') {
       setMissing('password');
+      document.getElementById('login-password')?.focus();
       return;
     }
     setMissing(null);
@@ -183,7 +185,7 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
       ? '로그인하면 연결을 허용할지 물어봐요.'
       : '아직 준비 중이에요. 로그인이 열리면 이 화면에서 연결할 수 있어요.'
     : ready
-      ? '가입할 때 정한 아이디와 비밀번호로 로그인해 주세요.'
+      ? '가입한 이메일과 비밀번호로 로그인해 주세요.'
       : '계정 가입과 로그인은 공용 계정 서비스에서 처리해요. 이 화면은 그곳으로 가는 입구예요.';
 
   if (showPanel || panelOpen) return <SignedInPanel />;
@@ -204,21 +206,13 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
               아직 연결 준비 중이에요. 연결이 열리면 이 화면에서 로그인할 수 있어요.
             </p>
           )}
-          {SIGNUP_OPEN ? (
+          {!SIGNUP_OPEN ? (
             <p className="auth-center">
-              아직 계정이 없으신가요?
-              <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
-                회원가입
-              </Link>
-            </p>
-          ) : (
-            <p className="auth-center">
-              <span className="beta-status beta-status-preparing">가입 준비 중</span>
               <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
                 AI 연결 안내
               </Link>
             </p>
-          )}
+          ) : null}
         </>
       }
     >
@@ -249,7 +243,7 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
       {pageReady && entry.kind !== 'invalid' && googleButtonVisible() ? (
         <>
           <GoogleLoginButton entry={entry} />
-          <p className="auth-or">또는 아이디로 로그인</p>
+          <p className="auth-or">또는 이메일로 로그인</p>
         </>
       ) : null}
 
@@ -266,20 +260,27 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
       >
         <div className="beta-field">
           <label htmlFor="login-user-id" className="beta-label">
-            아이디
+            이메일
           </label>
+          {/* type=email이어도 form은 noValidate라 예전 아이디 입력이 브라우저 검사로 막히지 않는다. */}
           <Input
             id="login-user-id"
             name="userId"
-            type="text"
+            type="email"
+            inputMode="email"
             className="beta-input"
             autoComplete="username"
             disabled={!pageReady}
             value={userId}
             onChange={(event) => setUserId(event.target.value)}
             aria-invalid={missing === 'userId' ? true : undefined}
-            aria-describedby={missing === 'userId' ? 'login-missing' : undefined}
+            aria-describedby={
+              missing === 'userId' ? 'login-id-note login-missing' : 'login-id-note'
+            }
           />
+          <p id="login-id-note" className="beta-note">
+            예전에 만든 아이디로도 로그인할 수 있어요.
+          </p>
         </div>
         <div className="beta-field">
           <label htmlFor="login-password" className="beta-label">
@@ -300,7 +301,9 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
         </div>
         {missing !== null ? (
           <p id="login-missing" className="beta-note" role="alert">
-            {missing === 'userId' ? '아이디를 입력해 주세요.' : '비밀번호를 입력해 주세요.'}
+            {missing === 'userId'
+              ? '이메일 또는 아이디를 입력해 주세요.'
+              : '비밀번호를 입력해 주세요.'}
           </p>
         ) : null}
 
@@ -313,6 +316,15 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
           {!ready ? '로그인 준비 중' : busy ? '확인 중' : '로그인'}
         </button>
       </form>
+      {SIGNUP_OPEN ? (
+        <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.signup}>
+          회원가입
+        </Link>
+      ) : (
+        <p className="auth-center">
+          <span className="beta-status beta-status-preparing">가입 준비 중</span>
+        </p>
+      )}
       {PASSWORD_RESET_OPEN ? (
         <p className="auth-center">
           <Link className="beta-link" to={BETA_ROUTE_PATHS.passwordReset}>

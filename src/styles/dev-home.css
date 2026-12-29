@@ -67,8 +67,19 @@
   white-space: nowrap;
 }
 
-.dev-home .beta-nav .beta-link:last-child {
+.dev-home .beta-nav .beta-link:not(.beta-nav-login):last-child {
   padding-right: 0;
+}
+
+/* 홈 로그인은 이웃과 같은 오른쪽 여백(8px)을 두고, 같은 크기만큼 음수 여백으로 글자 끝을 메뉴 끝선에 맞춘다. */
+.dev-home .beta-nav .beta-link.beta-nav-login:last-child {
+  margin-right: calc(-1 * var(--beta-space-8));
+}
+
+@container (min-width: 44rem) {
+  .dev-home .beta-nav .beta-link.beta-nav-login:last-child {
+    margin-right: calc(-1 * var(--beta-space-12));
+  }
 }
 
 .dev-home h1,

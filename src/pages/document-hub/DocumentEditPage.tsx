@@ -15,16 +15,17 @@ import { DEFAULT_CATEGORY_NAME, errorText } from './copy';
 import { useArrivalFocus, useHub } from './hub-context';
 import { MarkdownView } from './MarkdownView';
 import { HubDialog, HubFailure, HubLoading } from './parts';
-import { useIdempotentSend } from './useIdempotentSend';
 import { useLeaveGuard } from './useLeaveGuard';
 import { useLoad } from './useLoad';
 import { useReturnFocus } from './useReturnFocus';
 
+// 다시 누른다고 될 일이 아니다. 글을 챙겨 나갈 길(내 글 복사하기)을 보인다.
 const NO_RETRY: DocumentHubErrorCode[] = [
   'UNAUTHENTICATED',
   'DEV_AI_NOT_GRANTED',
   'DOCUMENT_HUB_CLOSED',
   'DOCUMENT_NOT_FOUND',
+  'WRITES_PAUSED',
 ];
 
 interface DocumentEditPageProps {
@@ -70,17 +71,21 @@ function Editor({ current, first, onReload }: EditorProps) {
   const wanted = categories.find((category) => category.id === params.get('category'));
   const [title, setTitle] = useState(current?.document.title ?? '');
   const [content, setContent] = useState(current?.content ?? '');
-  const [picked, setPicked] = useState(
-    current?.document.categoryId ?? wanted?.id ?? categories[0]?.id ?? '',
-  );
-  // 카테고리가 하나도 없을 때 쓰기 시작했으면, 쓰는 사이 처음 생긴 것을 고른 상태로 둔다. 지워진 것이 아니다.
-  if (picked === '' && categories.length > 0) setPicked(categories[0].id);
-  const [madeId, setMadeId] = useState<string>();
+  // 빈 값은 '고르지 않음'이다. 새 글은 카테고리 항목 없이 저장되고 서버가 '내 문서'에 넣는다.
+  // 목록에서 카테고리를 보고 있다가 쓰기 시작했으면 그 카테고리를 고른 상태로 둔다.
+  const [picked, setPicked] = useState(current?.document.categoryId ?? wanted?.id ?? '');
+  // 다른 계정으로 바뀌어 글만 남은 화면은 이 계정의 카테고리로 다시 고르게 하지 않는다.
+  const kept = closeKept !== undefined;
   // 쓰는 동안 옆 칸이나 다른 곳에서 카테고리가 지워질 수 있다. 다른 곳에 몰래 넣지 않고 다시 고르게 한다.
-  // 방금 만든 '내 문서'는 목록에 아직 없을 수 있어 뺀다.
-  const gone = picked !== madeId && !categories.some((category) => category.id === picked);
-  const mustPick = gone && categories.length > 0;
-  const categoryId = gone ? '' : picked;
+  const gone = picked !== '' && !categories.some((category) => category.id === picked);
+  // 직접 고른 카테고리가 지워졌으면 목록이 비어 있어도 다시 고르게 한다. '고르지 않음'을 고르면 저장할 수 있다.
+  const mustPick = gone && !kept;
+  // 보낼 카테고리. undefined면 항목을 보내지 않는다.
+  const chosen = gone || picked === '' ? undefined : picked;
+  // 새 글에서 '내 문서'가 이미 목록에 있으면 고르지 않음을 그 항목으로 보여 준다. 같은 항목을 두 번 보이지 않게 한다.
+  const defaultBox =
+    current === null ? categories.find((c) => c.name === DEFAULT_CATEGORY_NAME) : undefined;
+  const shown = mustPick ? '' : picked === '' && defaultBox ? defaultBox.id : picked;
   // 다른 곳에서 새로 만든 카테고리일 수도 있으니 한 번 새로 읽어 확인한다.
   useEffect(() => {
     if (mustPick) refresh();
@@ -120,11 +125,13 @@ function Editor({ current, first, onReload }: EditorProps) {
   const [copied, setCopied] = useState<'done' | 'failed' | null>(null);
   const [resuming, setResuming] = useState(false);
   const [resumeNote, setResumeNote] = useState<string | null>(null);
-  const sendOnce = useIdempotentSend();
   const [saver] = useState(() => createDocumentSaver(client, current));
   // 보낸 글이 저장됐는지 모르는 채 실패했는지.
   const [unsure, setUnsure] = useState(false);
-  const kept = closeKept !== undefined;
+  // 결과를 모르게 된 요청이 보낸 카테고리. undefined면 카테고리 항목 없이 보낸 것이다.
+  const [sentTo, setSentTo] = useState<string | undefined>(undefined);
+  // 보낸 카테고리가 지워졌으면 결과를 모르는 중에도 풀어 다시 고르게 한다. 저장 전까지 몇 번이든 바꿀 수 있다.
+  const sentGone = unsure && sentTo !== undefined && !categories.some((c) => c.id === sentTo);
 
   const titleMissing = attempted && title.trim() === '';
   const dirty =
@@ -164,27 +171,6 @@ function Editor({ current, first, onReload }: EditorProps) {
     if (first) (closeKept ?? endFirst)?.();
   }
 
-  // 카테고리가 하나도 없으면 '내 문서'를 만든다. 그사이 다른 곳에서 만들었으면 그것을 쓴다.
-  async function ensureCategory(): Promise<HubResult<string>> {
-    if (categoryId) return { ok: true, value: categoryId };
-    const made = await sendOnce({ name: DEFAULT_CATEGORY_NAME }, (key) =>
-      client.createCategory(DEFAULT_CATEGORY_NAME, key),
-    );
-    if (made.ok) {
-      setMadeId(made.value.id);
-      setPicked(made.value.id);
-      return { ok: true, value: made.value.id };
-    }
-    if (made.error !== 'CATEGORY_NAME_CONFLICT') return made;
-    const listed = await client.listCategories();
-    if (!listed.ok) return listed;
-    const same = listed.value.items.find((category) => category.name === DEFAULT_CATEGORY_NAME);
-    if (!same) return made;
-    setMadeId(same.id);
-    setPicked(same.id);
-    return { ok: true, value: same.id };
-  }
-
   async function save(asNew: boolean) {
     if (busy || kept) return;
     setAttempted(true);
@@ -201,10 +187,7 @@ function Editor({ current, first, onReload }: EditorProps) {
     setCopied(null);
     setResumeNote(null);
     const saved = await safely(() =>
-      saver.save(
-        { title, categoryId, content },
-        { asNew, category: ensureCategory, wanted: () => here.current },
-      ),
+      saver.save({ title, categoryId: chosen, content }, { asNew, wanted: () => here.current }),
     );
     setBusy(false);
     if (!saved.ok) {
@@ -212,12 +195,11 @@ function Editor({ current, first, onReload }: EditorProps) {
       if (!here.current) return refresh();
       setError(saved.error);
       setUnsure(saver.unsure());
+      // 다시 고르기를 풀지 정하는 기준은 지금 고른 값이 아니라, 결과를 모르는 요청이 보낸 값이다.
+      setSentTo(saver.pendingCategory());
       // 묻는 창이 열린 사이 실패했으면 창을 닫고 까닭을 보인다.
       guard.stay();
-      if (saved.error === 'CATEGORY_NOT_FOUND') {
-        setMadeId(undefined);
-        refresh();
-      }
+      if (saved.error === 'CATEGORY_NOT_FOUND') refresh();
       return;
     }
     refresh();
@@ -360,11 +342,13 @@ function Editor({ current, first, onReload }: EditorProps) {
               <p>
                 {unsure && error === 'TEMPORARILY_UNAVAILABLE'
                   ? '잠시 뒤 이 화면에서 다시 저장해 주세요. 이미 저장됐는지는 Dev AI가 먼저 확인해요.'
-                  : errorText(error)}
+                  : error === 'CATEGORY_LIMIT_REACHED'
+                    ? `${errorText(error)} 다른 카테고리를 골라 저장해 주세요.`
+                    : errorText(error)}
               </p>
               {/* 여기서 다시 저장할 수 없는 까닭이면 글을 챙겨 갈 길을 준다. */}
               {error === 'UNAUTHENTICATED' ? signInAgain : null}
-              {NO_RETRY.includes(error) ? copyButton : null}
+              {NO_RETRY.includes(error) || unsure ? copyButton : null}
             </>
           )}
         </div>
@@ -400,10 +384,9 @@ function Editor({ current, first, onReload }: EditorProps) {
       {busy ? '저장하고 있어요' : '저장하기'}
     </button>
   );
+  // 카테고리가 하나도 없을 때는 고르기 요소가 없으므로 여기서 알린다.
   const willMakeCategory = (
-    <p className="dh-note">
-      저장하면 &lsquo;{DEFAULT_CATEGORY_NAME}&rsquo; 카테고리를 만들어 넣어 둘게요.
-    </p>
+    <p className="dh-note">고르지 않으면 &lsquo;{DEFAULT_CATEGORY_NAME}&rsquo;에 저장돼요.</p>
   );
   const exit = (
     <button
@@ -478,15 +461,17 @@ function Editor({ current, first, onReload }: EditorProps) {
           </p>
         ) : null}
 
-        {categories.length > 0 ? (
+        {categories.length > 0 || mustPick ? (
           <>
             <div className="dh-category">
               <label htmlFor="dh-category">카테고리</label>
               <select
                 id="dh-category"
                 className="dh-select"
-                value={categoryId}
-                disabled={busy}
+                value={shown}
+                // 저장 결과를 모르는 동안에는 바꾸지 않는다. 결과가 정해지면 다시 고를 수 있다.
+                // 고른 카테고리가 지워졌으면 풀어 다른 카테고리를 고르게 한다. 이전 요청은 같은 키로 먼저 확인한다.
+                disabled={busy || (unsure && !sentGone)}
                 aria-invalid={mustPick || undefined}
                 aria-describedby={mustPick ? 'dh-category-gone' : undefined}
                 onChange={(event) => setPicked(event.target.value)}
@@ -496,9 +481,15 @@ function Editor({ current, first, onReload }: EditorProps) {
                     카테고리 고르기
                   </option>
                 ) : null}
+                {current === null && defaultBox === undefined ? (
+                  <option value="">고르지 않음 (내 문서에 저장)</option>
+                ) : null}
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
                     {category.name}
+                    {category.id === defaultBox?.id && picked === ''
+                      ? ' (고르지 않으면 여기에 저장)'
+                      : ''}
                   </option>
                 ))}
               </select>
@@ -506,6 +497,7 @@ function Editor({ current, first, onReload }: EditorProps) {
             {mustPick ? (
               <p id="dh-category-gone" className="dh-field-error" role="alert">
                 고른 카테고리가 삭제됐어요. 다른 카테고리를 골라 주세요.
+                {unsure ? ' 저장하면 이전 저장이 됐는지 Dev AI가 먼저 확인해요.' : null}
               </p>
             ) : null}
           </>
@@ -555,7 +547,7 @@ function Editor({ current, first, onReload }: EditorProps) {
               {modes}
               {saveButton}
             </div>
-            {categories.length === 0 && !kept ? willMakeCategory : null}
+            {categories.length === 0 && !kept && !mustPick ? willMakeCategory : null}
           </>
         ) : null}
       </div>

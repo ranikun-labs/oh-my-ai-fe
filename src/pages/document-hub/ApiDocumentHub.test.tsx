@@ -223,6 +223,22 @@ describe('document hub screens on the api', () => {
     expect(await hubs.b.getUsage()).toMatchObject({ value: { categoryCount: 0 } });
   });
 
+  it('does not send my earlier search to the new account', async () => {
+    const { state } = await open('/documents', 2);
+    await screen.findByText('글 1');
+    type('제목으로 찾기', '글 2');
+    await waitFor(() => expect(screen.queryByText('글 1')).toBeNull());
+    const before = state.calls.length;
+    switchElsewhere(state);
+    fireEvent.click(await screen.findByRole('link', { name: /글 2/ }));
+    expect(
+      await screen.findByText('다른 계정으로 로그인되어 문서 허브를 새로 시작했어요.'),
+    ).toBeVisible();
+    const later = state.calls.slice(before).filter((call) => call.startsWith('GET /documents'));
+    expect(later.length).toBeGreaterThan(0);
+    expect(later.every((call) => !call.includes('q='))).toBe(true);
+  });
+
   it('says so and starts over when nothing was being written', async () => {
     const { state } = await open('/documents/:last', 2);
     await screen.findByRole('heading', { level: 1, name: '글 2' });

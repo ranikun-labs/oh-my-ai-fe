@@ -96,9 +96,9 @@ function open(path: string, respond: () => Promise<Response>) {
 }
 
 function login(loginId = LOGIN_ID) {
-  fireEvent.change(screen.getByLabelText('아이디'), { target: { value: loginId } });
+  fireEvent.change(screen.getByLabelText('이메일'), { target: { value: loginId } });
   fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: PASSWORD } });
-  fireEvent.submit(screen.getByLabelText('아이디').closest('form')!);
+  fireEvent.submit(screen.getByLabelText('이메일').closest('form')!);
 }
 
 afterEach(() => {
@@ -157,17 +157,17 @@ describe.each(SCREENS)('%s: 로그인 실패 안내', (_name, path) => {
     open(path, json(401));
     login();
     const link = await screen.findByRole('link', { name: LINK });
-    fireEvent.change(screen.getByLabelText('아이디'), { target: { value: 'synthetic02' } });
+    fireEvent.change(screen.getByLabelText('이메일'), { target: { value: 'synthetic02' } });
     fireEvent.click(link);
     expect(await screen.findByTestId('state')).toHaveTextContent('{"loginId":"synthetic02"}');
   });
 
   it('아이디 형식이 아닌 입력은 state에 넣지 않고 인증 화면에서 새로 입력받는다', async () => {
     open(path, json(401));
-    login('someone@example.test');
+    login('ali ce');
     fireEvent.click(await screen.findByRole('link', { name: LINK }));
     expect(await screen.findByTestId('state')).toHaveTextContent('null');
-    expect(JSON.stringify(window.history.state)).not.toContain('someone');
+    expect(JSON.stringify(window.history.state)).not.toContain('ali ce');
     expect(screen.getByLabelText('아이디')).toHaveValue('');
   });
 

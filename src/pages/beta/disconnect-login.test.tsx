@@ -169,3 +169,134 @@ describe('disconnect login inside the return screen', () => {
     expect(loginCalls).toHaveLength(1);
   });
 });
+
+describe('disconnect login: 빈 칸은 서버로 보내지 않는다', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.sessionStorage.clear();
+    window.localStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('아이디가 비어 있으면 로그인 요청 없이 로그인 화면과 같은 안내를 보인다', async () => {
+    startedSession();
+    const fetch = fakeFetch(() => new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    render(
+      <MemoryRouter initialEntries={['/oauth/disconnect']}>
+        <AppRouter />
+      </MemoryRouter>,
+    );
+    await screen.findByLabelText('비밀번호');
+    submitLogin('', 'some-password');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '이메일 또는 아이디를 입력해 주세요.',
+    );
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/session/login'))).toBe(false);
+  });
+
+  it('비밀번호가 비어 있으면 로그인 요청 없이 같은 안내를 보인다', async () => {
+    startedSession();
+    const fetch = fakeFetch(() => new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    render(
+      <MemoryRouter initialEntries={['/oauth/disconnect']}>
+        <AppRouter />
+      </MemoryRouter>,
+    );
+    await screen.findByLabelText('비밀번호');
+    submitLogin('user-1', '');
+    expect(await screen.findByRole('alert')).toHaveTextContent('비밀번호를 입력해 주세요.');
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/session/login'))).toBe(false);
+  });
+});
+
+describe('disconnect login: 빈 칸의 접근성과 실패 안내 분리', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.sessionStorage.clear();
+    window.localStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('빈 아이디는 칸으로 초점을 옮기고 오류와 예전 아이디 안내를 칸에 연결한다', async () => {
+    startedSession();
+    vi.stubGlobal(
+      'fetch',
+      fakeFetch(() => new Response('{}', { status: 200 })),
+    );
+    render(
+      <MemoryRouter initialEntries={['/oauth/disconnect']}>
+        <AppRouter />
+      </MemoryRouter>,
+    );
+    await screen.findByLabelText('비밀번호');
+    submitLogin('', 'some-password');
+    const id = document.getElementById('disconnect-login-id')!;
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '이메일 또는 아이디를 입력해 주세요.',
+    );
+    expect(id).toHaveAttribute('aria-invalid', 'true');
+    expect(id.getAttribute('aria-describedby')).toContain('disconnect-login-id-note');
+    expect(id.getAttribute('aria-describedby')).toContain('disconnect-login-missing');
+    expect(id).toHaveFocus();
+  });
+
+  it('빈 비밀번호는 비밀번호 칸으로 초점을 옮긴다', async () => {
+    startedSession();
+    vi.stubGlobal(
+      'fetch',
+      fakeFetch(() => new Response('{}', { status: 200 })),
+    );
+    render(
+      <MemoryRouter initialEntries={['/oauth/disconnect']}>
+        <AppRouter />
+      </MemoryRouter>,
+    );
+    await screen.findByLabelText('비밀번호');
+    submitLogin('user-1', '');
+    expect(await screen.findByRole('alert')).toHaveTextContent('비밀번호를 입력해 주세요.');
+    const password = document.getElementById('disconnect-login-password')!;
+    expect(password).toHaveAttribute('aria-invalid', 'true');
+    expect(password).toHaveFocus();
+  });
+
+  it('빈 칸 안내가 나오면 앞선 로그인 실패의 인증 링크를 숨긴다', async () => {
+    startedSession();
+    vi.stubGlobal(
+      'fetch',
+      fakeFetch(() => new Response('SERVER-BODY-SECRET', { status: 401 })),
+    );
+    render(
+      <MemoryRouter initialEntries={['/oauth/disconnect']}>
+        <AppRouter />
+      </MemoryRouter>,
+    );
+    await screen.findByLabelText('비밀번호');
+    submitLogin('user-1', 'wrong');
+    expect(await screen.findByRole('link', { name: /이메일 인증/ })).toBeVisible();
+    submitLogin('', 'wrong');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '이메일 또는 아이디를 입력해 주세요.',
+    );
+    expect(screen.queryByRole('link', { name: /이메일 인증/ })).toBeNull();
+  });
+
+  it('앞뒤 공백을 지운 아이디로 보낸다', async () => {
+    startedSession();
+    const fetch = fakeFetch(() => new Response('SERVER-BODY-SECRET', { status: 401 }));
+    vi.stubGlobal('fetch', fetch);
+    render(
+      <MemoryRouter initialEntries={['/oauth/disconnect']}>
+        <AppRouter />
+      </MemoryRouter>,
+    );
+    await screen.findByLabelText('비밀번호');
+    submitLogin('  user-1  ', 'wrong');
+    await screen.findByRole('status');
+    const loginCall = fetch.mock.calls.find(([url]) => String(url).endsWith('/session/login')) as
+      [string, RequestInit] | undefined;
+    expect(String(loginCall?.[1]?.body)).toContain('user-1');
+    expect(String(loginCall?.[1]?.body)).not.toContain('  user-1');
+  });
+});

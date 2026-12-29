@@ -66,3 +66,26 @@ describe('document hub mock contract', () => {
     });
   });
 });
+
+describe('document hub mock: 기본 문서함과 쓰기 중단', () => {
+  it('카테고리 없이 만들면 내 문서를 찾거나 만들어 넣고 그 번호를 돌려준다', async () => {
+    const hub = createMockDocumentHub('empty');
+    const first = value(await hub.createDocument({ title: '하나', content: '' }, 'k1'));
+    const second = value(await hub.createDocument({ title: '둘', content: '' }, 'k2'));
+    expect(second.categoryId).toBe(first.categoryId);
+    const listed = value(await hub.listCategories());
+    expect(listed.items).toMatchObject([{ name: '내 문서', documentCount: 2 }]);
+  });
+
+  it('쓰기 중단이면 쓰기를 모두 거부하고 읽기는 그대로 된다', async () => {
+    const hub = createMockDocumentHub('writes-paused');
+    expect(await hub.createCategory('일', 'c')).toEqual({ ok: false, error: 'WRITES_PAUSED' });
+    expect(await hub.createDocument({ title: '글', content: '' }, 'd')).toEqual({
+      ok: false,
+      error: 'WRITES_PAUSED',
+    });
+    expect(await hub.deleteDocument('0', 1)).toEqual({ ok: false, error: 'WRITES_PAUSED' });
+    expect(value(await hub.listDocuments({})).items.length).toBeGreaterThan(0);
+    expect(value(await hub.getUsage()).documentCount).toBeGreaterThan(0);
+  });
+});

@@ -39,12 +39,12 @@ function okResponse() {
 }
 
 function fill(userId = 'synthetic-id', password = PW) {
-  fireEvent.change(screen.getByLabelText('아이디'), { target: { value: userId } });
+  fireEvent.change(screen.getByLabelText('이메일'), { target: { value: userId } });
   fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: password } });
 }
 
 function submit() {
-  fireEvent.submit(screen.getByLabelText('아이디').closest('form')!);
+  fireEvent.submit(screen.getByLabelText('이메일').closest('form')!);
 }
 
 afterEach(() => {
@@ -124,7 +124,7 @@ describe('login flow: submit and consent handoff', () => {
   });
 
   it.each([
-    [400, '아이디와 비밀번호 입력을 확인해 주세요.'],
+    [400, '이메일과 비밀번호를 확인해 주세요.'],
     [401, '아이디·비밀번호가 맞지 않거나 이메일 인증이 완료되지 않았습니다.'],
     [500, '로그인을 처리하지 못했어요'],
     [503, '로그인을 처리하지 못했어요'],
@@ -144,7 +144,7 @@ describe('login flow: submit and consent handoff', () => {
     expect(document.body.textContent).not.toContain('SERVER-INTERNAL-TEXT');
     expect(getAccessToken()).toBeNull();
     // 실패 시 입력은 유지된다(현행 UX).
-    expect(screen.getByLabelText('아이디')).toHaveValue('synthetic-id');
+    expect(screen.getByLabelText('이메일')).toHaveValue('synthetic-id');
   });
 
   it('drops a previous token when a new login attempt fails', async () => {
@@ -196,5 +196,50 @@ describe('login flow: submit and consent handoff', () => {
     submit();
     await screen.findByTestId('consent-probe');
     for (const spy of spies) expect(JSON.stringify(spy.mock.calls)).not.toMatch(/synthetic/);
+  });
+});
+
+describe('login flow: 이메일 칸과 예전 아이디', () => {
+  it('이메일 모양의 값도 @ 검사 없이 그대로 보낸다', async () => {
+    const fetchSpy = vi.fn(async () => okResponse());
+    vi.stubGlobal('fetch', fetchSpy);
+    renderLogin('/login', { submitTarget: TARGET });
+    fill('person@example.test');
+    submit();
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+    expect(JSON.stringify(fetchSpy.mock.calls[0])).toContain('person@example.test');
+    expect(screen.queryByText(/이메일이 아니라/)).toBeNull();
+  });
+
+  it('@가 없는 예전 아이디도 그대로 보낸다', async () => {
+    const fetchSpy = vi.fn(async () => okResponse());
+    vi.stubGlobal('fetch', fetchSpy);
+    renderLogin('/login', { submitTarget: TARGET });
+    fill('synthetic-id');
+    submit();
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+  });
+
+  it('입력칸은 email 형식이고 아래에 예전 아이디 안내 한 줄이 있다', () => {
+    renderLogin('/login', { submitTarget: TARGET });
+    const input = screen.getByLabelText('이메일');
+    expect(input).toHaveAttribute('type', 'email');
+    expect(input).toHaveAttribute('autocomplete', 'username');
+    expect(input.closest('form')).toHaveAttribute('novalidate');
+    expect(screen.getByText('예전에 만든 아이디로도 로그인할 수 있어요.')).toBeVisible();
+  });
+});
+
+describe('login flow: 빈 칸과 예전 아이디 안내의 연결', () => {
+  it('예전 아이디 안내는 입력 칸과 연결되고, 빈 아이디는 칸으로 초점을 옮긴다', async () => {
+    renderLogin('/login', { submitTarget: TARGET });
+    const input = screen.getByLabelText('이메일');
+    expect(input).toHaveAttribute('aria-describedby', 'login-id-note');
+    submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '이메일 또는 아이디를 입력해 주세요.',
+    );
+    expect(input).toHaveAttribute('aria-describedby', 'login-id-note login-missing');
+    expect(input).toHaveFocus();
   });
 });

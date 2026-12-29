@@ -72,9 +72,9 @@ interface Case {
   act: () => void | Promise<unknown>;
 }
 const login = () => {
-  type('아이디', 'synthetic01');
+  type('이메일', 'synthetic01');
   type('비밀번호', 'synthetic-pw-123');
-  fireEvent.submit(screen.getByLabelText('아이디').closest('form')!);
+  fireEvent.submit(screen.getByLabelText('이메일').closest('form')!);
 };
 const VERIFY = {
   page: <EmailVerificationPage submitTarget="synthetic" />,

@@ -56,17 +56,16 @@ test('로그인하면 다음 할 일이 보이고, 새로 고쳐도 남고, 로�
 
   // 운영처럼 미리 만든 HTML을 받도록 끝 슬래시를 붙인다.
   await page.goto('/login/');
-  await expect(menu).toHaveText('로그인');
-  await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
+  // 로그인 화면 헤더에는 로그인 버튼이 없다.
+  await expect(menu).toHaveCount(0);
+  await page.getByLabel('이메일', { exact: true }).fill('synthetic01');
   await page.getByLabel('비밀번호', { exact: true }).fill('synthetic-pw-123');
   await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(title).toHaveText('로그인했어요');
   await expect(menu).toHaveText('내 계정');
   await expectFits(page, 'signed-in');
-  // 1280 폭. 가입을 연 빌드는 로그인하면 회원가입이 빠지고, 닫은 빌드는 준비 중 표시가 그대로다.
-  const signup = page.locator('header .beta-nav-apply');
-  if (SIGNUP_READY) await expect(signup).toHaveCount(0);
-  else await expect(signup).toHaveText('가입 준비 중');
+  // 헤더에는 회원가입이 없다(가입 입구는 로그인 화면 폼 아래 버튼이다).
+  await expect(page.locator('header').getByRole('link', { name: '회원가입' })).toHaveCount(0);
 
   await page.reload();
   await expect(title).toHaveText('로그인했어요');
@@ -83,13 +82,15 @@ test('로그인하면 다음 할 일이 보이고, 새로 고쳐도 남고, 로�
   await expect(title).toHaveText('로그아웃하지 못했어요');
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(title).toHaveText('로그아웃했어요');
-  await expect(menu).toHaveText('로그인');
+  // 로그인 화면에서는 헤더 로그인 버튼이 숨겨진다. 가입 입구는 폼 아래 버튼 또는 준비 중 안내다.
+  await expect(menu).toHaveCount(0);
   await expectFits(page, 'signed-out');
-  await expect(signup).toHaveText(SIGNUP_READY ? '회원가입' : '가입 준비 중');
 
   await page.reload();
-  await expect(page.getByLabel('아이디', { exact: true })).toBeEnabled();
+  await expect(page.getByLabel('이메일', { exact: true })).toBeEnabled();
   await expect(title).toHaveText('로그인');
+  if (SIGNUP_READY) await expect(page.getByRole('link', { name: '회원가입' })).toHaveCount(1);
+  else await expect(page.getByText('가입 준비 중')).toHaveCount(1);
   // 화면이 먼저 맞고 요청이 조금 뒤에 기록될 수 있어 기다린다. 그 뒤에 더 나가는 요청도 없어야 한다.
   const expected = ['refresh', 'login', 'refresh', 'logout', 'logout', 'refresh'];
   await expect.poll(() => paths).toEqual(expected);
@@ -102,7 +103,7 @@ test('메뉴로 온 로그인 화면에서 본문으로 건너뛰어도 친 값�
   await mockServer(page, false);
   await page.goto('/guide/');
   await page.locator('header a[href="/login"]').click();
-  const id = page.getByLabel('아이디', { exact: true });
+  const id = page.getByLabel('이메일', { exact: true });
   await id.fill('synthetic01');
   await page.getByRole('link', { name: '본문으로 건너뛰기' }).press('Enter');
   await expect(page).toHaveURL(/\/login#beta-main$/);

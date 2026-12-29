@@ -19,9 +19,18 @@ async function login(page: Page) {
       : route.fulfill({ status: 404, contentType: 'application/json', body: '{}' }),
   );
   await page.goto('/login');
-  await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
+  await page.getByLabel('이메일', { exact: true }).fill('synthetic01');
   await page.getByLabel('비밀번호', { exact: true }).fill('synthetic-pw-123');
-  await page.getByRole('button', { name: '로그인', exact: true }).click();
+  // 로그인 단추가 '준비 중'이면 API 주소(VITE_BETA_API_ORIGIN) 없이 만든 빌드다. 기다리다 시간 초과로 실패하지 않게 바로 알린다.
+  // 제출 단추만 고른다. 같은 이름의 다른 단추(예: 소셜 로그인)와 섞이지 않게 한다.
+  const submit = page.locator('button[type="submit"]').filter({ hasText: /^로그인( 준비 중)?$/ });
+  await expect(submit).toBeVisible();
+  if ((await submit.textContent())?.includes('준비 중')) {
+    throw new Error(
+      '로그인 준비 중: VITE_BETA_API_ORIGIN을 넣어 빌드하세요. README의 문서 허브 e2e 명령을 그대로 쓰면 됩니다.',
+    );
+  }
+  await submit.click();
   await expect(page.locator('main')).toContainText('로그인했어요');
 }
 
@@ -264,7 +273,9 @@ test.describe('켠 시험용 빌드', () => {
 
     await page.getByLabel('카테고리 고르기').selectOption({ label: '업무 2' });
     await page.getByLabel('제목으로 찾기').fill('회의');
-    await expect(page).toHaveURL(/q=/);
+    await expect(page.getByLabel('제목으로 찾기')).toHaveValue('회의');
+    await expect(page.locator('.dh-list li')).toHaveCount(1);
+    await expect(page).not.toHaveURL(/q=/);
     await page.getByRole('link', { name: /주간 회의/ }).click();
     await page.getByRole('link', { name: '수정', exact: true }).click();
     await expect(page.getByLabel('내용')).toBeVisible();
@@ -308,7 +319,8 @@ test.describe('켠 시험용 빌드', () => {
     await expect(title).toHaveText(/제주 3박/);
     // 카테고리를 고르면 그 목록으로 가고, 뒤로 가면 읽던 글이다.
     await search.fill('');
-    await expect(page).not.toHaveURL(/q=/);
+    await expect(search).toHaveValue('');
+    await expect.poll(() => page.locator('.dh-list li').count()).toBeGreaterThan(1);
     await page.getByRole('link', { name: /^공부/ }).click();
     await expect(page.locator('.dh-list li')).toHaveCount(2);
     await expect(page.locator('#dh-doc-title')).toHaveText(/영어 이메일/);
@@ -343,10 +355,10 @@ test.describe('켠 시험용 빌드', () => {
 
     await page.getByLabel('제목으로 찾기').fill('회의');
     await expect(page.locator('.dh-list li')).toHaveCount(1);
-    await expect(page).toHaveURL(/q=/);
+    await expect(page.getByLabel('제목으로 찾기')).toHaveValue('회의');
     await expect(ask).toHaveCount(0);
 
-    // 주소의 찾기 말이 바뀐 뒤에도 한 번만 묻고 제자리에 남는다.
+    // 찾기 말이 있어도 떠나는 길마다 한 번만 묻고 제자리에 남는다.
     const stays = async (move: () => Promise<unknown>) => {
       await move();
       await expect(ask).toBeVisible();
@@ -354,7 +366,7 @@ test.describe('켠 시험용 빌드', () => {
       await expect(stay).toBeFocused();
       await stay.click();
       await expect(ask).toHaveCount(0);
-      await expect(page).toHaveURL(/\/documents\/new\?/);
+      await expect(page).toHaveURL(/\/documents\/new(\?|$)/);
       await expect(text).toHaveValue('쓰던 글이에요');
     };
     await stays(() => page.evaluate(() => window.history.back()));

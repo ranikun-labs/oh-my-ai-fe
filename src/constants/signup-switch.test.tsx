@@ -51,20 +51,18 @@ describe('가입 스위치', () => {
 
   it('로그인만 연 빌드의 어떤 화면에도 가입 링크와 누를 수 없는 가입 버튼이 없다', async () => {
     const open = await app(LOGIN_ONLY);
-    for (const path of [
-      '/',
-      '/guide',
-      '/connect',
-      '/login',
-      '/beta/signup',
-      '/beta/verify-email',
-    ]) {
+    for (const path of ['/', '/guide', '/connect', '/beta/signup', '/beta/verify-email']) {
       open(path);
       expect(signupLinks(), path).toHaveLength(0);
       expect(screen.queryByRole('button', { name: /가입/ }), path).toBeNull();
       expect(screen.getAllByRole('link', { name: '로그인' }).length, path).toBeGreaterThan(0);
       cleanup();
     }
+    open('/login');
+    expect(screen.queryByRole('link', { name: '회원가입' })).toBeNull();
+    expect(screen.getAllByText('가입 준비 중')).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: '로그인' })).toBeNull();
+    cleanup();
     open('/connect');
     expect(
       screen.getByText('가입은 준비 중이에요. 지금은 이미 만든 계정으로만 로그인할 수 있어요.'),

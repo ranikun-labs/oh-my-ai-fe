@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigationType } from 'react-router';
+import { Link } from 'react-router';
 
 import { buildDocumentPath } from '@/constants/routes';
 import type { Category, DocumentHubClient, DocumentSummary } from '@/lib/document-hub/types';
@@ -19,7 +19,7 @@ interface DocumentListProps {
   categories: Category[];
   categoryId: string;
   q: string;
-  // 고른 카테고리와 찾기 말. 문서 링크에 이어 붙인다.
+  // 고른 카테고리. 문서 링크에 이어 붙인다. 찾기 말은 메모리에 있어 링크에 넣지 않는다.
   search: string;
   // 옆 칸에 열린 문서.
   openId: string;
@@ -36,12 +36,11 @@ export function DocumentList(props: DocumentListProps) {
   const [text, setText] = useState(q);
   const [seenQ, setSeenQ] = useState(q);
   const [fresh, setFresh] = useState<string>();
-  const moved = useNavigationType();
 
-  // 뒤로 가기나 메뉴로 찾기 말이 바뀌면 입력칸도 맞춘다. 내가 친 글자는 REPLACE로 오므로 덮지 않는다.
+  // 찾기 말이 바뀌었는데 입력칸과 다르면 맞춘다. 내가 친 글자는 찾은 말과 같으므로 덮지 않는다.
   if (q !== seenQ) {
     setSeenQ(q);
-    if (moved !== 'REPLACE') setText(q);
+    if (q !== text.trim()) setText(q);
   }
 
   // 글자를 칠 때마다 찾지 않고, 잠깐 멈추면 찾는다.

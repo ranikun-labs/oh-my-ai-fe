@@ -416,6 +416,7 @@ export function OAuthConsentPage({
   ) {
     return (
       <ConnectCodeStep
+        key={entry.interactionUid}
         api={effectiveConsent.api}
         entry={entry}
         onVerified={() => void reprepare(effectiveConsent, entry)}

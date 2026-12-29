@@ -53,7 +53,7 @@ async function mockApi(page: Page, replies: Record<string, Reply> = {}) {
 }
 
 async function submitLogin(page: Page) {
-  await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
+  await page.getByLabel('이메일', { exact: true }).fill('synthetic01');
   await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: '로그인', exact: true }).click();
 }
@@ -134,7 +134,7 @@ async function requestConnectCode(page: Page, replies: Record<string, Reply> = {
   });
   await page.goto(`/login${ENTRY}`);
   await submitLogin(page);
-  await page.getByRole('button', { name: '확인 코드 받기' }).click();
+  // 화면에 들어오면 메일이 자동으로 한 번 나간다. 버튼은 없다.
   await expect(page.getByLabel('확인 코드 6자리')).toBeVisible();
 }
 
@@ -172,7 +172,7 @@ const SCREENS: Screen[] = [
   {
     name: 'login-missing',
     when: 'login',
-    see: '아이디를 입력해 주세요.',
+    see: '이메일 또는 아이디를 입력해 주세요.',
     open: async (page) => {
       await page.goto('/login');
       await page.getByRole('button', { name: '로그인', exact: true }).click();
@@ -1028,7 +1028,9 @@ for (const mode of ['none', 'browser', 'text'] as const) {
               if (x > 0.5 && y > 0.5) found.push(`겹침 ${one.name} / ${other.name}`);
             }
           });
-          if (items.length < 4) found.push('메뉴가 숨음');
+          // 로그인 화면 헤더에는 로그인 버튼이 없어 항목이 3개(로고·가이드·AI 연결)다.
+          const need = location.pathname.startsWith('/login') ? 3 : 4;
+          if (items.length < need) found.push('메뉴가 숨음');
           return found;
         });
         expect.soft(problems, `${path} ${width}px`).toEqual([]);

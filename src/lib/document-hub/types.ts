@@ -17,7 +17,9 @@ export type DocumentHubErrorCode =
   | 'IDEMPOTENCY_KEY_REUSED'
   | 'DOCUMENT_TOO_LARGE'
   | 'RATE_LIMITED'
-  | 'TEMPORARILY_UNAVAILABLE';
+  | 'TEMPORARILY_UNAVAILABLE'
+  // 쓰기 중단(계약 §12.1). 반영되지 않았다. 읽기는 된다.
+  | 'WRITES_PAUSED';
 
 export type HubResult<T> = { ok: true; value: T } | { ok: false; error: DocumentHubErrorCode };
 
@@ -55,7 +57,8 @@ export interface Usage {
 
 export interface DocumentDraft {
   title: string;
-  categoryId: string;
+  // 만들기에서 없으면 서버가 '내 문서'에 넣는다. 수정에서 없으면 카테고리를 그대로 둔다. null·빈 문자열은 보내지 않는다.
+  categoryId?: string;
   content: string;
 }
 

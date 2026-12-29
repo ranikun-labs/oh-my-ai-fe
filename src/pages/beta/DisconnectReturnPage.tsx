@@ -107,6 +107,17 @@ function phaseOf(result: ResumeResult): Phase {
   return disconnectScreenOf(result);
 }
 
+// 실패 화면에서 연결 관리(/connect#disconnect)로 나가는 링크. 키보드로 Tab 이동이 된다.
+function ConnectExitLink() {
+  return (
+    <p className="auth-center">
+      <Link className="beta-link" to={buildConnectSectionPath('disconnect')}>
+        연결 관리로 돌아가기
+      </Link>
+    </p>
+  );
+}
+
 export function DisconnectReturnPage() {
   // 상태 값은 state에, fragment 값은 ref에만 둔다(첫 렌더에서 한 번만 읽는다).
   const [phase, setPhase] = useState<Phase>(() => initialPhase(window.location.hash));
@@ -116,6 +127,8 @@ export function DisconnectReturnPage() {
   const [googleStep] = useState(readGoogleDisconnect);
   // 로그인 실패 뒤 이메일 인증 화면으로 넘길 아이디. 라우터 state로만 넘기고 저장하지 않는다.
   const [loginId, setLoginId] = useState('');
+  // 빈 칸 안내. 실패 문구와 따로 둬서, 빈 칸일 때는 인증 링크를 보이지 않는다.
+  const [missing, setMissing] = useState<'userId' | 'password' | null>(null);
   const valuesRef = useRef<ReturnValues | null | undefined>(undefined);
   // 서버 준비(ready=true)를 기다린 흐름이면 true다. 이 뒤의 ② 호출만 5xx·네트워크 오류를 1회 재시도한다.
   const gatedRef = useRef(false);
@@ -251,9 +264,20 @@ export function DisconnectReturnPage() {
     submitting.current = true;
     try {
       const form = event.currentTarget;
-      const userId = String((form.elements.namedItem('userId') as HTMLInputElement).value);
+      // 앞뒤 공백은 보내기 전에 지운다.
+      const userId = String((form.elements.namedItem('userId') as HTMLInputElement).value).trim();
       const passwordInput = form.elements.namedItem('password') as HTMLInputElement;
       const password = passwordInput.value;
+      // 빈 칸은 서버로 보내지 않고 로그인 화면과 같은 안내를 보인다.
+      if (userId === '' || password === '') {
+        setMessage(null);
+        setMissing(userId === '' ? 'userId' : 'password');
+        document
+          .getElementById(userId === '' ? 'disconnect-login-id' : 'disconnect-login-password')
+          ?.focus();
+        return;
+      }
+      setMissing(null);
       setLoginId(userId);
       // 제출한 비밀번호는 바로 지운다.
       passwordInput.value = '';
@@ -333,20 +357,31 @@ export function DisconnectReturnPage() {
         title="연결 해제"
         lead="연결 해제를 계속하려면 로그인해 주세요."
       >
-        <form className="beta-form" aria-label="연결 해제 로그인" onSubmit={onSubmit}>
+        {/* type=email이어도 예전 아이디가 브라우저 검사로 막히지 않게 noValidate를 쓴다. 빈 입력은 onSubmit에서 로그인 화면과 같은 안내로 막는다. */}
+        <form className="beta-form" aria-label="연결 해제 로그인" noValidate onSubmit={onSubmit}>
           <div className="beta-field">
             <label className="beta-label" htmlFor="disconnect-login-id">
-              아이디
+              이메일
             </label>
             <Input
               id="disconnect-login-id"
               name="userId"
+              type="email"
+              inputMode="email"
               className="beta-input"
               autoComplete="username"
               onChange={(event) => setLoginId(event.target.value)}
-              required
               disabled={busy}
+              aria-invalid={missing === 'userId' ? true : undefined}
+              aria-describedby={
+                missing === 'userId'
+                  ? 'disconnect-login-id-note disconnect-login-missing'
+                  : 'disconnect-login-id-note'
+              }
             />
+            <p id="disconnect-login-id-note" className="beta-note">
+              예전에 만든 아이디로도 로그인할 수 있어요.
+            </p>
           </div>
           <div className="beta-field">
             <label className="beta-label" htmlFor="disconnect-login-password">
@@ -359,8 +394,17 @@ export function DisconnectReturnPage() {
               autoComplete="current-password"
               required
               disabled={busy}
+              aria-invalid={missing === 'password' ? true : undefined}
+              aria-describedby={missing === 'password' ? 'disconnect-login-missing' : undefined}
             />
           </div>
+          {missing !== null ? (
+            <p id="disconnect-login-missing" className="beta-note" role="alert">
+              {missing === 'userId'
+                ? '이메일 또는 아이디를 입력해 주세요.'
+                : '비밀번호를 입력해 주세요.'}
+            </p>
+          ) : null}
           <button type="submit" className="beta-btn beta-btn-primary" disabled={busy}>
             로그인
           </button>
@@ -414,6 +458,7 @@ export function DisconnectReturnPage() {
         <button type="button" className="beta-btn beta-btn-primary" onClick={retryWake}>
           다시 시도
         </button>
+        <ConnectExitLink />
       </AuthFrame>
     );
   }
@@ -444,12 +489,15 @@ export function DisconnectReturnPage() {
       </AuthFrame>
     );
   }
+  // 진행 중(in_progress) 화면은 이동 중이라 나가는 링크를 두지 않는다. 실패 화면(restart·unavailable)만 링크를 둔다.
   return (
     <AuthFrame
       titleId="disconnect-return-title"
       title="연결 해제"
       leadRole="status"
       lead={DISCONNECT_SCREEN_COPY[phase]}
-    />
+    >
+      {phase === 'in_progress' ? null : <ConnectExitLink />}
+    </AuthFrame>
   );
 }

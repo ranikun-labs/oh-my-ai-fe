@@ -38,6 +38,10 @@ function makeServer(opts: {
   confirmStatus?: () => number;
   // 동의 API의 거절 응답(상태와 본문). null이면 정상 응답이다.
   refuse?: (path: string) => [number, unknown] | null;
+  // 첫 연결 확인 코드 요청을 네트워크 오류로 끊는다.
+  rejectCodeRequest?: boolean;
+  // 첫 연결 확인 코드 요청에만 401을 돌려준다(갱신 뒤 재요청 시험용).
+  unauthorizeFirstCodeRequest?: boolean;
 }) {
   let logins = 0;
   const calls: { path: string; auth: string | undefined; credentials?: string; body?: unknown }[] =
@@ -51,6 +55,14 @@ function makeServer(opts: {
       credentials: init?.credentials,
       body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
     });
+    if (path === '/code/request' && opts.unauthorizeFirstCodeRequest) {
+      opts.unauthorizeFirstCodeRequest = false;
+      return json(401, { error: 'UNAUTHENTICATED' });
+    }
+    if (path === '/code/request' && opts.rejectCodeRequest) {
+      opts.rejectCodeRequest = false;
+      throw new TypeError('synthetic');
+    }
     if (path === DEVAI_AUTH_PATHS.login) {
       const tokens = opts.loginTokens ?? ['tok-1'];
       const token = tokens[Math.min(logins, tokens.length - 1)];
@@ -162,7 +174,7 @@ function expectOnlyLoading() {
 }
 
 async function login() {
-  fireEvent.change(screen.getByLabelText('아이디'), { target: { value: 'synthetic-user' } });
+  fireEvent.change(screen.getByLabelText('이메일'), { target: { value: 'synthetic-user' } });
   fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: 'synthetic-pw' } });
   fireEvent.click(screen.getByRole('button', { name: /로그인/ }));
 }
@@ -682,16 +694,32 @@ describe('요청 과다와 잠시 안 되는 갱신', () => {
   });
 });
 
+import { resetConnectCodeRecordsForTest } from '@/components/beta/ConnectCodeStep';
+
 describe('Google 로그인의 연결 확인 코드', () => {
+  beforeEach(() => {
+    resetConnectCodeRecordsForTest();
+    sessionStorage.clear();
+  });
   const NEEDED = { error: 'RECENT_LOGIN_REQUIRED', reason: 'connect_confirmation_required' };
   const SENT = { maskedEmail: 'a***@example.test', expiresIn: 300, resendAfter: 60 };
   type Reply = [number, unknown];
   // 확인을 마치기 전에는 동의 토큰을 거절한다.
-  async function openStep(code: { request?: Reply; confirm?: Reply; validBearer?: () => string }) {
+  async function openStep(code: {
+    request?: Reply;
+    confirm?: Reply;
+    validBearer?: () => string;
+    rejectRequest?: boolean;
+    unauthorizeFirstCodeRequest?: boolean;
+    refresh?: () => Response;
+  }) {
     const state = { verified: false, request: code.request ?? [200, SENT], confirm: code.confirm };
     const server = makeServer({
       refreshOk: true,
       validBearer: code.validBearer ?? (() => 'tok-1'),
+      rejectCodeRequest: code.rejectRequest,
+      unauthorizeFirstCodeRequest: code.unauthorizeFirstCodeRequest,
+      refresh: code.refresh,
       refuse: (path) => {
         if (path === '/consent/token') return state.verified ? null : [403, NEEDED];
         const reply: Reply =
@@ -706,7 +734,8 @@ describe('Google 로그인의 연결 확인 코드', () => {
     });
     const { navigateTo } = await setup(server);
     await login();
-    await screen.findByRole('button', { name: '확인 코드 받기' });
+    // 화면에 들어오면 메일 요청이 자동으로 나간다. 요청이 나갔는지까지 기다린다.
+    await waitFor(() => expect(codeCalls(server).length).toBeGreaterThan(0));
     return { server, state, navigateTo };
   }
   const codeCalls = (s: ReturnType<typeof makeServer>) =>
@@ -716,11 +745,10 @@ describe('Google 로그인의 연결 확인 코드', () => {
     fireEvent.click(screen.getByRole('button', { name: '코드 확인하기' }));
   };
 
-  it('누를 때만 메일을 요청하고, 확인한 뒤에도 앱과 권한을 보고 허용을 따로 눌러야 한다', async () => {
+  it('들어오면 메일을 한 번 자동으로 보내고, 버튼 없이 코드 입력 칸을 보인다', async () => {
     const { server, navigateTo } = await openStep({});
-    expect(codeCalls(server)).toHaveLength(0);
-    expect(screen.queryByRole('button', { name: '허용하기' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '확인 코드 받기' }));
+    expect(codeCalls(server)).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: '확인 코드 받기' })).toBeNull();
     expect(await screen.findByText(/a\*\*\*@example\.test 주소로 코드를 보냈어요/)).toBeVisible();
     expect(screen.getByRole('button', { name: '새 코드 받기' })).toBeDisabled();
     enter('12');
@@ -744,22 +772,31 @@ describe('Google 로그인의 연결 확인 코드', () => {
     await waitFor(() => expect(navigateTo).toHaveBeenCalledTimes(1));
   });
 
-  it('메일 요청의 응답을 못 받아도 받은 코드를 넣거나 새 코드를 받을 수 있다', async () => {
-    const { server } = await openStep({});
-    server.fetchImpl.mockRejectedValueOnce(new TypeError('synthetic'));
-    fireEvent.click(screen.getByRole('button', { name: '확인 코드 받기' }));
+  it('메일 요청의 응답을 못 받으면 보냈다고 하지 않고, 새 코드 받기와 입력 칸을 보인다', async () => {
+    const { server } = await openStep({ rejectRequest: true });
     expect(await screen.findByRole('alert')).toHaveTextContent('메일이 왔다면 그 코드를 입력');
     expect(screen.queryByText(/주소로 코드를 보냈어요/)).toBeNull();
     expect(screen.queryByRole('button', { name: '확인 코드 받기' })).toBeNull();
     expect(screen.getByRole('button', { name: '새 코드 받기' })).toBeEnabled();
+    expect(screen.getByLabelText('확인 코드 6자리')).toBeVisible();
     enter('123456');
     expect(await screen.findByText(CLIENT_NAME)).toBeVisible();
-    expect(codeCalls(server).map((c) => c.path)).toEqual(['/code/confirm']);
+    expect(codeCalls(server).map((c) => c.path)).toEqual(['/code/request', '/code/confirm']);
+  });
+
+  it('새 코드 받기는 사용자가 누를 때만 한 번 더 보낸다', async () => {
+    const { server } = await openStep({ rejectRequest: true });
+    await screen.findByRole('button', { name: '새 코드 받기' });
+    expect(codeCalls(server)).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: '새 코드 받기' }));
+    expect(await screen.findByText(/주소로 코드를 보냈어요/)).toBeVisible();
+    expect(codeCalls(server)).toHaveLength(2);
+    // 받은 뒤에는 대기 시간이 끝날 때까지 누를 수 없다.
+    expect(screen.getByRole('button', { name: '새 코드 받기' })).toBeDisabled();
   });
 
   it('메일을 더 보낼 수 없으면 이미 받은 코드를 넣을 수 있고, 저절로 다시 보내지 않는다', async () => {
     const { server, state } = await openStep({ request: [429, { error: 'CODE_LIMITED' }] });
-    fireEvent.click(screen.getByRole('button', { name: '확인 코드 받기' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('이미 받은 코드가 있으면 입력');
     expect(screen.getByLabelText('확인 코드 6자리')).toBeVisible();
     expect(codeCalls(server)).toHaveLength(1);
@@ -767,11 +804,11 @@ describe('Google 로그인의 연결 확인 코드', () => {
     fireEvent.click(screen.getByRole('button', { name: '새 코드 받기' }));
     expect(await screen.findByText(/주소로 코드를 보냈어요/)).toBeVisible();
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(codeCalls(server)).toHaveLength(2);
   });
 
   it('이미 확인된 요청이면 코드 없이 허용 화면을 보인다', async () => {
     const { server } = await openStep({ request: [200, { verified: true }] });
-    fireEvent.click(screen.getByRole('button', { name: '확인 코드 받기' }));
     expect(await screen.findByText(CLIENT_NAME)).toBeVisible();
     expect(codeCalls(server)).toHaveLength(1);
   });
@@ -786,7 +823,6 @@ describe('Google 로그인의 연결 확인 코드', () => {
     '코드 확인 실패 %j를 알리고 허용 화면으로 가지 않는다',
     async (confirm, copy) => {
       const { server } = await openStep({ confirm });
-      fireEvent.click(screen.getByRole('button', { name: '확인 코드 받기' }));
       await screen.findByLabelText('확인 코드 6자리');
       enter('123456');
       expect(await screen.findByRole('alert')).toHaveTextContent(copy);
@@ -803,20 +839,22 @@ describe('Google 로그인의 연결 확인 코드', () => {
     '더 진행할 수 없는 응답 %j면 그에 맞는 안내로 바꾼다',
     async (request, copy) => {
       const { server } = await openStep({ request });
-      fireEvent.click(screen.getByRole('button', { name: '확인 코드 받기' }));
       expect(await screen.findByText(copy)).toBeVisible();
       expect(screen.queryByRole('button', { name: '확인 코드 받기' })).toBeNull();
       expect(codeCalls(server)).toHaveLength(1);
     },
   );
 
-  it('로그인 정보가 만료됐으면 한 번만 갱신하고 같은 요청을 한 번만 다시 보낸다', async () => {
-    let valid = 'tok-1';
-    const { server } = await openStep({ validBearer: () => valid });
-    valid = 'tok-2';
-    fireEvent.click(screen.getByRole('button', { name: '확인 코드 받기' }));
-    expect(await screen.findByLabelText('확인 코드 6자리')).toBeVisible();
-    expect(codeCalls(server).map((c) => c.auth)).toEqual(['Bearer tok-1', 'Bearer tok-2']);
+  it('첫 요청이 401이면 로그인 정보를 한 번 갱신하고 같은 요청을 한 번만 다시 보낸다', async () => {
+    const { server, navigateTo } = await openStep({
+      unauthorizeFirstCodeRequest: true,
+      validBearer: () => 'tok-1',
+      refresh: () => json(200, { accessToken: 'tok-1', maskedEmail: 's***@example.test' }),
+    });
+    expect(await screen.findByText(/a\*\*\*@example\.test 주소로 코드를 보냈어요/)).toBeVisible();
+    expect(codeCalls(server).map((c) => c.path)).toEqual(['/code/request', '/code/request']);
+    expect(codeCalls(server).map((c) => c.auth)).toEqual(['Bearer tok-1', 'Bearer tok-1']);
     expect(pathCalls(server, DEVAI_AUTH_PATHS.refresh)).toHaveLength(1);
+    expect(navigateTo).toHaveBeenCalledTimes(0);
   });
 });

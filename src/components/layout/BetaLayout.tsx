@@ -8,7 +8,6 @@ import { LOGIN_AVAILABILITY } from '@/constants/availability';
 import { DOCUMENT_HUB_OPEN } from '@/constants/document-hub-open';
 import { documentTitleFor } from '@/constants/page-titles';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
-import { SIGNUP_OPEN } from '@/constants/signup-open';
 import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
 import { useSignedIn } from '@/lib/beta-api/signed-in';
 import { DocumentHubNavLink } from '@/components/beta/DocumentHubNavLink';
@@ -27,6 +26,7 @@ export function BetaLayout() {
   const fullNotice = matchPath({ path: BETA_ROUTE_PATHS.beta, end: true }, pathname) !== null;
   // 홈만 h2 모양의 머리글과 폭을 쓴다(styles/dev-home.css). 다른 화면은 기존 공용 틀 그대로다.
   const home = matchPath({ path: BETA_ROUTE_PATHS.landing, end: true }, pathname) !== null;
+  const onLogin = matchPath({ path: BETA_ROUTE_PATHS.login, end: true }, pathname) !== null;
 
   // 탭 제목은 화면 주소를 따른다. 목록에 없는 주소(404 등)는 기본 제목으로 돌아간다.
   useEffect(() => {
@@ -64,7 +64,7 @@ export function BetaLayout() {
             AI 연결
           </Link>
           {DOCUMENT_HUB_OPEN ? <DocumentHubNavLink /> : null}
-          {loginPreparing ? (
+          {loginPreparing && !onLogin ? (
             <button
               type="button"
               className="beta-link beta-link-disabled"
@@ -77,24 +77,14 @@ export function BetaLayout() {
               </span>
             </button>
           ) : null}
-          {devAiLoginReady ? (
-            <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
+          {devAiLoginReady && (!onLogin || signedIn) ? (
+            <Link
+              className={signedIn ? 'beta-link' : 'beta-link beta-nav-login'}
+              to={BETA_ROUTE_PATHS.login}
+            >
               {signedIn ? '내 계정' : '로그인'}
             </Link>
           ) : null}
-          {/* 가입 입구. 가입할 수 없으면 신청을 대신 요구하지 않고 준비 중만 알린다. 좁은 화면에서는 숨고 홈의 버튼이 맡는다. 홈은 본문의 첫 버튼이 맡는다. 로그인한 사람에게는 가입을 권하지 않는다. */}
-          {home || (SIGNUP_OPEN && signedIn) ? null : SIGNUP_OPEN ? (
-            <Link className="beta-btn beta-btn-primary beta-nav-apply" to={BETA_ROUTE_PATHS.signup}>
-              회원가입
-            </Link>
-          ) : devAiLoginReady ? (
-            // 로그인은 되지만 가입은 닫힌 빌드. 누를 수 없는 버튼 대신 글자로만 알린다.
-            <span className="beta-status beta-status-preparing beta-nav-apply">가입 준비 중</span>
-          ) : (
-            <button type="button" className="beta-btn beta-btn-primary beta-nav-apply" disabled>
-              가입 준비 중
-            </button>
-          )}
         </nav>
       </header>
       <main id="beta-main" className={home ? undefined : 'beta-wrap'}>

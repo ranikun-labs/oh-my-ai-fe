@@ -49,7 +49,7 @@ describe('static hosting config', () => {
     expect(publicFiles).toContain('../../public/_headers');
   });
 
-  it('sets the fixed security headers on every path', () => {
+  it('sets the fixed security headers and a report-only CSP on every path', () => {
     const [first, ...rest] = nonEmptyLines(headersText);
     expect(first).toBe('/*');
     const headers = Object.fromEntries(
@@ -63,11 +63,13 @@ describe('static hosting config', () => {
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+      // 막지 않고 위반만 보는 단계(RPL-633). 강제 CSP는 아직 없다. 자세한 값과 시험은 csp-report-only.test.ts.
+      'Content-Security-Policy-Report-Only': expect.any(String),
     });
   });
 
-  it('does not define a Content-Security-Policy yet', () => {
-    expect(headersText).not.toMatch(/Content-Security-Policy/i);
+  it('does not enforce a Content-Security-Policy yet', () => {
+    expect(headersText).not.toMatch(/^\s*Content-Security-Policy:/im);
   });
 
   describe('wrangler.jsonc contract', () => {
