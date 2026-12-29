@@ -1,4 +1,4 @@
-// 이메일로만 가입하는 화면(RPL-673) 스위치를 켠 운영 빌드의 승인 값·안내·시행일 검사를 고정한다.
+// 이메일로만 가입하는 화면(RPL-673)이 나오는 운영 빌드의 승인 값·안내·시행일 검사를 고정한다.
 // 시험은 실제 저장소의 시행일(EMAIL_PRIVACY_EFFECTIVE_DATE)에 기대지 않는다. 값과 오늘 날짜를 직접 넣는다.
 import { describe, expect, it } from 'vitest';
 
@@ -27,23 +27,30 @@ const base = {
   today: TODAY,
 };
 
-describe('이메일 가입 스위치 꺼짐', () => {
+describe('가입이 닫힌 빌드', () => {
   it('승인 값이 없거나 틀리고 시행일이 비어도 통과한다', () => {
-    for (const emailFlag of [undefined, '', 'false', 'TRUE', 'true ', '1', true]) {
+    const closed = [
+      ...[undefined, '', 'false', 'TRUE', 'true ', '1', true].map((signupFlag) => ({
+        signupFlag,
+      })),
+      { apiOrigin: null },
+      { apiOrigin: 'https://other.example.test' },
+    ];
+    for (const input of closed) {
       expect(
         findEmailSignupGateError({
           ...base,
-          emailFlag,
+          ...input,
           approvedHash: undefined,
           privacyDate: null,
         }),
       ).toBeNull();
-      expect(findEmailSignupGateError({ ...base, emailFlag, approvedHash: OLD })).toBeNull();
+      expect(findEmailSignupGateError({ ...base, ...input, approvedHash: OLD })).toBeNull();
     }
   });
 });
 
-describe('이메일 가입 스위치 켜짐 (운영 빌드)', () => {
+describe('가입이 열린 운영 빌드(따로 켜는 변수 없음)', () => {
   const on = (
     approvedHash: unknown,
     items?: readonly { label: string; text: string }[],
@@ -52,7 +59,6 @@ describe('이메일 가입 스위치 켜짐 (운영 빌드)', () => {
   ) =>
     findEmailSignupGateError({
       ...base,
-      emailFlag: 'true',
       approvedHash,
       items,
       privacyDate,
@@ -86,30 +92,10 @@ describe('이메일 가입 스위치 켜짐 (운영 빌드)', () => {
     expect(
       findEmailSignupGateError({
         ...base,
-        emailFlag: 'true',
         approvedHash: CURRENT,
         currentHash: null,
       }),
     ).toContain('법률 문구 파일을 읽지 못했습니다');
-  });
-
-  it('가입이 열리지 않은 빌드에서 스위치만 켜면 실패한다', () => {
-    expect(
-      findEmailSignupGateError({
-        ...base,
-        emailFlag: 'true',
-        approvedHash: CURRENT,
-        signupFlag: undefined,
-      }),
-    ).toContain('[email-signup-gate]');
-    expect(
-      findEmailSignupGateError({
-        ...base,
-        emailFlag: 'true',
-        approvedHash: CURRENT,
-        apiOrigin: null,
-      }),
-    ).toContain('[email-signup-gate]');
   });
 
   it('시행일이 비었거나 달력 날짜가 아니면 실패한다', () => {
@@ -140,7 +126,6 @@ describe('이메일 가입 스위치 켜짐 (운영 빌드)', () => {
         ...base,
         mode: 'e2e-mock',
         outDir: 'node_modules/.cache/devai-e2e-mock',
-        emailFlag: 'true',
         approvedHash: undefined,
         privacyDate: null,
       }),
@@ -165,7 +150,7 @@ describe('한국 시간 오늘 날짜', () => {
 });
 
 describe('실제 저장소 문안 지문', () => {
-  it('현재 파일로 계산한 지문을 승인 값으로 넣으면 켜진 운영 빌드가 통과한다', () => {
+  it('현재 파일로 계산한 지문을 승인 값으로 넣으면 가입이 열린 운영 빌드가 통과한다', () => {
     const hash = currentLegalHash(process.cwd());
     expect(hash).toMatch(/^[0-9a-f]{64}$/);
     expect(
@@ -173,7 +158,6 @@ describe('실제 저장소 문안 지문', () => {
         mode: 'production',
         root: process.cwd(),
         outDir: 'dist',
-        emailFlag: 'true',
         signupFlag: 'true',
         apiOrigin: APPROVED_BETA_API_ORIGIN,
         approvedHash: hash,
