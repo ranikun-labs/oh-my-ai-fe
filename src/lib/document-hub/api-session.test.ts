@@ -371,3 +371,73 @@ describe('document hub api: 계정', () => {
     expect((await client.createDocument(draft, 'k')).ok).toBe(expected === 'resumed');
   });
 });
+
+// 새로고침 뒤처럼 메모리 로그인이 없는 연결(RPL-633). 처음 요청이 갱신 쿠키로 한 번 되살린다.
+describe('document hub api: 처음 열 때의 복구', () => {
+  const listed = () => json(200, { items: [], nextCursor: null });
+  const usage = () =>
+    json(200, { usedPercent: 0, state: 'empty', documentCount: 0, categoryCount: 0 });
+
+  function fresh(hub: Reply[], refresh: Reply, restoreOnStart?: boolean) {
+    const calls: string[] = [];
+    let refreshes = 0;
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith(DEVAI_AUTH_PATHS.refresh)) {
+        refreshes += 1;
+        return refresh();
+      }
+      if (!url.startsWith(HUB)) return json(204);
+      calls.push(url);
+      const reply = hub[calls.length - 1];
+      if (!reply) throw new Error('unexpected request');
+      return reply();
+    }) as typeof fetch;
+    const auth = createDevAiAuthClient({
+      origin: APPROVED_BETA_API_ORIGIN,
+      enabled: true,
+      paths: DEVAI_AUTH_PATHS,
+      fetchImpl,
+    });
+    const session = createDocumentHubSession({
+      origin: APPROVED_BETA_API_ORIGIN,
+      auth,
+      fetchImpl,
+      restoreOnStart,
+    });
+    return { ...session, calls, refreshes: () => refreshes };
+  }
+
+  it('갱신 쿠키가 있으면 동시에 온 요청들이 갱신을 한 번만 하고 결과를 함께 받는다', async () => {
+    const session = fresh([listed, usage], () => json(200, { accessToken: tokenOf('a', 2) }));
+    const [list, meter] = await Promise.all([
+      session.client.listDocuments({ limit: 20 }),
+      session.client.getUsage(),
+    ]);
+    expect(list.ok).toBe(true);
+    expect(meter.ok).toBe(true);
+    expect(session.refreshes()).toBe(1);
+  });
+
+  it('갱신 쿠키가 없으면 로그인이 필요하다고 답하고, 갱신은 한 번만 시도한다', async () => {
+    const session = fresh([], () => failure(401, 'UNAUTHENTICATED'));
+    const [a, b] = await Promise.all([
+      session.client.listDocuments({ limit: 20 }),
+      session.client.getUsage(),
+    ]);
+    expect(a).toEqual({ ok: false, error: 'UNAUTHENTICATED' });
+    expect(b).toEqual({ ok: false, error: 'UNAUTHENTICATED' });
+    expect(session.refreshes()).toBe(1);
+    expect(session.calls).toEqual([]);
+  });
+
+  it('로그아웃 뒤 다시 시작하는 연결은 갱신 쿠키로 되살리지 않는다', async () => {
+    const session = fresh([], () => json(200, { accessToken: tokenOf('a', 2) }), false);
+    expect(await session.client.listDocuments({ limit: 20 })).toEqual({
+      ok: false,
+      error: 'UNAUTHENTICATED',
+    });
+    expect(session.refreshes()).toBe(0);
+    expect(session.calls).toEqual([]);
+  });
+});
