@@ -145,6 +145,7 @@ and the build cannot be written to `dist/`. The default `pnpm test:e2e` still co
 
 ```sh
 export VITE_BETA_API_ORIGIN=https://api.devai.ranikunlabs.com
+export VITE_MCP_SERVER_URL=https://mcp.devai.ranikunlabs.com/mcp
 export VITE_OAUTH_ISSUER_ORIGIN=https://oauth.devai.ranikunlabs.com
 export VITE_DEVAI_SIGNUP_OPEN=true VITE_DEVAI_DISCONNECT_ENABLED=true
 export VITE_DEVAI_PASSWORD_RESET_ENABLED=true

@@ -15,6 +15,7 @@ const SHOT_WIDTHS = [390, 1440];
 const MAX_WIDTH = 440;
 const PASSWORD = 'synthetic-pw-123';
 const HASH = 'b'.repeat(64);
+const MARKER = 'synthetic-marker-0123456789';
 const ENTRY = `?clientId=devai-claude&interactionUid=uid-1&bindingHash=${HASH}&scope=mcp:read`;
 const RETURN_HASH = `#interactionUid=synthetic-uid&bindingHash=${HASH}`;
 
@@ -28,7 +29,7 @@ test.use({
 type Reply = [status: number, body: string] | 'hang';
 
 const DEFAULT_REPLIES: Record<string, Reply> = {
-  '/dev-ai/signup': [201, '{"status":"verification_required"}'],
+  '/dev-ai/signup': [201, `{"status":"verification_required","signupMarker":"${MARKER}"}`],
   '/email-verification/request': [202, '{"status":"accepted"}'],
   '/email-verification/confirm': [200, '{"status":"verified"}'],
   '/session/login': [200, '{"accessToken":"synthetic-access"}'],
@@ -67,7 +68,6 @@ async function openConsent(page: Page, replies: Record<string, Reply> = {}) {
 
 async function fillSignup(page: Page) {
   await page.goto('/beta/signup');
-  await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
   await page.getByLabel('이메일', { exact: true }).fill('synthetic01@example.test');
   await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
   await page.getByLabel('비밀번호 확인', { exact: true }).fill(PASSWORD);
@@ -76,10 +76,25 @@ async function fillSignup(page: Page) {
   await page.getByRole('button', { name: '가입하기' }).click();
 }
 
-async function signUp(page: Page) {
-  await mockApi(page);
+async function signUp(page: Page, replies: Record<string, Reply> = {}) {
+  await mockApi(page, replies);
   await fillSignup(page);
-  await expect(page).toHaveURL(/verify-email$/);
+  await expect(page).toHaveURL(/\/beta\/signup\/code$/);
+  await expect(page.getByLabel('인증번호 6자리')).toBeVisible();
+}
+
+async function submitSignupCode(page: Page) {
+  await page.getByLabel('인증번호 6자리').fill('123456');
+  await page.getByRole('button', { name: '인증 확인하기' }).click();
+}
+
+// 예전에 아이디로 가입한 사람이 쓰는 인증 화면. 아이디를 넣고 인증번호를 다시 받는다.
+async function requestOldCode(page: Page) {
+  await mockApi(page);
+  await page.goto('/beta/verify-email');
+  await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
+  await page.getByRole('button', { name: '인증번호 다시 받기' }).click();
+  await expect(page.getByText(/초 뒤에 다시 받을 수 있어요/)).toBeVisible();
 }
 
 async function requestReset(page: Page, replies: Record<string, Reply> = {}) {
@@ -187,7 +202,7 @@ const SCREENS: Screen[] = [
   {
     name: 'signup-start',
     when: 'open',
-    see: '아이디',
+    see: '이메일과 비밀번호로 가입해요. 메일로 받은 인증번호를 입력하면 끝나요.',
     open: (page) => page.goto('/beta/signup'),
   },
   {
@@ -208,10 +223,53 @@ const SCREENS: Screen[] = [
   {
     name: 'signup-terms-changed',
     when: 'open',
-    see: '이용약관이 바뀌었어요',
+    see: '약관이나 개인정보 처리방침이 바뀌었습니다',
     open: async (page) => {
       await mockApi(page, { '/dev-ai/signup': [409, '{"error":"TERMS_CHANGED"}'] });
       await fillSignup(page);
+    },
+  },
+  {
+    name: 'signup-unavailable',
+    when: 'open',
+    see: '지금은 가입을 처리할 수 없어요. 잠시 뒤 다시 시도해 주세요.',
+    open: async (page) => {
+      await mockApi(page, { '/dev-ai/signup': [503, '{"error":"temporarily_unavailable"}'] });
+      await fillSignup(page);
+    },
+  },
+  {
+    name: 'signup-code',
+    when: 'open',
+    see: '인증번호 요청을 접수했어요. 메일이 오지 않으면 스팸함을 확인해 주세요.',
+    open: (page) => signUp(page),
+  },
+  {
+    name: 'signup-code-errors',
+    when: 'open',
+    see: '메일로 받은 6자리 인증번호를 입력해 주세요.',
+    open: async (page) => {
+      await signUp(page);
+      await page.getByRole('button', { name: '인증 확인하기' }).click();
+      await expect(page.locator('#signup-code-error')).toBeVisible();
+    },
+  },
+  {
+    name: 'signup-code-invalid',
+    when: 'open',
+    see: /인증번호가 맞지 않거나 더 이상 쓸 수 없어요/,
+    open: async (page) => {
+      await signUp(page, { '/email-verification/confirm': [400, '{"error":"invalid_request"}'] });
+      await submitSignupCode(page);
+    },
+  },
+  {
+    name: 'signup-code-done',
+    when: 'open',
+    see: '이메일 인증이 끝났어요',
+    open: async (page) => {
+      await signUp(page);
+      await submitSignupCode(page);
     },
   },
   {
@@ -256,10 +314,10 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    name: 'verify-after-signup',
+    name: 'verify-resend-wait',
     when: 'open',
     see: /초 뒤에 다시 받을 수 있어요/,
-    open: signUp,
+    open: requestOldCode,
   },
   {
     name: 'verify-resend-ready',
@@ -267,7 +325,7 @@ const SCREENS: Screen[] = [
     see: '인증번호 다시 받기',
     open: async (page) => {
       await page.clock.install();
-      await signUp(page);
+      await requestOldCode(page);
       await page.clock.runFor(61_000);
       await expect(page.getByRole('button', { name: '인증번호 다시 받기' })).toBeEnabled();
     },
@@ -277,7 +335,7 @@ const SCREENS: Screen[] = [
     when: 'open',
     see: '이메일 인증이 끝났어요',
     open: async (page) => {
-      await signUp(page);
+      await requestOldCode(page);
       await page.getByLabel('인증번호 6자리').fill('123456');
       await page.getByRole('button', { name: '인증하기' }).click();
     },
@@ -662,7 +720,7 @@ test('가입을 연 빌드는 Claude 웹만 쓸 수 있다고 모든 안내 화�
   for (const [path, ready] of [
     ['/', 'Claude 웹에서 사용 가능, ChatGPT는 준비 중'],
     ['/guide', '세 기능은 Claude 웹에 연결하면 쓸 수 있어요.'],
-    ['/beta/signup', '계정을 만들면 Claude에 Dev AI를 연결할 수 있어요.'],
+    ['/beta/signup', '이메일과 비밀번호로 가입해요. 메일로 받은 인증번호를 입력하면 끝나요.'],
     ['/connect', '지금은 Claude 웹에서만 연결할 수 있어요.'],
   ]) {
     await page.goto(path);
@@ -682,13 +740,13 @@ test('회원가입은 화면 순서대로 초점이 이동한다', async ({ page
   test.skip(!OPEN, '가입이 열린 빌드에서만 돈다.');
   await page.goto('/beta/signup');
   const controls = page.locator('main a, main button, main input');
-  await expect(page.locator('#signup-login-id')).toBeVisible();
+  await expect(page.locator('#signup-email')).toBeVisible();
+  await expect(page.getByLabel('아이디', { exact: true })).toHaveCount(0);
   const order = await controls.evaluateAll((els) =>
     els.map((el) => el.id || el.getAttribute('aria-label') || el.textContent!.trim()),
   );
   expect(order).toEqual([
     ...(GOOGLE ? ['Google로 계속하기'] : []),
-    'signup-login-id',
     'signup-email',
     'signup-password',
     '비밀번호 표시',
@@ -700,6 +758,7 @@ test('회원가입은 화면 순서대로 초점이 이동한다', async ({ page
     '이용약관',
     '가입하기',
     '로그인',
+    '이메일 인증하기',
   ]);
   await controls.first().focus();
   for (let i = 1; i < order.length; i += 1) {
@@ -1059,7 +1118,7 @@ test('가입 전 안내는 확인란 문구와 같은 크기의 본문 글자이
           );
         const [check] = await look('label[for="signup-age"]');
         expect(await look('.signup-notice li')).toEqual([check, check, check, check]);
-        expect((await look('#signup-login-id-hint'))[0]).not.toBe(check);
+        expect((await look('#signup-email-hint'))[0]).not.toBe(check);
       }
       await enlargeText(page, mode);
       const outside = await page

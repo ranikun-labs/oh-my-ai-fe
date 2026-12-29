@@ -284,6 +284,8 @@ test.describe('Google 스위치를 켠 빌드', () => {
         });
       return json(503, {});
     });
+    // 처리방침 버전은 화면을 연 날짜로 정해진다. 시행일이 지난 날로 고정한다.
+    await page.clock.setFixedTime(new Date('2027-01-04T00:00:00Z'));
     await page.goto('/login/google/confirm?result=signup_confirm');
     await expect(page.getByText('s***@example.test')).toBeVisible();
     await page.getByRole('button', { name: '가입하기' }).click();
@@ -299,7 +301,7 @@ test.describe('Google 스위치를 켠 빌드', () => {
       {
         method: 'POST',
         path: `${SIGNUP}/confirm`,
-        body: '{"ageConfirmed":true,"termsAgreed":true,"termsVersion":"1.0"}',
+        body: '{"ageConfirmed":true,"termsAgreed":true,"termsVersion":"1.0","privacyNoticeVersion":"1.1"}',
       },
     ]);
     const stored = await page.evaluate(() =>

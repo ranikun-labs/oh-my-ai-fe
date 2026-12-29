@@ -8,6 +8,8 @@ const SHOTS = env?.DEVAI_SHOTS_DIR;
 const SHOT_FILTER = env?.DEVAI_SHOTS_FILTER;
 const API = 'https://api.devai.ranikunlabs.com';
 const PASSWORD = 'synthetic-pw-123';
+const EMAIL = 'synthetic01@example.test';
+const MARKER = 'synthetic-marker-0123456789';
 const AGE_ERROR = '만 14세 이상인지 확인해 주세요.';
 const TERMS_ERROR = '이용약관을 확인하고 동의해 주세요.';
 
@@ -27,7 +29,7 @@ async function mockApi(page: Page) {
       route.fulfill({ status, contentType: 'application/json', body });
     if (pathname.endsWith('/dev-ai/signup')) {
       signups.push(route.request().postData() ?? '');
-      return json(201, '{"status":"verification_required"}');
+      return json(201, `{"status":"verification_required","signupMarker":"${MARKER}"}`);
     }
     if (pathname.endsWith('/email-verification/request')) return json(202, '{"status":"accepted"}');
     return json(404, '{"error":"NOT_FOUND"}');
@@ -36,8 +38,8 @@ async function mockApi(page: Page) {
 }
 
 async function fillFields(page: Page) {
-  await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
-  await page.getByLabel('이메일', { exact: true }).fill('synthetic01@example.test');
+  await expect(page.getByLabel('아이디', { exact: true })).toHaveCount(0);
+  await page.getByLabel('이메일', { exact: true }).fill(EMAIL);
   await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
   await page.getByLabel('비밀번호 확인', { exact: true }).fill(PASSWORD);
 }
@@ -58,6 +60,8 @@ for (const width of [320, 390, 1440]) {
   test(`${width}px: 확인하지 않으면 막고, 둘 다 확인하면 가입한다`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const signups = await mockApi(page);
+    // 처리방침 버전은 화면을 연 날짜로 정해진다. 시행일이 지난 날로 고정해 시험을 돌린 날에 흔들리지 않게 한다.
+    await page.clock.setFixedTime(new Date('2027-01-04T00:00:00Z'));
     await page.goto('/beta/signup');
     const age = page.getByRole('checkbox', { name: /만 14세 이상/ });
     const terms = page.getByRole('checkbox', { name: /이용약관/ });
@@ -90,21 +94,25 @@ for (const width of [320, 390, 1440]) {
     await shot(page, `signup-${width}-checked`);
     await page.getByRole('button', { name: '가입하기' }).click();
 
-    await expect(page).toHaveURL(/\/beta\/verify-email$/);
+    await expect(page).toHaveURL(/\/beta\/signup\/code$/);
+    await expect(page.getByLabel('인증번호 6자리')).toBeVisible();
+    await expectNoOverflow(page);
     expect(signups).toHaveLength(1);
     expect(JSON.parse(signups[0])).toEqual({
-      loginId: 'synthetic01',
-      email: 'synthetic01@example.test',
+      email: EMAIL,
       password: PASSWORD,
       ageConfirmed: true,
       termsAgreed: true,
       termsVersion: '1.0',
+      privacyNoticeVersion: '1.1',
     });
     const stored = await page.evaluate(() =>
       JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
     );
     expect(stored).not.toContain(PASSWORD);
     expect(stored).not.toContain('synthetic01');
+    // 가입 표식은 이 탭에만 둔다.
+    expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain(MARKER);
   });
 
   for (const path of ['/privacy', '/terms']) {
@@ -145,6 +153,7 @@ test('키보드만으로 약관을 새 탭에서 열고, 확인한 뒤 가입한
   await expect(terms).toBeFocused();
   await page.keyboard.press('Space');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/beta\/verify-email$/);
+  await expect(page).toHaveURL(/\/beta\/signup\/code$/);
+  await expect(page.getByLabel('인증번호 6자리')).toBeVisible();
   expect(signups).toHaveLength(1);
 });
