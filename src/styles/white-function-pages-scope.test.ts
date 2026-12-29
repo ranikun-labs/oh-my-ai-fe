@@ -76,7 +76,9 @@ describe('document hub placeholders and white-background dividers', () => {
     expect(rule('.document-hub .dh-title-box')).toMatch(
       /border-bottom:\s*1px solid var\(--beta-input-line\)/,
     );
-    expect(rule('.document-hub .dh-title-box')).not.toMatch(/border-bottom:\s*1px solid var\(--beta-line\)/);
+    expect(rule('.document-hub .dh-title-box')).not.toMatch(
+      /border-bottom:\s*1px solid var\(--beta-line\)/,
+    );
   });
 
   it('keeps the green focus line on the title field', () => {
