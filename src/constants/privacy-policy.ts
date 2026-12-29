@@ -29,6 +29,8 @@ export interface PolicyExtras {
   deleteItems: string[];
   // 머리말 시행일을 따로 쓸 때만 넣는다(후보 문서).
   effectiveDate?: string;
+  // 버전 표기를 따로 쓸 때만 넣는다(후보 문서 1.2). 없으면 기존 규칙(1.0 또는 1.1)을 그대로 쓴다.
+  version?: string;
 }
 
 const NO_EXTRAS: PolicyExtras = { retentionRows: [], deleteItems: [] };
@@ -105,7 +107,7 @@ export function buildPrivacyPolicyWith(
   const effective = emailOnly
     ? (EMAIL_PRIVACY_EFFECTIVE_DATE ?? LEGAL_BLANK_TEXT)
     : (extras.effectiveDate ?? text('effectiveDate'));
-  const version = emailOnly ? PRIVACY_VERSION_EMAIL : PRIVACY_VERSION_BEFORE_EMAIL;
+  const version = extras.version ?? (emailOnly ? PRIVACY_VERSION_EMAIL : PRIVACY_VERSION_BEFORE_EMAIL);
   // 1.1에는 변경 안내일을 시행일 옆에 둔다(시행 전후 모두 보인다). 1.0 문서는 이 줄을 바꾸지 않는다.
   const meta = emailOnly
     ? `시행일: ${effective} · 변경 안내일: ${EMAIL_PRIVACY_NOTICE_DATE} · 버전 ${version}`
