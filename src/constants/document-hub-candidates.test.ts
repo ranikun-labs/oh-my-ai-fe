@@ -28,9 +28,11 @@ describe('document hub candidate copy (RPL-633)', () => {
       ...Object.values(CANDIDATE_COPY),
       '24시간 뒤에는 새 요청으로 봅니다. 실제로 지워지기까지 며칠 더 걸릴 수 있습니다.',
       '문서 허브 호출 횟수 기록',
-      '탈퇴가 처리되면 글, 카테고리, 사용량을 지웁니다. 지우는 시점은 [확인 중]입니다.',
-      '문서를 웹에서 하나씩 지우면 화면에서는 바로 사라지고, 문서 번호와 지운 시각만 담은 삭제 표시가 남습니다. 삭제 표시를 보관하는 기간은 [확인 중]입니다. 지운 문서는 운영 백업에 정해진 기간 남습니다. 그 기간과 되살릴 수 있는지는 [확인 중]입니다.',
-      '지운 카테고리도 운영 백업에 남으며, 그 기간은 [확인 중]입니다.',
+      '탈퇴가 처리되면 바로 글에 접근하지 못하게 합니다. 글, 카테고리, 사용량은 탈퇴 처리한 날부터 5일째에 지우기 시작해 7일 안에 지우는 것을 목표로 합니다. 이 기한은 [확인 중: 법적 삭제 기한 확인 전]입니다. 지운 뒤 운영 백업에는 최대 35일 남습니다.',
+      '문서를 웹에서 하나씩 지우면 화면에서는 바로 사라지고, 문서 번호와 지운 시각만 담은 삭제 표시가 남습니다. 삭제 표시는 최대 40일 보관합니다. 지운 문서는 운영 백업에 최대 35일 남습니다. 백업을 되살릴 때 지운 문서가 다시 보이지 않게 하는 방법은 [확인 중]입니다.',
+      '지운 카테고리도 운영 백업에 최대 35일 남습니다.',
+      '이용자가 글에 적은 다른 사람의 정보를 지우는 요청과 처리 방법은 [확인 중]입니다.',
+      '처리방침이나 이용약관이 바뀌었을 때 기존 이용자에게 다시 동의를 받는지와 그 방법은 [확인 중]입니다.',
     ];
     for (const value of must) expect(markers).toContain(value);
     expect(markers.length).toBeGreaterThanOrEqual(must.length);
@@ -52,20 +54,20 @@ describe('document hub candidate copy (RPL-633)', () => {
   it('says that a deleted document leaves a deletion mark and stays in backups for a period', () => {
     const text = JSON.stringify([buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS)]);
     expect(text).toContain('문서 번호와 지운 시각만 담은 삭제 표시가 남습니다');
-    expect(text).toContain('운영 백업에 정해진 기간 남습니다');
+    expect(text).toContain('운영 백업에 최대 35일 남습니다');
     expect(text).not.toContain('웹에서 지우면 바로 사라집니다');
   });
 
-  it('says the deletion mark period and that deleted categories also stay in backups', () => {
+  it('states the confirmed deletion mark period (40일) and backup period (35일) for categories', () => {
     const text = JSON.stringify([buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS)]);
-    expect(text).toContain('삭제 표시를 보관하는 기간은 [확인 중]');
-    expect(text).toContain('지운 카테고리도 운영 백업에 남으며, 그 기간은 [확인 중]');
+    expect(text).toContain('삭제 표시는 최대 40일 보관합니다');
+    expect(text).toContain('지운 카테고리도 운영 백업에 최대 35일 남습니다');
   });
 
-  it('keeps the unknown backup period and deletion reversibility as unconfirmed', () => {
+  it('keeps the restore-reversibility and the 5/7-day legal deadline as unconfirmed', () => {
     const text = JSON.stringify([buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS)]);
-    expect(text).not.toContain('지운 뒤 운영 백업에는 최대 35일');
-    expect(text).not.toContain('지운 날부터 최대 35일 남습니다');
+    expect(text).toContain('[확인 중: 법적 삭제 기한 확인 전]');
+    expect(text).toContain('백업을 되살릴 때 지운 문서가 다시 보이지 않게 하는 방법은 [확인 중]');
     expect(text).not.toContain('되돌릴 수 없습니다');
     expect(CANDIDATE_COPY.guideWho).toContain('서버가 막을 수 없어요');
   });
