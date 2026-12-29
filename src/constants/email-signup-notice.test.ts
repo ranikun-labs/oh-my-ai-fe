@@ -8,7 +8,7 @@ import { LEGAL_OWNER_FIELDS } from './legal-owner-fields';
 
 const OFF_ID_ROW = '아이디, 이메일, 비밀번호(원래 값은 저장하지 않음), 계정 번호';
 const ON_ID_ROW =
-  '로그인 아이디(이용자가 정한 아이디로 가입한 경우 그 아이디, 이메일로 가입한 경우 서버가 만든 내부 아이디(이용자 화면에는 보이지 않습니다)), 이메일, 비밀번호(원래 값은 저장하지 않음), 계정 번호';
+  '아이디(직접 정한 아이디. 이메일로 가입하면 서버가 만든 내부 아이디이며 화면에 보이지 않습니다), 이메일, 비밀번호(원래 값은 저장하지 않음), 계정 번호';
 
 const accountRow = (doc: ReturnType<typeof buildPrivacyPolicy>) => {
   const table = doc.sections[0].blocks.find((block) => block.kind === 'table');
@@ -31,7 +31,7 @@ describe('이메일로만 가입하는 화면의 처리방침 (스위치 켜짐)
   it('아이디 설명에 서버가 만든 내부 아이디와 "보이지 않습니다"가 같은 괄호 안에 있다', () => {
     const on = accountRow(buildPrivacyPolicy(LEGAL_OWNER_FIELDS, { emailOnly: true }));
     expect(on).toContain(ON_ID_ROW);
-    expect(on).toContain('내부 아이디(이용자 화면에는 보이지 않습니다)');
+    expect(on).toContain('서버가 만든 내부 아이디이며 화면에 보이지 않습니다');
   });
 
   it('바뀌는 곳은 가입·이용 행 한 칸뿐이다', () => {
