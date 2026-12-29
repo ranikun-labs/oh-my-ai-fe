@@ -1554,3 +1554,50 @@ describe('document hub delete reads (RPL-633)', () => {
     expect(counts).toEqual({ categories: 1, usage: 1, documents: 1 });
   });
 });
+
+// 넓은 화면의 첫 화면은 목록 옆에 첫 글을 미리 보여 준다. 이 글을 지워도 주소가 바뀌지 않으므로 직접 새로 읽는다(RPL-633).
+describe('document hub delete reads on a wide screen (RPL-633)', () => {
+  it('reads the lists once and clears the deleted preview', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      const base = createMockDocumentHub('normal');
+      const counts = { categories: 0, usage: 0, documents: 0 };
+      const client: DocumentHubClient = {
+        ...base,
+        listCategories: () => {
+          counts.categories += 1;
+          return base.listCategories();
+        },
+        getUsage: () => {
+          counts.usage += 1;
+          return base.getUsage();
+        },
+        listDocuments: (query) => {
+          counts.documents += 1;
+          return base.listDocuments(query);
+        },
+      };
+      open(client, '/documents');
+      // 미리 보기 제목(dh-doc-title). 목록의 제목 줄과 구분한다.
+      await waitFor(() => expect(document.getElementById('dh-doc-title')).not.toBeNull());
+      const title = document.getElementById('dh-doc-title')?.textContent ?? '';
+      expect(title).not.toBe('');
+      manage('삭제');
+      counts.categories = 0;
+      counts.usage = 0;
+      counts.documents = 0;
+      press('삭제하기');
+      expect(await screen.findByText('문서를 삭제했어요.')).toBeVisible();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(screen.queryByText(title)).toBeNull());
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(counts).toEqual({ categories: 1, usage: 1, documents: 1 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
