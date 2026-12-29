@@ -701,3 +701,54 @@ describe('devai auth client: Google 가입 확인', () => {
     expect(call(0)[1]).toMatchObject({ method: 'POST', body: '{}', credentials: 'include' });
   });
 });
+
+describe('이메일 가입 호출(RPL-673)', () => {
+  const MARKER_VALUE = 'synthetic-marker-0123456789';
+  const BODY = {
+    email: 'person@example.test',
+    password: 'synthetic-pw-123',
+    ageConfirmed: true,
+    termsAgreed: true,
+    termsVersion: '1.0',
+  };
+
+  it('아이디를 보내지 않고, 201과 표식 원문을 받으면 성공이다', async () => {
+    const fetchImpl = vi.fn(async () =>
+      json(201, { status: 'verification_required', signupMarker: MARKER_VALUE }),
+    );
+    const client = make(fetchImpl as unknown as typeof fetch);
+    expect(await client.signupByEmail(BODY)).toEqual({ kind: 'ok', signupMarker: MARKER_VALUE });
+    const sent = JSON.parse(String(initOf(fetchImpl.mock.calls[0] as unknown[]).body));
+    expect(sent).not.toHaveProperty('loginId');
+    expect(sent.email).toBe('person@example.test');
+  });
+
+  it('201이라도 표식이 없거나 형식이 다르면 성공으로 보지 않는다', async () => {
+    for (const body of [{ status: 'verification_required' }, { signupMarker: 'short' }, null]) {
+      const client = make((async () => json(201, body)) as unknown as typeof fetch);
+      expect(await client.signupByEmail(BODY)).toEqual({ kind: 'error', reason: 'malformed' });
+    }
+  });
+
+  it('인증번호 요청과 확인은 표식과 이메일을 함께 보내고, 확인 거절은 invalid_input이다', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(json(202))
+      .mockResolvedValueOnce(json(400, { error: 'INVALID' }));
+    const client = make(fetchImpl as unknown as typeof fetch);
+    expect(await client.requestSignupCode('person@example.test', MARKER_VALUE)).toEqual({
+      kind: 'ok',
+    });
+    expect(JSON.parse(String(initOf(fetchImpl.mock.calls[0] as unknown[]).body))).toEqual({
+      email: 'person@example.test',
+      signupMarker: MARKER_VALUE,
+    });
+    expect(
+      await client.confirmSignupCode({
+        email: 'person@example.test',
+        signupMarker: MARKER_VALUE,
+        code: '123456',
+      }),
+    ).toEqual({ kind: 'error', reason: 'invalid_input' });
+  });
+});

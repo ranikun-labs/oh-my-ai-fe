@@ -9,6 +9,7 @@ const PAGE_TITLES: Partial<Record<string, string>> = {
   [BETA_ROUTE_PATHS.guide]: '사용 가이드 · Dev AI',
   [BETA_ROUTE_PATHS.login]: '로그인 · Dev AI',
   [BETA_ROUTE_PATHS.signup]: '가입 · Dev AI',
+  [BETA_ROUTE_PATHS.signupCode]: '인증번호 입력 · Dev AI',
   [BETA_ROUTE_PATHS.emailVerification]: '이메일 인증 · Dev AI',
   [BETA_ROUTE_PATHS.passwordReset]: '비밀번호 재설정 · Dev AI',
   [BETA_ROUTE_PATHS.privacy]: '개인정보 처리방침 · Dev AI',

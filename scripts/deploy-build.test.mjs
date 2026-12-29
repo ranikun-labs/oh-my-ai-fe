@@ -84,6 +84,28 @@ describe('deploy:build 공개 변수 검사', () => {
       notTrue: [],
       address: [],
       hub: [],
+      badSwitch: [],
+    });
+  });
+
+  it('기본 꺼짐 스위치는 설정하지 않아도 배포를 막지 않는다', () => {
+    expect(publicEnvProblems(full(), CANON).badSwitch).toEqual([]);
+    expect(
+      runDeployBuild({ env: full(), run: fakeRun().run, canonical: CANON, legal: LEGAL }).ok,
+    ).toBe(true);
+  });
+
+  it('기본 꺼짐 스위치는 false로 두면 통과하고, true·false가 아닌 값이면 실패한다', () => {
+    expect(
+      publicEnvProblems({ ...full(), VITE_DEVAI_EMAIL_SIGNUP_ENABLED: 'false' }, CANON).badSwitch,
+    ).toEqual([]);
+    expect(
+      publicEnvProblems({ ...full(), VITE_DEVAI_EMAIL_SIGNUP_ENABLED: 'TRUE' }, CANON).badSwitch,
+    ).toEqual(['VITE_DEVAI_EMAIL_SIGNUP_ENABLED']);
+    expect(go({ ...full(), VITE_DEVAI_EMAIL_SIGNUP_ENABLED: 'yes' })).toMatchObject({
+      ok: false,
+      stage: 'env',
+      problems: { badSwitch: ['VITE_DEVAI_EMAIL_SIGNUP_ENABLED'] },
     });
   });
 
@@ -151,7 +173,13 @@ describe('실패 안내 문장', () => {
     const lines = failureMessages({
       ok: false,
       stage: 'env',
-      problems: { missing: ['VITE_BETA_API_ORIGIN'], notTrue: [], address: [], hub: [] },
+      problems: {
+        missing: ['VITE_BETA_API_ORIGIN'],
+        notTrue: [],
+        address: [],
+        hub: [],
+        badSwitch: [],
+      },
     });
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain('VITE_BETA_API_ORIGIN');

@@ -32,6 +32,8 @@ export const ADDRESS_VARS = [
 export const FLAG_VARS = REQUIRED_PUBLIC_VARS.filter(
   (name) => name.endsWith('_ENABLED') || name.endsWith('_OPEN'),
 );
+// 기본 꺼짐 스위치(RPL-673). 배포 필수 목록에는 넣지 않는다(넣으면 배포가 이 스위치를 켜야 통과한다). 값을 설정했다면 정확히 true 또는 false여야 한다. 설정하지 않으면 꺼진 것으로 본다.
+export const OPTIONAL_SWITCH_VARS = ['VITE_DEVAI_EMAIL_SIGNUP_ENABLED'];
 // 문서 허브 변수. 공개 빌드에 하나라도 있으면 실패한다.
 export const HUB_VARS = ['VITE_DEVAI_DOCUMENT_HUB_ENABLED', 'VITE_DEVAI_DOCUMENT_HUB_API'];
 
@@ -77,6 +79,9 @@ export function publicEnvProblems(env, canonical) {
     notTrue: FLAG_VARS.filter((name) => isSet(env, name) && env[name] !== 'true'),
     address: addressMismatches(env, canonical),
     hub: HUB_VARS.filter((name) => isSet(env, name)),
+    badSwitch: OPTIONAL_SWITCH_VARS.filter(
+      (name) => isSet(env, name) && env[name] !== 'true' && env[name] !== 'false',
+    ),
   };
 }
 
@@ -105,9 +110,13 @@ export function runDeployBuild({ env, run, canonical, legal }) {
     return { ok: false, stage: 'canonical' };
   }
   const problems = publicEnvProblems(env, canonical);
-  const envFailed = [problems.missing, problems.notTrue, problems.address, problems.hub].some(
-    (list) => list.length > 0,
-  );
+  const envFailed = [
+    problems.missing,
+    problems.notTrue,
+    problems.address,
+    problems.hub,
+    problems.badSwitch,
+  ].some((list) => list.length > 0);
   if (envFailed) return { ok: false, stage: 'env', problems };
   const plain = withoutViteVars(env);
   for (const step of CHECK_STEPS) {
@@ -140,8 +149,13 @@ export function failureMessages(result) {
   if (result.stage !== 'env') {
     return [`[deploy:build] ${result.stage} 단계에서 실패했습니다. 공개 변수는 지우지 마세요.`];
   }
-  const { missing, notTrue, address, hub } = result.problems;
+  const { missing, notTrue, address, hub, badSwitch = [] } = result.problems;
   const lines = [];
+  if (badSwitch.length) {
+    lines.push(
+      `[deploy:build] 값이 true 또는 false여야 하는 스위치: ${badSwitch.join(', ')}. 값을 고치거나 설정을 지우세요(지우면 꺼짐).`,
+    );
+  }
   if (missing.length) {
     lines.push(
       `[deploy:build] 빠진 공개 변수: ${missing.join(', ')}. 공개 변수는 지우지 마세요. 값을 Cloudflare 설정에 다시 넣으세요.`,
