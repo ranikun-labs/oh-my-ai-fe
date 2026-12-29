@@ -28,6 +28,8 @@ export function ApiDocumentHub(props: ApiDocumentHubProps) {
   const [round, setRound] = useState(0);
   // 쓰던 글을 남겨 둔 화면의 주소.
   const [keptAt, setKeptAt] = useState<string | null>(null);
+  // 처음 여는 계정만 갱신 쿠키로 되살린다. 로그아웃이나 계정 전환 뒤에는 되살리지 않는다(RPL-633).
+  const [restoreOnStart, setRestoreOnStart] = useState(true);
   const here = useRef(pathname);
   useEffect(() => {
     here.current = pathname;
@@ -38,6 +40,7 @@ export function ApiDocumentHub(props: ApiDocumentHubProps) {
       // 새 계정의 첫 요청에 앞 계정의 찾기 말이 실리지 않도록 새 화면을 그리기 전에 비운다.
       clearSearchText();
       setKeptAt(null);
+      setRestoreOnStart(false);
       setRound((value) => value + 1);
       // 앞 계정의 문서 번호와 찾기 말을 주소에 남기지 않는다.
       void navigate(DOCUMENT_HUB_PATHS.home, {
@@ -68,6 +71,7 @@ export function ApiDocumentHub(props: ApiDocumentHubProps) {
     <AccountHub
       key={round}
       {...props}
+      restoreOnStart={restoreOnStart}
       onEnded={onEnded}
       onClose={keptAt === null ? undefined : onClose}
     />
@@ -77,11 +81,12 @@ export function ApiDocumentHub(props: ApiDocumentHubProps) {
 interface AccountHubProps extends ApiDocumentHubProps {
   onEnded: (reason: EndReason) => void;
   onClose: (() => void) | undefined;
+  restoreOnStart: boolean;
 }
 
 // 계정 하나의 화면.
-function AccountHub({ origin, auth, onEnded, onClose }: AccountHubProps) {
-  const [session] = useState(() => createDocumentHubSession({ origin, auth }));
+function AccountHub({ origin, auth, onEnded, onClose, restoreOnStart }: AccountHubProps) {
+  const [session] = useState(() => createDocumentHubSession({ origin, auth, restoreOnStart }));
   useEffect(() => session.watch(onEnded), [session, onEnded]);
   return <DocumentHubApp client={session.client} onResume={session.resume} onCloseKept={onClose} />;
 }

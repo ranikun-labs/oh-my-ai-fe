@@ -357,3 +357,56 @@ describe('document hub screens on the api', () => {
     await waitFor(() => expect(shown()).toBe(60));
   });
 });
+
+// 새로고침 뒤에는 메모리의 Access가 없고 갱신 쿠키만 남는다(RPL-633). 서버는 지금 토큰을 하나도 받지 않는다.
+describe('document hub after a page reload (RPL-633)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function reloaded(refreshOpen: boolean) {
+    const server = fakeServer();
+    const made = await server.hubs.a.createCategory('업무', 'c');
+    if (!made.ok) throw new Error('not created');
+    await server.hubs.a.createDocument(
+      { title: '글 1', categoryId: made.value.id, content: '본문' },
+      'd1',
+    );
+    server.state.valid = null;
+    server.state.refreshOpen = refreshOpen;
+    let refreshes = 0;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (new URL(String(input)).pathname === DEVAI_AUTH_PATHS.refresh) refreshes += 1;
+      return server.fetchImpl(input, init);
+    });
+    const auth = createDevAiAuthClient({
+      origin: APPROVED_BETA_API_ORIGIN,
+      enabled: true,
+      paths: DEVAI_AUTH_PATHS,
+    });
+    render(
+      <MemoryRouter initialEntries={['/documents']}>
+        <Routes>
+          <Route
+            path="/documents/*"
+            element={<ApiDocumentHub origin={APPROVED_BETA_API_ORIGIN} auth={auth} />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+    // 복구를 기다리는 동안에는 로그인 안내를 보이지 않는다.
+    expect(screen.queryByText('로그인하면 볼 수 있어요')).toBeNull();
+    return { server, refreshes: () => refreshes };
+  }
+
+  it('restores the sign-in from the refresh cookie once and shows the documents', async () => {
+    const { refreshes } = await reloaded(true);
+    expect(await screen.findByText('글 1')).toBeVisible();
+    expect(screen.queryByText('로그인하면 볼 수 있어요')).toBeNull();
+    expect(refreshes()).toBe(1);
+  });
+
+  it('asks for sign-in when the refresh cookie is gone, with one refresh attempt', async () => {
+    const { refreshes } = await reloaded(false);
+    expect(await screen.findByText('로그인하면 볼 수 있어요')).toBeVisible();
+    expect(refreshes()).toBe(1);
+  });
+});
