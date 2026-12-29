@@ -135,9 +135,10 @@ Google 로그인(`VITE_DEVAI_GOOGLE_LOGIN_ENABLED`, `VITE_DEVAI_GOOGLE_BUTTON_EN
 - 위험(알려진 한계): 존재하지 않는 `/assets/*.js`도 SPA shell(200 HTML)을 받는다. 배포 직후 버전 불일치 때 JS 요청이 HTML로 응답될 수 있다. `not_found_handling` 옵션의 범위라서 이번 PR에서는 막지 않았다. 배포 후 확인 항목으로 둔다.
 - 실제 배포, 도메인 연결, 프리뷰, 실배포 헤더 확인: NOT_RUN(Owner Gate).
 
-## 6. Git 연동, 버전 등록, 운영 반영 (Owner 결정)
+## 6. 현재 공개 방식: 버전 등록(`versions upload`)과 운영 반영 (Owner 결정)
 
-- 확정 방식: `versions upload`. 자동 배포 대신 버전만 등록하고, 운영 반영은 Owner가 승인한 Version ID를 따로 승격한다. 이 결정은 자동 배포로 바꾸기 전까지 적용한다. 전환 뒤에는 11장을 따른다.
+- 지금 적용 중인 방식이다. 11장의 자동 배포는 아직 켜지 않았고, 이 장의 방식은 그대로다. 자동 배포로 바꾸기 전까지 적용하며, 전환 뒤에는 11장을 따른다.
+- 확정 방식: `versions upload`. 자동 배포 대신 버전만 등록하고, 운영 반영은 Owner가 승인한 Version ID를 따로 승격한다.
 - `main` 병합: 자동 빌드와 Worker 버전 등록만 한다. 운영 주소의 응답은 바뀌지 않는다.
 - 승격 직전 필수 확인(하나라도 안 되면 승격하지 않는다):
   1. 지금 운영에 반영된 Version ID를 대시보드에서 확인해 8장 기록에 적는다.

@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { legalHash, readLegalFiles } from './legal-hash.mjs';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -303,5 +304,50 @@ describe('법률 문구 승인 해시 검사 (RPL-647)', () => {
   it('법률 해시 변수는 화면 번들용 VITE_ 변수가 아니다', () => {
     expect(LEGAL_HASH_VAR.startsWith('VITE_')).toBe(false);
     expect(LEGAL_HASH_VAR).toBe('DEVAI_LEGAL_APPROVED_SHA256');
+  });
+});
+
+describe('deploy:build 빌드 전 실패 경계 (RPL-647)', () => {
+  const script = resolve('scripts/deploy-build.mjs');
+  const realHash = legalHash(readLegalFiles(resolve('.')));
+  const exec = (env) => spawnSync(process.execPath, [script], { env, encoding: 'utf8' });
+  const base = () => ({
+    PATH: process.env.PATH,
+    CI: 'true',
+    DEVAI_LEGAL_APPROVED_SHA256: realHash,
+    ...VALUES,
+  });
+
+  it('승인 해시가 다르면 어떤 단계도 돌지 않고 0이 아닌 코드로 끝난다', () => {
+    const { calls, run } = fakeRun();
+    const result = runDeployBuild({
+      env: { ...full(), DEVAI_LEGAL_APPROVED_SHA256: 'cd'.repeat(32) },
+      run,
+      canonical: CANON,
+      legal: LEGAL,
+    });
+    expect(result).toMatchObject({ ok: false, stage: 'legal', kind: 'mismatch' });
+    expect(calls).toEqual([]);
+    const child = exec({ ...base(), DEVAI_LEGAL_APPROVED_SHA256: 'cd'.repeat(32) });
+    expect(child.status).not.toBe(0);
+    expect(child.stderr).toContain('pnpm legal:hash');
+    expect(child.stdout + child.stderr).not.toContain('cd'.repeat(32));
+    expect(child.stdout).not.toContain('[deploy:build] format:check');
+  });
+
+  it('승인 해시가 맞아도 필수 공개 변수가 빠지면 빌드 전에 0이 아닌 코드로 끝난다', () => {
+    const env = base();
+    delete env.VITE_DEVAI_SIGNUP_OPEN;
+    const child = exec(env);
+    expect(child.status).not.toBe(0);
+    expect(child.stderr).toContain('VITE_DEVAI_SIGNUP_OPEN');
+    expect(child.stdout).not.toContain('[deploy:build] format:check');
+  });
+
+  it('승인 해시가 맞아도 문서 허브 변수가 있으면 빌드 전에 0이 아닌 코드로 끝난다', () => {
+    const child = exec({ ...base(), VITE_DEVAI_DOCUMENT_HUB_ENABLED: 'true' });
+    expect(child.status).not.toBe(0);
+    expect(child.stderr).toContain('문서 허브 변수');
+    expect(child.stdout).not.toContain('[deploy:build] format:check');
   });
 });
