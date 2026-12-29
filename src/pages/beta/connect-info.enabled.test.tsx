@@ -8,13 +8,13 @@ vi.mock('@/lib/beta-api/connection-info', () => ({
 }));
 
 afterEach(() => {
-  vi.doUnmock('@/constants/signup-open');
+  vi.doUnmock('@/constants/service-open');
   vi.resetModules();
 });
 
 const setSignup = (open: boolean) => {
   vi.resetModules();
-  vi.doMock('@/constants/signup-open', () => ({ SIGNUP_OPEN: open }));
+  vi.doMock('@/constants/service-open', () => ({ SERVICE_OPEN: open }));
 };
 const show = (Page: ComponentType) =>
   render(

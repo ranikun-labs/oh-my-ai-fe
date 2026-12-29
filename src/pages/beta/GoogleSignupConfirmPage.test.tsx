@@ -7,8 +7,6 @@ const mocks = vi.hoisted(() => ({
   issue: vi.fn(),
   start: vi.fn(),
   available: true,
-  button: true,
-  disconnectReady: false,
 }));
 
 vi.mock('@/lib/devai-auth', () => ({
@@ -25,12 +23,11 @@ vi.mock('@/lib/devai-auth', () => ({
 }));
 vi.mock('@/lib/beta-api/google-login', () => ({
   googleLoginAvailable: () => mocks.available,
-  googleButtonVisible: () => mocks.available && mocks.button,
   buildGoogleStartHref: () => 'https://api.example.test/google/start',
 }));
 vi.mock('@/lib/beta-api/disconnect-handoff', () => ({
   DISCONNECT_CONFIG: { clientId: 'c1' },
-  isDisconnectReady: () => mocks.disconnectReady,
+  isDisconnectReady: () => true,
   startDisconnect: mocks.start,
 }));
 
@@ -39,7 +36,7 @@ vi.mock('@/constants/legal-owner-fields', async (importOriginal) => ({
   EMAIL_PRIVACY_EFFECTIVE_DATE: null,
 }));
 
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 
@@ -95,8 +92,6 @@ async function agreeAndPress() {
 describe('Google 가입 확인', () => {
   beforeEach(() => {
     mocks.available = true;
-    mocks.button = true;
-    mocks.disconnectReady = false;
     for (const mock of [mocks.view, mocks.confirm, mocks.restore, mocks.start]) mock.mockReset();
     mocks.view.mockResolvedValue(ok());
     mocks.confirm.mockResolvedValue({ kind: 'ok' });
@@ -230,20 +225,6 @@ describe('Google 가입 확인', () => {
     expect(mocks.restore).not.toHaveBeenCalled();
   });
 
-  it('버튼을 숨긴 빌드는 보이지 않는 버튼을 누르라고 하지 않고, 가입 확인은 그대로 된다', async () => {
-    mocks.button = false;
-    mocks.view.mockResolvedValueOnce(error('expired'));
-    await open();
-    expect(screen.getByRole('alert')).not.toHaveTextContent('Google로 계속하기');
-    expect(screen.queryByRole('link', { name: 'Google로 계속하기' })).toBeNull();
-    expect(screen.getByRole('link', { name: '로그인 화면으로' })).toBeVisible();
-    cleanup();
-    mocks.view.mockResolvedValue(ok());
-    await open();
-    await agreeAndPress();
-    expect(mocks.confirm).toHaveBeenCalledTimes(1);
-  });
-
   it('조회가 잠시 안 되면 누를 때만 다시 조회한다', async () => {
     mocks.view.mockResolvedValue(error('temporarily_unavailable'));
     await open();
@@ -294,20 +275,18 @@ describe('Google 가입 확인', () => {
     );
   });
 
-  it('재동의는 나이를 다시 묻지 않고, 연결 끊기 버튼은 해제를 연 빌드에만 있다', async () => {
+  it('재동의는 나이를 다시 묻지 않고, 연결 끊기 버튼을 함께 둔다', async () => {
     mocks.view.mockResolvedValue(ok({ kind: 'terms', ageRequired: false }));
     await open('terms_confirm');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('다시 동의해 주세요');
     expect(screen.queryByRole('checkbox', { name: /만 14세/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'AI 연결 끊기' })).toBeNull();
-    expect(screen.getByRole('link', { name: /Claude 커넥터 설정/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'AI 연결 끊기' })).toBeEnabled();
     fireEvent.click(terms());
     await press('동의하고 로그인하기');
     expect(mocks.confirm.mock.calls).toEqual([[{ termsAgreed: true, termsVersion: '1.0' }]]);
   });
 
-  it('해제를 연 빌드에서는 동의하지 않아도 연결 끊기를 시작할 수 있다', async () => {
-    mocks.disconnectReady = true;
+  it('동의하지 않아도 연결 끊기를 시작할 수 있다', async () => {
     mocks.view.mockResolvedValue(ok({ kind: 'terms', ageRequired: false }));
     mocks.start.mockReturnValue({ kind: 'navigating' });
     await open('terms_confirm');
@@ -322,7 +301,6 @@ describe('Google 가입 확인', () => {
   });
 
   it('저장 접근이 막히면 연결 끊기를 시작하지 않고 두 문장으로 알린다', async () => {
-    mocks.disconnectReady = true;
     mocks.view.mockResolvedValue(ok({ kind: 'terms', ageRequired: false }));
     await open('terms_confirm');
     const access = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
@@ -340,7 +318,6 @@ describe('Google 가입 확인', () => {
 
   it('Google 표시는 저장되고 해제 키 저장만 실패하면 안내하고, 표시를 지운 뒤 다시 누를 수 있다', async () => {
     sessionStorage.clear();
-    mocks.disconnectReady = true;
     mocks.view.mockResolvedValue(ok({ kind: 'terms', ageRequired: false }));
     // 시작 함수는 실제처럼 해제 키를 저장소에 쓴 뒤 이동한다.
     mocks.start.mockImplementation(
@@ -377,7 +354,6 @@ describe('Google 가입 확인', () => {
 
   it('저장이 정상이면 표시를 남기고 기존처럼 연결 끊기를 시작한다', async () => {
     sessionStorage.clear();
-    mocks.disconnectReady = true;
     mocks.view.mockResolvedValue(ok({ kind: 'terms', ageRequired: false }));
     mocks.start.mockReturnValue({ kind: 'navigating' });
     await open('terms_confirm');
@@ -388,7 +364,6 @@ describe('Google 가입 확인', () => {
   });
 
   it('연결 끊기를 시작하지 못하면 알리고 다시 누를 수 있게 한다', async () => {
-    mocks.disconnectReady = true;
     mocks.view.mockResolvedValue(ok({ kind: 'terms', ageRequired: false }));
     mocks.start.mockReturnValue({ kind: 'unavailable' });
     await open('terms_confirm');

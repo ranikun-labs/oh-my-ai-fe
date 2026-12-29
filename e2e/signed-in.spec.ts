@@ -2,8 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
-const LOGIN_READY = env?.DEVAI_MOCK_E2E === '1' || env?.DEVAI_LOGIN_ONLY_E2E === '1';
-const SIGNUP_READY = env?.DEVAI_MOCK_E2E === '1';
+const LOGIN_READY = env?.DEVAI_MOCK_E2E === '1';
 const API = 'https://api.devai.ranikunlabs.com';
 
 test.skip(!LOGIN_READY, '로그인이 되는 빌드에서만 돈다.');
@@ -89,8 +88,7 @@ test('로그인하면 다음 할 일이 보이고, 새로 고쳐도 남고, 로�
   await page.reload();
   await expect(page.getByLabel('이메일', { exact: true })).toBeEnabled();
   await expect(title).toHaveText('로그인');
-  if (SIGNUP_READY) await expect(page.getByRole('link', { name: '회원가입' })).toHaveCount(1);
-  else await expect(page.getByText('가입 준비 중')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: '회원가입' })).toHaveCount(1);
   // 화면이 먼저 맞고 요청이 조금 뒤에 기록될 수 있어 기다린다. 그 뒤에 더 나가는 요청도 없어야 한다.
   const expected = ['refresh', 'login', 'refresh', 'logout', 'logout', 'refresh'];
   await expect.poll(() => paths).toEqual(expected);

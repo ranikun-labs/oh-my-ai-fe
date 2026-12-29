@@ -22,9 +22,9 @@ import { CLAUDE_CONNECTORS_URL } from '@/constants/claude-links';
 import { PRIVACY_NOTICE } from '@/constants/public-notice';
 import { MCP_CONNECTION_INFO } from '@/lib/beta-api/connection-info';
 import { BETA_ROUTE_PATHS, buildGuideSectionPath } from '@/constants/routes';
-import { SIGNUP_OPEN } from '@/constants/signup-open';
+import { SERVICE_OPEN } from '@/constants/service-open';
 import { DISCONNECT_CONFIG, isDisconnectReady } from '@/lib/beta-api/disconnect-handoff';
-import { googleButtonVisible } from '@/lib/beta-api/google-login';
+import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { useSignedIn } from '@/lib/beta-api/signed-in';
 import '@/styles/guide-look.css';
 import '@/styles/guide-look-dark.css';
@@ -85,12 +85,7 @@ export function ConnectPage() {
         {CONNECTION_STAGE ? <p className="beta-scope">{CONNECTION_STAGE}</p> : null}
         <p className="beta-scope">{SCOPE_TEXT}</p>
         {LOGIN_READY ? null : <p className="beta-note">가입과 로그인은 준비 중이에요.</p>}
-        {LOGIN_READY && !SIGNUP_OPEN ? (
-          <p className="beta-note">
-            가입은 준비 중이에요. 지금은 이미 만든 계정으로만 로그인할 수 있어요.
-          </p>
-        ) : null}
-        {SIGNUP_OPEN && !signedIn ? (
+        {SERVICE_OPEN && !signedIn ? (
           <p>
             <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
               아직 계정이 없다면 회원가입
@@ -124,7 +119,7 @@ export function ConnectPage() {
               열린 화면에서 Dev AI에 로그인하고, 요청 앱과 허용 범위를 확인한 뒤 허용해요. 로그인한
               뒤 10분 안에 허용해야 해요. 등록만으로는 연결이 끝나지 않아요.
             </p>
-            {googleButtonVisible() ? (
+            {googleLoginAvailable() ? (
               <p>
                 Google로 가입했다면 Google로 로그인하고, 계정 이메일로 받은 코드를 한 번 확인해요.
               </p>
@@ -191,7 +186,7 @@ export function ConnectPage() {
               {BETA_APPLICATION_AVAILABILITY === 'available' ? (
                 <p className="beta-note">무료 베타 신청은 지금 받고 있어요.</p>
               ) : null}
-              {SIGNUP_OPEN ? (
+              {SERVICE_OPEN ? (
                 <p className="beta-note">Dev AI 가입과 로그인은 지금 할 수 있어요.</p>
               ) : null}
               {CLAUDE_READY ? null : (

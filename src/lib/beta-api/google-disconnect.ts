@@ -14,7 +14,7 @@ const LOGIN_TTL_SECONDS = 600;
 
 export type GoogleDisconnectStep = 'login' | 'google' | 'terms';
 
-// 해제와 Google을 모두 연 빌드에서만 쓴다.
+// 해제와 Google은 같은 값(SERVICE_OPEN)으로 함께 열린다. 해제 설정이 비어 있으면 쓰지 않는다.
 export const googleDisconnectAvailable = (): boolean =>
   isDisconnectReady(DISCONNECT_CONFIG) && googleLoginAvailable();
 

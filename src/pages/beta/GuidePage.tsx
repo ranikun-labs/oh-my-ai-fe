@@ -19,7 +19,7 @@ import { hubCandidate } from '@/constants/document-hub-candidates';
 import { PUBLISHED_COPY } from '@/constants/document-hub-copy';
 import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS, buildBetaNoticePath, buildConnectSectionPath } from '@/constants/routes';
-import { SIGNUP_OPEN } from '@/constants/signup-open';
+import { SERVICE_OPEN } from '@/constants/service-open';
 import { DISCONNECT_CONFIG, isDisconnectReady } from '@/lib/beta-api/disconnect-handoff';
 import '@/styles/guide-look.css';
 import '@/styles/guide-look-dark.css';
@@ -99,7 +99,7 @@ export function GuidePage() {
             <ol className="connect-steps">
               <li>
                 계정을 만들어요.{' '}
-                {SIGNUP_OPEN ? (
+                {SERVICE_OPEN ? (
                   <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
                     회원가입 화면 보기
                   </Link>
@@ -117,7 +117,7 @@ export function GuidePage() {
               <li>Claude 새 대화에서 첫 요청을 보내요.</li>
             </ol>
             <p className="beta-scope">
-              {SIGNUP_OPEN
+              {SERVICE_OPEN
                 ? '신청이나 초대 없이 가입해요.'
                 : '가입은 준비 중이에요. 열리면 신청이나 초대 없이 가입할 수 있어요.'}{' '}
               가입한 뒤 이메일 인증을 마쳐야 로그인하고 연결할 수 있어요. {CLIENT_SCOPE_TEXT}

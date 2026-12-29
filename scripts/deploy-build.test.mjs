@@ -23,12 +23,16 @@ const VALUES = {
   VITE_BETA_API_ORIGIN: CANON.api,
   VITE_MCP_SERVER_URL: `https://${CANON.mcpHost}/mcp`,
   VITE_OAUTH_ISSUER_ORIGIN: CANON.oauth,
-  VITE_DEVAI_SIGNUP_OPEN: 'true',
-  VITE_DEVAI_DISCONNECT_ENABLED: 'true',
-  VITE_DEVAI_PASSWORD_RESET_ENABLED: 'true',
-  VITE_DEVAI_GOOGLE_LOGIN_ENABLED: 'true',
-  VITE_DEVAI_GOOGLE_BUTTON_ENABLED: 'true',
 };
+// 없앤 기능 변수(RPL-673). Cloudflare에 남아 있을 수 있다.
+const REMOVED = [
+  'VITE_DEVAI_EMAIL_SIGNUP_ENABLED',
+  'VITE_DEVAI_SIGNUP_OPEN',
+  'VITE_DEVAI_DISCONNECT_ENABLED',
+  'VITE_DEVAI_PASSWORD_RESET_ENABLED',
+  'VITE_DEVAI_GOOGLE_LOGIN_ENABLED',
+  'VITE_DEVAI_GOOGLE_BUTTON_ENABLED',
+];
 const LEGAL_OK = 'ab'.repeat(32);
 const LEGAL = { hash: LEGAL_OK };
 const full = () => ({ PATH: '/bin', CI: 'true', DEVAI_LEGAL_APPROVED_SHA256: LEGAL_OK, ...VALUES });
@@ -74,23 +78,22 @@ describe('정본 주소 읽기', () => {
 });
 
 describe('deploy:build 공개 변수 검사', () => {
-  it('필수 공개 변수는 8개다', () => {
-    expect(REQUIRED_PUBLIC_VARS).toHaveLength(8);
+  it('필수 공개 변수는 주소 3개다', () => {
+    expect(REQUIRED_PUBLIC_VARS).toEqual(Object.keys(VALUES));
   });
 
-  it('8개가 모두 승인 값으로 있으면 문제가 없다', () => {
+  it('3개가 모두 승인 값으로 있으면 문제가 없다', () => {
     expect(publicEnvProblems(full(), CANON)).toEqual({
       missing: [],
-      notTrue: [],
       address: [],
       hub: [],
     });
   });
 
   it.each(['true', 'false', 'TRUE', 'yes', ''])(
-    '없앤 이메일 가입 변수가 %j로 남아 있어도 배포를 막지 않는다',
+    '없앤 기능 변수가 모두 %j로 남아 있어도 배포를 막지 않는다',
     (value) => {
-      const env = { ...full(), VITE_DEVAI_EMAIL_SIGNUP_ENABLED: value };
+      const env = { ...full(), ...Object.fromEntries(REMOVED.map((name) => [name, value])) };
       expect(publicEnvProblems(env, CANON)).toEqual(publicEnvProblems(full(), CANON));
       const { calls, run } = fakeRun();
       expect(runDeployBuild({ env, run, canonical: CANON, legal: LEGAL })).toEqual({ ok: true });
@@ -111,15 +114,6 @@ describe('deploy:build 공개 변수 검사', () => {
     const result = go({ PATH: '/bin', DEVAI_LEGAL_APPROVED_SHA256: LEGAL_OK });
     expect(result.problems.missing).toEqual(REQUIRED_PUBLIC_VARS);
     expect(JSON.stringify(result)).not.toContain('api.devai.ranikunlabs.com');
-  });
-
-  it("스위치 값이 정확히 'true'가 아니면 실패한다", () => {
-    const result = go({ ...full(), VITE_DEVAI_SIGNUP_OPEN: 'TRUE' });
-    expect(result).toMatchObject({
-      ok: false,
-      stage: 'env',
-      problems: { notTrue: ['VITE_DEVAI_SIGNUP_OPEN'] },
-    });
   });
 
   it.each([
@@ -164,7 +158,6 @@ describe('실패 안내 문장', () => {
       stage: 'env',
       problems: {
         missing: ['VITE_BETA_API_ORIGIN'],
-        notTrue: [],
         address: [],
         hub: [],
       },
@@ -179,7 +172,7 @@ describe('실패 안내 문장', () => {
     const lines = failureMessages({
       ok: false,
       stage: 'env',
-      problems: { missing: [], notTrue: [], address: [], hub: ['VITE_DEVAI_DOCUMENT_HUB_API'] },
+      problems: { missing: [], address: [], hub: ['VITE_DEVAI_DOCUMENT_HUB_API'] },
     });
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain('Cloudflare 설정에서 지우세요');
@@ -219,7 +212,7 @@ describe('deploy:build 단계 순서와 환경', () => {
       expect(call.env.PATH).toBe('/bin');
     }
     expect(calls[4].env.VITE_BETA_API_ORIGIN).toBe(VALUES.VITE_BETA_API_ORIGIN);
-    expect(calls[5].env.VITE_DEVAI_SIGNUP_OPEN).toBe('true');
+    expect(calls[5].env.VITE_MCP_SERVER_URL).toBe(VALUES.VITE_MCP_SERVER_URL);
     expect(calls.every((call) => call.command === 'pnpm' && call.args.length === 1)).toBe(true);
   });
 
@@ -353,10 +346,10 @@ describe('deploy:build 빌드 전 실패 경계 (RPL-647)', () => {
 
   it('승인 해시가 맞아도 필수 공개 변수가 빠지면 빌드 전에 0이 아닌 코드로 끝난다', () => {
     const env = base();
-    delete env.VITE_DEVAI_SIGNUP_OPEN;
+    delete env.VITE_MCP_SERVER_URL;
     const child = exec(env);
     expect(child.status).not.toBe(0);
-    expect(child.stderr).toContain('VITE_DEVAI_SIGNUP_OPEN');
+    expect(child.stderr).toContain('VITE_MCP_SERVER_URL');
     expect(child.stdout).not.toContain('[deploy:build] format:check');
   });
 

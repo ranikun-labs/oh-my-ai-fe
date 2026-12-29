@@ -21,7 +21,6 @@ const base = {
   root: '/r',
   outDir: 'dist',
   currentHash: CURRENT,
-  signupFlag: 'true' as unknown,
   apiOrigin: APPROVED_BETA_API_ORIGIN as string | null,
   privacyDate: DATE as string | null,
   today: TODAY,
@@ -29,13 +28,7 @@ const base = {
 
 describe('가입이 닫힌 빌드', () => {
   it('승인 값이 없거나 틀리고 시행일이 비어도 통과한다', () => {
-    const closed = [
-      ...[undefined, '', 'false', 'TRUE', 'true ', '1', true].map((signupFlag) => ({
-        signupFlag,
-      })),
-      { apiOrigin: null },
-      { apiOrigin: 'https://other.example.test' },
-    ];
+    const closed = [{ apiOrigin: null }, { apiOrigin: 'https://other.example.test' }];
     for (const input of closed) {
       expect(
         findEmailSignupGateError({
@@ -133,7 +126,7 @@ describe('가입이 열린 운영 빌드(따로 켜는 변수 없음)', () => {
   });
 });
 
-describe('처리방침 시행일 형식 검사(스위치와 무관)', () => {
+describe('처리방침 시행일 형식 검사(주소와 무관)', () => {
   it('빈칸과 달력 날짜는 통과하고, 잘못된 날짜는 실패한다', () => {
     expect(findEmailPrivacyDateError(null)).toBeNull();
     expect(findEmailPrivacyDateError(DATE)).toBeNull();
@@ -158,7 +151,6 @@ describe('실제 저장소 문안 지문', () => {
         mode: 'production',
         root: process.cwd(),
         outDir: 'dist',
-        signupFlag: 'true',
         apiOrigin: APPROVED_BETA_API_ORIGIN,
         approvedHash: hash,
         currentHash: hash,

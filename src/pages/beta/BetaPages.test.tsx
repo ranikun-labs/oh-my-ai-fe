@@ -1,5 +1,8 @@
-// 연결 해제를 연 빌드를 시험한다. 기본(꺼짐)은 constants/signup-switch.test.tsx에 있다.
-vi.hoisted(() => vi.stubEnv('VITE_DEVAI_DISCONNECT_ENABLED', 'true'));
+// 연결 해제만 열린 상태를 가짜 설정으로 만든다. 실제 빌드에서는 constants/service-open.test.tsx처럼 모두 함께 열리거나 닫힌다.
+vi.mock('@/lib/beta-api/disconnect-handoff', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/beta-api/disconnect-handoff')>();
+  return { ...actual, DISCONNECT_CONFIG: { ...actual.DISCONNECT_CONFIG, enabled: true } };
+});
 
 // 인증 스위치는 꺼짐으로 고정한다(꺼짐 경로의 3개 값 진입, 기존 보관소, 준비 중 문구). 켜짐 경로는 devai-auth-flow.enabled.test.tsx·consent-entry.scope.test.ts가 따로 시험한다.
 vi.mock('@/constants/devai-auth-flag', () => ({ DEVAI_AUTH_ENABLED: false }));

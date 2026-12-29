@@ -1,10 +1,8 @@
-// RPL-557: Google로 가입한 이용자의 연결 해제(인증 계약 M.7.6). 해제와 Google을 모두 연 빌드를 시험한다.
+// RPL-557: Google로 가입한 이용자의 연결 해제(인증 계약 M.7.6). 승인된 API 주소가 있는 빌드를 시험한다.
 // 인증 클라이언트와 해제 흐름은 실제 구현이고, fetch와 최상위 이동만 가짜다. 모든 값은 합성이다.
 const mocks = vi.hoisted(() => ({ assign: vi.fn() }));
 vi.hoisted(() => {
   vi.stubEnv('VITE_BETA_API_ORIGIN', 'https://api.devai.ranikunlabs.com');
-  vi.stubEnv('VITE_DEVAI_GOOGLE_LOGIN_ENABLED', 'true');
-  vi.stubEnv('VITE_DEVAI_DISCONNECT_ENABLED', 'true');
 });
 vi.mock('@/lib/beta-api/disconnect-browser', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/beta-api/disconnect-browser')>();

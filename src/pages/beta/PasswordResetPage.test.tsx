@@ -1,8 +1,8 @@
 // RPL-631: 비밀번호 재설정 화면. 모든 값은 합성이고 요청은 보내지 않는다.
 const mocks = vi.hoisted(() => ({ request: vi.fn(), confirm: vi.fn(), open: true }));
 
-vi.mock('@/constants/password-reset-open', () => ({
-  get PASSWORD_RESET_OPEN() {
+vi.mock('@/constants/service-open', () => ({
+  get SERVICE_OPEN() {
     return mocks.open;
   },
 }));

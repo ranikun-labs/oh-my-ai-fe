@@ -1,6 +1,6 @@
-// Google 로그인 완료 페이지 분기(RPL-557). 성공·동의 복귀·email_in_use·not_granted·잘못된 쿼리·스위치 꺼짐을 합성 값으로 시험한다.
-// 가입이 열린 빌드를 시험한다. 닫힌 빌드는 constants/signup-switch.test.tsx에 있다.
-vi.mock('@/constants/signup-open', () => ({ SIGNUP_OPEN: true }));
+// Google 로그인 완료 페이지 분기(RPL-557). 성공·동의 복귀·email_in_use·not_granted·잘못된 쿼리·승인된 주소 없음을 합성 값으로 시험한다.
+// 가입이 열린 빌드를 시험한다. 닫힌 빌드는 constants/service-open.test.tsx에 있다.
+vi.mock('@/constants/service-open', () => ({ SERVICE_OPEN: true }));
 
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -99,7 +99,7 @@ describe('Google 로그인 완료 페이지', () => {
         '/beta/signup',
       );
       expect(container).toHaveTextContent(
-        '지금 새 가입을 받지 않거나, 지원하지 않는 이메일이거나, 일시적인 문제일 수 있어요',
+        'Google 로그인이 잠시 멈췄거나, 지금 새 가입을 받지 않거나, 지원하지 않는 이메일이거나, 일시적인 문제일 수 있어요',
       );
       expect(container).not.toHaveTextContent('연결 오류');
     },
@@ -159,7 +159,7 @@ describe('Google 로그인 완료 페이지', () => {
     expect(restore).not.toHaveBeenCalled();
   });
 
-  it('스위치가 꺼져 있으면 복구 요청 없이 준비 중 안내만 보인다', async () => {
+  it('기본 기능을 제공하지 않는 빌드는 복구 요청 없이 준비 중 안내만 보인다', async () => {
     const restore = vi.fn(async () => true);
     renderComplete('/login/google/complete', restore, false);
     await waitFor(() => expect(screen.getByText(/아직 열리지 않았어요/)).toBeInTheDocument());

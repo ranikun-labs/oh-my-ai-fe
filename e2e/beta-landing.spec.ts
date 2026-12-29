@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
-const LOGIN_READY = env?.DEVAI_MOCK_E2E === '1' || env?.DEVAI_LOGIN_ONLY_E2E === '1';
+const LOGIN_READY = env?.DEVAI_MOCK_E2E === '1';
 
 test('Dev AI home renders one h1 and the approved hero title', async ({ page }) => {
   await page.goto('/');

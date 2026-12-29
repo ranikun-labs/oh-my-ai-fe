@@ -4,13 +4,10 @@
 //  ② fetch POST /api/v1/auth/dev-ai/disconnect/handoff (Bearer, credentials omit) → nonce
 //  ④ 최상위 이동: {OAUTH_HOST}/disconnect/consume#nonce=..&interactionUid=..  (POST가 아님. 결과 화면은 OAuth 호스트가 맡는다)
 // FE는 "완료"를 표시하지 않는다. 결과를 받지도 않는다. nonce는 ④ 이동 직전 fragment에만 들어가며 어디에도 저장하지 않는다.
-// 운영 상수가 null이거나 기능 플래그가 꺼져 있으면 어떤 이동도 하지 않는다.
+// 운영 상수가 null이거나 승인된 API 주소가 없는 빌드이면 어떤 이동도 하지 않는다.
+import { SERVICE_OPEN } from '@/constants/service-open';
 import { readRetryAfter } from '@/lib/beta-api/rate-limit';
 import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
-
-// 기능 플래그. 서버의 해제 기능이 열린 빌드에서만 'true'를 넣는다. 정확히 'true'가 아니면 꺼짐이고 어떤 이동이나 요청도 하지 않는다.
-export const DISCONNECT_FLOW_ENABLED: boolean =
-  import.meta.env.VITE_DEVAI_DISCONNECT_ENABLED === 'true';
 
 // 운영 상수(DEV). 근거는 각 줄 옆에 적는다.
 // OAuth 호스트 origin. 서버 배포 기본값 OAUTH_ISSUER(server/deploy/oauth-lambda-deploy.sh:70)와 같다.
@@ -44,7 +41,8 @@ export interface DisconnectConfig {
 }
 
 export const DISCONNECT_CONFIG: DisconnectConfig = {
-  enabled: DISCONNECT_FLOW_ENABLED,
+  // 기본 기능이라 따로 켜는 변수가 없다(RPL-673). Google 로그인과 같은 값을 써서 둘 중 하나만 열리지 않는다.
+  enabled: SERVICE_OPEN,
   clientId: DISCONNECT_CLIENT_ID,
   oauthHost: OAUTH_HOST,
   startPath: DISCONNECT_START_PATH,
@@ -100,7 +98,7 @@ function parseOauthHost(value: unknown): URL | null {
 const isSet = (value: string | null): value is string =>
   typeof value === 'string' && value.length > 0;
 
-// 플래그가 켜지고, 네 값이 모두 비어 있지 않으며, 호스트와 ② Origin이 정규형일 때만 true다.
+// 기본 기능을 제공하는 빌드이고, 네 값이 모두 비어 있지 않으며, 호스트와 ② Origin이 정규형일 때만 true다.
 export function isDisconnectReady(config: DisconnectConfig): boolean {
   return (
     config.enabled === true &&
@@ -487,6 +485,8 @@ export async function resumeDisconnect(
     const busy = handoff.kind === 'error' && handoff.code === 'unavailable';
     if (handoff.kind === 'error' && handoff.code === 'recent_login_required')
       return { kind: 'failed', reason: 'recent_login_required' };
+    // ② 404는 서버가 해제 기능을 멈춘 것이다. 처음부터 다시 해도 끊을 수 없으므로 다시 하라고 하지 않는다.
+    if (handoff.kind === 'error' && handoff.code === 'not_found') return { kind: 'unavailable' };
     return { kind: 'failed', reason: busy ? 'unavailable' : 'handoff_failed' };
   }
 

@@ -12,9 +12,8 @@ import { Input } from '@/components/ui/input';
 import { LOGIN_AVAILABILITY } from '@/constants/availability';
 import { LOGIN_URL } from '@/constants/beta-api';
 import { LOGIN_FAILED_NOTICE, LOGIN_FAILED_VERIFY_LINK } from '@/constants/devai-auth-copy';
-import { PASSWORD_RESET_OPEN } from '@/constants/password-reset-open';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
-import { SIGNUP_OPEN } from '@/constants/signup-open';
+import { SERVICE_OPEN } from '@/constants/service-open';
 import {
   isConsentEntry,
   isReauthFor,
@@ -22,7 +21,7 @@ import {
   reauthState,
 } from '@/lib/beta-api/consent-entry';
 import { DEVAI_LOGIN_TARGET, loginViaDevAi } from '@/lib/beta-api/auth-session';
-import { googleButtonVisible } from '@/lib/beta-api/google-login';
+import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { createLoginApi, type LoginFailure } from '@/lib/beta-api/login';
 import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { clearAccessToken, setAccessToken } from '@/lib/beta-api/session';
@@ -206,7 +205,7 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
               아직 연결 준비 중이에요. 연결이 열리면 이 화면에서 로그인할 수 있어요.
             </p>
           )}
-          {!SIGNUP_OPEN ? (
+          {!SERVICE_OPEN ? (
             <p className="auth-center">
               <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
                 AI 연결 안내
@@ -240,7 +239,7 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
       ) : null}
 
       {/* 준비 전 주소에는 진입값이 없다. 그때 누르면 AI 연결이 끊기므로 준비 뒤에만 그린다. */}
-      {pageReady && entry.kind !== 'invalid' && googleButtonVisible() ? (
+      {pageReady && entry.kind !== 'invalid' && googleLoginAvailable() ? (
         <>
           <GoogleLoginButton entry={entry} />
           <p className="auth-or">또는 이메일로 로그인</p>
@@ -316,7 +315,7 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
           {!ready ? '로그인 준비 중' : busy ? '확인 중' : '로그인'}
         </button>
       </form>
-      {SIGNUP_OPEN ? (
+      {SERVICE_OPEN ? (
         <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.signup}>
           회원가입
         </Link>
@@ -325,7 +324,7 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
           <span className="beta-status beta-status-preparing">가입 준비 중</span>
         </p>
       )}
-      {PASSWORD_RESET_OPEN ? (
+      {SERVICE_OPEN ? (
         <p className="auth-center">
           <Link className="beta-link" to={BETA_ROUTE_PATHS.passwordReset}>
             비밀번호를 잊으셨나요?
