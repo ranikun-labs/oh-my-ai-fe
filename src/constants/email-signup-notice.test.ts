@@ -45,11 +45,15 @@ describe('이메일로만 가입하는 화면의 처리방침 (스위치 켜짐)
     expect(off.meta).toBe('시행일: 2026-12-24 · 버전 1.0');
   });
 
-  it('1.1 머리말 첫 문장은 내부 아이디를 설명하고, 시행일은 약관 날짜가 아니라 따로 비어 있다', () => {
+  it('1.1 머리말 첫 문장은 내부 아이디를 설명하고, 시행 전 고정 문장을 둔다', () => {
     const on = buildPrivacyPolicy(LEGAL_OWNER_FIELDS, { emailOnly: true });
     const first = on.intro[0];
     expect(first.kind === 'text' && first.text).toContain('서버가 내부 아이디를 만들어 저장합니다');
-    expect(on.meta).toContain('시행일: 확인 중');
+    expect(
+      on.intro.some(
+        (b) => b.kind === 'text' && b.text.includes('시행일 전까지는 아래 1.0이 적용됩니다'),
+      ),
+    ).toBe(true);
   });
 });
 

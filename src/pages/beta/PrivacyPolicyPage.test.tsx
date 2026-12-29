@@ -1,4 +1,11 @@
 import { render, screen, within } from '@testing-library/react';
+import { vi } from 'vitest';
+// 이 화면 시험은 이용자가 보는 기본 처리방침(1.0)을 본다. 시행일 값에 기대지 않도록 빈칸으로 고정한다(RPL-673).
+vi.mock('@/constants/legal-owner-fields', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/constants/legal-owner-fields')>()),
+  EMAIL_PRIVACY_EFFECTIVE_DATE: null,
+}));
+
 import { MemoryRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';

@@ -13,7 +13,7 @@ import {
   listBlankLegalFields,
   type LegalOwnerFields,
 } from '../src/constants/legal-owner-fields';
-import { buildPrivacyPolicy } from '../src/constants/privacy-policy';
+import { buildPrivacyPolicy, emailPrivacyPublished } from '../src/constants/privacy-policy';
 import { GOOGLE_SIGNUP_NOTICE_ITEMS, SIGNUP_NOTICE } from '../src/constants/signup-notice';
 import {
   isSignupRequested,
@@ -22,7 +22,7 @@ import {
 } from '../src/constants/signup-open-rule';
 import { buildTerms } from '../src/constants/terms';
 import { EMAIL_ONLY_SIGNUP_NOTICE_ITEMS } from '../src/constants/signup-notice';
-import { EMAIL_PRIVACY_EFFECTIVE_DATE, isCalendarDate } from '../src/constants/legal-owner-fields';
+import { EMAIL_PRIVACY_EFFECTIVE_DATE } from '../src/constants/legal-owner-fields';
 import { buildHubPrivacyPolicy, buildHubTerms } from '../src/constants/document-hub-candidates';
 import { DOCUMENT_HUB_LEGAL } from '../src/constants/document-hub-legal';
 import { TERMS_VERSION } from '../src/constants/terms-version';
@@ -79,6 +79,13 @@ export interface EmailSignupGateInput extends Pick<LegalGateInput, 'mode' | 'roo
   items?: readonly { label: string; text: string }[];
   // 이메일 가입 처리방침(1.1)의 시행일. 생략하면 legal-owner-fields의 값을 쓴다.
   privacyDate?: string | null;
+  // 한국 시간 오늘(YYYY-MM-DD). 생략하면 지금 날짜를 쓴다. 시험은 고정 값을 넣는다.
+  today?: string;
+}
+
+// 한국 시간 기준 오늘 날짜(YYYY-MM-DD).
+export function koreaToday(now: number = Date.now()): string {
+  return new Date(now + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 export function findEmailSignupGateError(input: EmailSignupGateInput): string | null {
@@ -99,11 +106,23 @@ export function findEmailSignupGateError(input: EmailSignupGateInput): string | 
     );
   const privacyDate =
     input.privacyDate === undefined ? EMAIL_PRIVACY_EFFECTIVE_DATE : input.privacyDate;
-  if (privacyDate === null || !isCalendarDate(privacyDate.trim()))
+  if (!emailPrivacyPublished(privacyDate))
     errors.push(
       '[email-privacy-date] 이메일 가입 처리방침(버전 1.1)의 시행일이 비어 있거나 달력 날짜(YYYY-MM-DD)가 아닙니다. src/constants/legal-owner-fields.ts의 EMAIL_PRIVACY_EFFECTIVE_DATE를 Owner와 법률 확인으로 정한 날짜로 채우세요. 날짜를 추측해 넣지 마세요.',
     );
+  else if (privacyDate !== null && privacyDate > (input.today ?? koreaToday()))
+    errors.push(
+      `[email-privacy-date] 이메일 가입을 켠 빌드인데 처리방침 시행일(${privacyDate})이 오늘(한국 시간)보다 뒤입니다. 시행일이 지난 뒤에 켜세요.`,
+    );
   return errors.length === 0 ? null : errors.join('\n');
+}
+
+// 처리방침 1.1 시행일의 형식 검사. 빈칸은 통과시키고(1.0이 나온다), 적었는데 달력 날짜가 아니면 스위치와 무관하게 막는다.
+export function findEmailPrivacyDateError(
+  date: string | null = EMAIL_PRIVACY_EFFECTIVE_DATE,
+): string | null {
+  if (date === null || emailPrivacyPublished(date)) return null;
+  return '[email-privacy-date] 처리방침 1.1 시행일이 달력 날짜(YYYY-MM-DD)가 아닙니다. src/constants/legal-owner-fields.ts의 EMAIL_PRIVACY_EFFECTIVE_DATE를 고치세요.';
 }
 
 export interface LegalGateInput {
@@ -271,6 +290,8 @@ export function legalFieldsGate(): Plugin {
       });
       if (hubCopyError !== null) throw new Error(hubCopyError);
       const emailFlag = env[EMAIL_SIGNUP_FLAG];
+      const privacyDateError = findEmailPrivacyDateError(EMAIL_PRIVACY_EFFECTIVE_DATE);
+      if (privacyDateError !== null) throw new Error(privacyDateError);
       const emailError = findEmailSignupGateError({
         emailFlag,
         signupFlag: env.VITE_DEVAI_SIGNUP_OPEN,
@@ -295,7 +316,7 @@ export function legalFieldsGate(): Plugin {
           buildPrivacyPolicy(LEGAL_OWNER_FIELDS),
           buildTerms(LEGAL_OWNER_FIELDS),
           SIGNUP_NOTICE_DOCUMENT,
-          ...(emailFlag === 'true'
+          ...(emailFlag === 'true' || emailPrivacyPublished()
             ? [
                 buildPrivacyPolicy(LEGAL_OWNER_FIELDS, { emailOnly: true }),
                 EMAIL_SIGNUP_NOTICE_DOCUMENT,
