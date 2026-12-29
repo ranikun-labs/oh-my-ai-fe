@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CANDIDATE_COPY } from '@/constants/document-hub-candidates';
 import { PUBLISHED_COPY } from '@/constants/document-hub-copy';
+import { HUB_PRIVACY_COPY } from '@/constants/privacy-policy-hub';
 
 const OFF_VALUES = ['', 'false', 'TRUE', 'true ', '1', ' true'];
 
@@ -41,7 +42,7 @@ describe('document hub switch values on the screens (RPL-633)', () => {
       vi.stubEnv('VITE_DEVAI_DOCUMENT_HUB_ENABLED', value);
       const privacy = await renderPage('privacy');
       expect(privacy).toContain(PUBLISHED_COPY.toolBullet);
-      expect(privacy).not.toContain(CANDIDATE_COPY.toolBullet);
+      expect(privacy).not.toContain(HUB_PRIVACY_COPY.toolBullet);
       expect(privacy).not.toContain('문서 허브 호출 횟수 기록');
       const terms = await renderPage('terms');
       expect(terms).toContain(PUBLISHED_COPY.termsUse);
@@ -61,11 +62,12 @@ describe('document hub switch values on the screens (RPL-633)', () => {
     },
   );
 
-  it('shows the candidate privacy, terms, and guide copy only for exactly "true"', async () => {
+  it('shows the candidate terms and guide copy only for exactly "true", and never the unreviewed privacy 1.2', async () => {
     vi.stubEnv('VITE_DEVAI_DOCUMENT_HUB_ENABLED', 'true');
     const privacy = await renderPage('privacy');
-    expect(privacy).toContain(CANDIDATE_COPY.toolBullet);
-    expect(privacy).toContain('문서 허브 호출 횟수 기록');
+    // 처리방침 1.2는 스위치가 아니라 법률 확인 기록으로만 나온다.
+    expect(privacy).toContain(PUBLISHED_COPY.toolBullet);
+    expect(privacy).not.toContain('문서 허브 호출 횟수 기록');
     const terms = await renderPage('terms');
     expect(terms).toContain(CANDIDATE_COPY.termsDisconnect);
     const guide = await renderPage('guide');
