@@ -245,7 +245,7 @@
 
 /* 찾아보는 내용이 모이는 옅은 초록 면. 이 면에서는 기본 선이 거의 보이지 않아 더 진한 선을 쓴다. */
 .guide-look .look-zone {
-  --beta-line: var(--product-on-dark-muted);
+  --beta-line: var(--beta-input-line);
 
   margin: var(--beta-space-48) calc(var(--beta-space-20) * -1) 0;
   padding: var(--beta-space-40) var(--beta-space-20);

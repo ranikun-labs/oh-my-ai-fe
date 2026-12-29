@@ -1,38 +1,15 @@
 /*
- * 연결 안내와 가이드의 강조: 맨 위 진한 초록 면과 연두 말풍선(RPL-644).
+ * 연결 안내와 가이드의 강조: 흰 머리와 연두 말풍선(RPL-644, 머리의 진한 초록 면은 RPL-633에서 뺐다).
  * guide-look.css 뒤에 읽는다. 이 파일과 가이드의 그림을 빼도 두 화면은 온전하다.
  */
 .beta-landing .guide-look {
   padding-top: 0;
 }
 
-/* 화면 폭 전체를 칠한다. 그림자를 옆으로만 남겨 가로 넘침이 생기지 않는다. */
+/* 머리도 본문과 같은 흰 바탕이다. 글자·링크·초점 색은 공통 값을 그대로 쓰고, 본문과는 선 하나로 나눈다. */
 .guide-look .look-top {
   padding: var(--beta-space-32) 0;
-  background: var(--product-dark);
-  box-shadow: 0 0 0 100vmax var(--product-dark);
-  clip-path: inset(0 -100vmax);
-  color: #ffffff;
-}
-
-.guide-look .look-top .beta-page-title,
-.guide-look .look-top .beta-scope {
-  color: #ffffff;
-}
-
-.guide-look .look-top .beta-eyebrow,
-.guide-look .look-top .beta-link {
-  color: var(--product-lime);
-}
-
-.guide-look .look-top .beta-lead,
-.guide-look .look-top .beta-note,
-.guide-look .look-top .beta-label {
-  color: var(--product-on-dark-muted);
-}
-
-.guide-look .look-top :focus-visible {
-  outline-color: var(--product-lime);
+  border-bottom: 1px solid var(--beta-line);
 }
 
 .look-now .look-num {
@@ -66,22 +43,12 @@
 .look-first .look-copy {
   min-width: 112px;
   border-radius: var(--beta-radius-full);
-  background: var(--product-dark);
-  color: #ffffff;
-}
-
-.guide-look .look-first .look-copy:focus-visible {
-  outline-color: var(--product-dark);
+  background: var(--product-green);
+  color: var(--beta-accent-on);
 }
 
 .look-art {
   display: none;
-}
-
-/* 흰 면이 진한 면의 끝에 걸쳐 올라온다. */
-.guide-look .look-now {
-  position: relative;
-  margin-top: calc(var(--beta-space-48) * -1);
 }
 
 /* 그림의 여백이 화면 끝을 넘어도 가로로 밀리지 않는다. */
@@ -90,33 +57,13 @@
 }
 
 @media (max-width: 899px) {
-  /* 연결 안내의 목차는 진한 면에 이어 붙는다. */
+  /* 연결 안내의 목차는 머리 바로 아래에 붙는다. */
   .look-connect .look-top {
     padding-bottom: var(--beta-space-8);
   }
 
   .look-connect .beta-toc {
     max-width: none;
-    /* 1px 겹쳐 두 면 사이에 실선이 비치지 않게 한다. */
-    margin-top: -1px;
-    padding-top: 4px;
-    padding-bottom: calc(var(--beta-space-48) + var(--beta-space-16));
-    background: var(--product-dark);
-    box-shadow: 0 0 0 100vmax var(--product-dark);
-    clip-path: inset(0 -100vmax);
-  }
-
-  .look-connect .beta-toc-summary {
-    border-color: var(--product-dark-line);
-    color: #ffffff;
-  }
-
-  .look-connect .beta-toc a:not([aria-current]) {
-    color: #ffffff;
-  }
-
-  .look-connect .beta-toc :focus-visible {
-    outline-color: var(--product-lime);
   }
 
   .look-connect.guide-look {
@@ -129,8 +76,8 @@
     padding: var(--beta-space-48) 0;
   }
 
-  .look-connect .look-top {
-    padding-bottom: calc(var(--beta-space-48) * 2);
+  .look-connect .look-now {
+    margin-top: 0;
   }
 
   .look-connect.guide-look {
