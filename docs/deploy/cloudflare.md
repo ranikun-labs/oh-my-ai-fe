@@ -302,7 +302,7 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
   2. 승인된 커밋에서 `pnpm legal:hash`를 실행해 64자리 값을 얻는다. 이 명령은 읽기 전용이다.
   3. Owner가 Cloudflare 빌드 변수 `DEVAI_LEGAL_APPROVED_SHA256`에 그 값을 넣는다. 값은 PR 본문과 로그에 옮기지 않는다.
   4. 그 뒤 빌드(자동 배포 또는 수동)를 진행한다.
-- 승인된 API 주소가 있으면 `pnpm build`에서도 승인 값과 안내 검사를 한다. 주소가 없는 `pnpm build`에는 이 검사가 없다. 자동 배포의 Build command는 `pnpm deploy:build`여야 한다.
+- 승인된 API 주소가 있으면 `pnpm build`에서도 승인 값과 안내 검사를 한다. 주소가 없는 `pnpm build`에는 이 검사가 없다. PR 검사(`pr-verify.yml`)는 승인 값 없이 주소만 넣은 공개 빌드가 승인 값 누락으로만 실패하는지 확인하고, 열린 화면은 화면 시험용 빌드로 컴파일한다. 자동 배포의 Build command는 `pnpm deploy:build`여야 한다.
 - 해시는 비밀값이 아니지만, 승인 기준을 Cloudflare 한 곳에 두려고 PR과 빌드 로그에 적지 않는다.
 - 주석이나 서식만 바꿔도 해시가 바뀐다. 그때도 새 승인 값이 필요하다.
 - 값이 없거나 형식이 틀리거나 법률 파일을 읽지 못하면 `deploy:build`가 다른 검사보다 먼저 실패한다. 값이 다르면 실패한다. 실패 메시지는 해결 방법만 말하고 값은 출력하지 않는다.
