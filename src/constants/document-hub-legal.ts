@@ -1,6 +1,7 @@
-// 처리방침 1.2와 문서 허브 공개의 법률 확인 기록(RPL-633). 법률 확인이 끝나면 이 파일에서만 바꾼다.
-// 1.2는 스위치가 아니라 이 기록으로 게시한다. 아래가 모두 채워져야 화면에 나오고, 일부만 채운 운영 빌드는 실패한다(scripts/document-hub-gate.ts).
+// 처리방침 1.2, 이용약관 1.1, 문서 허브 공개의 법률 확인 기록(RPL-633). 법률 확인이 끝나면 이 파일에서만 바꾼다.
+// 처리방침 1.2와 이용약관 1.1은 스위치가 아니라 이 기록으로 함께 게시한다. 아래가 모두 채워져야 화면에 나오고, 일부만 채운 운영 빌드는 실패한다(scripts/document-hub-gate.ts).
 // 게시 뒤 시행일 한국 시간 0시부터 가입 요청이 1.2를 보낸다. 같은 때 서버의 PLATFORM_IDENTITY_DEVAIAUTH_PRIVACYNOTICEVERSION도 1.2로 바꿔야 가입이 409로 막히지 않는다.
+// 약관은 시행일 전에 서버의 PLATFORM_IDENTITY_DEVAIAUTH_TERMS 목록에 1.1을 같은 시행일로 더해 두면 서버가 스스로 바뀐다(docs/deploy/cloudflare.md).
 // 지금은 모두 확정 전이다. 추측한 날짜나 확인 완료 표시를 넣지 않는다.
 import { EMAIL_PRIVACY_EFFECTIVE_DATE, isCalendarDate } from './legal-owner-fields';
 
@@ -15,7 +16,7 @@ export interface LegalPeriod {
 
 export interface HubLegalRecord {
   reviewed: boolean;
-  // 1.2 시행일과 변경 안내일(YYYY-MM-DD, 한국 시간). 시행일 0시부터 1.2가 적용된다.
+  // 처리방침 1.2와 이용약관 1.1이 함께 쓰는 시행일과 변경 안내일(YYYY-MM-DD, 한국 시간). 시행일 0시부터 적용된다.
   effectiveDate: string | null;
   noticeDate: string | null;
   periods: {
@@ -43,7 +44,11 @@ export const DOCUMENT_HUB_LEGAL: HubLegalRecord = {
 // 정하지 않은 날짜 대신 본문에 넣는 임시 값. 대괄호가 있어 빌드 검사가 막는다.
 export const HUB_LEGAL_BLANK = '[확인 중]';
 
-// 1.2를 게시하지 못하는 이유. 비어 있으면 게시할 수 있다. 화면, 가입 요청 버전, 빌드 검사가 이 함수 하나를 쓴다.
+// 이용약관 제7조 ①이 약속한 최소 고지 기간. 불리하거나 중요한 변경이면 30일이며, 어느 쪽인지는 법률 확인으로 정해 날짜에 반영한다.
+const MIN_NOTICE_DAYS = 7;
+const DAY_MS = 86_400_000;
+
+// 새 처리방침과 약관을 게시하지 못하는 이유. 비어 있으면 게시할 수 있다. 화면, 가입 요청 버전, 빌드 검사가 이 함수 하나를 쓴다.
 export function hubLegalProblems(legal: HubLegalRecord = DOCUMENT_HUB_LEGAL): string[] {
   const { effectiveDate: date, noticeDate: notice, periods } = legal;
   const previous = EMAIL_PRIVACY_EFFECTIVE_DATE;
@@ -55,6 +60,8 @@ export function hubLegalProblems(legal: HubLegalRecord = DOCUMENT_HUB_LEGAL): st
     problems.push('effectiveDate(1.1 시행일보다 뒤여야 함)');
   if (notice === null || !isCalendarDate(notice)) problems.push('noticeDate');
   else if (date !== null && notice > date) problems.push('noticeDate(시행일보다 늦을 수 없음)');
+  else if (date !== null && (Date.parse(date) - Date.parse(notice)) / DAY_MS < MIN_NOTICE_DAYS)
+    problems.push('noticeDate(약관 제7조: 시행일 7일 전까지 안내해야 함)');
   for (const [name, period] of Object.entries(periods))
     if (period.confirmed !== true) problems.push(`periods.${name}`);
   return problems;

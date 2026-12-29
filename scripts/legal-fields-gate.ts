@@ -19,9 +19,10 @@ import { resolveServiceOpen } from '../src/constants/service-open-rule';
 import { buildTerms } from '../src/constants/terms';
 import { EMAIL_ONLY_SIGNUP_NOTICE_ITEMS } from '../src/constants/signup-notice';
 import { EMAIL_PRIVACY_EFFECTIVE_DATE } from '../src/constants/legal-owner-fields';
-import { buildHubPrivacyPolicy, buildHubTerms } from '../src/constants/document-hub-candidates';
-import { DOCUMENT_HUB_LEGAL } from '../src/constants/document-hub-legal';
-import { TERMS_VERSION } from '../src/constants/terms-version';
+import { buildHubPrivacyPolicy } from '../src/constants/privacy-policy-hub';
+import { buildHubTerms } from '../src/constants/terms-hub';
+import { DOCUMENT_HUB_LEGAL, hubPrivacyPublished } from '../src/constants/document-hub-legal';
+import { TERMS_VERSION, TERMS_VERSION_HUB } from '../src/constants/terms-version';
 import { failureMessages, legalApprovalProblem, LEGAL_HASH_VAR } from './deploy-build.mjs';
 import { legalHash, readLegalFiles } from './legal-hash.mjs';
 
@@ -179,7 +180,7 @@ export function findHubCopyGateError(input: HubCopyGateInput): string | null {
   const errors: string[] = [];
   if (input.termsVersion === '1.0')
     errors.push(
-      '[hub-terms] 문서 허브 후보 약관이 아직 버전 1.0입니다. 공개 전에 src/constants/terms-version.ts와 서버 약관 목록을 함께 올리세요.',
+      '[hub-terms] 문서 허브 후보 약관이 아직 버전 1.0입니다. src/constants/document-hub-legal.ts의 법률 확인 기록을 채워 1.1을 게시하고 서버 약관 목록에도 1.1을 더하세요.',
     );
   const placeholders = input.documents.flatMap((doc) =>
     listDocumentPlaceholders(doc).map((found) => `- ${doc.title}: ${found}`),
@@ -239,7 +240,8 @@ export function legalFieldsGate(): Plugin {
       if (hubLegalError !== null) throw new Error(hubLegalError);
       const hubCopyError = findHubCopyGateError({
         hubFlag: env.VITE_DEVAI_DOCUMENT_HUB_ENABLED,
-        termsVersion: TERMS_VERSION,
+        // 법률 기록이 확정돼 1.1이 게시되는 빌드인지 본다.
+        termsVersion: hubPrivacyPublished() ? TERMS_VERSION_HUB : TERMS_VERSION,
         documents: [buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS), buildHubTerms(LEGAL_OWNER_FIELDS)],
         mode: config.mode,
         root: config.root,

@@ -1,7 +1,7 @@
 // 문서 허브(RPL-633)를 켠 운영 빌드를 멈춘다. 화면 시험용 빌드(pnpm build:e2e-mock)만 통과시킨다. 까닭은 두 가지이고 따로 막는다.
 // 1. 실제 연결(VITE_DEVAI_DOCUMENT_HUB_API)이 꺼져 있으면 가짜 자료가 이용자에게 보인다. 공개한 뒤에도 남겨 둔다.
 // 2. 아직 공개하지 않았다. 공개를 승인받으면 이 두 번째 검사만 없앤다.
-// 처리방침 1.2는 스위치가 아니라 법률 확인 기록으로 게시하므로, 기록을 일부만 채운 운영 빌드도 여기서 멈춘다.
+// 처리방침 1.2와 이용약관 1.1은 스위치가 아니라 법률 확인 기록으로 게시하므로, 기록을 일부만 채운 운영 빌드도 여기서 멈춘다.
 import type { Plugin } from 'vite';
 
 import {
@@ -12,22 +12,30 @@ import {
 import { listDocumentPlaceholders } from '../src/constants/legal-document';
 import { LEGAL_OWNER_FIELDS } from '../src/constants/legal-owner-fields';
 import { buildHubPrivacyPolicy } from '../src/constants/privacy-policy-hub';
+import { buildHubTerms } from '../src/constants/terms-hub';
 import { isMockBuild } from './legal-fields-gate';
 
-// 확인 완료 표시나 날짜를 하나라도 적으면 게시하려는 것으로 본다. 기간만 하나씩 확정하는 것은 통과한다(1.2는 아직 나오지 않는다).
+// 확인 완료 표시나 날짜를 하나라도 적으면 게시하려는 것으로 본다. 기간만 하나씩 확정하는 것은 통과한다(새 문서는 아직 나오지 않는다).
 export function findHubPrivacyGateError(
   input: { mode: string; root: string; outDir: string },
   legal: HubLegalRecord = DOCUMENT_HUB_LEGAL,
-  document = buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS, legal),
+  documents = [
+    buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS, legal),
+    buildHubTerms(LEGAL_OWNER_FIELDS, legal),
+  ],
 ): string | null {
   const requested = legal.reviewed || legal.effectiveDate !== null || legal.noticeDate !== null;
   if (!requested || isMockBuild(input)) return null;
   const problems = [
     ...hubLegalProblems(legal).map((name) => `- 법률 확인 기록: ${name}`),
-    ...listDocumentPlaceholders(document).map((found) => `- 본문의 확정 전 표시: ${found}`),
+    ...documents.flatMap((document) =>
+      listDocumentPlaceholders(document).map(
+        (found) => `- 본문의 확정 전 표시(${document.title}): ${found}`,
+      ),
+    ),
   ];
   if (problems.length === 0) return null;
-  return `[privacy-1.2] 처리방침 1.2를 게시하려는 빌드인데 확정되지 않은 항목이 ${problems.length}개 있습니다. src/constants/document-hub-legal.ts와 privacy-policy-hub.ts를 법률 확인 결과로 채우거나, 아직이면 기록을 비워 두세요. 추측해 채우지 마세요.\n${problems.join('\n')}`;
+  return `[privacy-1.2] 처리방침 1.2와 이용약관 1.1을 게시하려는 빌드인데 확정되지 않은 항목이 ${problems.length}개 있습니다. src/constants/document-hub-legal.ts, privacy-policy-hub.ts, terms-hub.ts를 법률 확인 결과로 채우거나, 아직이면 기록을 비워 두세요. 추측해 채우지 마세요.\n${problems.join('\n')}`;
 }
 
 export function findDocumentHubGateError(input: {

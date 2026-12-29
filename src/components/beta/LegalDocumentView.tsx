@@ -99,3 +99,30 @@ export function LegalDocumentView({ id, document: doc, draft }: LegalDocumentVie
     </div>
   );
 }
+
+// 지금 문서 아래에 두는 다른 버전의 전체 내용. 요약은 버튼처럼 키보드로 열 수 있다(RPL-673). 예고는 펼쳐 둔다(RPL-633).
+export function OtherVersion({
+  id,
+  version,
+  doc,
+  summary = `버전 ${version} 전체 내용 보기`,
+  open = false,
+}: {
+  id: string;
+  version: string;
+  doc: LegalDocument;
+  summary?: string;
+  open?: boolean;
+}) {
+  return (
+    <div className="beta-section">
+      <details className="beta-panel legal-previous" open={open}>
+        <summary>{summary}</summary>
+        <article aria-label={`${doc.title} 버전 ${version} 전체 내용`} className="legal-document">
+          <p className="beta-note">{doc.meta}</p>
+          <LegalDocumentBody id={id} document={doc} />
+        </article>
+      </details>
+    </div>
+  );
+}
