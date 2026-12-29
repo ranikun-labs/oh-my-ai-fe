@@ -211,7 +211,7 @@ export function EmailOnlySignupForm() {
         </>
       ) : null}
 
-      {liveMarker !== null && resumeEmail !== '' ? (
+      {liveMarker !== null ? (
         <section className="beta-alert" role="status" aria-label="이어서 하기">
           <p>인증번호 입력이 아직 남아 있어요. 이어서 하려면 아래 버튼을 눌러 주세요.</p>
           <Link
@@ -358,19 +358,69 @@ export function EmailOnlySignupForm() {
   );
 }
 
-// 인증번호 입력 화면. 세 가지 모습이다: 가입 완료(state.done), 표식이 이 탭에 없음(안내), 인증번호 입력.
+// 이 탭에 가입 표식이 있지만 이메일이 화면 상태에 없을 때(이어서 하기) 이메일을 다시 받는다. 이메일은 저장하지 않는다.
+function AskEmailForm({ onSubmit }: { onSubmit: (email: string) => void }) {
+  const [value, setValue] = useState('');
+  const [attempted, setAttempted] = useState(false);
+  const ok = EMAIL_PATTERN.test(value.trim());
+  const showError = attempted && !ok;
+  return (
+    <form
+      method="post"
+      className="beta-form"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        setAttempted(true);
+        if (ok) onSubmit(value.trim());
+      }}
+    >
+      <div className="beta-field">
+        <label htmlFor="signup-ask-email" className="beta-label">
+          이메일
+        </label>
+        <Input
+          id="signup-ask-email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          className="beta-input"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          aria-invalid={showError ? true : undefined}
+          aria-describedby={showError ? 'signup-ask-email-error' : undefined}
+        />
+        {showError ? (
+          <p id="signup-ask-email-error" className="beta-note" role="alert">
+            이메일을 다시 확인해 주세요.
+          </p>
+        ) : null}
+      </div>
+      <button type="submit" className="beta-btn beta-btn-primary">
+        계속하기
+      </button>
+    </form>
+  );
+}
+
+// 인증번호 입력 화면. 네 가지 모습이다: 가입 완료(state.done), 표식이 이 탭에 없음(안내), 이메일 다시 입력(이어서 하기), 인증번호 입력.
 export function EmailOnlySignupCodePage() {
   const location = useLocation();
   const navigate = useNavigate();
   const nav = location.state as Partial<CodeState> | null;
   const [marker] = useState<string | null>(() => readSignupMarker());
-  const email = typeof nav?.email === 'string' && nav.email !== '' ? nav.email : null;
+  const navEmail = typeof nav?.email === 'string' && nav.email !== '' ? nav.email : null;
+  // 이어서 하기에서 다시 입력한 이메일은 이 화면 상태에만 둔다(저장·주소·로그에 남기지 않는다).
+  const [typedEmail, setTypedEmail] = useState<string | null>(null);
+  const email = navEmail ?? typedEmail;
   const done = nav?.done === true;
-  const view: 'done' | 'fallback' | 'code' = done
+  const view: 'done' | 'fallback' | 'ask' | 'code' = done
     ? 'done'
-    : marker === null || email === null
+    : marker === null
       ? 'fallback'
-      : 'code';
+      : email === null
+        ? 'ask'
+        : 'code';
 
   const [code, setCode] = useState('');
   const [attempted, setAttempted] = useState(false);
@@ -452,6 +502,19 @@ export function EmailOnlySignupCodePage() {
     } finally {
       resendInFlight.current = false;
     }
+  }
+
+  if (view === 'ask') {
+    return (
+      <AuthFrame
+        titleId="signup-code-title"
+        titleFocusable
+        title="인증번호를 입력해 주세요"
+        lead="가입할 때 쓴 이메일을 입력하면 인증번호 입력 화면으로 이어집니다."
+      >
+        <AskEmailForm onSubmit={(value) => setTypedEmail(value)} />
+      </AuthFrame>
+    );
   }
 
   if (view === 'fallback') {

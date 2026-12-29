@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -361,5 +361,83 @@ describe('첫 인증번호 요청이 요청 과다(429)로 막힌 경우', () =>
       { pathname: '/beta/signup/code', state: { email: EMAIL, sent: false, sendLimited: true } },
     ]);
     expect(await screen.findByText(/잠시 뒤 다시 시도해 주세요/)).toBeVisible();
+  });
+});
+
+describe('이어서 하기: 이메일 없이 온 경우', () => {
+  const TYPED = 'typed@example.test';
+  let requestCode: ReturnType<typeof vi.spyOn>;
+  let confirmCode: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    window.localStorage.clear();
+    requestCode = vi.spyOn(devAiAuth, 'requestSignupCode');
+    confirmCode = vi.spyOn(devAiAuth, 'confirmSignupCode');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('표식이 있으면 이메일 없이 와도 이어서 하기 버튼이 보인다', async () => {
+    window.sessionStorage.setItem('omai.devai.signupMarker', MARKER);
+    renderAt(['/beta/signup']);
+    expect(await screen.findByRole('link', { name: '인증번호 입력 이어서 하기' })).toHaveAttribute(
+      'href',
+      '/beta/signup/code',
+    );
+  });
+
+  it('표식이 없으면 이어서 하기 버튼이 없다', () => {
+    renderAt(['/beta/signup']);
+    expect(screen.queryByRole('link', { name: '인증번호 입력 이어서 하기' })).toBeNull();
+  });
+
+  it('이메일을 다시 입력하면 그 이메일로 인증번호를 확인한다', async () => {
+    window.sessionStorage.setItem('omai.devai.signupMarker', MARKER);
+    confirmCode.mockResolvedValue({ kind: 'error', reason: 'invalid_input' });
+    renderAt(['/beta/signup/code']);
+    fireEvent.change(await screen.findByLabelText('이메일', { exact: true }), {
+      target: { value: TYPED },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '계속하기' }));
+    expect(await screen.findByText(`입력한 이메일: ${TYPED}`)).toBeVisible();
+    fireEvent.change(screen.getByLabelText('인증번호 6자리'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: '인증 확인하기' }));
+    await screen.findByText(/맞지 않거나 시간이 지났다면/);
+    expect(confirmCode).toHaveBeenCalledWith({
+      email: TYPED,
+      signupMarker: MARKER,
+      code: '123456',
+    });
+  });
+
+  it('다시 받기도 입력한 이메일로 요청한다', async () => {
+    window.sessionStorage.setItem('omai.devai.signupMarker', MARKER);
+    requestCode.mockResolvedValue({ kind: 'ok' });
+    renderAt(['/beta/signup/code']);
+    fireEvent.change(await screen.findByLabelText('이메일', { exact: true }), {
+      target: { value: TYPED },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '계속하기' }));
+    fireEvent.click(await screen.findByRole('button', { name: '인증번호 다시 받기' }));
+    await waitFor(() => expect(requestCode).toHaveBeenCalledWith(TYPED, MARKER));
+  });
+
+  it('새로고침하면 입력한 이메일은 남지 않고, 저장소에도 쓰지 않는다', async () => {
+    window.sessionStorage.setItem('omai.devai.signupMarker', MARKER);
+    const first = renderAt(['/beta/signup/code']);
+    fireEvent.change(await screen.findByLabelText('이메일', { exact: true }), {
+      target: { value: TYPED },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '계속하기' }));
+    expect(await screen.findByText(`입력한 이메일: ${TYPED}`)).toBeVisible();
+    const stored =
+      JSON.stringify({ ...window.sessionStorage }) + JSON.stringify({ ...window.localStorage });
+    expect(stored.includes(TYPED)).toBe(false);
+    first.unmount();
+    renderAt(['/beta/signup/code']);
+    expect(await screen.findByLabelText('이메일', { exact: true })).toHaveValue('');
   });
 });
