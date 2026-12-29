@@ -204,8 +204,8 @@ describe('로그인된 화면', () => {
   });
 });
 
-describe('메뉴의 회원가입', () => {
-  it('로그인하면 빠지고, 로그아웃하면 다시 보인다', async () => {
+describe('헤더에는 회원가입이 없다', () => {
+  it('로그인과 로그아웃에 관계없이 헤더 메뉴에 회원가입이 나오지 않는다', async () => {
     await open('/guide');
     expect(signupInMenu()).toBeNull();
     await act(async () => {

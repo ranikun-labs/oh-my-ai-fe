@@ -79,7 +79,7 @@ export function BetaLayout() {
           ) : null}
           {devAiLoginReady && (!onLogin || signedIn) ? (
             <Link
-              className={signedIn ? 'beta-link' : 'beta-btn beta-btn-second'}
+              className={signedIn ? 'beta-link' : 'beta-link beta-nav-login'}
               to={BETA_ROUTE_PATHS.login}
             >
               {signedIn ? '내 계정' : '로그인'}
