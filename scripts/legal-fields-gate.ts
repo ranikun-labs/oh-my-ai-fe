@@ -70,6 +70,9 @@ export function currentLegalHash(root: string): string | null {
 
 export interface EmailSignupGateInput extends Pick<LegalGateInput, 'mode' | 'root' | 'outDir'> {
   emailFlag: unknown;
+  // 이메일 가입 화면은 가입이 열린 빌드(EMAIL_SIGNUP_OPEN과 같은 규칙)에서만 나온다. 스위치만 켜면 모순이므로 막는다.
+  signupFlag: unknown;
+  apiOrigin: string | null;
   approvedHash: unknown;
   currentHash: string | null;
   items?: readonly { label: string; text: string }[];
@@ -78,6 +81,10 @@ export interface EmailSignupGateInput extends Pick<LegalGateInput, 'mode' | 'roo
 export function findEmailSignupGateError(input: EmailSignupGateInput): string | null {
   if (input.emailFlag !== 'true' || isMockBuild(input)) return null;
   const errors: string[] = [];
+  if (!resolveSignupOpen(input.signupFlag, input.apiOrigin))
+    errors.push(
+      '[email-signup-gate] 이메일 가입 스위치(VITE_DEVAI_EMAIL_SIGNUP_ENABLED=true)를 켰지만 가입이 열리지 않았습니다. 화면은 가입이 열린 빌드에서만 나오므로 VITE_DEVAI_SIGNUP_OPEN=true와 승인된 VITE_BETA_API_ORIGIN을 함께 넣거나 스위치를 빼세요.',
+    );
   const kind = legalApprovalProblem({ [LEGAL_HASH_VAR]: input.approvedHash }, input.currentHash);
   if (kind !== null) errors.push(...failureMessages({ ok: false, stage: 'legal', kind }));
   const receive = (input.items ?? EMAIL_ONLY_SIGNUP_NOTICE_ITEMS).find(
@@ -257,6 +264,8 @@ export function legalFieldsGate(): Plugin {
       const emailFlag = env[EMAIL_SIGNUP_FLAG];
       const emailError = findEmailSignupGateError({
         emailFlag,
+        signupFlag: env.VITE_DEVAI_SIGNUP_OPEN,
+        apiOrigin,
         approvedHash: process.env[LEGAL_HASH_VAR],
         currentHash: currentLegalHash(config.root),
         mode: config.mode,
