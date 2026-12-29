@@ -131,6 +131,11 @@
   font-weight: 700;
 }
 
+.beta-link.beta-nav-login:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 /* 본문 링크는 홈처럼 초록 밑줄로 글과 구분한다. 메뉴와 바닥글은 그대로다. */
 main .beta-link {
   padding: 0;
