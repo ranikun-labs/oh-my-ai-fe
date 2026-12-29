@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { DOCUMENT_HUB_PATHS } from '@/constants/routes';
+import { logoutUnsettled } from '@/lib/beta-api/signed-in';
 import {
   createDocumentHubSession,
   type EndReason,
@@ -86,7 +87,15 @@ interface AccountHubProps extends ApiDocumentHubProps {
 
 // 계정 하나의 화면.
 function AccountHub({ origin, auth, onEnded, onClose, restoreOnStart }: AccountHubProps) {
-  const [session] = useState(() => createDocumentHubSession({ origin, auth, restoreOnStart }));
+  const [session] = useState(() =>
+    createDocumentHubSession({
+      origin,
+      auth,
+      restoreOnStart,
+      // 로그아웃이 진행 중이거나 실패한 상태에서는 갱신 쿠키로 되살리지 않는다(RPL-633).
+      canRestore: () => !logoutUnsettled(),
+    }),
+  );
   useEffect(() => session.watch(onEnded), [session, onEnded]);
   return <DocumentHubApp client={session.client} onResume={session.resume} onCloseKept={onClose} />;
 }
