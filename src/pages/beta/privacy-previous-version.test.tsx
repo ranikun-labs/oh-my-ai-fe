@@ -1,44 +1,73 @@
-// 켜진 처리방침(1.1)이 이전 버전(1.0) 전체를 접힌 상태로 보여 주는지 고정한다(RPL-673).
-// 이전 버전 본문은 꺼진 문안과 같아야 하고, 제목 단계는 h1 하나에서 건너뛰지 않아야 한다.
+// 처리방침 화면이 시행일 값에 따라 1.0 또는 1.1을 보이고, 1.1일 때 이전 1.0을 접힌 상태로 두는지 고정한다(RPL-673).
+// 시행일은 시험이 직접 넣는다. 실제 저장소의 값에 기대지 않는다.
 import { fireEvent, render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({ date: null as string | null }));
+
+vi.mock('@/constants/legal-owner-fields', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('@/constants/legal-owner-fields')>();
+  return {
+    ...mod,
+    get EMAIL_PRIVACY_EFFECTIVE_DATE() {
+      return state.date;
+    },
+  };
+});
 
 import { LEGAL_OWNER_FIELDS } from '@/constants/legal-owner-fields';
 import { buildPrivacyPolicy } from '@/constants/privacy-policy';
 
 import { PrivacyPolicyPage } from './PrivacyPolicyPage';
 
-describe('처리방침 화면의 이전 버전 보기', () => {
-  it('꺼진 화면에는 이전 버전 접힘 영역이 없다', () => {
+beforeEach(() => {
+  state.date = null;
+});
+
+describe('시행일이 없을 때 처리방침 화면', () => {
+  it('지금의 1.0 문안만 보이고 이전 버전 영역은 없다', () => {
     const { container } = render(<PrivacyPolicyPage />);
     expect(container.querySelector('details')).toBeNull();
     expect(container.querySelector('h1')?.textContent).toBe('개인정보 처리방침');
+    expect(container.textContent).toContain('버전 1.0');
+    expect(container.textContent).not.toContain('버전 1.1');
+  });
+});
+
+describe('시행일이 정해졌을 때 처리방침 화면', () => {
+  beforeEach(() => {
+    state.date = '2030-01-31';
   });
 
-  it('켜진 화면은 1.1 본문 아래에 접힌 1.0 전체 내용을 둔다', () => {
-    const { container } = render(<PrivacyPolicyPage emailOnly />);
+  it('1.1을 보이고, 시행일 전까지는 1.0이 적용된다는 고정 문장을 둔다', () => {
+    const { container } = render(<PrivacyPolicyPage />);
+    expect(container.textContent).toContain('시행일: 2030-01-31 · 버전 1.1');
+    expect(container.textContent).toContain('시행일 전까지는 아래 1.0이 적용됩니다.');
+    expect(container.textContent).toContain(
+      '이메일만으로 가입하는 경우, 서버가 내부 아이디를 만들어 저장합니다.',
+    );
+  });
+
+  it('1.1 아래에 접힌 1.0 전체 내용을 두고, 1.0의 시행일을 함께 보여 준다', () => {
+    const { container } = render(<PrivacyPolicyPage />);
     const details = container.querySelector('details');
     expect(details).not.toBeNull();
     expect(details?.open).toBe(false);
-    const summary = details?.querySelector('summary');
-    expect(summary?.textContent).toContain('이전 버전(1.0)');
-    expect(container.textContent).toContain('버전 1.1');
+    expect(details?.querySelector('summary')?.textContent).toContain('이전 버전(1.0)');
     expect(details?.textContent).toContain('시행일: 2026-12-24 · 버전 1.0');
   });
 
   it('이전 버전 본문은 꺼진 문안과 글자 하나까지 같다', () => {
-    const { container } = render(<PrivacyPolicyPage emailOnly />);
+    const { container } = render(<PrivacyPolicyPage />);
     const body = container.querySelector('details article');
     const off = buildPrivacyPolicy(LEGAL_OWNER_FIELDS);
-    const offTexts = [
-      ...off.intro.map((block) => (block.kind === 'text' ? block.text : '')),
-      ...off.sections.map((section) => section.title),
-    ];
-    for (const text of offTexts) if (text) expect(body?.textContent).toContain(text);
+    for (const section of off.sections) expect(body?.textContent).toContain(section.title);
+    for (const block of off.intro)
+      if (block.kind === 'text') expect(body?.textContent).toContain(block.text);
   });
 
-  it('키보드로 열 수 있고(요약 버튼), 열면 본문이 보인다', () => {
-    const { container } = render(<PrivacyPolicyPage emailOnly />);
+  it('요약을 눌러 열 수 있다(키보드로도 같은 요약 요소)', () => {
+    const { container } = render(<PrivacyPolicyPage />);
     const details = container.querySelector('details') as HTMLDetailsElement;
     const summary = details.querySelector('summary') as HTMLElement;
     expect(summary.tagName).toBe('SUMMARY');
@@ -46,8 +75,8 @@ describe('처리방침 화면의 이전 버전 보기', () => {
     expect(details.open).toBe(true);
   });
 
-  it('제목 단계가 h1 다음 h2로만 내려가고 건너뛰지 않는다', () => {
-    const { container } = render(<PrivacyPolicyPage emailOnly />);
+  it('제목 단계가 h1 하나에서 시작해 건너뛰지 않는다', () => {
+    const { container } = render(<PrivacyPolicyPage />);
     const levels = Array.from(container.querySelectorAll('h1, h2, h3, h4, h5, h6')).map((el) =>
       Number(el.tagName.slice(1)),
     );
@@ -55,5 +84,12 @@ describe('처리방침 화면의 이전 버전 보기', () => {
     expect(levels[0]).toBe(1);
     for (let i = 1; i < levels.length; i += 1)
       expect(levels[i] - levels[i - 1]).toBeLessThanOrEqual(1);
+  });
+
+  it('날짜가 달력 날짜가 아니면 1.0으로 돌아간다', () => {
+    state.date = '2030-02-30';
+    const { container } = render(<PrivacyPolicyPage />);
+    expect(container.querySelector('details')).toBeNull();
+    expect(container.textContent).toContain('버전 1.0');
   });
 });

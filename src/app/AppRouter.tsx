@@ -76,10 +76,7 @@ export function AppRouter() {
         />
         <Route path={BETA_ROUTE_PATHS.emailVerification} element={<EmailVerificationPage />} />
         <Route path={BETA_ROUTE_PATHS.passwordReset} element={<PasswordResetPage />} />
-        <Route
-          path={BETA_ROUTE_PATHS.privacy}
-          element={<PrivacyPolicyPage emailOnly={EMAIL_SIGNUP_OPEN} />}
-        />
+        <Route path={BETA_ROUTE_PATHS.privacy} element={<PrivacyPolicyPage />} />
         <Route path={BETA_ROUTE_PATHS.terms} element={<TermsPage />} />
         <Route
           path={BETA_LEGACY_ROUTE_PATHS.status}

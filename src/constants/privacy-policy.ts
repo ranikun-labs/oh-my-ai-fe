@@ -3,6 +3,7 @@
 // 운영자가 채우는 값은 여기에 적지 않고 legal-owner-fields.ts 한 곳에서 가져온다.
 import {
   EMAIL_PRIVACY_EFFECTIVE_DATE,
+  isCalendarDate,
   LEGAL_BLANK_TEXT,
   legalFieldCell,
   legalFieldText,
@@ -43,7 +44,14 @@ export const PRIVACY_VERSION_EMAIL = '1.1';
 
 // 1.1에서 바뀐 점. 한 문장으로 적는다(RPL-673).
 const EMAIL_CHANGE_NOTE =
-  '1.1에서 바뀐 점: 이메일만으로 가입하면 서버가 내부 아이디를 만들어 저장합니다.';
+  '1.1에서 바뀐 점: 이메일만으로 가입하는 경우, 서버가 내부 아이디를 만들어 저장합니다.';
+// 시행일이 아직 오지 않았을 때도 읽는 사람이 알 수 있게 고정 문장으로 적는다. 날짜 비교로 바뀌지 않는다.
+const EMAIL_PENDING_NOTE = '시행일 전까지는 아래 1.0이 적용됩니다.';
+
+// 1.1 처리방침을 보여 줄지 정한다. 시행일이 빈칸이 아니고 달력 날짜일 때만 참이다. 가입 스위치와는 무관하다.
+export function emailPrivacyPublished(date: string | null = EMAIL_PRIVACY_EFFECTIVE_DATE): boolean {
+  return date !== null && isCalendarDate(date.trim());
+}
 
 const ACCOUNT_INFO =
   '아이디, 이메일, 비밀번호(원래 값은 저장하지 않음), 계정 번호, 가입 시각, 만 14세 확인과 약관 동의 기록(시각, 보여 준 약관과 안내의 버전), 계정 상태와 변경 이력';
@@ -75,7 +83,12 @@ export function buildPrivacyPolicyWith(
     title: '개인정보 처리방침',
     meta: `시행일: ${effective} · 버전 ${version}`,
     intro: [
-      ...(emailOnly ? [{ kind: 'text' as const, text: EMAIL_CHANGE_NOTE }] : []),
+      ...(emailOnly
+        ? [
+            { kind: 'text' as const, text: EMAIL_CHANGE_NOTE },
+            { kind: 'text' as const, text: EMAIL_PENDING_NOTE },
+          ]
+        : []),
       {
         kind: 'text',
         text: 'Ranikun Labs(개인 운영)가 제공하는 Dev AI 무료 Open Beta에 적용합니다. 이 문서는 개인정보를 어떻게 처리하는지 알리는 안내이며, 이 문서로 동의를 받지 않습니다.',

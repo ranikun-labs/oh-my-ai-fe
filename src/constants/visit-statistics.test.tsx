@@ -1,6 +1,12 @@
 // 방문 통계 문구는 스위치 하나로 바닥글과 처리방침에서 함께 넣고 뺀다(RPL-626).
 import { renderToString } from 'react-dom/server';
 
+// 시행일 값에 기대지 않도록 이메일 처리방침 시행일을 빈칸으로 고정한다(RPL-673).
+vi.mock('@/constants/legal-owner-fields', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/constants/legal-owner-fields')>()),
+  EMAIL_PRIVACY_EFFECTIVE_DATE: null,
+}));
+
 // null(미확인)이면 문구를 유지한다.
 describe.each([true, false, null])('방문 통계 스위치가 %s일 때', (value) => {
   const enabled = value !== false;
@@ -9,6 +15,7 @@ describe.each([true, false, null])('방문 통계 스위치가 %s일 때', (valu
     vi.doMock('@/constants/legal-owner-fields', async (importOriginal) => ({
       ...(await importOriginal<typeof import('@/constants/legal-owner-fields')>()),
       VISIT_STATISTICS_ENABLED: value,
+      EMAIL_PRIVACY_EFFECTIVE_DATE: null,
     }));
     const { StaticRouter } = await import('react-router');
     const { AppRouter } = await import('@/app/AppRouter');
