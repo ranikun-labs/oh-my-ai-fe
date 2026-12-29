@@ -65,12 +65,10 @@
   margin-top: var(--beta-space-12);
 }
 
-/* 연결 안내의 주인공: 지금 할 단계 하나만 흰 면에 둔다. */
+/* 연결 안내의 주인공: 지금 할 단계. 바탕이 흰색이라 면을 두지 않고 왼쪽 끝을 다른 구역과 맞춘다. */
 .guide-look .look-now {
-  background: var(--beta-card);
-  border-radius: var(--beta-radius-sheet);
-  margin: var(--beta-space-24) calc(var(--beta-space-8) * -1) 0;
-  padding: var(--beta-space-24) var(--beta-space-20) var(--beta-space-32);
+  margin-top: var(--beta-space-24);
+  padding: var(--beta-space-24) 0 var(--beta-space-32);
 }
 
 .look-now > h2,
@@ -109,11 +107,6 @@
 .look-num-unit {
   margin-left: 0.1em;
   font-size: 0.6em;
-}
-
-/* 흰 면이 없는 다음 단계도 첫 단계와 왼쪽 끝을 맞춘다. */
-.guide-look .look-next {
-  padding-inline: var(--beta-space-12);
 }
 
 /* 순서: 번호를 세로선으로 잇는다. 번호 원, 본문 자리, 선이 글자 크기를 함께 따른다. */
@@ -243,26 +236,21 @@
   font-weight: 700;
 }
 
-/* 찾아보는 내용이 모이는 옅은 초록 면. 이 면에서는 기본 선이 거의 보이지 않아 더 진한 선을 쓴다. */
-.guide-look .look-zone {
-  --beta-line: var(--beta-input-line);
-
-  margin: var(--beta-space-48) calc(var(--beta-space-20) * -1) 0;
-  padding: var(--beta-space-40) var(--beta-space-20);
-  background: var(--beta-violet-soft);
+/* 찾아보는 내용이 모이는 구역. 면을 칠하지 않고 앞뒤를 선 한 줄과 여백으로 나눈다. */
+.guide-look .look-zone,
+.guide-look .look-zone + .beta-panel {
+  margin-top: var(--beta-space-48);
+  padding-top: var(--beta-space-48);
+  border-top: 1px solid var(--beta-line);
 }
 
 .look-zone > .beta-panel:first-child {
   padding-top: 0;
 }
 
-.look-zone .look-ask {
-  background: var(--beta-card);
-}
-
 /* 상태 표시: 쓸 수 있는 것만 진한 초록으로 채우고, 나머지는 채우지 않는다. 뜻은 글자로도 적는다. */
 .guide-look .beta-table .beta-status {
-  background: var(--beta-card);
+  background: var(--beta-violet-soft);
 }
 
 .guide-look .beta-table .beta-status-documented {
@@ -491,8 +479,7 @@
   }
 
   .guide-look .look-now {
-    margin-inline: 0;
-    padding: var(--beta-space-40);
+    padding-block: var(--beta-space-40);
   }
 
   .guide-look .look-now > h2 {
@@ -501,16 +488,6 @@
 
   .look-first .beta-req {
     font-size: 2.125rem;
-  }
-
-  .guide-look .look-next {
-    padding-inline: var(--beta-space-40);
-  }
-
-  .guide-look .look-zone {
-    margin-inline: 0;
-    padding: var(--beta-space-40);
-    border-radius: var(--beta-radius-sheet);
   }
 
   .guide-look .beta-feature-row {

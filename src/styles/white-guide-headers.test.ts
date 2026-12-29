@@ -63,6 +63,33 @@ describe('white headers on the guide and connect pages', () => {
       expect(body, selector).not.toMatch(/background|(^|[\s;])color:|outline-color/);
   });
 
+  it('paints no background on the page or its big sections', () => {
+    // 화면 전체(.guide-look)와 큰 구역만 본다. 말풍선·복사 상자·단계 표시의 면은 남는다.
+    const area =
+      /\.(guide-look|look-connect|look-zone|look-now|look-next|beta-panel|beta-doc|beta-doc-body)$/;
+    const areas = rules.filter(({ selector }) =>
+      selector.split(',').some((part) => area.test(part.trim())),
+    );
+    expect(areas.length).toBeGreaterThan(0);
+    for (const { selector, body } of areas)
+      expect(body, selector).not.toMatch(/background|box-shadow|--beta-bg/);
+  });
+
+  it('separates the look-up sections with one line in the shared line color', () => {
+    const zone = rules.filter(({ selector }) => /\.look-zone(,|$)/.test(selector));
+    expect(zone).toHaveLength(1);
+    expect(zone[0].selector).toBe('.guide-look .look-zone, .guide-look .look-zone + .beta-panel');
+    expect(zone[0].body).toMatch(/border-top:\s*1px solid var\(--beta-line\)/);
+    // 구역 안에서 선 색을 다시 정하면 다른 구역과 달라진다.
+    expect(guide).not.toMatch(/--beta-line\s*:/);
+  });
+
+  it('puts no white bubble or badge straight on the white page', () => {
+    const white = rules.filter(({ body }) => /background[^;]*--beta-card/.test(body));
+    // 옅은 초록 복사 상자 안의 버튼만 흰색이다.
+    expect(white.map(({ selector }) => selector)).toEqual(['.look-value .look-copy']);
+  });
+
   it.each([
     ['--beta-strong', '--beta-card'],
     ['--beta-secondary', '--beta-card'],
@@ -72,6 +99,8 @@ describe('white headers on the guide and connect pages', () => {
     ['--product-dark', '--product-lime'],
     ['--beta-accent', '--product-lime'],
     ['--beta-secondary', '--beta-violet-soft'],
+    ['--beta-neutral-fg', '--beta-violet-soft'],
+    ['--beta-accent', '--beta-violet-soft'],
   ])('keeps text %s on %s at 4.5:1 or more', (text, surface) => {
     expect(contrast(text, surface)).toBeGreaterThanOrEqual(4.5);
   });
