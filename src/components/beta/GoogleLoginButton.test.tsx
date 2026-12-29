@@ -104,7 +104,7 @@ describe('Google로 계속하기 버튼', () => {
   });
 
   it('가입 화면의 Google 안내는 스위치가 켜졌을 때만 보인다', () => {
-    const notice = 'Google로 가입하면 아이디·비밀번호 입력과 이메일 인증이 필요 없어요.';
+    const notice = 'Google로 가입하면 비밀번호 입력과 이메일 인증이 필요 없어요.';
     const renderSignup = () =>
       render(
         <MemoryRouter initialEntries={['/beta/signup']}>

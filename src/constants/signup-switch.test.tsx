@@ -128,10 +128,16 @@ describe('가입 스위치', () => {
     ).toBe(signupOpen);
   });
 
-  it('스위치를 켜면 가입 화면과 입구가 열린다', async () => {
-    const open = await app({ ...LOGIN_ONLY, VITE_DEVAI_SIGNUP_OPEN: 'true' });
+  // 이메일 가입은 따로 켜는 변수가 없다(RPL-673). 예전 변수가 false로 남아 있어도 같은 화면이 나온다.
+  it.each([
+    {} as Record<string, string>,
+    { VITE_DEVAI_EMAIL_SIGNUP_ENABLED: 'false' } as Record<string, string>,
+  ])('스위치를 켜면 이메일로만 가입하는 화면과 입구가 열린다 %j', async (extra) => {
+    const open = await app({ ...LOGIN_ONLY, VITE_DEVAI_SIGNUP_OPEN: 'true', ...extra });
     open('/beta/signup');
     expect(screen.getByRole('button', { name: '가입하기' })).toBeEnabled();
+    expect(screen.getByLabelText('이메일')).toBeVisible();
+    expect(screen.queryByLabelText('아이디')).toBeNull();
     cleanup();
     open('/');
     expect(signupLinks()).toHaveLength(2);
