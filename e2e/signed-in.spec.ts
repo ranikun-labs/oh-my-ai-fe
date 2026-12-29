@@ -85,12 +85,12 @@ test('로그인하면 다음 할 일이 보이고, 새로 고쳐도 남고, 로�
   // 로그인 화면에서는 헤더 로그인 버튼이 숨겨진다. 가입 입구는 폼 아래 버튼 또는 준비 중 안내다.
   await expect(menu).toHaveCount(0);
   await expectFits(page, 'signed-out');
-  if (SIGNUP_READY) await expect(page.getByRole('link', { name: '회원가입' })).toHaveCount(1);
-  else await expect(page.getByText('가입 준비 중')).toHaveCount(1);
 
   await page.reload();
   await expect(page.getByLabel('이메일', { exact: true })).toBeEnabled();
   await expect(title).toHaveText('로그인');
+  if (SIGNUP_READY) await expect(page.getByRole('link', { name: '회원가입' })).toHaveCount(1);
+  else await expect(page.getByText('가입 준비 중')).toHaveCount(1);
   // 화면이 먼저 맞고 요청이 조금 뒤에 기록될 수 있어 기다린다. 그 뒤에 더 나가는 요청도 없어야 한다.
   const expected = ['refresh', 'login', 'refresh', 'logout', 'logout', 'refresh'];
   await expect.poll(() => paths).toEqual(expected);
