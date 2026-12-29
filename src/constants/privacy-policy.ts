@@ -24,7 +24,7 @@ const WITHDRAWN_MARK_EXCEPTION =
 // 문의 메일은 운영자가 직접 지운다. 메일함과 휴지통에서 모두 지우는 기한이다.
 const INQUIRY_MAIL_PERIOD = '60일';
 
-// 스위치가 꺼진 기본 문서. 후보 문구와 행은 document-hub-candidates.ts가 따로 만든다.
+// 지금 공개된 기본 문서. 후보 문구와 행은 document-hub-candidates.ts가 따로 만든다.
 export interface PolicyExtras {
   // 1절 표의 '도구 사용' 다음에 더하는 줄.
   infoRows: string[][];

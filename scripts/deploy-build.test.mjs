@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 import {
   LEGAL_HASH_VAR,
   CANONICAL_FILE,
-  HUB_VARS,
   REQUIRED_PUBLIC_VARS,
   failureMessages,
   publicEnvProblems,
@@ -86,7 +85,6 @@ describe('deploy:build 공개 변수 검사', () => {
     expect(publicEnvProblems(full(), CANON)).toEqual({
       missing: [],
       address: [],
-      hub: [],
     });
   });
 
@@ -138,20 +136,6 @@ describe('deploy:build 공개 변수 검사', () => {
     expect(JSON.stringify(result)).not.toContain(bad);
   });
 
-  it.each(HUB_VARS)('허브 변수 %s가 있으면 실패한다', (name) => {
-    const { calls, run } = fakeRun();
-    const result = runDeployBuild({
-      env: { ...full(), [name]: 'true' },
-      run,
-      canonical: CANON,
-      legal: LEGAL,
-    });
-    expect(result).toMatchObject({ ok: false, stage: 'env', problems: { hub: [name] } });
-    expect(calls).toEqual([]);
-  });
-});
-
-describe('실패 안내 문장', () => {
   it('빠진 변수 안내는 이름과 "지우지 마세요"를 말하고 허브 안내는 없다', () => {
     const lines = failureMessages({
       ok: false,
@@ -159,24 +143,12 @@ describe('실패 안내 문장', () => {
       problems: {
         missing: ['VITE_BETA_API_ORIGIN'],
         address: [],
-        hub: [],
       },
     });
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain('VITE_BETA_API_ORIGIN');
     expect(lines[0]).toContain('공개 변수는 지우지 마세요');
     expect(lines.join('\n')).not.toContain('허브');
-  });
-
-  it('허브 안내는 Cloudflare 설정에서 지우라고 하고 공개 변수 문장을 붙이지 않는다', () => {
-    const lines = failureMessages({
-      ok: false,
-      stage: 'env',
-      problems: { missing: [], address: [], hub: ['VITE_DEVAI_DOCUMENT_HUB_API'] },
-    });
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('Cloudflare 설정에서 지우세요');
-    expect(lines[0]).not.toContain('값을');
   });
 
   it('주소 불일치 안내는 값을 출력하지 않는다', () => {
@@ -350,13 +322,6 @@ describe('deploy:build 빌드 전 실패 경계 (RPL-647)', () => {
     const child = exec(env);
     expect(child.status).not.toBe(0);
     expect(child.stderr).toContain('VITE_MCP_SERVER_URL');
-    expect(child.stdout).not.toContain('[deploy:build] format:check');
-  });
-
-  it('승인 해시가 맞아도 문서 허브 변수가 있으면 빌드 전에 0이 아닌 코드로 끝난다', () => {
-    const child = exec({ ...base(), VITE_DEVAI_DOCUMENT_HUB_ENABLED: 'true' });
-    expect(child.status).not.toBe(0);
-    expect(child.stderr).toContain('문서 허브 변수');
     expect(child.stdout).not.toContain('[deploy:build] format:check');
   });
 });

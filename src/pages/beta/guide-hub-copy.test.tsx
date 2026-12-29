@@ -26,14 +26,14 @@ describe('connect page hub copy (RPL-633)', () => {
   });
 
   it('shows the published removal copy when the switch is off', async () => {
-    vi.stubEnv('VITE_DEVAI_DOCUMENT_HUB_ENABLED', '');
+    vi.stubEnv('DOCUMENT_HUB_OPEN', '');
     const text = await renderConnect();
     expect(text).toContain(PUBLISHED_COPY.connectRemove);
     expect(text).not.toContain(CANDIDATE_COPY.connectRemove);
   });
 
   it('shows the candidate removal copy when the switch is "true"', async () => {
-    vi.stubEnv('VITE_DEVAI_DOCUMENT_HUB_ENABLED', 'true');
+    vi.stubEnv('DOCUMENT_HUB_OPEN', 'true');
     const text = await renderConnect();
     expect(text).toContain(CANDIDATE_COPY.connectRemove);
   });

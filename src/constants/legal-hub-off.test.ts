@@ -1,4 +1,4 @@
-// 문서 허브 스위치가 꺼진 빌드의 처리방침·이용약관·가입 안내 출력이 공개된 문구와 글자 하나까지 같은지 고정한다(RPL-633).
+// 문서 허브가 닫힌 빌드의 처리방침·이용약관·가입 안내 출력이 공개된 문구와 글자 하나까지 같은지 고정한다(RPL-633).
 // 기준은 허브 작업 전 origin/dev에서 뽑은 JSON(__fixtures__/legal-hub-off.json)이다.
 import { describe, expect, it } from 'vitest';
 

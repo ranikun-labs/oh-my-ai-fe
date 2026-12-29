@@ -1,8 +1,9 @@
 // 문서 허브 후보 문구(src/constants/document-hub-candidates.ts)가 빌드 산출물에 들어 있는지 확인한다(RPL-633).
 // 사용: node scripts/check-hub-off-bundle.mjs <dist 폴더> [--expect-candidates]
-//   기본(꺼진 운영 빌드): 후보 문구가 하나라도 있으면 실패한다.
-//   --expect-candidates(켠 시험용 빌드): 후보 문구가 모두 있어야 통과한다.
-// 처리방침 1.2와 이용약관 1.1 본문은 스위치와 무관하게 법률 확인 기록(HUB_LEGAL_REVIEWED)을 따른다. false면 하나도 없어야 하고, true면 모두 있어야 한다.
+//   기본: 법률 확인 전이면 후보 문구가 하나도 없어야 한다. 확인 뒤에는 시행일에 따라 허브가 닫히거나 열리므로 0개이거나 모두여야 한다.
+//   어느 쪽이어야 하는지는 빌드 중에 scripts/document-hub-gate.ts가 조건으로 확인한다.
+//   --expect-candidates(허브를 여는 시험용 빌드): 후보 문구가 모두 있어야 통과한다.
+// 처리방침 1.2와 이용약관 1.1 본문은 허브가 열렸는지와 무관하게 법률 확인 기록(HUB_LEGAL_REVIEWED)을 따른다. false면 하나도 없어야 하고, true면 모두 있어야 한다.
 // 표식은 후보 파일의 한글 문자열 리터럴 전부에서 뽑는다. 손으로 목록을 두지 않으므로 문구를 고쳐도 빠지지 않는다.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -22,6 +23,14 @@ export function readLegalReviewed(source) {
 }
 
 // 처리방침 1.2와 이용약관 1.1 본문이 법률 확인 기록과 맞게 들어갔는지 본다. 맞으면 null.
+// 허브 후보 문구의 수가 허용되는지 본다. 맞으면 null.
+export function candidateBundleProblem(reviewed, expect, found, total) {
+  if (found === total) return reviewed || expect ? null : '법률 확인 전인데 후보 문구가 있습니다.';
+  if (expect) return `켠 빌드에 후보 문구가 ${total - found}개 없습니다.`;
+  if (found > 0) return `후보 문구가 일부만(${found}/${total}개) 들어 있습니다.`;
+  return null;
+}
+
 export function privacyBundleProblem(reviewed, found, total) {
   if (!reviewed && found > 0)
     return `[hub-bundle] 법률 확인 전인데 처리방침 1.2·이용약관 1.1 문구가 ${found}개 들어 있습니다.`;
@@ -75,18 +84,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.exit(1);
   }
   console.log(`[hub-bundle] 처리방침 1.2·이용약관 1.1 문구 ${privacyFound}/${privacy.length}개`);
-  if (expect) {
-    const missing = markers.filter((m) => !found.includes(m));
-    if (missing.length > 0) {
-      console.error(`[hub-bundle] 켠 빌드에 후보 문구가 ${missing.length}개 없습니다.`);
-      process.exit(1);
-    }
-    console.log(`[hub-bundle] 켠 빌드: 후보 문구 ${found.length}/${markers.length}개 확인`);
-  } else {
-    if (found.length > 0) {
-      console.error(`[hub-bundle] 꺼진 빌드에 미공개 후보 문구가 ${found.length}개 있습니다.`);
-      process.exit(1);
-    }
-    console.log(`[hub-bundle] 꺼진 빌드: 후보 문구 0/${markers.length}개`);
+  const candidateProblem = candidateBundleProblem(reviewed, expect, found.length, markers.length);
+  if (candidateProblem !== null) {
+    console.error(`[hub-bundle] ${candidateProblem}`);
+    process.exit(1);
   }
+  console.log(`[hub-bundle] 허브 후보 문구 ${found.length}/${markers.length}개`);
 }

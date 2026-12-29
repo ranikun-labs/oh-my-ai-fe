@@ -19,16 +19,14 @@ import { resolveServiceOpen } from '../src/constants/service-open-rule';
 import { buildTerms } from '../src/constants/terms';
 import { EMAIL_ONLY_SIGNUP_NOTICE_ITEMS } from '../src/constants/signup-notice';
 import { EMAIL_PRIVACY_EFFECTIVE_DATE } from '../src/constants/legal-owner-fields';
-import { buildHubPrivacyPolicy } from '../src/constants/privacy-policy-hub';
-import { buildHubTerms } from '../src/constants/terms-hub';
-import { DOCUMENT_HUB_LEGAL, hubPrivacyPublished } from '../src/constants/document-hub-legal';
-import { TERMS_VERSION, TERMS_VERSION_HUB } from '../src/constants/terms-version';
 import { failureMessages, legalApprovalProblem, LEGAL_HASH_VAR } from './deploy-build.mjs';
 import { legalHash, readLegalFiles } from './legal-hash.mjs';
 
 // API를 가짜로 바꿔 돌리는 화면 시험용 빌드. 정해진 임시 폴더로 내보낼 때만 검사를 건너뛴다.
 // 배포 폴더(dist)로는 이 예외를 쓸 수 없다.
 export const E2E_MOCK_MODE = 'e2e-mock';
+// 문서 허브 화면을 예시 자료로 함께 여는 시험용 모드(RPL-633). 같은 임시 폴더로만 내보낸다.
+export const E2E_MOCK_HUB_MODE = 'e2e-mock-hub';
 export const E2E_MOCK_OUT_DIR = 'node_modules/.cache/devai-e2e-mock';
 // 미리 만든 HTML을 그리는 중간 결과물. prerender.mjs가 쓰고 바로 지운다.
 export const E2E_MOCK_SSR_OUT_DIR = 'node_modules/.cache/devai-e2e-mock-ssr';
@@ -129,7 +127,7 @@ export function isMockBuild({
   outDir,
 }: Pick<LegalGateInput, 'mode' | 'root' | 'outDir'>) {
   return (
-    mode === E2E_MOCK_MODE &&
+    (mode === E2E_MOCK_MODE || mode === E2E_MOCK_HUB_MODE) &&
     [E2E_MOCK_OUT_DIR, E2E_MOCK_SSR_OUT_DIR].some(
       (allowed) => path.resolve(root, outDir) === path.resolve(root, allowed),
     )
@@ -147,49 +145,6 @@ export function findGoogleGateError(input: GoogleGateInput): string | null {
   if (!resolveServiceOpen(input.apiOrigin) || input.serverEnforced || isMockBuild(input))
     return null;
   return '[google-gate] 서버가 Google 신규 가입의 만 14세 확인과 약관 동의를 아직 강제하지 않아 Google 로그인이 나오는 운영 빌드(승인된 VITE_BETA_API_ORIGIN)를 만들 수 없습니다. 서버 강제를 확인한 뒤 src/constants/google-server-check.ts를 바꾸세요.';
-}
-
-// 문서 허브(RPL-633) 스위치를 켠 빌드는 법률 확인과 시행일이 정해져야 만든다. 시험용 빌드는 통과시킨다.
-export interface HubLegalGateInput extends Pick<LegalGateInput, 'mode' | 'root' | 'outDir'> {
-  hubFlag: unknown;
-  reviewed: boolean;
-  effectiveDate: string | null;
-}
-
-export function findHubLegalGateError(input: HubLegalGateInput): string | null {
-  if (input.hubFlag !== 'true' || isMockBuild(input)) return null;
-  const date = input.effectiveDate;
-  const validDate =
-    date !== null &&
-    /^\d{4}-\d{2}-\d{2}$/.test(date) &&
-    !Number.isNaN(Date.parse(`${date}T00:00:00Z`));
-  if (input.reviewed === true && validDate) return null;
-  return `[hub-legal] 문서 허브 스위치(VITE_DEVAI_DOCUMENT_HUB_ENABLED=true)를 켰지만 법률 확인과 시행일이 확정되지 않았습니다(법률 확인 ${input.reviewed === true ? '완료' : '미확정'}, 시행일 ${date ?? '없음'}). src/constants/document-hub-legal.ts에서 확인 기록과 YYYY-MM-DD 시행일을 채운 뒤 다시 빌드하세요.`;
-}
-
-// 문서 허브 후보 문구(RPL-633)는 법률 확인 상태와 상관없이 공개 전 검사를 통과해야 한다.
-// 확정 전 표시([확인 중])가 남았거나 약관 버전이 아직 1.0이면 켠 운영 빌드를 막는다. 시험용 빌드는 통과시킨다.
-export interface HubCopyGateInput extends Pick<LegalGateInput, 'mode' | 'root' | 'outDir'> {
-  hubFlag: unknown;
-  termsVersion: string;
-  documents: readonly LegalDocument[];
-}
-
-export function findHubCopyGateError(input: HubCopyGateInput): string | null {
-  if (input.hubFlag !== 'true' || isMockBuild(input)) return null;
-  const errors: string[] = [];
-  if (input.termsVersion === '1.0')
-    errors.push(
-      '[hub-terms] 문서 허브 후보 약관이 아직 버전 1.0입니다. src/constants/document-hub-legal.ts의 법률 확인 기록을 채워 1.1을 게시하고 서버 약관 목록에도 1.1을 더하세요.',
-    );
-  const placeholders = input.documents.flatMap((doc) =>
-    listDocumentPlaceholders(doc).map((found) => `- ${doc.title}: ${found}`),
-  );
-  if (placeholders.length > 0)
-    errors.push(
-      `[hub-placeholders] 문서 허브 후보 문구에 확정 전 표시가 ${placeholders.length}개 남아 있습니다. 법률 확인으로 문구를 확정한 뒤 다시 빌드하세요.\n${placeholders.join('\n')}`,
-    );
-  return errors.length === 0 ? null : errors.join('\n');
 }
 
 export function findLegalGateError(input: LegalGateInput): string | null {
@@ -229,25 +184,6 @@ export function legalFieldsGate(): Plugin {
         outDir: config.build.outDir,
       });
       if (googleError !== null) throw new Error(googleError);
-      const hubLegalError = findHubLegalGateError({
-        hubFlag: env.VITE_DEVAI_DOCUMENT_HUB_ENABLED,
-        reviewed: DOCUMENT_HUB_LEGAL.reviewed,
-        effectiveDate: DOCUMENT_HUB_LEGAL.effectiveDate,
-        mode: config.mode,
-        root: config.root,
-        outDir: config.build.outDir,
-      });
-      if (hubLegalError !== null) throw new Error(hubLegalError);
-      const hubCopyError = findHubCopyGateError({
-        hubFlag: env.VITE_DEVAI_DOCUMENT_HUB_ENABLED,
-        // 법률 기록이 확정돼 1.1이 게시되는 빌드인지 본다.
-        termsVersion: hubPrivacyPublished() ? TERMS_VERSION_HUB : TERMS_VERSION,
-        documents: [buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS), buildHubTerms(LEGAL_OWNER_FIELDS)],
-        mode: config.mode,
-        root: config.root,
-        outDir: config.build.outDir,
-      });
-      if (hubCopyError !== null) throw new Error(hubCopyError);
       const privacyDateError = findEmailPrivacyDateError(EMAIL_PRIVACY_EFFECTIVE_DATE);
       if (privacyDateError !== null) throw new Error(privacyDateError);
       const emailError = findEmailSignupGateError({

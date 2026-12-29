@@ -39,7 +39,7 @@ export const BETA_ROUTE_PATHS = {
   terms: '/terms',
 } as const;
 
-// 문서 허브(RPL-633). 스위치(document-hub-open.ts)가 켜진 빌드에서만 라우터에 등록한다.
+// 문서 허브(RPL-633). 허브가 열린 빌드(document-hub-open.ts)에서만 라우터에 등록한다.
 export const DOCUMENT_HUB_PATHS = {
   home: '/documents',
   create: '/documents/new',

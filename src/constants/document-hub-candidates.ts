@@ -1,7 +1,7 @@
-// 문서 허브 공개 후보 문구(RPL-633) 가운데 가이드와 연결 화면. 스위치가 켜진 빌드에서만 이 파일을 참조한다.
-// 처리방침 1.2와 이용약관 1.1은 스위치와 무관하므로 privacy-policy-hub.ts와 terms-hub.ts에 따로 둔다.
-// 호출부는 import.meta.env.VITE_DEVAI_DOCUMENT_HUB_ENABLED === 'true' 를 그 자리에서 비교해 고른다.
-// 스위치가 꺼진 빌드에서는 그 가지가 통째로 빠져 이 모듈도 번들에 들어가지 않는다(번들 검사: scripts/check-hub-off-bundle.mjs).
+// 문서 허브 공개 후보 문구(RPL-633) 가운데 가이드와 연결 화면. 허브가 열린 빌드에서만 이 파일을 참조한다.
+// 처리방침 1.2와 이용약관 1.1은 허브가 열렸는지와 무관하게 예고할 수 있으므로 privacy-policy-hub.ts와 terms-hub.ts에 따로 둔다.
+// 호출부는 import.meta.env.DOCUMENT_HUB_OPEN === 'true' 를 그 자리에서 비교해 고른다.
+// 허브가 닫힌 빌드에서는 그 가지가 통째로 빠져 이 모듈도 번들에 들어가지 않는다(번들 검사: scripts/check-hub-off-bundle.mjs).
 import type { CopyKey } from './document-hub-copy';
 
 export { buildHubPrivacyPolicy } from './privacy-policy-hub';
@@ -17,7 +17,7 @@ export const CANDIDATE_COPY = {
     'Claude 설정에서 Dev AI를 지우면 Claude가 더 이상 Dev AI 도구를 호출하지 않아요. 연결을 끊어도 저장된 글은 지워지지 않아요. 이 동작은 지금도 직접 할 수 있어요.',
 } as const satisfies Partial<Record<CopyKey, string>>;
 
-// 가이드·연결 화면은 이 함수를 직접 쓴다. 호출부의 스위치 비교가 같은 자리에서 접혀야 번들에서 빠진다.
+// 가이드·연결 화면은 이 함수를 직접 쓴다. 호출부의 비교가 같은 자리에서 접혀야 번들에서 빠진다.
 export function hubCandidate(key: keyof typeof CANDIDATE_COPY): string {
   return CANDIDATE_COPY[key];
 }

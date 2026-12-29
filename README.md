@@ -146,15 +146,16 @@ corepack pnpm build:e2e-mock && corepack pnpm test:e2e
 A production `pnpm build` with these addresses also checks the approved legal text (`DEVAI_LEGAL_APPROVED_SHA256`) and the
 privacy policy effective date. See `docs/deploy/cloudflare.md`.
 
-The Document Hub screens (`/documents`) run on in-memory sample data unless the build sets
-`VITE_DEVAI_DOCUMENT_HUB_API=true`. They are off by default, and a production build with the switch on fails. The menu item shows only while
+The Document Hub screens (`/documents`) have no build switch. A build includes them only when the approved API address is set,
+the legal record (`src/constants/document-hub-legal.ts`) is confirmed, and its effective date has come (Korea time, build day).
+The `e2e-mock-hub` mode shows them with in-memory sample data on the dev server and in the screen-test build only. The menu item shows only while
 signed in. Add `?mock=normal` to preview without signing in, or `?mock=empty`, `full`, `conflict`, `offline`,
 `signed-out`, `forbidden`, `near-limit` or `loading` to the address to see a state.
 
 ```sh
-VITE_DEVAI_DOCUMENT_HUB_ENABLED=true corepack pnpm dev
+corepack pnpm dev --mode e2e-mock-hub
 
-VITE_BETA_API_ORIGIN=https://api.devai.ranikunlabs.com VITE_DEVAI_DOCUMENT_HUB_ENABLED=true corepack pnpm build:e2e-mock
+VITE_BETA_API_ORIGIN=https://api.devai.ranikunlabs.com corepack pnpm build:e2e-mock-hub
 DEVAI_E2E_OUT_DIR=node_modules/.cache/devai-e2e-mock DEVAI_DOCUMENT_HUB_E2E=1 corepack pnpm test:e2e e2e/document-hub.spec.ts
 ```
 

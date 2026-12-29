@@ -1,4 +1,4 @@
-// 문서 허브 스위치 값별 화면 문구(RPL-633). 정확히 'true'일 때만 후보가 보이고, 그 밖의 값은 모두 공개 문구다.
+// 문서 허브 열림 값(빌드가 넣는 상수)별 화면 문구(RPL-633). 정확히 'true'일 때만 후보가 보이고, 그 밖의 값은 모두 공개 문구다.
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
@@ -40,7 +40,7 @@ describe('document hub switch values on the screens (RPL-633)', () => {
   it.each(OFF_VALUES)(
     'shows the published privacy and terms copy for switch value %j',
     async (value) => {
-      vi.stubEnv('VITE_DEVAI_DOCUMENT_HUB_ENABLED', value);
+      vi.stubEnv('DOCUMENT_HUB_OPEN', value);
       const privacy = await renderPage('privacy');
       expect(privacy).toContain(PUBLISHED_COPY.toolBullet);
       expect(privacy).not.toContain(HUB_PRIVACY_COPY.toolBullet);
@@ -54,7 +54,7 @@ describe('document hub switch values on the screens (RPL-633)', () => {
   it.each(OFF_VALUES)(
     'shows the published guide and connect copy for switch value %j',
     async (value) => {
-      vi.stubEnv('VITE_DEVAI_DOCUMENT_HUB_ENABLED', value);
+      vi.stubEnv('DOCUMENT_HUB_OPEN', value);
       const guide = await renderPage('guide');
       expect(guide).toContain(PUBLISHED_COPY.guideLead);
       expect(guide).not.toContain(CANDIDATE_COPY.guideLead);
@@ -64,9 +64,9 @@ describe('document hub switch values on the screens (RPL-633)', () => {
   );
 
   it('shows the candidate guide copy only for exactly "true", and never the unreviewed privacy 1.2 or terms 1.1', async () => {
-    vi.stubEnv('VITE_DEVAI_DOCUMENT_HUB_ENABLED', 'true');
+    vi.stubEnv('DOCUMENT_HUB_OPEN', 'true');
     const privacy = await renderPage('privacy');
-    // 처리방침 1.2는 스위치가 아니라 법률 확인 기록으로만 나온다.
+    // 처리방침 1.2는 허브가 열렸는지가 아니라 법률 확인 기록으로만 나온다.
     expect(privacy).toContain(PUBLISHED_COPY.toolBullet);
     expect(privacy).not.toContain('문서 허브 호출 횟수 기록');
     const terms = await renderPage('terms');

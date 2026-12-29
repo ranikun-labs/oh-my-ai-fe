@@ -1,6 +1,6 @@
 // 이용약관 1.1(RPL-633). 1.0에 웹 글 저장을 더한 판이다.
-// 게시는 처리방침 1.2와 같은 법률 확인 기록(document-hub-legal.ts)으로 정하고 문서 허브 스위치와 무관하다. 기록이 확정되기 전에는 결과물에 들어가지 않는다.
-// 지금 되는 일로는 웹에서 하는 일만 적는다. AI의 글 기능은 열린 뒤의 일로만 적는다.
+// 게시는 처리방침 1.2와 같은 법률 확인 기록(document-hub-legal.ts)으로 정하고 허브가 열렸는지와 무관하다. 기록이 확정되기 전에는 결과물에 들어가지 않는다.
+// 웹의 문서 허브와 AI의 글 기능은 모두 열린 뒤의 일로 적는다. 약관이 먼저 시행되고 허브가 늦게 열리거나 잠시 닫혀도 틀린 말이 되지 않는다.
 import { PUBLISHED_COPY, type CopyKey } from './document-hub-copy';
 import { DOCUMENT_HUB_LEGAL, HUB_LEGAL_BLANK, type HubLegalRecord } from './document-hub-legal';
 import type { LegalDocument } from './legal-document';
@@ -10,7 +10,7 @@ import { TERMS_VERSION, TERMS_VERSION_HUB } from './terms-version';
 
 export const HUB_TERMS_COPY = {
   termsUse:
-    '① Dev AI는 이용자가 연결한 외부 AI에서 작업 절차 찾기, 절차 요약 보기, 보고서 형식 검사를 할 수 있게 합니다. 이용자는 웹의 문서 허브에서 글을 쓰고, 보고, 고치고, 지울 수 있습니다. AI 앱의 글 기능이 열린 뒤에는, 이용자가 AI 앱 연결에서 문서 권한을 따로 허용한 때에만 그 AI가 글을 찾아 읽거나 새로 만들 수 있습니다. 그때에도 글을 고치고 지우는 일은 웹에서만 합니다.',
+    '① Dev AI는 이용자가 연결한 외부 AI에서 작업 절차 찾기, 절차 요약 보기, 보고서 형식 검사를 할 수 있게 합니다. 웹의 문서 허브가 열린 뒤에는, 이용자가 그곳에서 글을 쓰고, 보고, 고치고, 지울 수 있습니다. AI 앱의 글 기능이 열린 뒤에는, 이용자가 AI 앱 연결에서 문서 권한을 따로 허용한 때에만 그 AI가 글을 찾아 읽거나 새로 만들 수 있습니다. 그때에도 글을 고치고 지우는 일은 웹에서만 합니다.',
   termsDisconnect:
     '① 외부 AI의 연결 설정에서 Dev AI를 끊을 수 있습니다. 이미 받은 접근 권한은 끊은 뒤에도 약 30분 동안 쓰일 수 있습니다. 연결을 끊어도 계정과 저장된 글은 남습니다. AI 앱의 글 기능이 열린 뒤에 문서 권한을 허용했다면, 그 AI는 이미 받은 접근 권한이 끝날 때까지 글을 읽거나 새로 만들 수 있습니다. 앱이 연결 종료를 알리지 않으면 연결 정보가 최대 약 90일 동안 유효할 수 있습니다. 걱정되면 문의해 주세요.',
 } as const satisfies Partial<Record<CopyKey, string>>;
