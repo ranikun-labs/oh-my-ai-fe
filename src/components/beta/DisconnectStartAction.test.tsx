@@ -13,7 +13,7 @@ vi.mock('@/lib/beta-api/disconnect-handoff', async (importOriginal) => {
     ...actual,
     DISCONNECT_CONFIG: {
       enabled: true,
-      clientId: 'client-dev-ai',
+      clientId: 'devai-claude',
       oauthHost: 'https://oauth.example.test',
       startPath: '/disconnect/start',
       consumePath: '/disconnect/consume',
@@ -81,7 +81,7 @@ describe('DisconnectStartAction (flag ON, config set)', () => {
     await vi.waitFor(() => expect(nav.urls).toHaveLength(1));
 
     expect(nav.urls[0]).toMatch(/^https:\/\/oauth\.example\.test\/disconnect\/start\?/);
-    expect(nav.urls[0]).toContain('clientId=client-dev-ai');
+    expect(nav.urls[0]).toContain('clientId=devai-claude');
     expect(fetch.mock.calls.map(([url]) => String(url).split('/').pop())).toEqual(['ready']);
   });
 

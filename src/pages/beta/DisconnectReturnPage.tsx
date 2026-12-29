@@ -6,6 +6,7 @@ import { GoogleDisconnectConfirm, GoogleRelogin } from '@/components/beta/Google
 import { GoogleTermsDisconnect } from '@/components/beta/GoogleTermsDisconnect';
 import { PasswordInput } from '@/components/beta/PasswordInput';
 import { Input } from '@/components/ui/input';
+import { OFFICIAL_APPS_COPY, disconnectAppName } from '@/constants/official-apps-copy';
 import { LOGIN_FAILED_NOTICE, LOGIN_FAILED_VERIFY_LINK } from '@/constants/devai-auth-copy';
 import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
 import { useServerWait } from '@/components/beta/useServerWait';
@@ -23,6 +24,7 @@ import {
   loginForDisconnect,
   resumeDisconnect,
   checkReturnSession,
+  startedClientId,
   type DisconnectScreen,
   type ResumeResult,
   type StartResult,
@@ -43,6 +45,7 @@ type Phase =
   | 'wake_retry'
   | 'wake_delayed'
   | 'wake_rate_limited'
+  | 'app_refused'
   | DisconnectScreen;
 
 const WAKE_READY_MESSAGE = '서버가 준비됐어요. 다시 로그인해 주세요.';
@@ -102,6 +105,13 @@ function phaseOf(result: ResumeResult): Phase {
   }
   if (result.kind === 'failed' && result.reason === 'recent_login_required')
     return 'google_relogin';
+  // 앱을 고르는 빌드에서 서버가 400으로 거부하면 이 앱은 지금 끊을 수 없다고 알린다.
+  if (
+    import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true' &&
+    result.kind === 'failed' &&
+    result.reason === 'invalid_request'
+  )
+    return 'app_refused';
   // ② 503은 "진행 중"으로 안내하고, 사용자가 누를 때만 처음부터 다시 시작한다.
   if (result.kind === 'failed' && result.reason === 'unavailable') return 'busy_retry';
   return disconnectScreenOf(result);
@@ -146,7 +156,18 @@ export function DisconnectReturnPage() {
     window.history.replaceState(null, '', window.location.pathname);
   }, []);
 
-  const clientId = DISCONNECT_CONFIG.clientId ?? '';
+  // 앱을 고르는 빌드에서는 해제를 시작할 때 저장한 앱을 쓴다. 첫 렌더의 앱으로 고정해, 도중에 저장값이 바뀌면 거부되게 한다.
+  const [startedApp] = useState(() =>
+    import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true'
+      ? startedClientId(safeSessionStore())
+      : null,
+  );
+  const clientId = startedApp ?? DISCONNECT_CONFIG.clientId ?? '';
+  const app = startedApp ?? undefined;
+  const appName =
+    import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true'
+      ? disconnectAppName(startedApp)
+      : null;
 
   // 사용자가 '다시 시도'를 누른 뒤에만 저장된 키로 ①을 시작한다.
   const confirmNow = () => {
@@ -335,7 +356,7 @@ export function DisconnectReturnPage() {
   if (phase === 'google_relogin') {
     return (
       <AuthFrame titleId="disconnect-return-title" title="연결 해제">
-        <GoogleRelogin />
+        <GoogleRelogin app={app} />
       </AuthFrame>
     );
   }
@@ -343,9 +364,9 @@ export function DisconnectReturnPage() {
     return (
       <AuthFrame titleId="disconnect-return-title" title="연결 해제">
         {googleStep === 'google' ? (
-          <GoogleDisconnectConfirm onAccess={onGoogleAccess} />
+          <GoogleDisconnectConfirm onAccess={onGoogleAccess} app={app} />
         ) : (
-          <GoogleTermsDisconnect disabled={busy} onAccess={onGoogleAccess} />
+          <GoogleTermsDisconnect disabled={busy} onAccess={onGoogleAccess} app={app} />
         )}
       </AuthFrame>
     );
@@ -355,7 +376,11 @@ export function DisconnectReturnPage() {
       <AuthFrame
         titleId="disconnect-return-title"
         title="연결 해제"
-        lead="연결 해제를 계속하려면 로그인해 주세요."
+        lead={
+          import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true' && appName !== null
+            ? appName + OFFICIAL_APPS_COPY.login
+            : '연결 해제를 계속하려면 로그인해 주세요.'
+        }
       >
         {/* type=email이어도 예전 아이디가 브라우저 검사로 막히지 않게 noValidate를 쓴다. 빈 입력은 onSubmit에서 로그인 화면과 같은 안내로 막는다. */}
         <form className="beta-form" aria-label="연결 해제 로그인" noValidate onSubmit={onSubmit}>
@@ -481,11 +506,27 @@ export function DisconnectReturnPage() {
       <AuthFrame
         titleId="disconnect-return-title"
         title="연결 해제"
-        lead="이전 연결 해제를 다시 시도할까요? 버튼을 누르면 시작해요."
+        lead={`${import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true' ? (appName ?? '이전') : '이전'} 연결 해제를 다시 시도할까요? 버튼을 누르면 시작해요.`}
       >
         <button type="button" className="beta-btn beta-btn-primary" onClick={confirmNow}>
           다시 시도
         </button>
+      </AuthFrame>
+    );
+  }
+  if (phase === 'app_refused') {
+    return (
+      <AuthFrame
+        titleId="disconnect-return-title"
+        title="연결 해제"
+        leadRole="status"
+        lead={
+          import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true'
+            ? OFFICIAL_APPS_COPY.refused
+            : undefined
+        }
+      >
+        <ConnectExitLink />
       </AuthFrame>
     );
   }

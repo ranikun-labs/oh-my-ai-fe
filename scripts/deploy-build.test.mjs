@@ -102,6 +102,9 @@ describe('deploy:build 공개 변수 검사', () => {
     expect(
       publicEnvProblems({ ...full(), VITE_DEVAI_EMAIL_SIGNUP_ENABLED: 'TRUE' }, CANON).badSwitch,
     ).toEqual(['VITE_DEVAI_EMAIL_SIGNUP_ENABLED']);
+    expect(
+      publicEnvProblems({ ...full(), VITE_DEVAI_OFFICIAL_APPS_ENABLED: '1' }, CANON).badSwitch,
+    ).toEqual(['VITE_DEVAI_OFFICIAL_APPS_ENABLED']);
     expect(go({ ...full(), VITE_DEVAI_EMAIL_SIGNUP_ENABLED: 'yes' })).toMatchObject({
       ok: false,
       stage: 'env',

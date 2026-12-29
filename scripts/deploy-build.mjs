@@ -33,7 +33,10 @@ export const FLAG_VARS = REQUIRED_PUBLIC_VARS.filter(
   (name) => name.endsWith('_ENABLED') || name.endsWith('_OPEN'),
 );
 // 기본 꺼짐 스위치(RPL-673). 배포 필수 목록에는 넣지 않는다(넣으면 배포가 이 스위치를 켜야 통과한다). 값을 설정했다면 정확히 true 또는 false여야 한다. 설정하지 않으면 꺼진 것으로 본다.
-export const OPTIONAL_SWITCH_VARS = ['VITE_DEVAI_EMAIL_SIGNUP_ENABLED'];
+export const OPTIONAL_SWITCH_VARS = [
+  'VITE_DEVAI_EMAIL_SIGNUP_ENABLED',
+  'VITE_DEVAI_OFFICIAL_APPS_ENABLED',
+];
 // 문서 허브 변수. 공개 빌드에 하나라도 있으면 실패한다.
 export const HUB_VARS = ['VITE_DEVAI_DOCUMENT_HUB_ENABLED', 'VITE_DEVAI_DOCUMENT_HUB_API'];
 

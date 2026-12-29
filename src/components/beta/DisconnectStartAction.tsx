@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { DisconnectAppPicker } from '@/components/beta/DisconnectAppPicker';
 import { GoogleDisconnectStart } from '@/components/beta/GoogleDisconnectStart';
 import { useServerWait } from '@/components/beta/useServerWait';
+import { OFFICIAL_APPS_COPY } from '@/constants/official-apps-copy';
 import {
   STORAGE_BLOCKED_CLAUDE_ONLY_COPY,
   STORAGE_BLOCKED_COPY,
@@ -53,6 +55,12 @@ function transportOf() {
 export function DisconnectStartAction() {
   const { waiting, run } = useServerWait();
   const [phase, setPhase] = useState<Phase>('idle');
+  // 앱을 고르는 빌드에서는 고른 앱을 끊는다. 처음에는 아무것도 고르지 않는다.
+  const [picked, setPicked] = useState<string | null>(null);
+  const app =
+    import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true'
+      ? picked
+      : DISCONNECT_CONFIG.clientId;
   // 버튼 활성은 해제 설정만 본다. 서버 준비 확인(wake)은 별도 기능이라 이 조건에 넣지 않는다(RPL-447 MAJOR-1).
   const live = isDisconnectReady(DISCONNECT_CONFIG);
   // 계속 버튼에서 저장이 막히면 사라지는 버튼 대신 새 시작 버튼으로 초점을 옮긴다(문서 처음으로 가지 않게).
@@ -74,7 +82,7 @@ export function DisconnectStartAction() {
       const deps = startFlowDeps();
       // 이 버튼은 이메일 이용자의 절차다. 남아 있는 Google 표시를 지워 섞이지 않게 한다.
       clearGoogleDisconnectIn(deps.store);
-      const result = startDisconnect(deps, DISCONNECT_CONFIG, DISCONNECT_CONFIG.clientId ?? '');
+      const result = startDisconnect(deps, DISCONNECT_CONFIG, app ?? '');
       setPhase(result.kind === 'navigating' ? 'navigating' : 'unavailable');
     } catch (error) {
       // 저장이 막혔으면 이동하지 않는다(키를 저장하지 못한 채 떠나면 복귀 뒤 해제를 끝낼 수 없다).
@@ -112,10 +120,21 @@ export function DisconnectStartAction() {
       : phase === 'navigating'
         ? DISCONNECT_SCREEN_COPY.in_progress
         : null;
-  const failure = FAILURES[phase];
+  // 저장 막힘 안내의 둘째 문장은 Claude만 말하므로 앱을 고르는 빌드에서는 뺀다.
+  const failure =
+    import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true' && phase === 'storage_blocked'
+      ? STORAGE_BLOCKED_COPY
+      : FAILURES[phase];
 
   return (
     <div className="look-off">
+      {import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true' ? (
+        <DisconnectAppPicker
+          value={picked}
+          onChange={setPicked}
+          disabled={waiting || phase === 'navigating'}
+        />
+      ) : null}
       <div className="look-ways">
         <div>
           {google ? <p className="beta-label">이메일로 가입했다면</p> : null}
@@ -145,7 +164,7 @@ export function DisconnectStartAction() {
               ref={startRef}
               type="button"
               className="beta-btn beta-btn-second"
-              disabled={waiting || phase === 'navigating'}
+              disabled={waiting || phase === 'navigating' || app === null}
               onClick={() => void start()}
             >
               연결 해제 시작
@@ -165,7 +184,10 @@ export function DisconnectStartAction() {
         {google ? (
           <div>
             <p className="beta-label">Google로 가입했다면</p>
-            <GoogleDisconnectStart label="Google로 로그인하고 연결 끊기" />
+            <GoogleDisconnectStart
+              label="Google로 로그인하고 연결 끊기"
+              app={import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true' ? picked : undefined}
+            />
             <p className="beta-note">
               Google로 다시 로그인한 뒤 연결을 끊어요. 로그인하고 10분 안에 마쳐야 해요.
             </p>
@@ -174,6 +196,9 @@ export function DisconnectStartAction() {
       </div>
       <p className="beta-note">
         버튼을 누른 뒤 오류가 나오면 해제가 끝난 것이 아니에요. 허용한 권한이 그대로 남아 있어요.
+        {import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true'
+          ? OFFICIAL_APPS_COPY.serverError
+          : null}
       </p>
     </div>
   );

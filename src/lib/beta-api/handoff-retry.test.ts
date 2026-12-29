@@ -27,7 +27,7 @@ function transport(fetch: ReturnType<typeof vi.fn>, retryTransient: boolean) {
 }
 
 const HANDOFF_INPUT = {
-  clientId: 'client-dev-ai',
+  clientId: 'devai-claude',
   disconnectKey: 'key-disconnect-1',
   bindingHash: BINDING,
   interactionUid: 'uid-1',
@@ -99,14 +99,14 @@ describe('④ consume: 재시도 없음 (일회성 nonce 소비)', () => {
     };
     const config: DisconnectConfig = {
       enabled: true,
-      clientId: 'client-dev-ai',
+      clientId: 'devai-claude',
       oauthHost: 'https://oauth.example.test',
       startPath: '/disconnect/start',
       consumePath: '/disconnect/consume',
       handoffOrigin: APPROVED_BETA_API_ORIGIN,
     };
 
-    const result = await resumeDisconnect(deps, config, 'client-dev-ai', transport(fetch, true), {
+    const result = await resumeDisconnect(deps, config, 'devai-claude', transport(fetch, true), {
       pathname: '/oauth/disconnect',
       search: '',
       hash: `#interactionUid=uid-1&bindingHash=${BINDING}`,

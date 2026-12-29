@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 
 import { AuthFrame } from '@/components/beta/AuthFrame';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
+import { DisconnectAppPicker } from '@/components/beta/DisconnectAppPicker';
 import { GoogleDisconnectStart } from '@/components/beta/GoogleDisconnectStart';
 import { GoogleRelogin } from '@/components/beta/GoogleDisconnectConfirm';
 import { SignedInPanel } from '@/components/beta/SignedInPanel';
@@ -14,11 +15,13 @@ import {
   StorageBlockedError,
   startFlowDeps,
 } from '@/lib/beta-api/disconnect-browser';
+import { OFFICIAL_APPS_COPY, disconnectAppName } from '@/constants/official-apps-copy';
 import { DISCONNECT_CONFIG, startDisconnect } from '@/lib/beta-api/disconnect-handoff';
 import {
   clearGoogleDisconnect,
   clearGoogleDisconnectQuietly,
   readGoogleDisconnect,
+  readGoogleDisconnectApp,
   setGoogleDisconnect,
 } from '@/lib/beta-api/google-disconnect';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
@@ -74,6 +77,12 @@ export function GoogleLoginCompletePage({
   const started = useRef(false);
   // 연결을 끊으려고 새로 로그인하고 돌아온 경우인지. 로그인이 실패·취소되면 이어 가지 않는다.
   const [disconnecting] = useState(() => readGoogleDisconnect() === 'login');
+  // 로그인하러 가기 전에 고른 앱. 표시를 지우기 전에 읽어 둔다.
+  const [app] = useState(() =>
+    import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true'
+      ? (readGoogleDisconnectApp() ?? undefined)
+      : undefined,
+  );
   const [account, setAccount] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -133,8 +142,8 @@ export function GoogleLoginCompletePage({
           로그인을 확인하고 있어요. 잠시만 기다려 주세요.
         </p>
       ) : null}
-      {outcome === 'disconnect' ? <DisconnectNext account={account} /> : null}
-      {outcome === 'disconnect_unknown' ? <GoogleRelogin notice={notice} /> : null}
+      {outcome === 'disconnect' ? <DisconnectNext account={account} started={app} /> : null}
+      {outcome === 'disconnect_unknown' ? <GoogleRelogin notice={notice} app={app} /> : null}
       {outcome === 'later' ? (
         <div className="beta-alert beta-alert-warn" role="alert">
           <p>
@@ -231,20 +240,31 @@ export function GoogleLoginCompletePage({
 }
 
 // 새 Google 로그인을 마친 뒤 해제를 시작한다. 이동하기 전에 어느 계정인지 먼저 보여 준다.
-function DisconnectNext({ account }: { account: string }) {
+function DisconnectNext({ account, started }: { account: string; started?: string }) {
+  // 고른 앱을 잃었으면 짐작하지 않고 다시 고르게 한다.
+  const [picked, setPicked] = useState<string | null>(started ?? null);
+  const app =
+    import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true'
+      ? picked
+      : DISCONNECT_CONFIG.clientId;
   const [phase, setPhase] = useState<'idle' | 'moving' | 'failed' | 'blocked'>('idle');
   // 화면이 바뀌기 전의 연속 클릭도 한 번만 시작하게 한다.
   const moving = useRef(false);
   return (
     <>
       <p className="beta-alert" role="status">
-        {account} 계정으로 로그인했어요. 이 계정의 AI 연결을 끊으려면 계속해 주세요. 아직 끊기지
-        않았어요.
+        {account} 계정으로 로그인했어요.{' '}
+        {import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true' && started === undefined
+          ? OFFICIAL_APPS_COPY.accountPick
+          : `이 계정의 ${import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true' ? disconnectAppName(started) : 'AI'} 연결을 끊으려면 계속해 주세요. 아직 끊기지 않았어요.`}
       </p>
+      {import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true' && started === undefined ? (
+        <DisconnectAppPicker value={picked} onChange={setPicked} disabled={phase === 'moving'} />
+      ) : null}
       <button
         type="button"
         className="beta-btn beta-btn-primary"
-        disabled={phase === 'moving'}
+        disabled={phase === 'moving' || app === null}
         onClick={() => {
           if (moving.current) return;
           moving.current = true;
@@ -252,11 +272,7 @@ function DisconnectNext({ account }: { account: string }) {
           try {
             deps = startFlowDeps();
             setGoogleDisconnect('google', deps.store);
-            const result = startDisconnect(
-              deps,
-              DISCONNECT_CONFIG,
-              DISCONNECT_CONFIG.clientId ?? '',
-            );
+            const result = startDisconnect(deps, DISCONNECT_CONFIG, app ?? '');
             moving.current = result.kind === 'navigating';
             if (!moving.current) clearGoogleDisconnectQuietly(deps.store);
           } catch (error) {
@@ -272,7 +288,14 @@ function DisconnectNext({ account }: { account: string }) {
       >
         연결 해제 계속하기
       </button>
-      <GoogleDisconnectStart label="다른 Google 계정으로 다시 로그인" />
+      <GoogleDisconnectStart
+        label="다른 Google 계정으로 다시 로그인"
+        app={
+          import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true'
+            ? (picked ?? undefined)
+            : undefined
+        }
+      />
       <p className="auth-center">
         <Link className="beta-link" to={buildConnectSectionPath('disconnect')}>
           취소하고 연결 안내로 돌아가기

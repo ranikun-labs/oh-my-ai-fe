@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
+import { DisconnectAppPicker } from '@/components/beta/DisconnectAppPicker';
 import { AuthFrame } from '@/components/beta/AuthFrame';
 import { AuthStatusGuidance } from '@/components/beta/AuthStatusGuidance';
 import { GoogleLoginButton } from '@/components/beta/GoogleLoginButton';
 import { SignedInPanel } from '@/components/beta/SignedInPanel';
 import { SIGNUP_AGE_ID, SIGNUP_TERMS_ID, SignupNotice } from '@/components/beta/SignupNotice';
 import { TermsChangedNotice } from '@/components/beta/TermsChangedNotice';
+import { OFFICIAL_APPS_COPY } from '@/constants/official-apps-copy';
 import { CLAUDE_CONNECTORS_URL } from '@/constants/claude-links';
 import { PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
@@ -27,6 +29,7 @@ import {
 import {
   clearGoogleDisconnectQuietly,
   readGoogleDisconnect,
+  readGoogleDisconnectApp,
   setGoogleDisconnect,
 } from '@/lib/beta-api/google-disconnect';
 import { googleButtonVisible, googleLoginAvailable } from '@/lib/beta-api/google-login';
@@ -358,21 +361,33 @@ function DeclineTerms() {
   // 화면이 바뀌기 전의 연속 클릭도 한 번만 시작하게 한다.
   const started = useRef(false);
   const ready = isDisconnectReady(DISCONNECT_CONFIG);
+  // 연결을 끊으려고 로그인하다 이 화면에 왔으면 그때 고른 앱으로 시작한다. 아니면 직접 고르게 한다.
+  const [picked, setPicked] = useState<string | null>(() =>
+    import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true' ? readGoogleDisconnectApp() : null,
+  );
+  const app =
+    import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true'
+      ? picked
+      : DISCONNECT_CONFIG.clientId;
   return (
     <section className="signup-notice" aria-labelledby="google-decline-title">
       <h2 id="google-decline-title" className="beta-label">
         동의하지 않으려면
       </h2>
       <p>
-        이 화면을 닫으면 돼요. 새로 로그인할 수는 없지만, 계정과 이미 연결된 Claude는 자동으로
-        지워지거나 끊기지 않아요.
+        {import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true'
+          ? OFFICIAL_APPS_COPY.declineKeep
+          : '이 화면을 닫으면 돼요. 새로 로그인할 수는 없지만, 계정과 이미 연결된 Claude는 자동으로 지워지거나 끊기지 않아요.'}
       </p>
       <p>계정 삭제는 {PRIVACY_NOTICE.generalContactChannel}으로 요청해 주세요.</p>
+      {import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true' && ready ? (
+        <DisconnectAppPicker value={picked} onChange={setPicked} disabled={moving} />
+      ) : null}
       {ready ? (
         <button
           type="button"
           className="beta-btn beta-btn-second"
-          disabled={moving}
+          disabled={moving || app === null}
           onClick={() => {
             if (started.current) return;
             started.current = true;
@@ -381,11 +396,7 @@ function DeclineTerms() {
               deps = startFlowDeps();
               setGoogleDisconnect('terms', deps.store);
               setBlocked(false);
-              const result = startDisconnect(
-                deps,
-                DISCONNECT_CONFIG,
-                DISCONNECT_CONFIG.clientId ?? '',
-              );
+              const result = startDisconnect(deps, DISCONNECT_CONFIG, app ?? '');
               started.current = result.kind === 'navigating';
               if (!started.current) clearGoogleDisconnectQuietly(deps.store);
             } catch (error) {
