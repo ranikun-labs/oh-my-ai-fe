@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
@@ -439,5 +439,109 @@ describe('이어서 하기: 이메일 없이 온 경우', () => {
     first.unmount();
     renderAt(['/beta/signup/code']);
     expect(await screen.findByLabelText('이메일', { exact: true })).toHaveValue('');
+  });
+});
+
+// 화면 이동 상태(history.state)를 DOM으로 옮겨 시험한다. 이메일이 실제로 넘어갔는지 확인하는 용도다.
+function LocationProbe() {
+  const location = useLocation();
+  return <pre data-testid="probe">{JSON.stringify(location.state ?? null)}</pre>;
+}
+
+function renderWithProbe(
+  path: string,
+  entries?: Parameters<typeof MemoryRouter>[0]['initialEntries'],
+) {
+  return render(
+    <MemoryRouter initialEntries={entries ?? [path]}>
+      <Routes>
+        <Route
+          path="/beta/signup"
+          element={
+            <>
+              <EmailOnlySignupForm />
+              <LocationProbe />
+            </>
+          }
+        />
+        <Route
+          path="/beta/signup/code"
+          element={
+            <>
+              <EmailOnlySignupCodePage />
+              <LocationProbe />
+            </>
+          }
+        />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe('이어서 하기 뒤 수정 네 가지', () => {
+  const TYPED = 'typed@example.test';
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('이메일 바꾸기로 이메일 입력 화면에 돌아가고, 다시 가입 이동에는 다시 입력한 이메일을 넘기지 않는다', async () => {
+    window.sessionStorage.setItem('omai.devai.signupMarker', MARKER);
+    renderWithProbe('/beta/signup/code', ['/beta/signup/code']);
+    fireEvent.change(await screen.findByLabelText('이메일', { exact: true }), {
+      target: { value: TYPED },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '계속하기' }));
+    expect(await screen.findByText(`입력한 이메일: ${TYPED}`)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '이메일 바꾸기' }));
+    expect(await screen.findByLabelText('이메일', { exact: true })).toHaveValue('');
+    // 다시 입력 화면에서 다시 가입으로 가면 이메일이 넘어가지 않는다.
+    window.sessionStorage.setItem('omai.devai.signupMarker', MARKER);
+    fireEvent.change(screen.getByLabelText('이메일', { exact: true }), {
+      target: { value: TYPED },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '계속하기' }));
+    expect(await screen.findByText(`입력한 이메일: ${TYPED}`)).toBeVisible();
+    fireEvent.click(screen.getByRole('link', { name: '다시 가입' }));
+    expect(await screen.findByTestId('probe')).toHaveTextContent('null');
+  });
+
+  it('이메일 형식이 틀리면 초점이 이메일 칸으로 간다', async () => {
+    window.sessionStorage.setItem('omai.devai.signupMarker', MARKER);
+    renderWithProbe('/beta/signup/code', ['/beta/signup/code']);
+    fireEvent.click(await screen.findByRole('button', { name: '계속하기' }));
+    expect(screen.getByLabelText('이메일', { exact: true })).toHaveFocus();
+  });
+
+  it('인증 완료 뒤 화면 이동 상태에는 완료 표시만 있고 이메일이 없다', async () => {
+    window.sessionStorage.setItem('omai.devai.signupMarker', MARKER);
+    const confirm = vi.spyOn(devAiAuth, 'confirmSignupCode').mockResolvedValue({ kind: 'ok' });
+    renderWithProbe('/beta/signup/code', [
+      { pathname: '/beta/signup/code', state: { email: EMAIL, sent: true } },
+    ]);
+    fireEvent.change(screen.getByLabelText('인증번호 6자리'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: '인증 확인하기' }));
+    expect(await screen.findByRole('heading', { name: '이메일 인증이 끝났어요' })).toBeVisible();
+    expect(confirm).toHaveBeenCalled();
+    expect(JSON.parse(screen.getByTestId('probe').textContent ?? 'null')).toEqual({ done: true });
+  });
+
+  it('계속하기를 두 번 눌러도 다음 화면의 확인 버튼이 요청을 보내지 않는다', async () => {
+    window.sessionStorage.setItem('omai.devai.signupMarker', MARKER);
+    const confirm = vi.spyOn(devAiAuth, 'confirmSignupCode');
+    renderWithProbe('/beta/signup/code', ['/beta/signup/code']);
+    fireEvent.change(await screen.findByLabelText('이메일', { exact: true }), {
+      target: { value: TYPED },
+    });
+    const button = screen.getByRole('button', { name: '계속하기' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(await screen.findByText(`입력한 이메일: ${TYPED}`)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '인증 확인하기' }));
+    expect(confirm).not.toHaveBeenCalled();
   });
 });

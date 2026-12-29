@@ -47,7 +47,7 @@ type SignupReason =
   | 'network';
 
 interface CodeState {
-  email: string;
+  email?: string;
   sent?: boolean;
   // 첫 인증번호 요청이 요청 과다(429)로 막혔을 때만 남긴다. 대기 시간은 서버가 준 값이 있을 때만 있다.
   sendLimited?: boolean;
@@ -364,6 +364,8 @@ function AskEmailForm({ onSubmit }: { onSubmit: (email: string) => void }) {
   const [attempted, setAttempted] = useState(false);
   const ok = EMAIL_PATTERN.test(value.trim());
   const showError = attempted && !ok;
+  // 계속하기를 빠르게 두 번 눌러도 한 번만 넘긴다.
+  const submitted = useRef(false);
   return (
     <form
       method="post"
@@ -371,8 +373,14 @@ function AskEmailForm({ onSubmit }: { onSubmit: (email: string) => void }) {
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        if (submitted.current) return;
         setAttempted(true);
-        if (ok) onSubmit(value.trim());
+        if (!ok) {
+          document.getElementById('signup-ask-email')?.focus();
+          return;
+        }
+        submitted.current = true;
+        onSubmit(value.trim());
       }}
     >
       <div className="beta-field">
@@ -448,7 +456,7 @@ export function EmailOnlySignupCodePage() {
         clearSignupMarker();
         void navigate(BETA_ROUTE_PATHS.signupCode, {
           replace: true,
-          state: { email: email as string, done: true } satisfies CodeState,
+          state: { done: true } satisfies CodeState,
         });
         return 'done';
       }
@@ -580,6 +588,17 @@ export function EmailOnlySignupCodePage() {
       lead="메일로 받은 6자리 인증번호를 입력해 주세요."
     >
       <p className="beta-note">입력한 이메일: {email}</p>
+      {navEmail === null ? (
+        <p>
+          <button
+            type="button"
+            className="beta-btn beta-btn-second"
+            onClick={() => setTypedEmail(null)}
+          >
+            이메일 바꾸기
+          </button>
+        </p>
+      ) : null}
       <form
         method="post"
         className="beta-form"
@@ -656,7 +675,11 @@ export function EmailOnlySignupCodePage() {
         인증번호가 맞지 않거나 시간이 지났다면 '인증번호 다시 받기'를 눌러 주세요. 여러 번 해도 안
         되면 잠시 뒤 다시 가입해 주세요. 인증은 가입하던 화면에서 마쳐 주세요.
       </p>
-      <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.signup} state={{ email }}>
+      <Link
+        className="beta-btn beta-btn-second"
+        to={BETA_ROUTE_PATHS.signup}
+        state={navEmail !== null ? { email: navEmail } : undefined}
+      >
         다시 가입
       </Link>
     </AuthFrame>
