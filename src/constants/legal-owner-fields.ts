@@ -53,7 +53,7 @@ export const LEGAL_BLANK_TEXT = '확인 중';
 // 처리방침 1.1의 시행일(RPL-673). 이용약관 시행일과 따로 둔다.
 // null은 아직 정하지 않은 칸이다. 날짜를 추측해 넣지 않는다. 1.1 화면은 시행 전 예고로 먼저 게시할 수 있고,
 // 적용 버전(1.0 → 1.1)은 이 날짜 당일 한국 시간 0시부터 바뀐다. 가입을 켠 빌드는 이 값이 비었거나 형식이 틀리거나 미래면 빌드가 실패한다.
-export const EMAIL_PRIVACY_EFFECTIVE_DATE: string | null = null;
+export const EMAIL_PRIVACY_EFFECTIVE_DATE: string | null = '2026-12-30';
 
 // 공백과 보이지 않는 문자. 임시 표현 사이에 끼워 넣어도 걸리도록 비교 전에 지운다.
 const INVISIBLE = /[\s\p{C}\p{Default_Ignorable_Code_Point}]/gu;
