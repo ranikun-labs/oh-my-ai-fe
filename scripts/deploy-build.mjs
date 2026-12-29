@@ -18,9 +18,6 @@ export const REQUIRED_PUBLIC_VARS = [
   'VITE_MCP_SERVER_URL',
   'VITE_OAUTH_ISSUER_ORIGIN',
 ];
-// 문서 허브 변수. 공개 빌드에 하나라도 있으면 실패한다.
-export const HUB_VARS = ['VITE_DEVAI_DOCUMENT_HUB_ENABLED', 'VITE_DEVAI_DOCUMENT_HUB_API'];
-
 // 승인 값의 정본 파일. Node 스크립트는 TypeScript를 직접 가져올 수 없으므로 같은 선언을 읽는다.
 export const CANONICAL_FILE = 'src/lib/beta-api/origin.ts';
 
@@ -61,7 +58,6 @@ export function publicEnvProblems(env, canonical) {
   return {
     missing: REQUIRED_PUBLIC_VARS.filter((name) => !isSet(env, name)),
     address: addressMismatches(env, canonical),
-    hub: HUB_VARS.filter((name) => isSet(env, name)),
   };
 }
 
@@ -90,9 +86,7 @@ export function runDeployBuild({ env, run, canonical, legal }) {
     return { ok: false, stage: 'canonical' };
   }
   const problems = publicEnvProblems(env, canonical);
-  const envFailed = [problems.missing, problems.address, problems.hub].some(
-    (list) => list.length > 0,
-  );
+  const envFailed = problems.missing.length > 0 || problems.address.length > 0;
   if (envFailed) return { ok: false, stage: 'env', problems };
   const plain = withoutViteVars(env);
   for (const step of CHECK_STEPS) {
@@ -106,7 +100,7 @@ export function runDeployBuild({ env, run, canonical, legal }) {
   return { ok: true };
 }
 
-// 실패 종류마다 맞는 문장만 낸다. 공개 변수는 지우지 않는다. 허브 변수만 Cloudflare 설정에서 지운다.
+// 실패 종류마다 맞는 문장만 낸다. 공개 변수는 지우지 않는다.
 export function failureMessages(result) {
   if (result.stage === 'legal') {
     const text = {
@@ -125,7 +119,7 @@ export function failureMessages(result) {
   if (result.stage !== 'env') {
     return [`[deploy:build] ${result.stage} 단계에서 실패했습니다. 공개 변수는 지우지 마세요.`];
   }
-  const { missing, address, hub } = result.problems;
+  const { missing, address } = result.problems;
   const lines = [];
   if (missing.length) {
     lines.push(
@@ -135,11 +129,6 @@ export function failureMessages(result) {
   if (address.length) {
     lines.push(
       `[deploy:build] 승인 값과 다른 주소 변수: ${address.join(', ')}. 공개 변수는 지우지 마세요. 값을 승인 값으로 고치세요(값은 출력하지 않습니다).`,
-    );
-  }
-  if (hub.length) {
-    lines.push(
-      `[deploy:build] 문서 허브 변수가 들어 있습니다: ${hub.join(', ')}. 허브 변수는 Cloudflare 설정에서 지우세요. 공개 변수는 지우지 마세요.`,
     );
   }
   return lines;

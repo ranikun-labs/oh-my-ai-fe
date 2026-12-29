@@ -1,13 +1,16 @@
-// 문서 허브(RPL-633)를 켠 운영 빌드를 멈춘다. 화면 시험용 빌드(pnpm build:e2e-mock)만 통과시킨다. 까닭은 두 가지이고 따로 막는다.
-// 1. 실제 연결(VITE_DEVAI_DOCUMENT_HUB_API)이 꺼져 있으면 가짜 자료가 이용자에게 보인다. 공개한 뒤에도 남겨 둔다.
-// 2. 아직 공개하지 않았다. 공개를 승인받으면 이 두 번째 검사만 없앤다.
-// 처리방침 1.2와 이용약관 1.1은 스위치가 아니라 각각의 기록으로 게시하므로, 기록을 일부만 채운 운영 빌드도 여기서 멈춘다.
-import type { Plugin } from 'vite';
+// 문서 허브(RPL-633)를 여는 유일한 규칙과 그 빌드 검사. 켜고 끄는 빌드 변수는 없다.
+// 열리는 조건: 승인된 API 주소가 있고, 처리방침 1.2 기록이 게시 조건을 채우고, 시행 시각(한국 시간 18:00)이 빌드 시각보다 이르거나 같다.
+// 조건이 안 맞으면 빌드는 성공하고 허브만 빠진다. 시행 전에 새 문서를 예고하는 빌드가 여기에 해당한다.
+// 처리방침 1.2와 이용약관 1.1은 각각의 기록으로 게시하므로, 기록을 일부만 채운 운영 빌드는 여기서 멈춘다.
+import path from 'node:path';
+import { loadEnv, type Plugin } from 'vite';
 
 import {
   HUB_PRIVACY_OWNER_FIXED,
   HUB_TERMS_OWNER_FIXED,
+  hubEffectiveAt,
   hubPrivacyProblems,
+  hubPrivacyPublished,
   hubTermsProblems,
   PRIVACY_HUB_LEGAL,
   TERMS_HUB_LEGAL,
@@ -17,7 +20,8 @@ import { listDocumentPlaceholders, type LegalDocument } from '../src/constants/l
 import { LEGAL_OWNER_FIELDS } from '../src/constants/legal-owner-fields';
 import { buildHubPrivacyPolicy } from '../src/constants/privacy-policy-hub';
 import { buildHubTerms } from '../src/constants/terms-hub';
-import { isMockBuild } from './legal-fields-gate';
+import { resolveServiceOpen } from '../src/constants/service-open-rule';
+import { E2E_MOCK_HUB_MODE, isMockBuild } from './legal-fields-gate';
 
 // 화면은 상수(HUB_*_OWNER_FIXED)를, 가입 요청은 기록(*_HUB_LEGAL.ownerFixed)을 본다.
 // 둘이 다르면 보이지 않은 버전으로 가입을 기록할 수 있어 시험용 빌드도 막는다.
@@ -64,35 +68,79 @@ export function findHubTermsGateError(
   return hubDocumentGateError(input, 'terms-1.1', legal, hubTermsProblems, documents);
 }
 
-export function findDocumentHubGateError(input: {
-  flag: unknown;
-  api: unknown;
+// 시행 시각(처리방침 1.2, 한국 시간 18:00)이 빌드 시각보다 이르거나 같을 때만 연다. 빌드 시각에 한 번 정한다.
+export function resolveHubOpen(
+  apiOrigin: string | null,
+  now: number = Date.now(),
+  legal: HubLegalRecord = PRIVACY_HUB_LEGAL,
+): boolean {
+  const at = hubEffectiveAt(legal);
+  return resolveServiceOpen(apiOrigin) && hubPrivacyPublished(legal) && at !== null && at <= now;
+}
+
+// 허브 화면을 예시 자료로 미리 보는 모드. 개발 서버와, 정해진 임시 폴더로 내보내는 시험용 빌드에서만 듣는다. 배포 폴더로는 열리지 않는다.
+export function hubBuildState(input: {
+  command: 'build' | 'serve';
   mode: string;
   root: string;
   outDir: string;
-}): string | null {
-  if (input.flag !== 'true' || isMockBuild(input)) return null;
-  if (input.api !== 'true')
-    return '[document-hub-gate] VITE_DEVAI_DOCUMENT_HUB_API=true가 없으면 문서 허브가 가짜 자료를 보여 줍니다. 이 상태로 VITE_DEVAI_DOCUMENT_HUB_ENABLED=true인 운영 빌드를 만들 수 없습니다. 화면만 볼 때는 개발 서버나 pnpm build:e2e-mock을 쓰세요.';
-  return '[document-hub-gate] 문서 허브는 아직 공개 전이라 VITE_DEVAI_DOCUMENT_HUB_ENABLED=true로 운영 빌드를 만들 수 없습니다.';
+  apiOrigin: string | null;
+  now?: number;
+  legal?: HubLegalRecord;
+}): { open: boolean; sample: boolean } {
+  const preview = input.command === 'serve' || isMockBuild(input);
+  const open = resolveHubOpen(input.apiOrigin, input.now, input.legal);
+  if (preview && input.mode === E2E_MOCK_HUB_MODE) return { open: true, sample: true };
+  return { open, sample: input.command === 'build' && preview };
+}
+
+const HUB_ENTRY = 'src/pages/document-hub/entry.tsx';
+const HUB_SCREENS = 'src/pages/document-hub/';
+const HUB_SAMPLE = 'src/lib/document-hub/mock.ts';
+
+// 결과물에 실제로 들어간 파일이 판정과 맞는지 본다. 맞으면 null. 가이드·연결 문구는 check-hub-off-bundle.mjs가 본다.
+export function findHubBundleError(
+  state: { open: boolean; sample: boolean },
+  modules: readonly string[],
+): string | null {
+  const has = (part: string) => modules.some((id) => id.replaceAll('\\', '/').includes(part));
+  if (!state.open && has(HUB_SCREENS))
+    return '[document-hub-gate] 문서 허브를 여는 조건이 아닌데 허브 화면이나 문구가 결과물에 들어 있습니다.';
+  if (state.open && !has(HUB_ENTRY))
+    return '[document-hub-gate] 문서 허브를 여는 조건인데 허브 화면이 결과물에 없습니다.';
+  if (!state.sample && has(HUB_SAMPLE))
+    return '[document-hub-gate] 문서 허브의 예시 자료가 시험용이 아닌 결과물에 들어 있습니다.';
+  return null;
 }
 
 export function documentHubGate(): Plugin {
+  let state = { open: false, sample: false };
   return {
     name: 'document-hub-gate',
-    apply: 'build',
+    config(config, { command, mode }) {
+      // 단위 시험은 값을 직접 바꿔 가며 본다.
+      if (mode === 'test') return undefined;
+      const root = path.resolve(config.root ?? '.');
+      const origin = loadEnv(mode, root).VITE_BETA_API_ORIGIN;
+      state = hubBuildState({
+        command,
+        mode,
+        root,
+        outDir: config.build?.outDir ?? 'dist',
+        apiOrigin: origin ?? null,
+      });
+      return {
+        define: {
+          'import.meta.env.DOCUMENT_HUB_OPEN': JSON.stringify(String(state.open)),
+          'import.meta.env.DOCUMENT_HUB_SAMPLE': JSON.stringify(String(state.sample)),
+        },
+      };
+    },
     configResolved(config) {
+      if (config.command !== 'build') return;
       const mismatches = [
-        findHubFixedMismatch(
-          HUB_PRIVACY_OWNER_FIXED,
-          PRIVACY_HUB_LEGAL.ownerFixed,
-          'HUB_PRIVACY_OWNER_FIXED',
-        ),
-        findHubFixedMismatch(
-          HUB_TERMS_OWNER_FIXED,
-          TERMS_HUB_LEGAL.ownerFixed,
-          'HUB_TERMS_OWNER_FIXED',
-        ),
+        findHubFixedMismatch(HUB_PRIVACY_OWNER_FIXED, PRIVACY_HUB_LEGAL.ownerFixed, 'HUB_PRIVACY_OWNER_FIXED'),
+        findHubFixedMismatch(HUB_TERMS_OWNER_FIXED, TERMS_HUB_LEGAL.ownerFixed, 'HUB_TERMS_OWNER_FIXED'),
       ].filter((m): m is string => m !== null);
       if (mismatches.length > 0) throw new Error(mismatches.join('\n'));
       const privacyError = findHubPrivacyGateError({
@@ -107,14 +155,13 @@ export function documentHubGate(): Plugin {
         outDir: config.build.outDir,
       });
       if (termsError !== null) throw new Error(termsError);
-      const env: Record<string, unknown> = config.env;
-      const error = findDocumentHubGateError({
-        flag: env.VITE_DEVAI_DOCUMENT_HUB_ENABLED,
-        api: env.VITE_DEVAI_DOCUMENT_HUB_API,
-        mode: config.mode,
-        root: config.root,
-        outDir: config.build.outDir,
-      });
+      config.logger.info(`문서 허브 판정: ${state.open ? '열림' : '닫힘'}`);
+    },
+    generateBundle(_options, bundle) {
+      const modules = Object.values(bundle).flatMap((file) =>
+        file.type === 'chunk' ? file.moduleIds : [],
+      );
+      const error = findHubBundleError(state, modules);
       if (error !== null) throw new Error(error);
     },
   };
