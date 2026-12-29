@@ -84,30 +84,19 @@ describe('deploy:build 공개 변수 검사', () => {
       notTrue: [],
       address: [],
       hub: [],
-      badSwitch: [],
     });
   });
 
-  it('기본 꺼짐 스위치는 설정하지 않아도 배포를 막지 않는다', () => {
-    expect(publicEnvProblems(full(), CANON).badSwitch).toEqual([]);
-    expect(
-      runDeployBuild({ env: full(), run: fakeRun().run, canonical: CANON, legal: LEGAL }).ok,
-    ).toBe(true);
-  });
-
-  it('기본 꺼짐 스위치는 false로 두면 통과하고, true·false가 아닌 값이면 실패한다', () => {
-    expect(
-      publicEnvProblems({ ...full(), VITE_DEVAI_EMAIL_SIGNUP_ENABLED: 'false' }, CANON).badSwitch,
-    ).toEqual([]);
-    expect(
-      publicEnvProblems({ ...full(), VITE_DEVAI_EMAIL_SIGNUP_ENABLED: 'TRUE' }, CANON).badSwitch,
-    ).toEqual(['VITE_DEVAI_EMAIL_SIGNUP_ENABLED']);
-    expect(go({ ...full(), VITE_DEVAI_EMAIL_SIGNUP_ENABLED: 'yes' })).toMatchObject({
-      ok: false,
-      stage: 'env',
-      problems: { badSwitch: ['VITE_DEVAI_EMAIL_SIGNUP_ENABLED'] },
-    });
-  });
+  it.each(['true', 'false', 'TRUE', 'yes', ''])(
+    '없앤 이메일 가입 변수가 %j로 남아 있어도 배포를 막지 않는다',
+    (value) => {
+      const env = { ...full(), VITE_DEVAI_EMAIL_SIGNUP_ENABLED: value };
+      expect(publicEnvProblems(env, CANON)).toEqual(publicEnvProblems(full(), CANON));
+      const { calls, run } = fakeRun();
+      expect(runDeployBuild({ env, run, canonical: CANON, legal: LEGAL })).toEqual({ ok: true });
+      expect(calls.length).toBeGreaterThan(0);
+    },
+  );
 
   it.each(REQUIRED_PUBLIC_VARS)('%s가 없으면 실패하고, 빌드·검사는 돌지 않는다', (name) => {
     const env = full();
@@ -178,7 +167,6 @@ describe('실패 안내 문장', () => {
         notTrue: [],
         address: [],
         hub: [],
-        badSwitch: [],
       },
     });
     expect(lines).toHaveLength(1);
