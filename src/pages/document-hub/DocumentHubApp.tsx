@@ -36,6 +36,8 @@ interface DocumentHubAppProps {
   onResume?: () => Promise<ResumeResult>;
   // 다른 계정으로 바뀌어 쓰던 글만 남겨 둔 화면을 닫는 길. 값이 있으면 그런 화면이다.
   onCloseKept?: () => void;
+  // 저장 안내를 이미 확인한 상태로 시작할지. 화면 시험에서만 쓴다. 제품은 늘 확인 전에서 시작한다.
+  noticeSeen?: boolean;
 }
 
 export function DocumentHubApp(props: DocumentHubAppProps) {

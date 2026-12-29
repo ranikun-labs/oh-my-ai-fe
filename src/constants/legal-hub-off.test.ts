@@ -7,6 +7,7 @@ import baseline from './__fixtures__/legal-hub-off.json';
 import { CANDIDATE_COPY } from './document-hub-candidates';
 import { LEGAL_OWNER_FIELDS } from './legal-owner-fields';
 import { buildPrivacyPolicy } from './privacy-policy';
+import { HUB_PRIVACY_COPY } from './privacy-policy-hub';
 import { buildTerms } from './terms';
 
 describe('document hub off build keeps the published legal copy', () => {
@@ -23,6 +24,7 @@ describe('document hub off build keeps the published legal copy', () => {
       buildPrivacyPolicy(LEGAL_OWNER_FIELDS),
       buildTerms(LEGAL_OWNER_FIELDS),
     ]);
-    for (const value of Object.values(CANDIDATE_COPY)) expect(text).not.toContain(value);
+    for (const value of Object.values({ ...HUB_PRIVACY_COPY, ...CANDIDATE_COPY }))
+      expect(text).not.toContain(value);
   });
 });

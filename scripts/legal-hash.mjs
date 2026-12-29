@@ -19,6 +19,7 @@ export const LEGAL_FILES = [
   'src/constants/legal-document.ts',
   'src/constants/legal-owner-fields.ts',
   'src/constants/legal-periods.ts',
+  'src/constants/privacy-policy-hub.ts',
   'src/constants/privacy-policy.ts',
   'src/constants/public-notice.ts',
   'src/constants/signup-notice.ts',

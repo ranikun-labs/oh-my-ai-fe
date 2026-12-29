@@ -310,7 +310,7 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 ### 11.8 법률 문구 승인 값 (`DEVAI_LEGAL_APPROVED_SHA256`)
 
 - 변수 이름은 `DEVAI_LEGAL_APPROVED_SHA256`이다. `VITE_`로 시작하지 않으므로 화면 번들에 들어가지 않는다. 값은 SHA-256 64자리 소문자 16진수다.
-- 해시 대상은 `scripts/legal-hash.mjs`의 `LEGAL_FILES` 18개 파일이다. 처리방침·이용약관 문구, 시행일, 버전, 문서 허브 후보 문구, 법률 화면이 쓰는 표시 규칙을 포함한다. 목록 빠짐은 `scripts/legal-hash.test.mjs`가 법률 화면 진입 파일부터 정적 import, 다시 내보내기, 동적 import, json 가져오기를 따라가 막는다. 저장소 안 import를 찾지 못하면 시험이 실패한다. 제외한 파일(`routes.ts`)은 이유와 함께 `LEGAL_EXCLUDED`에 적는다.
+- 해시 대상은 `scripts/legal-hash.mjs`의 `LEGAL_FILES` 19개 파일이다. 처리방침·이용약관 문구, 시행일, 버전, 문서 허브 후보 문구, 법률 화면이 쓰는 표시 규칙을 포함한다. 목록 빠짐은 `scripts/legal-hash.test.mjs`가 법률 화면 진입 파일부터 정적 import, 다시 내보내기, 동적 import, json 가져오기를 따라가 막는다. 저장소 안 import를 찾지 못하면 시험이 실패한다. 제외한 파일(`routes.ts`)은 이유와 함께 `LEGAL_EXCLUDED`에 적는다.
 - 승인 절차:
   1. 약관·처리방침 변경을 Owner가 승인한다.
   2. 승인된 커밋에서 `pnpm legal:hash`를 실행해 64자리 값을 얻는다. 이 명령은 읽기 전용이다.

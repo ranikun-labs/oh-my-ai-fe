@@ -58,6 +58,7 @@ test.describe('켠 시험용 빌드', () => {
     await page.getByLabel('제목', { exact: true }).fill('시험 글');
     await page.getByLabel('내용').fill('# 큰 제목\n\n<img src=x onerror=alert(1)>');
     await page.getByRole('button', { name: '저장하기' }).click();
+    await page.getByRole('button', { name: '확인하고 저장하기' }).click();
     await expect(page.getByRole('heading', { level: 1, name: '시험 글' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: '큰 제목' })).toBeVisible();
     await expect(page.locator('main img')).toHaveCount(0);
@@ -139,6 +140,7 @@ test.describe('켠 시험용 빌드', () => {
     await page.getByLabel('제목', { exact: true }).fill('a/b: 원문');
     await page.getByLabel('내용').fill('# 그대로\n<b>글자</b>');
     await page.getByRole('button', { name: '저장하기' }).click();
+    await page.getByRole('button', { name: '확인하고 저장하기' }).click();
     const waiting = page.waitForEvent('download');
     await page.getByRole('button', { name: '관리', exact: true }).click();
     await page.getByRole('button', { name: '파일로 내려받기' }).click();
@@ -472,6 +474,7 @@ test.describe('켠 시험용 빌드', () => {
     await page.getByRole('link', { name: '수정', exact: true }).click();
     await page.getByLabel('제목', { exact: true }).fill('고친 회의');
     await page.getByRole('button', { name: '저장하기' }).click();
+    await page.getByRole('button', { name: '확인하고 저장하기' }).click();
     await expect(page.locator('.dh-list li').first()).toContainText('고친 회의');
     // 연 글과, 목록만 연 화면에 저절로 보인 글을 차례로 지운다.
     for (const gone of ['고친 회의', '1월 고객 설문']) {
@@ -530,6 +533,8 @@ test.describe('켠 시험용 빌드', () => {
           document.getElementById('dh-title')!.getBoundingClientRect().top + window.scrollY;
         const idle = top();
         document.querySelector<HTMLButtonElement>('.dh-bar [type=submit]')!.click();
+        await new Promise((done) => requestAnimationFrame(done));
+        document.querySelector<HTMLButtonElement>('.dh-dialog [data-first-focus]')!.click();
         await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
         const busy = document.querySelector('.dh-editor')!.hasAttribute('data-busy');
         return [idle, busy ? top() : Number.NaN];
@@ -558,6 +563,9 @@ test.describe('켠 시험용 빌드', () => {
     await page.getByLabel('내용').fill('고친 글');
     const save = page.getByRole('button', { name: '저장하기', exact: true });
     await save.focus();
+    await page.keyboard.press('Enter');
+    // 첫 저장이라 안내가 먼저 열리고, 초점은 확인 단추에 있다.
+    await expect(page.getByRole('button', { name: '확인하고 저장하기' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('alert')).toContainText('저장하지 못했어요');
     await expect(save).toBeFocused();
