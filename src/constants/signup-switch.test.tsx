@@ -59,7 +59,8 @@ describe('가입 스위치', () => {
       cleanup();
     }
     open('/login');
-    expect(screen.getByRole('link', { name: '회원가입' })).toHaveAttribute('href', '/beta/signup');
+    expect(screen.queryByRole('link', { name: '회원가입' })).toBeNull();
+    expect(screen.getAllByText('가입 준비 중')).toHaveLength(1);
     expect(screen.queryByRole('link', { name: '로그인' })).toBeNull();
     cleanup();
     open('/connect');

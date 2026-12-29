@@ -492,10 +492,6 @@ textarea.beta-input {
     padding: var(--beta-space-8) var(--beta-space-20);
   }
 
-  .beta-nav-apply {
-    display: none;
-  }
-
   .beta-nav .beta-link {
     padding: 0 var(--beta-space-8);
     font-size: 0.875rem;
