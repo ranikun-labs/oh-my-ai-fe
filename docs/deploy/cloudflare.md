@@ -64,14 +64,28 @@
 
 이 화면은 시행일에 상관없이 가입 요청에 `privacyNoticeVersion`을 보낸다. 이 필드를 아는 서버(platform-services PR 253)를 배포한 뒤에만 공개하고, 공개한 뒤에는 이 필드를 아는 서버로만 되돌린다. 더 이전 서버로 가야 하면 웹을 먼저 되돌린다. 서버 고지 버전을 1.1로 바꾼 뒤에는 이 필드를 보내지 않는 이전 웹이나 이 필드를 모르는 서버로 되돌리지 않는다. 문제가 있으면 고친 버전을 새로 배포한다.
 
-이메일로만 가입하는 화면(RPL-673)은 공개 빌드에 언제나 나온다. 공개는 다음 순서로 한다. 공개 전 조건: 이메일 로그인이 먼저 켜져 있어야 하고, 같은 버전의 탈퇴 처리 도구가 먼저 배포되어 있어야 한다. (1) 서버 코드를 배포하고 서버 설정 `PLATFORM_IDENTITY_DEVAIAUTH_PRIVACYNOTICEVERSION`은 `1.0`으로 둔다. (2) 시행일(`src/constants/legal-owner-fields.ts`의 `EMAIL_PRIVACY_EFFECTIVE_DATE`, Owner와 법률 확인으로 정한 YYYY-MM-DD)을 채운 1.1 화면을 시행 전에 예고로 게시한다. 예고 기간에도 가입 요청은 적용 중인 1.0을 보내므로 서버 1.0과 맞아 가입이 막히지 않는다. 새 승인 값 등록은 이 변경이 들어간 첫 `deploy:build` 전에 한다. (3) 시행일 당일 한국 시간 0시가 지나면 서버 설정을 `1.1`로 바꾼다. 0시 뒤에 연 화면은 1.1을 보내므로 이 변경 전까지 409 TERMS_CHANGED로 멈추고 새로고침 안내가 나온다. 0시 전에 연 화면은 1.0을 보내 서버를 바꾸기 전까지 가입되며, 연 시점의 버전 1.0으로 기록된다. 기록은 어긋나지 않는다. (4) Owner가 가입 공개를 승인하면 서버 설정을 먼저 켠다. `PLATFORM_IDENTITY_DEVAIAUTH_EMAILLOGIN_ENABLED=true`와 `PLATFORM_IDENTITY_DEVAIAUTH_EMAILSIGNUP_ENABLED=true`를 넣고(이메일 로그인이 꺼져 있으면 서버가 기동하지 않는다), `PLATFORM_IDENTITY_DEVAIAUTH_SIGNUPENABLED`가 `true`인지 확인한다. 웹을 먼저 공개하면 아이디 없는 가입 요청이 모두 400으로 거절된다. (5) 서버를 확인한 뒤, 시행일 당일 한국 시간 0시가 지나면 웹을 빌드해 공개한다. 공개 빌드는 시행일이 비어 있거나 형식이 틀리거나 오늘(한국 시간)보다 뒤이면 실패한다. 되돌릴 때는 바로 앞 Version을 다시 배포한다(6장). 서버 가입까지 닫아야 하면 그 뒤 인증 대기 시간이 지나고 끈다. 서버 고지 버전은 1.1로 두고, 처리방침 1.1은 내리지 않는다. 이메일로만 가입한 사람이 생긴 뒤에는 이메일 로그인을 끄지 않는다. 기존 가입자에게 재동의를 요구하는지는 아직 정하지 않았다(Owner와 법률 확인). 승인 값 등록과 공개는 가입 공개 승인 묶음에서 Owner가 한다.
+이메일로만 가입하는 화면(RPL-673)은 공개 빌드에 언제나 나온다. 공개 전에 같은 버전이나 더 새 버전의 탈퇴 처리 도구가 먼저 배포되어 있어야 한다. 처리방침 1.1 전환은 두 서버가 같다.
+
+1. `privacyNoticeVersion`을 아는 서버를 배포하고 서버 설정 `PLATFORM_IDENTITY_DEVAIAUTH_PRIVACYNOTICEVERSION`은 `1.0`으로 둔다. 이때의 서버는 이메일 스위치가 있는 이전 서버다.
+2. 시행일(`src/constants/legal-owner-fields.ts`의 `EMAIL_PRIVACY_EFFECTIVE_DATE`, Owner와 법률 확인으로 정한 YYYY-MM-DD)을 채운 1.1 화면을 시행 전에 예고로 게시한다. 예고 기간에도 가입 요청은 적용 중인 1.0을 보내므로 서버 1.0과 맞아 가입이 막히지 않는다. 새 승인 값 등록은 이 변경이 들어간 첫 `deploy:build` 전에 한다.
+3. 시행일 당일 한국 시간 0시가 지나면 서버 설정을 `1.1`로 바꾼다. 0시 뒤에 연 화면은 1.1을 보내므로 이 변경 전까지 409 TERMS_CHANGED로 멈추고 새로고침 안내가 나온다. 0시 전에 연 화면은 1.0을 보내 서버를 바꾸기 전까지 가입되며, 연 시점의 버전 1.0으로 기록된다. 기록은 어긋나지 않는다.
+4. Owner가 가입 공개를 승인하면 서버의 이메일 가입을 웹보다 먼저 연다. 웹을 먼저 공개하면 아이디 없는 가입 요청이 모두 400으로 거절된다. 여는 방법은 서버 버전에 따라 다르다. 두 서버 모두 `PLATFORM_IDENTITY_DEVAIAUTH_SIGNUPENABLED`가 `true`인지 확인한다.
+   - 이전 서버(이메일 스위치가 있는 버전): `PLATFORM_IDENTITY_DEVAIAUTH_EMAILLOGIN_ENABLED=true`와 `PLATFORM_IDENTITY_DEVAIAUTH_EMAILSIGNUP_ENABLED=true`를 함께 넣는다. 이메일 로그인이 꺼져 있으면 서버가 기동하지 않는다.
+   - RPL-673 서버(이메일 스위치를 없앤 버전): 위 두 값을 읽지 않고, 배포하는 순간 이메일 로그인과 이메일 가입이 열린다. **처리방침 1.1이 이미 시행된 환경에만 배포한다.** 1.1 시행 전인 환경에 먼저 배포하지 않는다. 이전 서버로 되돌릴 때 쓰이므로 예전 변수는 배포와 함께 지우지 않는다. 배포와 되돌리기 순서는 platform-services `docs/runbooks/dev-ai-auth-config.md`의 "Features that need no switch"를 따른다.
+5. 서버를 확인한 뒤, 시행일 당일 한국 시간 0시가 지나면 웹을 빌드해 공개한다. 공개 빌드는 시행일이 비어 있거나 형식이 틀리거나 오늘(한국 시간)보다 뒤이면 실패한다.
+
+되돌릴 때는 바로 앞 Version을 다시 배포한다(6장). 서버 가입까지 닫아야 하면 아래 "신규 가입만 급히 멈춘다"를 따른다. 서버 고지 버전은 1.1로 두고, 처리방침 1.1은 내리지 않는다. 이메일로만 가입한 사람이 생긴 뒤에는 이메일 로그인을 끄지 않는다. 기존 가입자에게 재동의를 요구하는지는 아직 정하지 않았다(Owner와 법률 확인). 승인 값 등록과 공개는 가입 공개 승인 묶음에서 Owner가 한다.
 
 되돌리거나 일부만 닫을 때(웹에는 기능을 끄는 변수가 없다):
 
 - 웹을 되돌린다: 바로 앞에 승격한 Version을 다시 배포한다(6장). 새 빌드가 필요 없어 가장 빠르다. 이미 만든 계정은 지워지지 않는다. 화면만 바뀌고 서버는 닫히지 않으므로, 사고로 막아야 하면 서버의 해당 기능을 먼저 끈다.
-- 신규 가입만 급히 멈춘다: 서버 설정 `PLATFORM_IDENTITY_DEVAIAUTH_SIGNUPENABLED=false`로 바꾼다. 웹을 다시 빌드하지 않는다. 가입 화면에는 "지금은 가입을 처리할 수 없어요"가 나온다. Google 신규 가입과 인증번호 재발송도 함께 멈추고, 이미 가입한 사람의 로그인은 그대로다. 이미 받은 인증번호는 유효 시간 안에 쓸 수 있다. `PLATFORM_IDENTITY_DEVAIAUTH_EMAILSIGNUP_ENABLED`는 이 용도로 끄지 않는다. 끄면 인증을 기다리는 사람이 마칠 수 없고, 화면에는 입력이 틀렸다는 안내가 나온다. 서버 설정 변경은 Owner 확인을 받고 운영 세션에서 한다.
+- 신규 가입만 급히 멈춘다: 서버 설정 `PLATFORM_IDENTITY_DEVAIAUTH_SIGNUPENABLED=false`로 바꾼다. 웹을 다시 빌드하지 않는다. 가입 화면에는 "지금은 가입을 처리할 수 없어요"가 나온다. Google 신규 가입과 인증번호 재발송도 함께 멈추고, 이미 가입한 사람의 로그인은 그대로다. 이미 받은 인증번호는 유효 시간 안에 쓸 수 있다. 이 설정은 이전 서버와 RPL-673 서버에서 똑같이 듣는다. `PLATFORM_IDENTITY_DEVAIAUTH_EMAILSIGNUP_ENABLED`는 이 용도로 쓰지 않는다. RPL-673 서버는 이 값을 읽지 않아 아무것도 멈추지 않는다. 이전 서버에서 끄면 인증을 기다리는 사람이 마칠 수 없고, 화면에는 입력이 틀렸다는 안내가 나온다. 서버 설정 변경은 Owner 확인을 받고 운영 세션에서 한다.
 - Google만 급히 멈춘다: 서버 설정 `PLATFORM_IDENTITY_DEVAIAUTH_GOOGLE_ENABLED=false`로 바꾼다. 웹을 다시 빌드하지 않는다. 버튼은 남는다. 서버가 실패 복귀(`/login/google/complete?error=general_error`)로 돌려보내면 "Google 로그인을 마치지 못했어요" 안내와 로그인 화면 링크가 나온다. 이 복귀를 넣은 서버(RPL-673)를 배포하기 전에는 앱 밖의 빈 404가 나온다. Google로만 가입한 사람은 그동안 로그인할 수 없고, 연결을 스스로 끊을 수도 없다.
-- 비밀번호 재설정(`PLATFORM_IDENTITY_DEVAIAUTH_PASSWORDRESET_ENABLED`)이나 연결 해제(`PLATFORM_IDENTITY_DISCONNECT_ENABLED`)를 서버에서 끄면 404가 온다. 재설정 화면은 "지금은 처리할 수 없어요", 해제 화면은 "지금은 연결 해제를 시작할 수 없어요"를 보인다.
+- 비밀번호 재설정만 급히 닫는다: 닫으면 404가 오고 화면은 "지금은 처리할 수 없어요"를 보인다. 로그인과 가입은 그대로다. 방법은 서버 버전에 따라 다르다.
+  - RPL-673 서버: `PLATFORM_IDENTITY_DEVAIAUTH_PASSWORDRESET_DAILYMAILLIMIT`(하루 메일 한도)를 비운다. `PLATFORM_IDENTITY_DEVAIAUTH_PASSWORDRESET_ENABLED`는 읽지 않으므로 `false`로 바꿔도 닫히지 않는다.
+  - 그 이전 서버: `PLATFORM_IDENTITY_DEVAIAUTH_PASSWORDRESET_ENABLED=false`로 바꾼다. 이 스위치를 켠 채 한도를 비우면 서버가 기동하지 않아 로그인까지 멈춘다.
+  - 그래서 한도를 비운 채 이전 서버로 되돌리면 안 된다. 되돌리기 전에 할 일은 platform-services `docs/runbooks/dev-ai-password-reset.md`의 "열기 전 확인" 끝부분을 따른다.
+- 연결 해제만 닫는다: 서버 설정 `PLATFORM_IDENTITY_DISCONNECT_ENABLED`를 끄면 404가 오고 화면은 "지금은 연결 해제를 시작할 수 없어요"를 보인다. 두 서버가 같다.
 
 ### 빌드별 주의
 
