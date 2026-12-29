@@ -3,11 +3,20 @@
 import { describe, expect, it } from 'vitest';
 
 import { currentLegalHash, findEmailSignupGateError } from '../../scripts/legal-fields-gate';
+import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
+
 import { EMAIL_ONLY_SIGNUP_NOTICE_ITEMS } from './signup-notice';
 
 const CURRENT = 'a'.repeat(64);
 const OLD = 'b'.repeat(64);
-const base = { mode: 'production', root: '/r', outDir: 'dist', currentHash: CURRENT };
+const base = {
+  mode: 'production',
+  root: '/r',
+  outDir: 'dist',
+  currentHash: CURRENT,
+  signupFlag: 'true' as unknown,
+  apiOrigin: APPROVED_BETA_API_ORIGIN as string | null,
+};
 
 describe('이메일 가입 스위치 꺼짐', () => {
   it('승인 값이 없어도, 틀려도 통과한다', () => {
@@ -56,6 +65,26 @@ describe('이메일 가입 스위치 켜짐 (운영 빌드)', () => {
     ).toContain('법률 문구 파일을 읽지 못했습니다');
   });
 
+  it('가입이 열리지 않은 빌드에서 스위치만 켜면 실패한다', () => {
+    expect(on(CURRENT, undefined)).toBeNull();
+    expect(
+      findEmailSignupGateError({
+        ...base,
+        emailFlag: 'true',
+        approvedHash: CURRENT,
+        signupFlag: undefined,
+      }),
+    ).toContain('[email-signup-gate]');
+    expect(
+      findEmailSignupGateError({
+        ...base,
+        emailFlag: 'true',
+        approvedHash: CURRENT,
+        apiOrigin: null,
+      }),
+    ).toContain('[email-signup-gate]');
+  });
+
   it('안내의 받는 정보에 아이디가 들어가면 실패한다', () => {
     const bad = EMAIL_ONLY_SIGNUP_NOTICE_ITEMS.map((item) =>
       item.label === '받는 정보:' ? { ...item, text: '아이디, 이메일, 비밀번호' } : item,
@@ -92,6 +121,8 @@ describe('실제 저장소 문안 지문', () => {
         emailFlag: 'true',
         approvedHash: hash,
         currentHash: hash,
+        signupFlag: 'true',
+        apiOrigin: APPROVED_BETA_API_ORIGIN,
       }),
     ).toBeNull();
   });
