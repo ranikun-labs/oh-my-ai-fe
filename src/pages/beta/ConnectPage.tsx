@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router';
 
 import { ClaudeConnectorNotes, ClaudeConnectorSteps } from '@/components/beta/ClaudeConnectorSteps';
 import { DisconnectStartAction } from '@/components/beta/DisconnectStartAction';
+import { OFFICIAL_APPS_COPY } from '@/constants/official-apps-copy';
 import { hubCandidate } from '@/constants/document-hub-candidates';
 import { PUBLISHED_COPY } from '@/constants/document-hub-copy';
 import { PageToc } from '@/components/beta/PageToc';
@@ -215,7 +216,11 @@ export function ConnectPage() {
               연결 해제
             </h2>
             {DISCONNECT_READY ? (
-              <p>두 곳에서 따로 끊어요. Claude에서 제거해도 Dev AI에 허용한 권한은 남아요.</p>
+              <p>
+                {import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true'
+                  ? OFFICIAL_APPS_COPY.twoPlaces
+                  : '두 곳에서 따로 끊어요. Claude에서 제거해도 Dev AI에 허용한 권한은 남아요.'}
+              </p>
             ) : null}
             <dl className="beta-faq">
               <dt>Claude에서 제거</dt>

@@ -5,6 +5,7 @@
 // - terms: 약관 재동의 화면에서 해제를 시작했다. 돌아온 화면은 해제 전용 토큰을 쓴다.
 // 표시가 없으면 이메일 이용자의 절차이고, session/refresh를 부르지 않는다.
 import { safeSessionStore } from '@/lib/beta-api/disconnect-browser';
+import { isAllowedClientId } from '@/lib/beta-api/client-apps';
 import type { KeyValueStore } from '@/lib/beta-api/disconnect-handoff';
 import { DISCONNECT_CONFIG, isDisconnectReady } from '@/lib/beta-api/disconnect-handoff';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
@@ -18,14 +19,16 @@ export type GoogleDisconnectStep = 'login' | 'google' | 'terms';
 export const googleDisconnectAvailable = (): boolean =>
   isDisconnectReady(DISCONNECT_CONFIG) && googleLoginAvailable();
 
+// clientId는 앱을 고르는 빌드에서만 넘긴다. Google에 다녀온 뒤에도 고른 앱을 이어 쓴다.
 // store를 주면 그 저장소로 쓴다(시작 경로는 저장 실패를 알리는 저장소를 넘긴다).
 export function setGoogleDisconnect(
   step: GoogleDisconnectStep,
   store: KeyValueStore = safeSessionStore(),
+  clientId?: string,
 ): void {
   store.setItem(
     GOOGLE_DISCONNECT_STORAGE_KEY,
-    JSON.stringify({ step, at: Math.floor(Date.now() / 1000) }),
+    JSON.stringify({ step, at: Math.floor(Date.now() / 1000), clientId }),
   );
 }
 
@@ -55,6 +58,18 @@ export function readGoogleDisconnect(): GoogleDisconnectStep | null {
     if (value?.step === 'google' || value?.step === 'terms') return value.step;
     const age = Date.now() / 1000 - Number(value?.at);
     return value?.step === 'login' && age >= -1 && age <= LOGIN_TTL_SECONDS ? 'login' : null;
+  } catch {
+    return null;
+  }
+}
+
+// 연결을 끊으려고 Google에 로그인하러 갈 때 고른 앱. 표시가 없거나 지났거나 목록에 없는 앱이면 null이다.
+export function readGoogleDisconnectApp(): string | null {
+  if (readGoogleDisconnect() !== 'login') return null;
+  try {
+    const raw = safeSessionStore().getItem(GOOGLE_DISCONNECT_STORAGE_KEY);
+    const clientId = (JSON.parse(raw ?? 'null') as { clientId?: unknown } | null)?.clientId;
+    return isAllowedClientId(clientId) ? clientId : null;
   } catch {
     return null;
   }

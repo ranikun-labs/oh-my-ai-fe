@@ -365,6 +365,10 @@ function readStoredSession(store: KeyValueStore): StoredSession | null {
   return null;
 }
 
+// 복귀·재시도 화면이 쓸 앱. 해제를 시작할 때 저장한 앱이며, 세션이 없으면 null이다.
+export const startedClientId = (store: KeyValueStore): string | null =>
+  readStoredSession(store)?.clientId ?? null;
+
 export type StartResult = { kind: 'navigating' } | { kind: 'unavailable' };
 
 // ①을 한 번 시작한다. 키와 시작 시각을 새로 적고 최상위 이동한다.
@@ -498,6 +502,9 @@ export async function resumeDisconnect(
     const busy = handoff.kind === 'error' && handoff.code === 'unavailable';
     if (handoff.kind === 'error' && handoff.code === 'recent_login_required')
       return { kind: 'failed', reason: 'recent_login_required' };
+    // 400은 서버가 이 앱의 해제를 받지 않는다는 뜻일 수 있다. 어떻게 안내할지는 화면이 정한다.
+    if (handoff.kind === 'error' && handoff.code === 'invalid_request')
+      return { kind: 'failed', reason: 'invalid_request' };
     return { kind: 'failed', reason: busy ? 'unavailable' : 'handoff_failed' };
   }
 

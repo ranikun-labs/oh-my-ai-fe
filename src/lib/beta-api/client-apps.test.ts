@@ -2,12 +2,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { DEVAI_AUTH_ENABLED } from '@/constants/devai-auth-flag';
-import {
-  ALLOWED_CLIENT_IDS,
-  CLIENT_APPS,
-  clientAppLabel,
-  isAllowedClientId,
-} from '@/lib/beta-api/client-apps';
+import { DISCONNECT_APPS, disconnectAppName } from '@/constants/official-apps-copy';
+import { ALLOWED_CLIENT_IDS, isAllowedClientId } from '@/lib/beta-api/client-apps';
 import { isConsentEntry, parseConsentEntry } from '@/lib/beta-api/consent-entry';
 import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
 import {
@@ -94,13 +90,14 @@ describe('허용 목록 (client-apps.ts 한 곳)', () => {
     expect(isAllowedClientId(value)).toBe(false);
   });
 
-  it('gives a display name only (Claude or ChatGPT), never the address', () => {
-    expect(clientAppLabel(CLAUDE_URL)).toBe('Claude');
-    expect(clientAppLabel(CHATGPT_URL)).toBe('ChatGPT');
-    expect(clientAppLabel('devai-chatgpt')).toBe('ChatGPT');
-    expect(clientAppLabel('https://evil.example/x')).toBeNull();
-    expect(CLIENT_APPS.every((app) => app.label === 'Claude' || app.label === 'ChatGPT')).toBe(
-      true,
+  it('names each app for the screen and never shows the address', () => {
+    expect(disconnectAppName(CHATGPT_URL)).toBe('ChatGPT');
+    expect(disconnectAppName(CLAUDE_URL)).toBe('Claude');
+    expect(disconnectAppName('devai-claude')).toBe('Claude (직접 연결)');
+    expect(disconnectAppName('devai-chatgpt')).toBe('ChatGPT (직접 연결)');
+    expect(disconnectAppName('https://evil.example/x')).toBeNull();
+    expect(DISCONNECT_APPS.map((app) => app.clientId as string).sort()).toEqual(
+      [...ALLOWED_CLIENT_IDS].sort(),
     );
   });
 });

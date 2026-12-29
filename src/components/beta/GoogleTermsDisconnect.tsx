@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 
+import { disconnectAppName } from '@/constants/official-apps-copy';
 import { googleButtonVisible, googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
@@ -13,11 +14,13 @@ const LATER = '지금은 처리할 수 없어요. 연결은 아직 끊기지 않
 interface GoogleTermsDisconnectProps {
   disabled: boolean;
   onAccess: (accessToken: string) => Promise<void>;
+  // 앱을 고르는 빌드에서만 넘긴다. 해제를 시작한 앱이다.
+  app?: string;
 }
 
 // 약관 재동의 화면에서 'AI 연결 끊기'를 누르고 돌아온 이용자의 이어 하기(인증 계약 O.5).
 // 어느 계정의 연결을 끊는지 가린 이메일로 보여 주고, 이용자가 다시 눌러야 진행한다. Google을 켠 빌드에서만 나온다.
-export function GoogleTermsDisconnect({ disabled, onAccess }: GoogleTermsDisconnectProps) {
+export function GoogleTermsDisconnect({ disabled, onAccess, app }: GoogleTermsDisconnectProps) {
   const [account, setAccount] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -65,7 +68,7 @@ export function GoogleTermsDisconnect({ disabled, onAccess }: GoogleTermsDisconn
       <p role="status">
         {account === null
           ? '약관에 동의하지 않아도 연결을 끊을 수 있어요. 먼저 계정을 확인해 주세요.'
-          : `${account} 계정의 AI 연결을 끊을까요? 본인 계정이 맞는지 확인해 주세요.`}
+          : `${account} 계정의 ${import.meta.env.VITE_DEVAI_OFFICIAL_APPS_ENABLED === 'true' ? (disconnectAppName(app) ?? 'AI') : 'AI'} 연결을 끊을까요? 본인 계정이 맞는지 확인해 주세요.`}
       </p>
       <button
         type="button"

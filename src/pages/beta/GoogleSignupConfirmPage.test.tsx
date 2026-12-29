@@ -321,6 +321,35 @@ describe('Google 가입 확인', () => {
     expect(mocks.confirm).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['직접 고르게 하고', null, 'ChatGPT', 'https://chatgpt.com/oauth/client.json'],
+    ['로그인 전에 고른 앱을 이어 쓰고', 'devai-chatgpt', null, 'devai-chatgpt'],
+  ])('앱을 고르는 빌드에서는 %s 그 앱으로 시작한다', async (_label, marked, pick, expected) => {
+    vi.stubEnv('VITE_DEVAI_OFFICIAL_APPS_ENABLED', 'true');
+    sessionStorage.clear();
+    if (marked)
+      sessionStorage.setItem(
+        'omai.disconnect.google',
+        JSON.stringify({ step: 'login', at: Math.floor(Date.now() / 1000), clientId: marked }),
+      );
+    try {
+      mocks.disconnectReady = true;
+      mocks.view.mockResolvedValue(ok({ kind: 'terms', ageRequired: false }));
+      mocks.start.mockReturnValue({ kind: 'navigating' });
+      await open('terms_confirm');
+      const button = screen.getByRole('button', { name: 'AI 연결 끊기' });
+      if (pick) {
+        expect(button).toBeDisabled();
+        fireEvent.click(screen.getByRole('radio', { name: pick }));
+      }
+      await press('AI 연결 끊기');
+      expect(mocks.start.mock.lastCall?.[2]).toBe(expected);
+    } finally {
+      vi.stubEnv('VITE_DEVAI_OFFICIAL_APPS_ENABLED', '');
+      sessionStorage.clear();
+    }
+  });
+
   it('저장 접근이 막히면 연결 끊기를 시작하지 않고 두 문장으로 알린다', async () => {
     mocks.disconnectReady = true;
     mocks.view.mockResolvedValue(ok({ kind: 'terms', ageRequired: false }));
