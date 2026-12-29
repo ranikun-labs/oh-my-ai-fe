@@ -93,6 +93,24 @@ describe('이메일 가입 화면(RPL-673)', () => {
     expect(screen.getByLabelText('이메일')).toHaveValue(EMAIL);
   });
 
+  it('서버가 가입을 받지 않으면(503) 잠시 뒤 다시 하라고 알리고, 입력을 남겨 다시 보낼 수 있다', async () => {
+    signup.mockResolvedValue({ kind: 'error', reason: 'temporarily_unavailable' });
+    renderAt(['/beta/signup']);
+    fillForm();
+    fireEvent.click(screen.getByRole('button', { name: '가입하기' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '지금은 가입을 처리할 수 없어요. 잠시 뒤 다시 시도해 주세요.',
+    );
+    // 입력이 틀렸다는 안내는 나오지 않고, 인증번호 화면으로 넘어가지 않는다.
+    expect(screen.queryByText(/입력을 확인하고/)).toBeNull();
+    expect(screen.getByRole('heading', { name: '계정 만들기' })).toBeVisible();
+    expect(requestCode).not.toHaveBeenCalled();
+    expect(readSignupMarker()).toBeNull();
+    expect(screen.getByLabelText('이메일')).toHaveValue(EMAIL);
+    expect(screen.getByRole('checkbox', { name: /이용약관/ })).toBeChecked();
+    await waitFor(() => expect(screen.getByRole('button', { name: '가입하기' })).toBeEnabled());
+  });
+
   it('표식을 저장하지 못하면 인증으로 넘어가지 않는다', async () => {
     signup.mockResolvedValue({ kind: 'ok', signupMarker: MARKER });
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
