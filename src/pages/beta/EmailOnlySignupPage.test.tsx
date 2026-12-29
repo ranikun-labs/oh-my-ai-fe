@@ -545,3 +545,33 @@ describe('이어서 하기 뒤 수정 네 가지', () => {
     expect(confirm).not.toHaveBeenCalled();
   });
 });
+
+describe('이메일 바꾸기는 앞선 번호와 오류를 지운다', () => {
+  it('확인이 실패한 뒤 이메일을 바꾸면 번호와 오류 안내가 남지 않는다', async () => {
+    window.sessionStorage.setItem('omai.devai.signupMarker', MARKER);
+    const confirm = vi
+      .spyOn(devAiAuth, 'confirmSignupCode')
+      .mockResolvedValue({ kind: 'error', reason: 'invalid_input' });
+    renderWithProbe('/beta/signup/code', ['/beta/signup/code']);
+    fireEvent.change(await screen.findByLabelText('이메일', { exact: true }), {
+      target: { value: 'first@example.test' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '계속하기' }));
+    fireEvent.change(await screen.findByLabelText('인증번호 6자리'), {
+      target: { value: '123456' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '인증 확인하기' }));
+    expect(await screen.findByText(/인증번호가 맞지 않거나 더 이상 쓸 수 없어요/)).toBeVisible();
+    expect(document.getElementById('signup-code-message')).not.toBeNull();
+    expect(confirm).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: '이메일 바꾸기' }));
+    fireEvent.change(await screen.findByLabelText('이메일', { exact: true }), {
+      target: { value: 'second@example.test' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '계속하기' }));
+    expect(await screen.findByText('입력한 이메일: second@example.test')).toBeVisible();
+    expect(screen.getByLabelText('인증번호 6자리')).toHaveValue('');
+    expect(document.getElementById('signup-code-message')).toBeNull();
+  });
+});

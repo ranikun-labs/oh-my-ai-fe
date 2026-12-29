@@ -593,7 +593,15 @@ export function EmailOnlySignupCodePage() {
           <button
             type="button"
             className="beta-btn beta-btn-second"
-            onClick={() => setTypedEmail(null)}
+            disabled={busy}
+            onClick={() => {
+              // 이메일을 바꾸면 앞선 번호·오류·안내를 함께 지워 새 이메일 화면에 옛 상태가 남지 않게 한다.
+              setTypedEmail(null);
+              setCode('');
+              setMessage(null);
+              setNotice(null);
+              setAttempted(false);
+            }}
           >
             이메일 바꾸기
           </button>
