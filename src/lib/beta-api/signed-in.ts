@@ -17,6 +17,9 @@ function setLogoutPending(value: boolean): void {
 
 export const isSignedIn = (): boolean => logoutPending || devAiAuth.getStatus() === 'signed_in';
 
+// 로그아웃이 진행 중이거나 실패해 아직 정리되지 않았는지. 문서 허브가 갱신 쿠키로 되살리기 전에 본다(RPL-633).
+export const logoutUnsettled = (): boolean => logoutPending;
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   const stop = devAiAuth.subscribe((status) => {

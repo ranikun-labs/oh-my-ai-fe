@@ -61,6 +61,8 @@ interface SessionConfig {
   auth: HubAuth;
   // 처음 열 때 로그인이 없으면 갱신 쿠키로 한 번 되살린다(RPL-633). 로그아웃 뒤 다시 시작할 때는 끈다.
   restoreOnStart?: boolean;
+  // false면 되살리지 않는다. 로그아웃이 진행 중이거나 실패한 상태가 여기에 해당한다.
+  canRestore?: () => boolean;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
 }
@@ -182,6 +184,8 @@ export function createDocumentHubSession(config: SessionConfig) {
   const timeoutMs = config.timeoutMs ?? HUB_REQUEST_TIMEOUT_MS;
   let token = auth.getAccessToken();
   let account = accountOf(token);
+  // 처음부터 로그인이 없었던 연결만 복구한다. 나중에 토큰이 없어진 연결은 복구하지 않는다.
+  const startedSignedOut = token === null;
   let ended = false;
   let onEnded: ((reason: EndReason) => void) | null = null;
   // 여기서 시작한 갱신이 도는 동안 생긴 로그아웃은 '로그인이 풀린 것'으로 본다. 그 밖의 로그아웃은 사람이 한 것이다.
@@ -274,9 +278,24 @@ export function createDocumentHubSession(config: SessionConfig) {
     const unknown = request.method !== 'GET';
     let bearer = currentToken();
     if (bearer === null) {
-      if (ended || config.restoreOnStart === false) return signedOut;
+      if (ended || config.restoreOnStart === false || !startedSignedOut) return signedOut;
+      if (config.canRestore?.() === false) return signedOut;
       restoreAttempt ??= renew(auth.restoreSession);
-      if (!(await restoreAttempt)) return signedOut;
+      if (!(await restoreAttempt)) {
+        const issue = auth.getRefreshIssue();
+        if (issue === null) return signedOut;
+        // 잠깐 안 된 것이다(429, 5xx, 연결 끊김). 기록을 비워 다음 요청이 다시 복구하게 한다.
+        restoreAttempt = null;
+        return {
+          ok: false,
+          error: issue.reason === 'rate_limited' ? 'RATE_LIMITED' : 'TEMPORARILY_UNAVAILABLE',
+        };
+      }
+      // 기다리는 사이 로그아웃이 시작됐거나 실패했으면 복구 결과를 쓰지 않고 연결을 끝낸다.
+      if (config.canRestore?.() === false) {
+        end('signed_out');
+        return signedOut;
+      }
       bearer = currentToken(true);
       if (bearer === null) return signedOut;
     }

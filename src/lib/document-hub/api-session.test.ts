@@ -2,7 +2,7 @@ import { DEVAI_AUTH_PATHS } from '@/constants/devai-auth';
 import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
 import { createDevAiAuthClient } from '@/lib/devai-auth/client';
 
-import { createDocumentHubSession } from './api-session';
+import { createDocumentHubSession, type HubAuth } from './api-session';
 import type { DocumentHubErrorCode } from './types';
 
 // 모든 값은 합성 데이터다. 실제 네트워크 요청은 나가지 않는다. 인증은 실제 클라이언트를 가짜 fetch에 이어 쓴다.
@@ -377,8 +377,16 @@ describe('document hub api: 처음 열 때의 복구', () => {
   const listed = () => json(200, { items: [], nextCursor: null });
   const usage = () =>
     json(200, { usedPercent: 0, state: 'empty', documentCount: 0, categoryCount: 0 });
+  const restored = () => json(200, { accessToken: tokenOf('a', 2) });
 
-  function fresh(hub: Reply[], refresh: Reply, restoreOnStart?: boolean) {
+  interface Fresh {
+    hub?: Reply[];
+    refresh: Reply;
+    restoreOnStart?: boolean;
+    canRestore?: () => boolean;
+  }
+
+  function fresh({ hub = [], refresh, restoreOnStart, canRestore }: Fresh) {
     const calls: string[] = [];
     let refreshes = 0;
     const fetchImpl = (async (input: RequestInfo | URL) => {
@@ -404,12 +412,13 @@ describe('document hub api: 처음 열 때의 복구', () => {
       auth,
       fetchImpl,
       restoreOnStart,
+      canRestore,
     });
     return { ...session, calls, refreshes: () => refreshes };
   }
 
   it('갱신 쿠키가 있으면 동시에 온 요청들이 갱신을 한 번만 하고 결과를 함께 받는다', async () => {
-    const session = fresh([listed, usage], () => json(200, { accessToken: tokenOf('a', 2) }));
+    const session = fresh({ hub: [listed, usage], refresh: restored });
     const [list, meter] = await Promise.all([
       session.client.listDocuments({ limit: 20 }),
       session.client.getUsage(),
@@ -420,7 +429,7 @@ describe('document hub api: 처음 열 때의 복구', () => {
   });
 
   it('갱신 쿠키가 없으면 로그인이 필요하다고 답하고, 갱신은 한 번만 시도한다', async () => {
-    const session = fresh([], () => failure(401, 'UNAUTHENTICATED'));
+    const session = fresh({ refresh: () => failure(401, 'UNAUTHENTICATED') });
     const [a, b] = await Promise.all([
       session.client.listDocuments({ limit: 20 }),
       session.client.getUsage(),
@@ -432,12 +441,88 @@ describe('document hub api: 처음 열 때의 복구', () => {
   });
 
   it('로그아웃 뒤 다시 시작하는 연결은 갱신 쿠키로 되살리지 않는다', async () => {
-    const session = fresh([], () => json(200, { accessToken: tokenOf('a', 2) }), false);
+    const session = fresh({ refresh: restored, restoreOnStart: false });
     expect(await session.client.listDocuments({ limit: 20 })).toEqual({
       ok: false,
       error: 'UNAUTHENTICATED',
     });
     expect(session.refreshes()).toBe(0);
     expect(session.calls).toEqual([]);
+  });
+
+  it('복구가 잠깐 안 되면(5xx, 연결 끊김) 로그인 필요가 아니라 다시 불러올 수 있는 오류를 주고, 다음 요청이 다시 복구한다', async () => {
+    let answer: Reply = () => failure(503, 'TEMPORARILY_UNAVAILABLE');
+    const session = fresh({ hub: [listed], refresh: () => answer() });
+    expect(await session.client.listDocuments({ limit: 20 })).toEqual({
+      ok: false,
+      error: 'TEMPORARILY_UNAVAILABLE',
+    });
+    answer = lost;
+    expect(await session.client.listDocuments({ limit: 20 })).toEqual({
+      ok: false,
+      error: 'TEMPORARILY_UNAVAILABLE',
+    });
+    answer = restored;
+    expect((await session.client.listDocuments({ limit: 20 })).ok).toBe(true);
+    expect(session.refreshes()).toBe(3);
+  });
+
+  it('복구가 429로 막혔으면 잠시 뒤의 시도라는 뜻으로 알린다', async () => {
+    const session = fresh({ refresh: () => failure(429, 'RATE_LIMITED') });
+    expect(await session.client.listDocuments({ limit: 20 })).toEqual({
+      ok: false,
+      error: 'RATE_LIMITED',
+    });
+  });
+
+  it('로그아웃이 진행 중이거나 실패한 상태에서는 갱신 쿠키로 되살리지 않는다', async () => {
+    const session = fresh({ refresh: restored, canRestore: () => false });
+    expect(await session.client.listDocuments({ limit: 20 })).toEqual({
+      ok: false,
+      error: 'UNAUTHENTICATED',
+    });
+    expect(session.refreshes()).toBe(0);
+    expect(session.calls).toEqual([]);
+  });
+
+  it('복구를 기다리는 사이 로그아웃이 시작되면 복구 결과를 쓰지 않는다', async () => {
+    let open = true;
+    const gate = held();
+    const session = fresh({ hub: [listed], refresh: gate.reply, canRestore: () => open });
+    const pending = session.client.listDocuments({ limit: 20 });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    open = false;
+    gate.give(restored());
+    expect(await pending).toEqual({ ok: false, error: 'UNAUTHENTICATED' });
+    expect(await session.client.getUsage()).toEqual({ ok: false, error: 'UNAUTHENTICATED' });
+    expect(session.calls).toEqual([]);
+  });
+
+  it('처음부터 로그인이 있었던 연결은 나중에 토큰이 없어져도 갱신 쿠키로 되살리지 않는다', async () => {
+    let token: string | null = tokenOf('a', 1);
+    let restores = 0;
+    const auth: HubAuth = {
+      getAccessToken: () => token,
+      refreshSession: async () => false,
+      getRefreshIssue: () => null,
+      restoreSession: async () => {
+        restores += 1;
+        return false;
+      },
+      subscribe: () => () => {},
+    };
+    const session = createDocumentHubSession({
+      origin: APPROVED_BETA_API_ORIGIN,
+      auth,
+      fetchImpl: (async () => {
+        throw new Error('no request expected');
+      }) as typeof fetch,
+    });
+    token = null;
+    expect(await session.client.listDocuments({ limit: 20 })).toEqual({
+      ok: false,
+      error: 'UNAUTHENTICATED',
+    });
+    expect(restores).toBe(0);
   });
 });
