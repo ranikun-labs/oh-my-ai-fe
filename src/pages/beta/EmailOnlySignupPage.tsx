@@ -14,7 +14,7 @@ import { PASSWORD_RESET_OPEN } from '@/constants/password-reset-open';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { TERMS_VERSION } from '@/constants/terms-version';
 import { googleButtonVisible } from '@/lib/beta-api/google-login';
-import { rateLimitedText } from '@/lib/beta-api/rate-limit';
+import { rateLimitedText, rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
 import {
   clearSignupMarker,
@@ -49,6 +49,9 @@ type SignupReason =
 interface CodeState {
   email: string;
   sent?: boolean;
+  // 첫 인증번호 요청이 요청 과다(429)로 막혔을 때만 남긴다. 대기 시간은 서버가 준 값이 있을 때만 있다.
+  sendLimited?: boolean;
+  retryAfter?: number;
   done?: boolean;
 }
 
@@ -86,7 +89,14 @@ export function EmailOnlySignupForm() {
         return 'failed';
       }
       const sent = await devAiAuth.requestSignupCode(input.email, result.signupMarker);
-      const state: CodeState = { email: input.email, sent: sent.kind === 'ok' };
+      const limited = rateLimitTextOf(sent) !== null;
+      const state: CodeState = {
+        email: input.email,
+        sent: sent.kind === 'ok',
+        ...(limited
+          ? { sendLimited: true, retryAfter: sent.kind === 'error' ? sent.retryAfter : undefined }
+          : {}),
+      };
       void navigate(BETA_ROUTE_PATHS.signupCode, { replace: true, state });
       return 'done';
     }
@@ -365,7 +375,11 @@ export function EmailOnlySignupCodePage() {
   const [code, setCode] = useState('');
   const [attempted, setAttempted] = useState(false);
   const [message, setMessage] = useState<string | null>(
-    nav?.sent === false ? '인증번호를 보내지 못했어요. 다시 받기를 눌러 주세요.' : null,
+    nav?.sendLimited === true
+      ? rateLimitedText(nav.retryAfter)
+      : nav?.sent === false
+        ? '인증번호를 보내지 못했어요. 다시 받기를 눌러 주세요.'
+        : null,
   );
   const [notice, setNotice] = useState<string | null>(nav?.sent === true ? RECEIVED : null);
   const resendInFlight = useRef(false);

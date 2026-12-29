@@ -341,3 +341,25 @@ describe('이메일 가입 화면 검수 수정(RPL-673 3차)', () => {
     expect(await screen.findByText('이용약관이 바뀌었어요')).toBeVisible();
   });
 });
+
+describe('첫 인증번호 요청이 요청 과다(429)로 막힌 경우', () => {
+  it('서버가 준 대기 시간을 분 단위로 알려 준다', async () => {
+    window.sessionStorage.setItem('omai.devai.signupMarker', MARKER);
+    renderAt([
+      {
+        pathname: '/beta/signup/code',
+        state: { email: EMAIL, sent: false, sendLimited: true, retryAfter: 120 },
+      },
+    ]);
+    expect(await screen.findByText(/약 2분 뒤 다시 시도해 주세요/)).toBeVisible();
+    expect(screen.queryByText('인증번호를 보내지 못했어요. 다시 받기를 눌러 주세요.')).toBeNull();
+  });
+
+  it('대기 시간이 없으면 "잠시 뒤 다시" 문장으로 안내한다', async () => {
+    window.sessionStorage.setItem('omai.devai.signupMarker', MARKER);
+    renderAt([
+      { pathname: '/beta/signup/code', state: { email: EMAIL, sent: false, sendLimited: true } },
+    ]);
+    expect(await screen.findByText(/잠시 뒤 다시 시도해 주세요/)).toBeVisible();
+  });
+});
