@@ -6,7 +6,6 @@ vi.mock('@/lib/devai-auth', () => ({
 }));
 vi.mock('@/lib/beta-api/google-login', () => ({
   googleLoginAvailable: () => mocks.available,
-  googleButtonVisible: () => false,
 }));
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
@@ -61,7 +60,7 @@ describe('약관 화면에서 온 연결 끊기', () => {
       mocks.view.mockResolvedValue(reply);
       await press('Google 계정 확인하기');
       expect(screen.getByRole('alert')).toHaveTextContent(
-        /Google 확인 시간이 지났어요\. Google로 다시 로그인하고, 약관 화면에서/,
+        /Google 확인 시간이 지났어요\. 로그인 화면에서 Google로 계속하기를 누르고, 약관 화면에서/,
       );
     }
     expect(mocks.access).not.toHaveBeenCalled();

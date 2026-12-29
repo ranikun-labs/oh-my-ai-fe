@@ -47,7 +47,6 @@ export const HOME_CONNECTION_COPY: Record<FeatureAvailability, HomeConnectionCop
   },
 };
 
-// 가입 방법 한 줄. Google 스위치를 켠 빌드에서만 Google을 말한다.
-// 스위치를 켜는 조건: 가입 화면(EmailSignupPage)에도 Google 버튼이 있어야 이 문구가 맞다(RPL-557).
+// 가입 방법 한 줄. Google 버튼이 나오는 빌드에서만 Google을 말한다(RPL-557).
 export const homeSignupMethod = (googleReady: boolean) =>
   googleReady ? '초대 없이, 이메일이나 Google 계정으로' : '초대 없이, 이메일 인증만으로';

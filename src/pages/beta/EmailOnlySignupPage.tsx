@@ -10,12 +10,11 @@ import { TermsChangedNotice } from '@/components/beta/TermsChangedNotice';
 import { type SubmitOutcome, useGatedSubmit } from '@/components/beta/useGatedSubmit';
 import { Input } from '@/components/ui/input';
 import { DEVAI_SIGNUP_RULES } from '@/constants/devai-auth';
-import { PASSWORD_RESET_OPEN } from '@/constants/password-reset-open';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { EMAIL_ONLY_SIGNUP_NOTICE_ITEMS } from '@/constants/signup-notice';
 import { TERMS_VERSION } from '@/constants/terms-version';
 import { usePrivacyVersionAtOpen } from '@/lib/privacy-version-at-open';
-import { googleButtonVisible } from '@/lib/beta-api/google-login';
+import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { rateLimitedText, rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
 import {
@@ -206,7 +205,7 @@ export function EmailOnlySignupForm() {
         </>
       }
     >
-      {googleButtonVisible() ? (
+      {googleLoginAvailable() ? (
         <>
           <GoogleLoginButton />
           <p className="auth-center">
@@ -670,21 +669,19 @@ export function EmailOnlySignupCodePage() {
         </p>
       ) : null}
       <p className="beta-note" role="status">
-        메일이 오지 않나요? 스팸함을 확인해 주세요. 이미 가입한 이메일이라면 아래에서{' '}
-        {PASSWORD_RESET_OPEN ? '로그인하거나 비밀번호를 재설정해' : '로그인해'} 주세요.
+        메일이 오지 않나요? 스팸함을 확인해 주세요. 이미 가입한 이메일이라면 아래에서 로그인하거나
+        비밀번호를 재설정해 주세요.
       </p>
       <p>
         <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.login}>
           로그인
         </Link>
       </p>
-      {PASSWORD_RESET_OPEN ? (
-        <p>
-          <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.passwordReset}>
-            비밀번호 재설정
-          </Link>
-        </p>
-      ) : null}
+      <p>
+        <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.passwordReset}>
+          비밀번호 재설정
+        </Link>
+      </p>
       <p className="beta-note">
         인증번호가 맞지 않거나 시간이 지났다면 '인증번호 다시 받기'를 눌러 주세요. 여러 번 해도 안
         되면 잠시 뒤 다시 가입해 주세요. 인증은 가입하던 화면에서 마쳐 주세요.

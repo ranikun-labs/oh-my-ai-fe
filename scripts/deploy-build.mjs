@@ -1,5 +1,5 @@
 // 공개 DEV 웹 배포 빌드(RPL-647). Workers Builds의 Build command에서 `pnpm deploy:build`로 부른다.
-// 1) 공개 변수 8개를 검사한다. 주소 3개는 저장소의 승인 값(src/lib/beta-api/origin.ts)과 비교한다. 값은 출력하지 않고 이름만 알린다.
+// 1) 공개 주소 변수 3개를 저장소의 승인 값(src/lib/beta-api/origin.ts)과 비교한다. 값은 출력하지 않고 이름만 알린다.
 // 2) VITE_ 변수를 모두 뺀 환경에서 format·lint·typecheck·test를 돌린다(공개 변수가 있으면 시험이 깨지므로).
 // 3) 원래 변수로 build를 만들고 verify:leakage를 돌린다. 한 단계라도 실패하면 0이 아닌 코드로 끝난다.
 import { spawnSync } from 'node:child_process';
@@ -11,27 +11,13 @@ import { HASH_FORMAT, LEGAL_HASH_VAR, legalHash, readLegalFiles } from './legal-
 
 export { LEGAL_HASH_VAR };
 
-// 자동 배포 빌드가 요구하는 공개 변수. 여기서 빼면 그 변수 없이도 배포가 통과한다(4장 "필수 목록" 참고).
+// 자동 배포 빌드가 요구하는 공개 변수. 주소 3개뿐이고 값은 승인 값과 정확히 같아야 한다(주소 규칙은 src/lib/beta-api/origin.ts의 파서와 같다).
+// 기본 기능은 주소가 맞으면 모두 나온다. 기능마다 켜는 변수는 없고, 예전 변수가 남아 있어도 읽지 않는다(RPL-673).
 export const REQUIRED_PUBLIC_VARS = [
   'VITE_BETA_API_ORIGIN',
   'VITE_MCP_SERVER_URL',
   'VITE_OAUTH_ISSUER_ORIGIN',
-  'VITE_DEVAI_SIGNUP_OPEN',
-  'VITE_DEVAI_DISCONNECT_ENABLED',
-  'VITE_DEVAI_PASSWORD_RESET_ENABLED',
-  'VITE_DEVAI_GOOGLE_LOGIN_ENABLED',
-  'VITE_DEVAI_GOOGLE_BUTTON_ENABLED',
 ];
-// 주소 변수. 값은 승인 값과 정확히 같아야 한다(주소 규칙은 src/lib/beta-api/origin.ts의 파서와 같다).
-export const ADDRESS_VARS = [
-  'VITE_BETA_API_ORIGIN',
-  'VITE_MCP_SERVER_URL',
-  'VITE_OAUTH_ISSUER_ORIGIN',
-];
-// 'true'여야 하는 스위치.
-export const FLAG_VARS = REQUIRED_PUBLIC_VARS.filter(
-  (name) => name.endsWith('_ENABLED') || name.endsWith('_OPEN'),
-);
 // 문서 허브 변수. 공개 빌드에 하나라도 있으면 실패한다.
 export const HUB_VARS = ['VITE_DEVAI_DOCUMENT_HUB_ENABLED', 'VITE_DEVAI_DOCUMENT_HUB_API'];
 
@@ -67,14 +53,13 @@ export function addressMismatches(env, canonical) {
     VITE_OAUTH_ISSUER_ORIGIN: (v) => v === canonical.oauth,
     VITE_MCP_SERVER_URL: (v) => isApprovedMcpUrl(v, canonical.mcpHost),
   };
-  return ADDRESS_VARS.filter((name) => isSet(env, name) && !checks[name](env[name]));
+  return REQUIRED_PUBLIC_VARS.filter((name) => isSet(env, name) && !checks[name](env[name]));
 }
 
 // 공개 변수 상태. 결과에는 이름만 들어가고 값은 들어가지 않는다.
 export function publicEnvProblems(env, canonical) {
   return {
     missing: REQUIRED_PUBLIC_VARS.filter((name) => !isSet(env, name)),
-    notTrue: FLAG_VARS.filter((name) => isSet(env, name) && env[name] !== 'true'),
     address: addressMismatches(env, canonical),
     hub: HUB_VARS.filter((name) => isSet(env, name)),
   };
@@ -105,7 +90,7 @@ export function runDeployBuild({ env, run, canonical, legal }) {
     return { ok: false, stage: 'canonical' };
   }
   const problems = publicEnvProblems(env, canonical);
-  const envFailed = [problems.missing, problems.notTrue, problems.address, problems.hub].some(
+  const envFailed = [problems.missing, problems.address, problems.hub].some(
     (list) => list.length > 0,
   );
   if (envFailed) return { ok: false, stage: 'env', problems };
@@ -140,16 +125,11 @@ export function failureMessages(result) {
   if (result.stage !== 'env') {
     return [`[deploy:build] ${result.stage} 단계에서 실패했습니다. 공개 변수는 지우지 마세요.`];
   }
-  const { missing, notTrue, address, hub } = result.problems;
+  const { missing, address, hub } = result.problems;
   const lines = [];
   if (missing.length) {
     lines.push(
       `[deploy:build] 빠진 공개 변수: ${missing.join(', ')}. 공개 변수는 지우지 마세요. 값을 Cloudflare 설정에 다시 넣으세요.`,
-    );
-  }
-  if (notTrue.length) {
-    lines.push(
-      `[deploy:build] 값이 'true'여야 하는 스위치: ${notTrue.join(', ')}. 공개 변수는 지우지 마세요. 값을 true로 고치세요.`,
     );
   }
   if (address.length) {

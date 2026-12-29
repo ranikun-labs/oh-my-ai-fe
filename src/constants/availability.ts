@@ -1,6 +1,6 @@
 import { BETA_PUBLIC_API_ENABLED, LOGIN_ENABLED } from '@/constants/beta-api';
 import { DEVAI_AUTH_ENABLED } from '@/constants/devai-auth-flag';
-import { SIGNUP_OPEN } from '@/constants/signup-open';
+import { SERVICE_OPEN } from '@/constants/service-open';
 import { MCP_CONNECTION_INFO } from '@/lib/beta-api/connection-info';
 import { parseApprovedApiOrigin } from '@/lib/beta-api/origin';
 
@@ -18,7 +18,7 @@ export const BETA_APPLICATION_AVAILABILITY: FeatureAvailability = BETA_PUBLIC_AP
 // 서버 주소가 있고 가입도 연 빌드에서만 'available'이다. 주소만 넣은 빌드는 준비 중으로 안내한다.
 // 'available'은 실제 Claude 웹 연결 시험을 통과했다는 뜻이다. 그래서 가입을 연 빌드는 시험을 통과한 뒤에만 승격한다(docs/deploy/cloudflare.md 4장).
 export const V01_FEATURE_AVAILABILITY: FeatureAvailability =
-  MCP_CONNECTION_INFO !== null && SIGNUP_OPEN ? 'available' : 'preparing';
+  MCP_CONNECTION_INFO !== null && SERVICE_OPEN ? 'available' : 'preparing';
 
 // 가이드에서 기능 상태를 말하는 문장. available 문장은 대체안이며 Owner 승인 전이다.
 export const V01_FEATURE_COPY: Record<

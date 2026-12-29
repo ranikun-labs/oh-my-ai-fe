@@ -4,8 +4,8 @@ import { Link } from 'react-router';
 import { V01_FEATURE_AVAILABILITY } from '@/constants/availability';
 import { HOME_CONNECTION_COPY, homeSignupMethod } from '@/constants/home-copy';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
-import { SIGNUP_OPEN } from '@/constants/signup-open';
-import { googleButtonVisible } from '@/lib/beta-api/google-login';
+import { SERVICE_OPEN } from '@/constants/service-open';
+import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 
 // Dev AI 공개 홈(`/`). Owner가 채택한 h2 디자인이다(RPL-519). 섹션 순서는 고정이다:
 // 1 첫 화면 → 2 활용 사례 → 3 더 깊게 → 4 시작 방법 → 5 앞으로의 방향 → 6 궁금한 점.
@@ -60,7 +60,7 @@ function Phrases({ parts }: { parts: readonly string[] }) {
 
 export function BetaLandingPage() {
   // 가입이 열린 빌드에서만 가입으로 연결하고, 아니면 준비 중만 알린다.
-  const signupReady = SIGNUP_OPEN;
+  const signupReady = SERVICE_OPEN;
   const copy = HOME_CONNECTION_COPY[V01_FEATURE_AVAILABILITY];
 
   return (
@@ -167,7 +167,7 @@ export function BetaLandingPage() {
               {signupReady ? <Link to={BETA_ROUTE_PATHS.signup}>가입하기</Link> : '가입 준비 중'}
             </h3>
             {signupReady ? (
-              <p className="home-start-text">{homeSignupMethod(googleButtonVisible())}</p>
+              <p className="home-start-text">{homeSignupMethod(googleLoginAvailable())}</p>
             ) : null}
           </li>
           <li>

@@ -1,12 +1,10 @@
-// RPL-557: Google 로그인 스위치를 켠 빌드와 끈 빌드를 실제 브라우저에서 확인한다.
-// 화면과 버튼을 모두 켠 빌드(VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true, VITE_DEVAI_GOOGLE_BUTTON_ENABLED=true, 승인 Origin)는 DEVAI_GOOGLE_MOCK_E2E=1로,
-// 화면만 켜고 버튼을 숨긴 빌드는 DEVAI_GOOGLE_SCREENS_E2E=1로 돌린다. 둘 다 없으면 끈 빌드 검사만 돈다.
+// RPL-557: Google 로그인을 실제 브라우저에서 확인한다. Google은 승인된 주소를 넣은 빌드에 언제나 나온다(RPL-673).
+// 시험용 빌드(pnpm build:e2e-mock)는 DEVAI_MOCK_E2E=1로 돌린다. 이 값이 없으면 주소가 없는 빌드 검사만 돈다.
 // 서버와 Google은 모두 page.route 모의다. 모의를 벗어난 요청은 이름 해석 단계에서 막아 실제 서버로 나가지 않는다.
 import { expect, test, type Page } from '@playwright/test';
 
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
-const GOOGLE_ON = env?.DEVAI_GOOGLE_MOCK_E2E === '1';
-const SCREENS_ONLY = env?.DEVAI_GOOGLE_SCREENS_E2E === '1';
+const GOOGLE_ON = env?.DEVAI_MOCK_E2E === '1';
 const API = 'https://api.devai.ranikunlabs.com';
 const START = `${API}/api/v1/auth/dev-ai/google/start`;
 const SIGNUP = '/api/v1/auth/dev-ai/google/signup';
@@ -79,29 +77,10 @@ async function mockRoundTrip(page: Page, origin: string, completeQuery: string) 
   return seen;
 }
 
-test.describe('Google 스위치를 켠 빌드', () => {
-  test.skip(!GOOGLE_ON && !SCREENS_ONLY, 'Google 화면을 켠 빌드가 있을 때만 돈다.');
-
-  test('버튼을 숨긴 빌드: 입구에는 Google이 없고, 시작 주소를 직접 열면 로그인을 마친다', async ({
-    page,
-    baseURL,
-  }) => {
-    test.skip(!SCREENS_ONLY, '버튼을 숨긴 빌드에서만 돈다.');
-    for (const path of ['/', '/login/', `/login/?${ENTRY}`, '/beta/signup']) {
-      await page.goto(path);
-      await expect(page.locator('main')).toBeVisible();
-      if (path !== '/') await expect(page.getByLabel('이메일', { exact: true })).toBeVisible();
-      await expect(page.locator('main')).not.toContainText('Google');
-      expect(await page.content()).not.toContain('google/start');
-    }
-    const seen = await mockRoundTrip(page, baseURL ?? '', '');
-    await page.goto(START);
-    await expect(page.getByRole('heading', { name: '로그인했어요' })).toBeVisible();
-    expect(seen.api.map(({ path }) => path)).toEqual([REFRESH]);
-  });
+test.describe('승인된 주소를 넣은 빌드', () => {
+  test.skip(!GOOGLE_ON, '승인된 주소를 넣은 시험용 빌드에서만 돈다.');
 
   test('로그인·가입 화면에 누르기 쉬운 버튼이 있고 가로로 넘치지 않는다', async ({ page }) => {
-    test.skip(!GOOGLE_ON, '버튼을 켠 빌드에서만 돈다.');
     for (const path of ['/login', '/beta/signup']) {
       await page.goto(path);
       const button = page.getByRole('link', { name: BUTTON });
@@ -118,7 +97,6 @@ test.describe('Google 스위치를 켠 빌드', () => {
   // 운영(auto-trailing-slash)은 /login을 /login/으로 보내 dist/login/index.html을 준다. vite preview는 /login에 루트 HTML을 주므로
   // 처음부터 /login/로 연다. 미리 만든 HTML은 진입값을 모르므로 버튼을 두지 않는다. 화면이 뜬 뒤에는 진입값 4개가 붙은 버튼이 있어야 한다.
   test('Claude 연결 중이면 진입값 4개가 시작 주소에 그대로 붙는다', async ({ page }) => {
-    test.skip(!GOOGLE_ON, '버튼을 켠 빌드에서만 돈다.');
     const response = await page.goto(`/login/?${ENTRY}`);
     const html = (await response?.text()) ?? '';
     expect(html).toContain('data-render-path="/login"');
@@ -141,7 +119,6 @@ test.describe('Google 스위치를 켠 빌드', () => {
     page,
     baseURL,
   }) => {
-    test.skip(!GOOGLE_ON, '버튼을 켠 빌드에서만 돈다.');
     await applyDeployHeaders(page);
     const seen = await mockRoundTrip(page, baseURL ?? '', '');
     await page.goto('/login');
@@ -156,7 +133,6 @@ test.describe('Google 스위치를 켠 빌드', () => {
     page,
     baseURL,
   }) => {
-    test.skip(!GOOGLE_ON, '버튼을 켠 빌드에서만 돈다.');
     await applyDeployHeaders(page);
     const seen = await mockRoundTrip(page, baseURL ?? '', ENTRY);
     await page.goto(`/login/?${ENTRY}`);
@@ -242,7 +218,6 @@ test.describe('Google 스위치를 켠 빌드', () => {
   });
 
   test('오류로 돌아오면 안내만 보이고 서버를 다시 부르지 않는다', async ({ page, baseURL }) => {
-    test.skip(!GOOGLE_ON, '버튼을 켠 빌드에서만 돈다.');
     const seen = await mockRoundTrip(page, baseURL ?? '', `${ENTRY}&error=general_error`);
     await page.goto(`/login/?${ENTRY}`);
     await page.getByRole('link', { name: BUTTON }).click();
@@ -310,50 +285,50 @@ test.describe('Google 스위치를 켠 빌드', () => {
     expect(stored).not.toMatch(/synthetic-access|example\.test|uid-1/);
   });
 
-  // 화면만 켜고 서버는 끈 상태. 앱 밖의 빈 404로 나가므로 서버를 먼저 켜야 한다. 뒤로 가면 로그인 화면이 다시 쓸 수 있어야 한다.
-  test('서버가 꺼져 있으면 앱을 벗어나고, 뒤로 가면 로그인 화면으로 돌아온다', async ({ page }) => {
-    test.skip(!GOOGLE_ON, '버튼을 켠 빌드에서만 돈다.');
+  // 서버가 Google을 멈추면 시작 주소가 실패 복귀(error=general_error)로 돌려보낸다. 안내를 보고 이메일로 로그인할 수 있어야 한다.
+  test('서버가 Google을 멈추면 안내를 보이고 이메일 로그인으로 돌아갈 수 있다', async ({
+    page,
+    baseURL,
+  }) => {
     await page.route(`${API}/**`, (route) =>
-      route.fulfill({ status: 404, contentType: 'application/json', body: '{"status":404}' }),
+      route.request().url().startsWith(START)
+        ? route.fulfill({
+            contentType: 'text/html',
+            body: jumpTo(`${baseURL}/login/google/complete?error=general_error`),
+          })
+        : route.fulfill({ status: 400, contentType: 'application/json', body: '{}' }),
     );
     await page.goto('/login');
     await page.getByRole('link', { name: BUTTON }).click();
-    await expect(page).toHaveURL(START);
-    await expect(page.getByRole('link', { name: '로그인' })).toHaveCount(0);
-    await page.goBack();
-    await expect(page.getByLabel('이메일', { exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: BUTTON })).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText('Google 로그인이 잠시 멈췄거나');
+    await page.getByRole('link', { name: '로그인 화면으로' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByLabel('이메일', { exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: '로그인', exact: true })).toBeEnabled();
   });
 });
 
-const SIGNUP_READY = env?.DEVAI_MOCK_E2E === '1';
-
-test.describe('Google 스위치를 끈 빌드', () => {
-  test.skip(GOOGLE_ON || SCREENS_ONLY, 'Google을 끈 빌드에서만 돈다.');
+test.describe('승인된 주소가 없는 빌드', () => {
+  test.skip(GOOGLE_ON, '주소가 없는 빌드에서만 돈다.');
 
   test('버튼과 시작 주소가 없고, 완료 주소로 들어와도 요청하지 않는다', async ({ page }) => {
-    const loginReady = SIGNUP_READY || env?.DEVAI_LOGIN_ONLY_E2E === '1';
     const external: string[] = [];
     page.on('request', (request) => {
       if (!request.url().startsWith('http://127.0.0.1:')) external.push(request.url());
     });
     for (const path of ['/login/', `/login/?${ENTRY}`, '/beta/signup']) {
       await page.goto(path);
-      // 가입이 닫힌 빌드의 가입 화면은 입력칸 없이 준비 중만 알린다.
-      if (path === '/beta/signup' && !SIGNUP_READY)
+      // 가입 화면은 입력칸 없이 준비 중만 알린다.
+      if (path === '/beta/signup')
         await expect(page.getByText(/가입은 준비 중이에요/)).toBeVisible();
       else await expect(page.getByLabel('이메일', { exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: BUTTON })).toHaveCount(0);
-      await expect(page.getByText(/Google로 가입하면/)).toHaveCount(0);
       expect(await page.content()).not.toContain('google/start');
-      // 확인 요청이 나가기 전에 다음 화면으로 넘어가지 않게 기다린다.
-      if (path === '/login/' && loginReady) await expect.poll(() => external.length).toBe(1);
     }
     for (const path of ['/login/google/complete', '/login/google/confirm?result=signup_confirm']) {
       await page.goto(path);
       await expect(page.getByText(/Google 로그인은 아직 열리지 않았어요/)).toBeVisible();
     }
-    // 로그인이 되는 빌드는 로그인 화면을 열 때 남은 로그인을 한 번 확인한다. 그 밖의 요청은 없다.
-    expect(external).toEqual(loginReady ? [`${API}${REFRESH}`] : []);
+    expect(external).toEqual([]);
   });
 });

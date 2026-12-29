@@ -29,13 +29,13 @@ describe('Dev AI 인증 스위치 켜짐 경로(모듈 목으로 주입)', () =>
     vi.doUnmock('@/constants/devai-auth-flag');
     vi.doUnmock('@/constants/availability');
     vi.doUnmock('@/lib/beta-api/auth-session');
-    vi.doUnmock('@/constants/signup-open');
+    vi.doUnmock('@/constants/service-open');
     vi.resetModules();
   });
 
   it('Dev AI 로그인 클라이언트를 쓸 수 있으면 헤더에는 로그인 입구만 보이고 가입 입구는 없다', async () => {
     vi.doMock('@/lib/beta-api/auth-session', () => ({ DEVAI_LOGIN_TARGET: 'devai-auth:login' }));
-    vi.doMock('@/constants/signup-open', () => ({ SIGNUP_OPEN: true }));
+    vi.doMock('@/constants/service-open', () => ({ SERVICE_OPEN: true }));
     const { BetaLayout } = await import('@/components/layout/BetaLayout');
     render(
       <MemoryRouter initialEntries={[BETA_ROUTE_PATHS.guide]}>

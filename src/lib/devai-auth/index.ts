@@ -1,7 +1,5 @@
 import { DEVAI_AUTH_ENABLED, DEVAI_AUTH_PATHS, DEVAI_CONSENT_PATHS } from '@/constants/devai-auth';
-import { DEVAI_GOOGLE_LOGIN_ENABLED } from '@/constants/devai-google-flag';
-import { PASSWORD_RESET_OPEN } from '@/constants/password-reset-open';
-import { SIGNUP_OPEN } from '@/constants/signup-open';
+import { SERVICE_OPEN } from '@/constants/service-open';
 import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
 import type { ConsentTargets } from '@/lib/beta-api/consent';
 import { createDevAiAuthClient } from '@/lib/devai-auth/client';
@@ -11,9 +9,9 @@ import { createDevAiAuthClient } from '@/lib/devai-auth/client';
 export const devAiAuth = createDevAiAuthClient({
   origin: import.meta.env.VITE_BETA_API_ORIGIN ?? null,
   enabled: DEVAI_AUTH_ENABLED,
-  signupOpen: SIGNUP_OPEN,
-  passwordResetOpen: PASSWORD_RESET_OPEN,
-  googleOpen: DEVAI_GOOGLE_LOGIN_ENABLED,
+  signupOpen: SERVICE_OPEN,
+  passwordResetOpen: SERVICE_OPEN,
+  googleOpen: SERVICE_OPEN,
   paths: DEVAI_AUTH_PATHS,
 });
 

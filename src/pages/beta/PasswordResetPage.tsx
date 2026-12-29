@@ -5,7 +5,7 @@ import { AuthFrame } from '@/components/beta/AuthFrame';
 import { PasswordInput } from '@/components/beta/PasswordInput';
 import { Input } from '@/components/ui/input';
 import { DEVAI_PASSWORD_RESET, DEVAI_SIGNUP_RULES } from '@/constants/devai-auth';
-import { PASSWORD_RESET_OPEN } from '@/constants/password-reset-open';
+import { SERVICE_OPEN } from '@/constants/service-open';
 import { PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
@@ -33,7 +33,7 @@ type Message = { text: string; loginLink?: boolean } | null;
 const LOGIN_WAIT_TEXT_LIMIT_SECONDS = 20;
 
 export function PasswordResetPage() {
-  return PASSWORD_RESET_OPEN ? <PasswordResetFlow /> : <PasswordResetClosed />;
+  return SERVICE_OPEN ? <PasswordResetFlow /> : <PasswordResetClosed />;
 }
 
 function PasswordResetClosed() {

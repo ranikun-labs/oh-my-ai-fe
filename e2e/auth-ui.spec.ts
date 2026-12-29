@@ -1,13 +1,10 @@
 // RPL-519: 인증 화면 전체가 같은 폭·중앙축·여백을 쓰는지 실제 브라우저에서 잰다.
-// 가입이 열린 화면은 시험용 빌드(pnpm build:e2e-mock)에서 DEVAI_MOCK_E2E=1일 때 돈다. Google을 켠 빌드는 DEVAI_GOOGLE_MOCK_E2E=1도 넣는다.
+// 가입이 열린 화면은 시험용 빌드(pnpm build:e2e-mock)에서 DEVAI_MOCK_E2E=1일 때 돈다.
 // 모든 API는 가짜 응답이다. 실제 서버와 Google은 부르지 않는다.
 import { expect, test, type Page } from '@playwright/test';
 
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
 const OPEN = env?.DEVAI_MOCK_E2E === '1';
-// 로그인·연결만 연 운영 빌드(가입 닫힘).
-const LOGIN_ONLY = env?.DEVAI_LOGIN_ONLY_E2E === '1';
-const GOOGLE = OPEN && env?.DEVAI_GOOGLE_MOCK_E2E === '1';
 const SHOTS = env?.DEVAI_AUTH_SHOTS_DIR;
 const API = 'https://api.devai.ranikunlabs.com';
 const WIDTHS = [320, 360, 390, 430, 1440];
@@ -540,8 +537,6 @@ const SCREENS: Screen[] = [
 
 function shouldRun(when: Screen['when']) {
   if (when === 'closed') return !OPEN;
-  if (when === 'google') return GOOGLE;
-  if (when === 'login') return OPEN || LOGIN_ONLY;
   return when === undefined || OPEN;
 }
 
@@ -670,7 +665,7 @@ for (const screen of SCREENS) {
       await page.setViewportSize({ width, height: 900 });
       const shots = screen.name.startsWith('signup') ? [360, 430, ...SHOT_WIDTHS] : SHOT_WIDTHS;
       if (SHOTS && shots.includes(width)) {
-        const path = `${SHOTS}/${GOOGLE ? 'google-on-' : ''}${screen.name}-${width}.png`;
+        const path = `${SHOTS}/${screen.name}-${width}.png`;
         await page.screenshot({ path, fullPage: true });
       }
       const result = await page.evaluate(measure);
@@ -746,7 +741,7 @@ test('회원가입은 화면 순서대로 초점이 이동한다', async ({ page
     els.map((el) => el.id || el.getAttribute('aria-label') || el.textContent!.trim()),
   );
   expect(order).toEqual([
-    ...(GOOGLE ? ['Google로 계속하기'] : []),
+    'Google로 계속하기',
     'signup-email',
     'signup-password',
     '비밀번호 표시',
@@ -771,7 +766,7 @@ test('회원가입은 화면 순서대로 초점이 이동한다', async ({ page
 test('허용과 거부는 권한 수와 관계없이 같은 크기로 나란히 있고, 200%에서는 세로가 된다', async ({
   page,
 }) => {
-  test.skip(!OPEN && !LOGIN_ONLY, '로그인을 연 빌드에서만 확인한다');
+  test.skip(!OPEN, '로그인을 연 빌드에서만 확인한다');
   const open = (scopes: string) =>
     openConsent(page, {
       '/consent/token': [
@@ -839,7 +834,7 @@ test('허용과 거부는 권한 수와 관계없이 같은 크기로 나란히 
 });
 
 test('키보드 초점이 와도 버튼 모서리는 그대로다', async ({ page }) => {
-  test.skip(!OPEN && !LOGIN_ONLY, '로그인을 연 빌드에서만 확인한다');
+  test.skip(!OPEN, '로그인을 연 빌드에서만 확인한다');
   const radius = (name: string) =>
     page
       .getByRole('button', { name, exact: true })
@@ -877,8 +872,8 @@ test('키보드 초점이 와도 버튼 모서리는 그대로다', async ({ pag
   expect(await radius('로그인'), '로그인').toBe(before);
   if (SHOTS) await login.screenshot({ path: `${SHOTS}/focus-login.png` });
   if (SHOTS) console.log(`focus 로그인 radius ${before}`);
-  // Google로 계속하기(링크)도 같다. Google 버튼을 켠 시험 빌드에서만 있다.
-  if (GOOGLE) {
+  // Google로 계속하기(링크)도 같다. 승인된 주소를 넣은 시험 빌드에서만 있다.
+  if (OPEN) {
     const google = page.getByRole('link', { name: 'Google로 계속하기', exact: true });
     await expect(google).toBeVisible();
     const googleRadius = () => google.evaluate((el) => getComputedStyle(el).borderRadius);
@@ -929,7 +924,7 @@ test('사용 가이드·연결 화면의 절 제목도 글자 200%에서 2배가
 });
 
 test('글자를 200%로 키우면 동의 화면의 글자도 2배가 되고 넘치지 않는다', async ({ page }) => {
-  test.skip(!OPEN && !LOGIN_ONLY, '로그인을 연 빌드에서만 확인한다');
+  test.skip(!OPEN, '로그인을 연 빌드에서만 확인한다');
   await openConsent(page, {
     '/consent/token': [
       200,
@@ -1162,7 +1157,7 @@ test('가입 화면과 바닥글의 처리방침·이용약관 링크가 실제 
   }
 });
 
-test('Google 버튼과 구분선은 켠 빌드에서만 함께 보인다', async ({ page }) => {
+test('Google 버튼과 구분선은 승인된 주소를 넣은 빌드에서만 함께 보인다', async ({ page }) => {
   for (const path of ['/login', '/beta/signup']) {
     await page.goto(path);
     // 가입이 닫힌 빌드의 가입 화면은 입력칸 없이 준비 중만 알린다.
@@ -1170,9 +1165,9 @@ test('Google 버튼과 구분선은 켠 빌드에서만 함께 보인다', async
       await expect(page.getByText(/가입은 준비 중이에요/)).toBeVisible();
     else await expect(page.locator('main form input').first()).toBeEnabled();
     const google = page.getByRole('link', { name: 'Google로 계속하기' });
-    await expect(google).toHaveCount(GOOGLE ? 1 : 0);
-    await expect(page.locator('main .auth-or')).toHaveCount(GOOGLE ? 1 : 0);
-    if (!GOOGLE) continue;
+    await expect(google).toHaveCount(OPEN ? 1 : 0);
+    await expect(page.locator('main .auth-or')).toHaveCount(OPEN ? 1 : 0);
+    if (!OPEN) continue;
     await expect(google).toHaveAttribute('href', `${API}/api/v1/auth/dev-ai/google/start`);
     // 로고가 실제로 뜨고 비율이 늘어나지 않는다.
     const logo = await google

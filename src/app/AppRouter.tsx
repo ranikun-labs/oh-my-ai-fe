@@ -21,9 +21,9 @@ import { LoginPage } from '@/pages/beta/LoginPage';
 import { GoogleLoginCompletePage } from '@/pages/beta/GoogleLoginCompletePage';
 import { GoogleSignupConfirmPage } from '@/pages/beta/GoogleSignupConfirmPage';
 import { OAuthConsentPage } from '@/pages/beta/OAuthPages';
-import { EMAIL_SIGNUP_OPEN } from '@/constants/email-signup-open';
+import { SERVICE_OPEN } from '@/constants/service-open';
 import { EmailOnlySignupCodePage, EmailOnlySignupForm } from '@/pages/beta/EmailOnlySignupPage';
-import { EmailSignupPage } from '@/pages/beta/EmailSignupPage';
+import { SignupClosedPage } from '@/pages/beta/SignupClosedPage';
 import { EmailVerificationPage } from '@/pages/beta/EmailVerificationPage';
 import { PasswordResetPage } from '@/pages/beta/PasswordResetPage';
 import { PrivacyPolicyPage } from '@/pages/beta/PrivacyPolicyPage';
@@ -62,12 +62,12 @@ export function AppRouter() {
         <Route path={BETA_ROUTE_PATHS.googleSignupConfirm} element={<GoogleSignupConfirmPage />} />
         <Route
           path={BETA_ROUTE_PATHS.signup}
-          element={EMAIL_SIGNUP_OPEN ? <EmailOnlySignupForm /> : <EmailSignupPage />}
+          element={SERVICE_OPEN ? <EmailOnlySignupForm /> : <SignupClosedPage />}
         />
         <Route
           path={BETA_ROUTE_PATHS.signupCode}
           element={
-            EMAIL_SIGNUP_OPEN ? (
+            SERVICE_OPEN ? (
               <EmailOnlySignupCodePage />
             ) : (
               <Navigate to={BETA_ROUTE_PATHS.signup} replace />

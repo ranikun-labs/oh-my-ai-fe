@@ -10,7 +10,7 @@ import { EmailOnlySignupCodePage, EmailOnlySignupForm } from '@/pages/beta/Email
 const googleState = vi.hoisted(() => ({ on: false }));
 vi.mock('@/lib/beta-api/google-login', async (original) => ({
   ...(await original<typeof import('@/lib/beta-api/google-login')>()),
-  googleButtonVisible: () => googleState.on,
+  googleLoginAvailable: () => googleState.on,
 }));
 
 const MARKER = 'synthetic-marker-0123456789';
@@ -238,19 +238,13 @@ describe('이메일 가입 화면 보강(RPL-673 2차)', () => {
     );
   });
 
-  it('스위치가 켜지면 가입 화면에 Google 가입 버튼과 같은 안내가 나온다', () => {
+  it('가입 화면에 Google 가입 버튼과 같은 안내가 나온다', () => {
     googleState.on = true;
     renderAt(['/beta/signup']);
     expect(
       screen.getByText('Google로 가입하면 비밀번호 입력과 이메일 인증이 필요 없어요.'),
     ).toBeVisible();
     expect(screen.getByText('또는 이메일로 가입')).toBeVisible();
-  });
-
-  it('Google 스위치가 꺼지면 Google 버튼을 그리지 않는다', () => {
-    renderAt(['/beta/signup']);
-    expect(screen.queryByRole('link', { name: /Google로 계속하기/ })).toBeNull();
-    expect(screen.queryByText('또는 이메일로 가입')).toBeNull();
   });
 
   it('아이디로 가입한 사람은 옛 인증 화면으로 안내된다', () => {

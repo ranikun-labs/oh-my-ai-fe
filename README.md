@@ -130,36 +130,21 @@ corepack pnpm verify:full
 
 Playwright covers 375 px, 480 px, and a centered 480 px app frame in a 1024 px viewport.
 
-To test the production build that opens log-in and the Claude connection but keeps sign-up closed, set the three public
-addresses and leave the other switches empty. The API is mocked.
+Sign-up, "Continue with Google", password reset and disconnect have no switches of their own. They all open when the
+build has the approved API address, and all show "coming soon" when it does not. To test the open screens, build into the
+temporary folder and point Playwright at it. The API is mocked, and the build cannot be written to `dist/`. The default
+`pnpm test:e2e` still covers the build without an address.
 
 ```sh
 export VITE_BETA_API_ORIGIN=https://api.devai.ranikunlabs.com
 export VITE_MCP_SERVER_URL=https://mcp.devai.ranikunlabs.com/mcp
 export VITE_OAUTH_ISSUER_ORIGIN=https://oauth.devai.ranikunlabs.com
-corepack pnpm build && DEVAI_LOGIN_ONLY_E2E=1 corepack pnpm test:e2e
-```
-
-To test the screens with sign-up open, build into the temporary folder and point Playwright at it. The API is mocked,
-and the build cannot be written to `dist/`. The default `pnpm test:e2e` still covers the closed build.
-
-```sh
-export VITE_BETA_API_ORIGIN=https://api.devai.ranikunlabs.com
-export VITE_MCP_SERVER_URL=https://mcp.devai.ranikunlabs.com/mcp
-export VITE_OAUTH_ISSUER_ORIGIN=https://oauth.devai.ranikunlabs.com
-export VITE_DEVAI_SIGNUP_OPEN=true VITE_DEVAI_DISCONNECT_ENABLED=true
-export VITE_DEVAI_PASSWORD_RESET_ENABLED=true
 export DEVAI_E2E_OUT_DIR=node_modules/.cache/devai-e2e-mock DEVAI_MOCK_E2E=1
 corepack pnpm build:e2e-mock && corepack pnpm test:e2e
-
-# with "Continue with Google" turned on
-export VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true VITE_DEVAI_GOOGLE_BUTTON_ENABLED=true
-corepack pnpm build:e2e-mock && DEVAI_GOOGLE_MOCK_E2E=1 corepack pnpm test:e2e
-
-# with the Google screens on but the button hidden
-unset VITE_DEVAI_GOOGLE_BUTTON_ENABLED
-corepack pnpm build:e2e-mock && DEVAI_GOOGLE_SCREENS_E2E=1 corepack pnpm test:e2e
 ```
+
+A production `pnpm build` with these addresses also checks the approved legal text (`DEVAI_LEGAL_APPROVED_SHA256`) and the
+privacy policy effective date. See `docs/deploy/cloudflare.md`.
 
 The Document Hub screens (`/documents`) run on in-memory sample data unless the build sets
 `VITE_DEVAI_DOCUMENT_HUB_API=true`. They are off by default, and a production build with the switch on fails. The menu item shows only while
