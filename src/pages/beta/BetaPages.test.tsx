@@ -45,7 +45,7 @@ describe('beta landing readiness states', () => {
   it('sends the old apply address to the sign-up page while the feature is off', () => {
     renderAt('/beta');
     expect(screen.getByRole('heading', { level: 1, name: '계정 만들기' })).toBeVisible();
-    for (const button of screen.getAllByRole('button', { name: '가입 준비 중' }))
+    for (const button of screen.queryAllByRole('button', { name: '가입 준비 중' }))
       expect(button).toBeDisabled();
     expect(screen.queryByLabelText('이름')).toBeNull();
     expect(screen.queryByRole('button', { name: '신청 준비 중' })).toBeNull();

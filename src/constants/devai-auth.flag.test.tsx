@@ -14,7 +14,7 @@ describe('Dev AI 인증 스위치 기본값', () => {
         <BetaLayout />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('button', { name: '가입 준비 중' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: '가입 준비 중' })).toBeNull();
     expect(screen.queryByRole('link', { name: /신청/ })).toBeNull();
     expect(screen.getByRole('link', { name: '사용 가이드' })).toBeInTheDocument();
   });
@@ -33,7 +33,7 @@ describe('Dev AI 인증 스위치 켜짐 경로(모듈 목으로 주입)', () =>
     vi.resetModules();
   });
 
-  it('Dev AI 로그인 클라이언트를 쓸 수 있으면 헤더에 로그인 입구와 가입 입구가 함께 보인다', async () => {
+  it('Dev AI 로그인 클라이언트를 쓸 수 있으면 헤더에는 로그인 입구만 보이고 가입 입구는 없다', async () => {
     vi.doMock('@/lib/beta-api/auth-session', () => ({ DEVAI_LOGIN_TARGET: 'devai-auth:login' }));
     vi.doMock('@/constants/signup-open', () => ({ SIGNUP_OPEN: true }));
     const { BetaLayout } = await import('@/components/layout/BetaLayout');
@@ -46,10 +46,7 @@ describe('Dev AI 인증 스위치 켜짐 경로(모듈 목으로 주입)', () =>
       'href',
       BETA_ROUTE_PATHS.login,
     );
-    expect(screen.getByRole('link', { name: '회원가입' })).toHaveAttribute(
-      'href',
-      BETA_ROUTE_PATHS.signup,
-    );
+    expect(screen.queryByRole('link', { name: '회원가입' })).toBeNull();
     expect(screen.queryByText('로그인 준비 중')).toBeNull();
   });
 
