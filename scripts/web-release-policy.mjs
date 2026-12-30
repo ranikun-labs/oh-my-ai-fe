@@ -154,10 +154,33 @@ export function legalGateDecision({
 // ── 되돌리기 법률 적합성(MAJOR-01, RPL-393) ──
 // 수동 되돌리기는 대상 version의 법률 문구가 현재 공개 SHA와 같을 때만 공개한다(현재 공개가 서버 동의 버전과 맞다는 전제).
 // 모르거나 조회에 실패하면 차단한다(fail-closed). 우회 입력은 없다.
-export function hasSuccessRecord(deployments, latestStateById, sha) {
-  return (Array.isArray(deployments) ? deployments : []).some(
-    (d) => d.sha === sha && latestStateById?.[String(d.id)] === 'success',
-  );
+// 성공 상태 후보. 배포 기록의 상태 이력 전체에서 success였던 것만 모은다(이후 inactive로 바뀐 기록도 포함).
+// deployments는 대상 SHA로 거른 배포 목록, statusesById는 배포 id → 상태 목록(log_url 포함)이다.
+// runId는 log_url의 실행 번호다. 없으면 null이고, 그 후보는 job을 확인할 수 없어 통과하지 못한다.
+export function successCandidates(deployments, statusesById) {
+  const out = [];
+  for (const d of Array.isArray(deployments) ? deployments : []) {
+    const list = statusesById?.[String(d.id)];
+    for (const st of Array.isArray(list) ? list : []) {
+      if (st?.state !== 'success') continue;
+      const m = typeof st.log_url === 'string' ? st.log_url.match(/\/actions\/runs\/(\d+)/) : null;
+      out.push({ deploymentSha: d.sha, runId: m ? m[1] : null });
+    }
+  }
+  return out;
+}
+
+// 성공 후보 중 실제로 devai-web 환경의 deploy job(main 배포 job)이 대상 SHA에서 성공한 것이 있는지 본다.
+// rollback job이 만든 success는 deploy job이 아니므로 인정하지 않는다. job 목록을 못 읽으면(null) 인정하지 않는다.
+export function verifiedDeploySuccess(sha, candidates, jobsByRunId) {
+  return (Array.isArray(candidates) ? candidates : []).some((c) => {
+    if (c.deploymentSha !== sha || !c.runId) return false;
+    const jobs = jobsByRunId?.[c.runId];
+    return (
+      Array.isArray(jobs) &&
+      jobs.some((j) => j.name === 'deploy' && j.conclusion === 'success' && j.head_sha === sha)
+    );
+  });
 }
 
 // 두 SHA의 법률 문구를 파일 내용으로 비교한다. 양쪽 목록의 합집합을 본다.
@@ -182,7 +205,9 @@ export function rollbackDecision({
   hasSuccessRecord: successRecord,
   liveTag,
   legalMatch,
+  lookupOk = true,
 }) {
+  if (lookupOk !== true) return { allowed: false, reason: 'lookup-failed' };
   if (versionFound !== true) return { allowed: false, reason: 'version-missing' };
   if (!isFullSha(targetTag)) return { allowed: false, reason: 'tag-invalid' };
   if (isAncestor !== true) return { allowed: false, reason: 'not-ancestor' };

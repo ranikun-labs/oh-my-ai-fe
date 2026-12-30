@@ -406,7 +406,7 @@ Owner 결정(2026-12-30, RPL-393): 공개 웹의 배포 기준은 `main`이다. 
 - 되돌리기 전 적합성 검사(MAJOR-01): 토큰 단계 안에서 대상과 현재 공개 버전을 다시 읽고, 아래를 모두 만족할 때만 공개한다. 하나라도 아니거나 조회에 실패하면 공개하지 않고 실패로 끝낸다.
   1. 대상 version이 Worker `devai`에 있고 tag가 40자리 SHA다.
   2. 그 SHA가 main의 조상이다.
-  3. GitHub Deployments의 `devai-web` 환경에 그 SHA의 success 기록이 있다.
+  3. GitHub Deployments의 `devai-web` 환경에 그 SHA의 배포 기록이 있고, 그 기록의 상태 이력 어디엔가 success가 있으며, 그 success를 만든 실행의 `deploy` job(main 배포 job)이 그 SHA에서 성공했다. 상태 이력은 최신 1건이 아니라 전체를 본다(이후 inactive로 바뀐 기록도 인정). 되돌리기 job이 만든 success는 인정하지 않는다. 실행 job은 상태의 `log_url`로 찾고 job 이름·결론·head SHA를 본다. 이 판정은 GitHub 공식 문서(deployment statuses, workflow run jobs)의 필드를 따른다. 실제 실행으로 확인하기 전까지 NOT_RUN이다.
   4. 대상 SHA와 현재 공개 SHA의 법률 문구 파일 내용이 같다(목록 합집합 기준, 한쪽에만 있거나 읽지 못한 파일이 있으면 차단).
   - 현재 공개 SHA를 모르면 차단한다. 자동 배포 이전의 옛 version은 success 기록이 없어 차단한다. 이 경우 Owner가 Cloudflare 대시보드에서 직접 되돌린다(우회 입력은 만들지 않는다).
   - 사유는 step summary에 적는다. 값(SHA·해시·토큰)은 적지 않는다.
@@ -427,7 +427,7 @@ Owner 결정(2026-12-30, RPL-393): 공개 웹의 배포 기준은 `main`이다. 
 ### 12.5 한계와 확인하지 못한 것(NOT_RUN)
 
 - 한계(Owner 확인): `web-release.yml` 자체를 바꾸는 PR은 이 법률 판정도 바꿀 수 있다. 그래서 워크플로 변경은 신뢰 루트로 보고 main 병합 때 Owner가 확인한다.
-- 한계: 기준은 GitHub Deployments의 최신 success 배포다. 되돌리기 실행도 같은 환경을 쓰므로 그 배포 기록이 기준을 흐릴 수 있다. 그 경우도 배포 단계의 직전 공개 SHA 재판정이 막는다.
+- 한계: check의 법률 판정 기준은 GitHub Deployments의 최신 success 배포다. 되돌리기 뒤에는 그 기록이 실제 공개 SHA와 다른 SHA를 가리킬 수 있다(되돌리기 job이 main SHA로 기록을 만들기 때문). 그래서 check 기준만으로는 법률 변경을 놓칠 수 있다. 그 경우도 배포 단계가 실제 공개 SHA(직전 version의 tag)와 다시 비교해 승인 없이는 업로드하지 않으므로 막힌다. 이 판단은 근거 기록이며 check 기준은 그대로 둔다.
 - 한계: 직전 공개 SHA를 tag로 읽지 못하면 법률 변경으로 본다. tag가 없는 이전 version을 되돌린 뒤에는 수동 release 승인이 한 번 필요하다.
 
 - 실제 실행: AWS 역할, SSM 값, Cloudflare 호출, GitHub 환경과 변수는 이 PR에서 호출하지 않았다. 워크플로 실행은 NOT_RUN이다.

@@ -191,7 +191,7 @@ describe('되돌리기 법률 적합성 검사(MAJOR-01, RPL-393)', () => {
   it('되돌리기 job은 배포 기록 읽기와 전체 이력 checkout을 가진다', () => {
     const job = rb();
     expect(job).toMatch(
-      /permissions:\n\s+contents: read\n\s+deployments: read\n\s+id-token: write/,
+      /permissions:\n\s+contents: read\n\s+deployments: read\n\s+actions: read\n\s+id-token: write/,
     );
     expect(job).toMatch(/fetch-depth: 0/);
   });
@@ -222,5 +222,31 @@ describe('되돌리기 법률 적합성 검사(MAJOR-01, RPL-393)', () => {
   it('되돌리기 검사는 자동 되돌리기 판정(autoRollbackDecision)을 바꾸지 않는다', () => {
     expect(TEXT).toContain('autoRollbackDecision');
     expect(rb()).not.toContain('autoRollbackDecision');
+  });
+});
+
+describe('되돌리기 성공 기록은 deploy job 성공으로만 인정한다(보완)', () => {
+  const rb = () => {
+    const start = TEXT.indexOf('\n  rollback:\n');
+    return TEXT.slice(start);
+  };
+
+  it('되돌리기 job은 job 목록 읽기 권한(actions read)을 가진다', () => {
+    expect(rb()).toMatch(/permissions:\n\s+contents: read\n\s+deployments: read\n\s+actions: read/);
+  });
+
+  it('성공 기록 판정은 상태 이력 전체(per_page=100)와 실행 job 확인을 쓴다', () => {
+    const job = rb();
+    expect(job).toContain('statuses?per_page=100');
+    expect(job).toContain('actions/runs/${rid}/jobs');
+    expect(job).toContain('verifiedDeploySuccess');
+    expect(job).not.toContain('statuses?per_page=1"');
+  });
+
+  it('조회 실패는 lookup-failed로 차단하고, 적합성 판정에 lookupOk를 넘긴다', () => {
+    const job = rb();
+    expect(job).toContain('lookup_ok=false');
+    expect(job).toContain('lookupOk: process.env.LOOKUP_OK');
+    expect(job).toContain('LOOKUP_OK="$lookup_ok"');
   });
 });

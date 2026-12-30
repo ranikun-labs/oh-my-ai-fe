@@ -5,7 +5,8 @@ import {
   legalFilesFromSource,
   latestSuccessSha,
   rollbackDecision,
-  hasSuccessRecord,
+  successCandidates,
+  verifiedDeploySuccess,
   legalContentMatch,
   legalGateDecision,
 } from './web-release-policy.mjs';
@@ -345,13 +346,6 @@ describe('되돌리기 법률 적합성 판정(MAJOR-01, RPL-393)', () => {
       reason: 'version-missing',
     });
   });
-  it('승인 근거 없음: 성공 기록의 SHA는 같은 SHA만 인정한다', () => {
-    const deps = [{ id: 1, sha: 'd'.repeat(40) }];
-    expect(hasSuccessRecord(deps, { 1: 'success' }, T)).toBe(false);
-    expect(hasSuccessRecord([{ id: 2, sha: T }], { 2: 'success' }, T)).toBe(true);
-    expect(hasSuccessRecord([{ id: 2, sha: T }], { 2: 'failure' }, T)).toBe(false);
-    expect(hasSuccessRecord([{ id: 2, sha: T }], {}, T)).toBe(false);
-  });
 });
 
 describe('법률 문구 내용 비교(legalContentMatch)', () => {
@@ -375,5 +369,89 @@ describe('법률 문구 내용 비교(legalContentMatch)', () => {
     expect(legalContentMatch(list, { 'a.ts': 'x' }, list, { 'a.ts': 'x', 'b.ts': 'y' })).toBe(
       'unknown',
     );
+  });
+});
+describe('배포 성공 이력 판정(RPL-393 MAJOR-01 보완)', () => {
+  const T = 'b'.repeat(40);
+  const deployJob = (sha, conclusion = 'success') => ({
+    name: 'deploy',
+    conclusion,
+    head_sha: sha,
+  });
+  const rollbackJob = (sha) => ({ name: 'rollback', conclusion: 'success', head_sha: sha });
+  const run = (id) => `https://github.com/o/r/actions/runs/${id}`;
+
+  it('성공 상태 후보는 이력 전체에서 모은다(이후 inactive로 바뀐 기록도 포함)', () => {
+    const deps = [{ id: 7, sha: T }];
+    const statuses = {
+      7: [
+        { state: 'inactive', log_url: run(11) },
+        { state: 'success', log_url: run(11) },
+        { state: 'in_progress', log_url: run(10) },
+      ],
+    };
+    expect(successCandidates(deps, statuses)).toEqual([{ deploymentSha: T, runId: '11' }]);
+  });
+
+  it('성공 이력이 inactive로 바뀌었어도 deploy job 성공이면 통과한다', () => {
+    const cands = successCandidates([{ id: 7, sha: T }], {
+      7: [{ state: 'success', log_url: run(11) }],
+    });
+    expect(verifiedDeploySuccess(T, cands, { 11: [deployJob(T)] })).toBe(true);
+  });
+
+  it('rollback job이 만든 success만 있으면 차단', () => {
+    const cands = successCandidates([{ id: 8, sha: T }], {
+      8: [{ state: 'success', log_url: run(12) }],
+    });
+    expect(verifiedDeploySuccess(T, cands, { 12: [rollbackJob(T)] })).toBe(false);
+  });
+
+  it('deploy job이 실패했고 success 기록도 없으면 차단', () => {
+    const cands = successCandidates([{ id: 9, sha: T }], {
+      9: [{ state: 'failure', log_url: run(13) }],
+    });
+    expect(cands).toEqual([]);
+    expect(verifiedDeploySuccess(T, cands, { 13: [deployJob(T, 'failure')] })).toBe(false);
+  });
+
+  it('deploy job의 conclusion이 success가 아니면 차단', () => {
+    const cands = successCandidates([{ id: 9, sha: T }], {
+      9: [{ state: 'success', log_url: run(14) }],
+    });
+    expect(verifiedDeploySuccess(T, cands, { 14: [deployJob(T, 'cancelled')] })).toBe(false);
+  });
+
+  it('job의 head_sha가 대상 SHA와 다르면 차단', () => {
+    const cands = successCandidates([{ id: 9, sha: T }], {
+      9: [{ state: 'success', log_url: run(15) }],
+    });
+    expect(verifiedDeploySuccess(T, cands, { 15: [deployJob('c'.repeat(40))] })).toBe(false);
+  });
+
+  it('실행 job을 읽지 못했거나 실행 주소가 없으면 차단', () => {
+    const cands = successCandidates([{ id: 9, sha: T }], {
+      9: [{ state: 'success', log_url: 'https://example.invalid/x' }],
+    });
+    expect(cands).toEqual([{ deploymentSha: T, runId: null }]);
+    expect(verifiedDeploySuccess(T, cands, {})).toBe(false);
+    const ok = successCandidates([{ id: 9, sha: T }], {
+      9: [{ state: 'success', log_url: run(16) }],
+    });
+    expect(verifiedDeploySuccess(T, ok, { 16: null })).toBe(false);
+  });
+
+  it('성공 기록 조회 실패는 판정 전에 차단한다', () => {
+    expect(
+      rollbackDecision({
+        versionFound: true,
+        targetTag: T,
+        isAncestor: true,
+        hasSuccessRecord: true,
+        liveTag: 'c'.repeat(40),
+        legalMatch: 'match',
+        lookupOk: false,
+      }),
+    ).toEqual({ allowed: false, reason: 'lookup-failed' });
   });
 });
