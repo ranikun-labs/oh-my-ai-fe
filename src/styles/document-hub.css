@@ -941,6 +941,15 @@
   margin: 4px var(--beta-space-12) 0;
   padding-top: var(--beta-space-16);
   border-top: 1px solid var(--beta-line);
+  /* 칸이 좁아도 "사용 중" 문구가 한 줄로 이어 붙지 않도록 줄을 나눈다(RPL-633). */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  row-gap: 4px;
+}
+
+.document-hub .dh-side > .dh-usage strong {
+  display: block;
 }
 
 .document-hub:not([data-columns='1']) > .dh-detail {
@@ -1033,5 +1042,60 @@
 @media (min-width: 56.25em) {
   .beta-landing:has(.document-hub) > header {
     border-bottom: 1px solid var(--beta-line);
+  }
+}
+
+/* 저장 성공 알림(Toast, RPL-633). 고정 위치라 본문을 밀지 않는다. 한 칸은 화면 폭에서 여백을 뺀 값, 두세 칸은 읽기 칸의 아래 가운데다(HubLayout이 폭을 정한다). */
+.document-hub .dh-toast {
+  position: fixed;
+  z-index: 30;
+  left: var(--beta-space-16);
+  right: var(--beta-space-16);
+  bottom: calc(var(--beta-space-16) + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.document-hub .dh-toast-text {
+  width: 100%;
+  max-width: 360px;
+  margin: 0;
+  padding: 12px var(--beta-space-16);
+  border-radius: 12px;
+  background: var(--beta-card);
+  color: var(--beta-strong);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  /* 규격의 rgb(0 0 0 / 16%) 대신 본문 색 토큰을 섞는다. 새 색 값을 CSS에 쓰지 않는 시험을 지키기 위해서다(RPL-633). */
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--beta-strong) 16%, transparent);
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 120ms ease-in,
+    transform 120ms ease-in,
+    visibility 0s linear 120ms;
+}
+
+.document-hub .dh-toast-text[data-shown='true'] {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 200ms ease-out,
+    transform 200ms ease-out,
+    visibility 0s;
+}
+
+/* 움직임을 줄이는 설정에서는 밀림 없이 투명도만 바뀐다. */
+@media (prefers-reduced-motion: reduce) {
+  .document-hub .dh-toast-text,
+  .document-hub .dh-toast-text[data-shown='true'] {
+    transform: none;
+    transition:
+      opacity 120ms linear,
+      visibility 0s;
   }
 }
