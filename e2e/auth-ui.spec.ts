@@ -792,7 +792,11 @@ test('허용과 거부는 권한 수와 관계없이 같은 크기로 나란히 
   };
 
   // 권한 세 개와 한 개 모두 같은 시험을 돈다. 두 버튼은 같은 폭·높이, 누르는 높이 44px 이상, 순서는 허용 → 거부다.
-  for (const scopes of ['documents:create documents:read mcp:read', 'mcp:read']) {
+  for (const scopes of [
+    'documents:create documents:read mcp:read',
+    'documents:update documents:delete documents:create documents:read mcp:read',
+    'mcp:read',
+  ]) {
     await page.setViewportSize({ width: 375, height: 812 });
     await open(scopes);
     for (const width of [320, 375, 1280]) {

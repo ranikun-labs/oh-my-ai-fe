@@ -629,10 +629,29 @@ export function OAuthConsentPage({
 }
 
 // 확인된 요청의 권한. 아는 권한은 할 수 있는 일로 풀고 원래 이름도 남긴다. 모르는 권한은 이름 그대로 보인다.
+// 문서 고치기·지우기 권한에 따라 "내 문서에 무엇을 할 수 있는지"를 말한다. 권한이 없으면 아무 문장도 없다.
+// 주의: 두 권한은 서로 포함하지 않는다. 각 조합이 맞는 말만 보인다.
+function documentChangeNote(canUpdate: boolean, canDelete: boolean, createsDocuments: boolean) {
+  if (canUpdate && canDelete) {
+    return ' 연결한 AI가 저장된 문서를 고치고 지울 수 있어요. 고치기 전 내용과 지운 문서는 되살릴 수 없어요.';
+  }
+  if (canUpdate) {
+    return ' 연결한 AI가 저장된 문서를 고칠 수 있어요. 고치기 전 내용은 되살릴 수 없어요. 지우지는 못해요.';
+  }
+  if (canDelete) {
+    return ' 연결한 AI가 저장된 문서를 지울 수 있어요. 지운 문서는 되살릴 수 없어요. 고치지는 못해요.';
+  }
+  return createsDocuments ? ' 저장된 문서를 고치거나 지우지는 못해요.' : null;
+}
+
 function ConsentScope({ permissions }: { permissions: readonly string[] }) {
   const known = permissions.filter((permission) => permissionMeaning(permission) !== null);
   const readsDocuments = known.includes('documents:read');
   const createsDocuments = known.includes('documents:create');
+  const updatesDocuments = known.includes('documents:update');
+  const deletesDocuments = known.includes('documents:delete');
+  const touchesDocuments =
+    readsDocuments || createsDocuments || updatesDocuments || deletesDocuments;
   return (
     <>
       <section className="consent-scope" aria-labelledby="consent-allow-title">
@@ -655,15 +674,23 @@ function ConsentScope({ permissions }: { permissions: readonly string[] }) {
         ) : null}
         {known.length > 0 ? <p className="beta-note">권한 이름: {known.join(', ')}</p> : null}
       </section>
+      {/* 지우기는 되돌릴 수 없다. 눈에 띄는 경고로 따로 보인다. 지우기 권한이 없으면 이 경고는 없다. */}
+      {deletesDocuments ? (
+        <div className="beta-alert beta-alert-warn" role="note">
+          <p>
+            <strong>지운 문서는 되살릴 수 없어요</strong>
+          </p>
+          <p>허용하면 연결한 AI가 문서를 지울 수 있어요.</p>
+        </div>
+      ) : null}
       <div className="consent-limits">
         <p className="beta-note">
-          {/* 문서를 읽거나 저장하는 권한이 있으면 안내만 한다는 말은 사실이 아니다. */}
-          {readsDocuments || createsDocuments
+          {/* 문서를 읽거나 저장하거나 고치거나 지우는 권한이 있으면 안내만 한다는 말은 사실이 아니다. */}
+          {touchesDocuments
             ? '코드나 내 컴퓨터의 파일을 바꾸지 못하고, 수정과 실행은 연결한 AI가 해요.'
             : 'Dev AI는 안내만 해요. 파일이나 코드를 바꾸지 못하고, 수정과 실행은 연결한 AI가 해요.'}
-          {createsDocuments
-            ? ' 저장한 문서는 Dev AI 서버에 보관돼요. 저장된 문서를 고치거나 지우지는 못해요.'
-            : null}
+          {createsDocuments ? ' 저장한 문서는 Dev AI 서버에 보관돼요.' : null}
+          {documentChangeNote(updatesDocuments, deletesDocuments, createsDocuments)}
           {readsDocuments ? ' 읽은 문서 내용은 요청 앱으로 전달돼요.' : null}
           {known.includes('mcp:read')
             ? ' 절차를 찾거나 검사할 때 보낸 글은 Dev AI 서버로 전달돼요.'
