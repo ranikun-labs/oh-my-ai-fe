@@ -109,8 +109,8 @@ const CASES: Record<string, Case> = {
   가입: {
     page: <EmailOnlySignupForm />,
     path: '/beta/signup',
-    // 가입 화면은 먼저 서버의 현재 버전을 받는다(RPL-393).
-    before: () => [json(LEGAL_OK)],
+    // 가입 화면은 먼저 서버의 현재 버전을 받는다(RPL-393). 그 조회는 fetch 대기열이 아니라 아래 spy가 준다.
+    before: () => [],
     act: async () => {
       // 서버 버전 조회가 끝난 뒤에 입력한다(화면은 조회 전 가입을 막는다).
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -191,7 +191,10 @@ describe.each(Object.entries(CASES))('%s: 429 안내', (_name, test) => {
   ])('Retry-After %s이면 "%s"', async (value, when) => {
     const queue = test.before?.() ?? [];
     const expectedCalls = queue.length + 1;
-    const fetchSpy = vi.fn(async () => queue.shift() ?? limited(value));
+    // 서버의 현재 약관 조회(RPL-393)는 가입 화면이 먼저 부르는 요청이라 대기열과 따로 정상 응답을 준다.
+    const fetchSpy = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes('/legal/current') ? json(LEGAL_OK) : (queue.shift() ?? limited(value)),
+    );
     vi.stubGlobal('fetch', fetchSpy);
     const [pathname, search = ''] = test.path.split('?');
     render(
@@ -205,7 +208,9 @@ describe.each(Object.entries(CASES))('%s: 429 안내', (_name, test) => {
     const text = `요청이 많아 잠시 제한됐어요. ${when} 다시 시도해 주세요. 학교나 회사처럼 같은 인터넷을 쓰는 다른 사람의 요청도 함께 세요.`;
     await waitFor(() => expect(document.body).toHaveTextContent(text));
     // 저절로 다시 보내지 않는다.
-    expect(fetchSpy).toHaveBeenCalledTimes(expectedCalls);
+    // 조회 요청은 세지 않는다. 자동 재전송이 없다는 것만 본다.
+    const sent = fetchSpy.mock.calls.filter(([input]) => !String(input).includes('/legal/current'));
+    expect(sent).toHaveLength(expectedCalls);
   });
 });
 
