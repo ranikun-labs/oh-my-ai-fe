@@ -11,6 +11,7 @@ import {
 } from '../../scripts/document-hub-gate';
 import { E2E_MOCK_OUT_DIR } from '../../scripts/legal-fields-gate';
 import { APPROVED_BETA_API_ORIGIN } from '../lib/beta-api/origin';
+import { documentHubOpenNow } from './document-hub-open';
 import type { HubLegalRecord } from './document-hub-legal';
 
 const yes = (days: number) => ({ days, fixed: true });
@@ -23,36 +24,32 @@ const DONE: HubLegalRecord = {
   periods: { backup: yes(35), withdrawal: yes(5), deletionMark: yes(40) },
 };
 const API = APPROVED_BETA_API_ORIGIN;
-const BEFORE = Date.parse('2030-03-10T17:59:59+09:00');
-const AT = Date.parse('2030-03-10T18:00:00+09:00');
 
 describe('문서 허브를 여는 조건', () => {
-  it.each<[string, string | null, number, HubLegalRecord, boolean]>([
-    ['시행 시각 정각', API, AT, DONE, true],
-    ['시행 뒤', API, AT + 86_400_000, DONE, true],
-    ['시행 1초 전(예고)', API, BEFORE, DONE, false],
-    ['시행 전날(예고)', API, AT - 86_400_000, DONE, false],
-    ['API 주소 없음', null, AT, DONE, false],
-    ['승인되지 않은 주소', 'https://api.example.test', AT, DONE, false],
-    ['값 확정 전', API, AT, { ...DONE, ownerFixed: false }, false],
+  it.each<[string, string | null, HubLegalRecord, boolean]>([
+    ['승인된 API와 확정 기록(시행 전이어도 빌드에 포함)', API, DONE, true],
+    ['API 주소 없음', null, DONE, false],
+    ['승인되지 않은 주소', 'https://api.example.test', DONE, false],
+    ['값 확정 전', API, { ...DONE, ownerFixed: false }, false],
     [
       '기간 하나 미확정',
       API,
-      AT,
       { ...DONE, periods: { ...DONE.periods, withdrawal: { days: 5, fixed: false } } },
       false,
     ],
-  ])('%s', (_name, api, now, legal, open) => {
-    expect(resolveHubOpen(api, now, legal)).toBe(open);
+  ])('%s', (_name, api, legal, open) => {
+    expect(resolveHubOpen(api, legal)).toBe(open);
   });
 
-  it('저장소의 실제 기록은 시행 시각 전에는 열지 않고, 시행 시각부터 연다', () => {
-    expect(resolveHubOpen(API, Date.parse('2026-12-30T17:59:59+09:00'))).toBe(false);
-    expect(resolveHubOpen(API, Date.parse('2026-12-30T18:00:00+09:00'))).toBe(true);
+  it('실행 조건은 처리방침 1.2 시행 시각(17:00 KST)에 맞춰 정각부터 연다', () => {
+    // 실제 처리방침 1.2 기록(2026-12-30 17:00 KST) 기준이다.
+    expect(documentHubOpenNow(new Date('2026-12-30T16:59:59+09:00'))).toBe(false);
+    expect(documentHubOpenNow(new Date('2026-12-30T17:00:00+09:00'))).toBe(true);
+    expect(documentHubOpenNow(new Date('2027-01-01T00:00:00+09:00'))).toBe(true);
   });
 
   it('시험용 모드는 임시 폴더와 개발 서버에서만 예시 자료로 열고, 배포 폴더로는 열지 않는다', () => {
-    const base = { root: path.resolve('.'), apiOrigin: API, now: AT };
+    const base = { root: path.resolve('.'), apiOrigin: API };
     const hub = { ...base, mode: 'e2e-mock-hub' };
     const sample = { open: true, sample: true };
     const closed = { open: false, sample: false };
@@ -67,7 +64,6 @@ describe('문서 허브를 여는 조건', () => {
       }),
     ).toEqual(closed);
     const product = { ...base, mode: 'production', command: 'build' as const, outDir: 'dist' };
-    expect(hubBuildState({ ...product, legal: DONE, now: BEFORE })).toEqual(closed);
     expect(hubBuildState({ ...product, legal: DONE })).toEqual({ open: true, sample: false });
   });
 });

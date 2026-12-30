@@ -30,12 +30,12 @@ export interface HubLegalRecord {
   };
 }
 
-// 처리방침 1.2 기록. 시행은 2026-12-30 18:00 KST다(운영자 결정). 기간 값은 운영자가 정한 값이다.
+// 처리방침 1.2 기록. 시행은 2026-12-30 17:00 KST다(운영자 결정). 기간 값은 운영자가 정한 값이다.
 // 근거: 백업 35일과 삭제 표시 40일은 문서 허브 계약 10.0절과 구현 상수(platform-services DocumentHubItems), 탈퇴 5일은 계약 10.0절의 120시간 기한이다.
 export const PRIVACY_HUB_LEGAL: HubLegalRecord = {
   ownerFixed: HUB_PRIVACY_OWNER_FIXED,
   effectiveDate: '2026-12-30',
-  effectiveTime: '18:00',
+  effectiveTime: '17:00',
   noticeDate: '2026-12-30',
   periods: {
     backup: { days: 35, fixed: true },
@@ -68,7 +68,7 @@ export function hubEffectiveAt(legal: HubLegalRecord): number | null {
   return Number.isNaN(at) ? null : at;
 }
 
-// 본문과 화면에 쓰는 시행 표기. 예: "2026-12-30 18:00". 값이 없으면 null.
+// 본문과 화면에 쓰는 시행 표기. 예: "2026-12-30 17:00". 값이 없으면 null.
 export function hubEffectiveLabel(legal: HubLegalRecord): string | null {
   if (hubEffectiveAt(legal) === null) return null;
   return `${legal.effectiveDate} ${legal.effectiveTime}`;
