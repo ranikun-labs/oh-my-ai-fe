@@ -364,23 +364,26 @@ Owner 결정(2026-12-30, RPL-393): 공개 웹의 배포 기준은 `main`이다. 
 
 ### 12.1 구성
 
-| 파일                                | 역할                                                                                                                                                                                        |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.github/workflows/web-release.yml` | `push` on `main`, `workflow_dispatch`(mode: `release` \| `rollback`, `version_id`). job `check`(main 끝 확인), `release`(빌드·민감정보 검사·허브 확인·배포·확인), `rollback`(수동 되돌리기) |
-| `scripts/web-release-policy.mjs`    | 판단 함수: version 읽기, 같은 SHA 건너뛰기, 자동 되돌리기 제외 조건, UUID 검사                                                                                                              |
-| `scripts/web-smoke.mjs`             | 배포 뒤 HTTP 확인(9장 목록, 보안 헤더 4개, 자산 경로와 Content-Type). 재시도 상한 6회 × 10초                                                                                                |
-| `scripts/deploy-build.mjs`          | 빠진 공개 주소 변수 3개를 `src/lib/beta-api/origin.ts`의 승인 값으로 채운다(값이 다르면 여전히 실패)                                                                                        |
+| 파일                                | 역할                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.github/workflows/web-release.yml` | `push` on `main`, `workflow_dispatch`(mode: `release` \| `rollback`, `version_id`). job `check`(main 끝 확인), `build`(설치, `pnpm verify`, `pnpm deploy:build`, 민감정보 검사, dist artifact 업로드. environment와 id-token 없음), `deploy`(environment `devai-web`, id-token. 설치 없음. main 끝 재확인, 허브 401 확인, 배포, 확인), `rollback`(수동 되돌리기) |
+| `scripts/web-release-policy.mjs`    | 판단 함수: version 읽기, 같은 SHA 건너뛰기, 자동 되돌리기 제외 조건, UUID 검사                                                                                                                                                                                                                                                                                   |
+| `scripts/web-smoke.mjs`             | 배포 뒤 HTTP 확인(9장 목록, 보안 헤더 4개, 자산 경로와 Content-Type). 재시도 상한 6회 × 10초                                                                                                                                                                                                                                                                     |
+| `scripts/deploy-build.mjs`          | 빠진 공개 주소 변수 3개를 `src/lib/beta-api/origin.ts`의 승인 값으로 채운다(값이 다르면 여전히 실패)                                                                                                                                                                                                                                                             |
 
 - 모든 job은 `vars.DEVAI_WEB_RELEASE_ENABLED == 'true'`이고 ref가 `refs/heads/main`일 때만 시작한다. 꺼져 있으면 `devai-web` 환경을 참조하지 않아 GitHub가 보호 없는 환경을 만들지 않는다.
 - `concurrency` 그룹은 하나이고 `cancel-in-progress: false`다. 배포 중간에 취소하지 않는다.
 - 셸에 `${{ inputs }}`를 직접 넣지 않는다. 입력은 `env`로 넘기고 UUID 형식을 검사한다.
 - 자격증명은 배포 step 안에서만 GitHub OIDC → AWS 역할(`vars.DEVAI_WEB_DEPLOY_ROLE_ARN`) → SSM `/ranikun/dev/devai-web/cloudflare-deploy-token` 순서로 얻고, 즉시 마스킹해 그 step의 환경 변수로만 전달한다.
+- 모든 run 단계는 `defaults.run.shell: bash`(pipefail 켜짐)로 돈다. 파이프 앞 단계가 실패하면 step이 실패한다. `web-release-workflow.test.mjs`가 이 설정과 job 분리를 막는다.
+- AWS 리전은 워크플로에 `ap-northeast-2`로 적었다. 계정은 저장소 변수 `vars.DEVAI_CLOUDFLARE_ACCOUNT_ID`를 wrangler의 공식 환경 변수 `CLOUDFLARE_ACCOUNT_ID`로 넘긴다. 값은 문서와 저장소에 적지 않는다.
+- artifact 액션은 확인한 커밋 SHA로 고정했다: `actions/upload-artifact@ea165f8d…`(v4.6.2), `actions/download-artifact@d3f86a10…`(v4.3.0).
 
 ### 12.2 배포 순서(한 번 실행할 때)
 
 1. main 끝인지 확인한다. 아니면 건너뛴다.
-2. `pnpm deploy:build`로 빌드하고 검사한다. 민감정보 검사(7.1)와 번들 주소 허용 목록 검사(7.2)를 같이 돈다.
-3. 허브가 열린 빌드면 허브 API 미인증 응답이 401인지 본다. 404나 다른 값이면 중단한다.
+2. build: `pnpm verify`로 전체 검사를 먼저 하고, 그 뒤 `pnpm deploy:build`로 공개 dist를 만든다. 민감정보 검사(7.1)와 번들 주소 허용 목록 검사(7.2)를 같이 돈다. 검사가 하나라도 실패하면 dist는 artifact로 올라가지 않는다.
+3. deploy: 설치 없이 artifact의 dist를 받고, 배포 직전 main 끝을 다시 확인한다. 문서 허브 API는 빌드 로그와 무관하게 항상 미인증 401인지 본다. 401이 아니면 중단한다(허브 열림 여부는 실행 시각 기준으로 바뀔 수 있다).
 4. 지금 공개 중인 version과 tag(main SHA)를 `deployments status`와 `versions view`로 기록한다. 하나가 100%가 아니거나 tag를 못 읽으면 "모름"으로 적는다.
 5. 같은 SHA가 이미 공개 중이고 수동 release가 아니면 건너뛴다.
 6. `versions upload --tag <SHA>` → 출력의 `version_id`(UUID 검사) → `versions deploy <id>@100 --yes`.
@@ -406,7 +409,7 @@ Owner 결정(2026-12-30, RPL-393): 공개 웹의 배포 기준은 `main`이다. 
 
 1. 법률 정본을 Backend로 옮긴다(별도 설계 승인). 그 전에는 `deploy:build`가 법률 승인 값 없음으로 실패하는 것이 정상이다. 이 검사를 우회하거나 값을 만들지 않는다. 이 문서는 "법률 정본을 Backend로 옮긴 뒤에 켠다"를 전제로 한다.
 2. 환경 `devai-web`을 만든다. 승인자는 두지 않고(main 병합 승인이 배포 승인을 겸한다, AGENTS.md), 배포 브랜치는 `main`만 허용한다. 배포 역할 이름은 `dev-devai-web-deploy`이며 그 ARN을 `vars.DEVAI_WEB_DEPLOY_ROLE_ARN`에 넣는다. SSM 토큰 이름은 `/ranikun/dev/devai-web/cloudflare-deploy-token`이다. 역할 신뢰 정책은 `main` ref만 허용한다. 이 설정은 운영 세션 한 곳에서 한다(DEC-085, RPL-400). 이 PR은 설정을 바꾸지 않는다.
-3. 저장소 변수 `DEVAI_AWS_REGION`을 넣는다(12.5 참고).
+3. 저장소 변수 `DEVAI_CLOUDFLARE_ACCOUNT_ID`에 계정 ID를 넣는다(값은 운영 세션에서만. 12.5 참고).
 4. 스위치 `DEVAI_WEB_RELEASE_ENABLED=true`를 켠다. Owner 승인 뒤에만.
 5. 실제 배포 1회와 되돌리기 1회(`rollback`)를 확인하고 8장에 기록한다.
 6. Cloudflare 대시보드의 Git 연동(Build·Deploy command, Production branch)을 해제하고 옛 변수를 정리한다.
@@ -415,9 +418,13 @@ Owner 결정(2026-12-30, RPL-393): 공개 웹의 배포 기준은 `main`이다. 
 ### 12.5 한계와 확인하지 못한 것(NOT_RUN)
 
 - 실제 실행: AWS 역할, SSM 값, Cloudflare 호출, GitHub 환경과 변수는 이 PR에서 호출하지 않았다. 워크플로 실행은 NOT_RUN이다.
-- artifact 액션(`upload-artifact`·`download-artifact`)의 커밋 SHA를 이 세션에서 읽지 못했다. 고정되지 않은 액션은 쓰지 않으려고 build와 deploy를 한 job에 두었다. 자격증명은 배포 step에서만 받는다. 다만 job 전체의 `id-token: write` 권한은 빌드 step에서도 열려 있다. 빌드와 배포를 분리하려면 SHA를 확인한 뒤 artifact로 옮긴다.
-- `wrangler deployments status --json`과 `versions view --json`의 출력 구조(tag의 위치, `workers/tag` annotation)는 4.173.1 문서에 명시되지 않아 확인하지 못했다. 읽지 못하면 "모름"으로 처리하고 자동 되돌리기를 하지 않는다(fail-closed).
-- wrangler의 계정 ID: 워크플로는 계정 ID를 따로 넣지 않는다. 토큰 하나로 계정이 정해지지 않으면 `versions upload`가 실패한다. 계정 ID를 어떻게 줄지 Owner와 정한다. 계정번호는 저장소에 적지 않는다.
-- `AWS_REGION`은 `vars.DEVAI_AWS_REGION`에서 읽는다. 이 변수는 새로 필요하다.
+- wrangler 4.173.1 소스(npm 패키지를 새 폴더에 받아 읽기만, 실행하지 않음)로 확인한 출력 구조:
+  - `deployments status --json`: 최신 deployment 객체. `versions[].version_id`와 `percentage`가 있다. 파서는 이 구조를 쓴다.
+  - `versions view <id> --json`: version 객체. tag는 `annotations["workers/tag"]`에 있다(`versions upload --tag`가 이 값을 쓴다).
+  - `WRANGLER_OUTPUT_FILE_PATH`: `type: "version-upload"`, `worker_name`, `version_id` 줄. 파서는 이름이 `devai`인 기록만 받는다.
+  - 이 구조는 소스 기준이며, 실제 CLI 실행으로는 NOT_RUN이다. 읽지 못하면 "모름"으로 처리하고 자동 되돌리기를 하지 않는다(fail-closed).
+- 계정 ID: `CLOUDFLARE_ACCOUNT_ID`(wrangler 공식 환경 변수)에 `vars.DEVAI_CLOUDFLARE_ACCOUNT_ID`를 넣는다. 저장소 변수가 비어 있으면 `versions upload`가 실패한다.
+- 리전: `ap-northeast-2`를 워크플로에 적었다. 별도 변수는 없다.
+- 남은 한계: 배포 뒤 확인은 HTTP 응답만 본다. 자산이 HTML 200으로 오는 경우는 막지 못한다(10장).
 - 배포 뒤 확인은 HTTP 응답만 본다. 자산이 HTML 200으로 오는 경우는 막지 못한다(10장).
 - 되돌리기 뒤에도 다음 `main` 병합은 다시 배포한다. 멈추려면 12.3의 스위치를 쓴다.
