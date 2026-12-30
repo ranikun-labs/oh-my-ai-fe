@@ -62,17 +62,17 @@ describe('가입이 열린 운영 빌드(따로 켜는 변수 없음)', () => {
     expect(on(CURRENT)).toBeNull();
   });
 
-  it('옛 승인 값이면 실패한다', () => {
-    expect(on(OLD)).toContain('승인 값과 다릅니다');
+  it('옛 기록 값이면 실패한다', () => {
+    expect(on(OLD)).toContain('기록과 다릅니다');
   });
 
-  it('승인 값이 한 글자만 달라도 실패한다', () => {
-    expect(on(CURRENT.slice(0, 63) + 'b')).toContain('승인 값과 다릅니다');
+  it('기록 값이 한 글자만 달라도 실패한다', () => {
+    expect(on(CURRENT.slice(0, 63) + 'b')).toContain('기록과 다릅니다');
   });
 
-  it('승인 값이 없으면 실패한다', () => {
-    expect(on(undefined)).toContain('DEVAI_LEGAL_APPROVED_SHA256');
-    expect(on('   ')).toContain('DEVAI_LEGAL_APPROVED_SHA256');
+  it('기록 값이 없으면 실패하고 기준 파일 이름을 알린다', () => {
+    expect(on(undefined)).toContain('scripts/legal-approved.json');
+    expect(on('   ')).toContain('scripts/legal-approved.json');
   });
 
   it('형식이 틀리면(대문자, 짧음, 줄바꿈) 실패한다', () => {

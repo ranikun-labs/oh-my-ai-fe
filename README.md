@@ -143,7 +143,7 @@ export DEVAI_E2E_OUT_DIR=node_modules/.cache/devai-e2e-mock DEVAI_MOCK_E2E=1
 corepack pnpm build:e2e-mock && corepack pnpm test:e2e
 ```
 
-A production `pnpm build` with these addresses also checks the approved legal text (`DEVAI_LEGAL_APPROVED_SHA256`) and the
+A production `pnpm build` with these addresses also checks the approved legal text (`scripts/legal-approved.json`) and the
 privacy policy effective date. See `docs/deploy/cloudflare.md`.
 
 The Document Hub screens (`/documents`) have no build switch. A build includes them only when the approved API address is set,
