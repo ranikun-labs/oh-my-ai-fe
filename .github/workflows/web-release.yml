@@ -405,6 +405,7 @@ jobs:
     permissions:
       contents: read
       deployments: read
+      actions: read
       id-token: write
     env:
       CI: 'true'
@@ -479,26 +480,66 @@ jobs:
           JS
           )"
           main_sha="$(gh api "repos/${REPO}/git/ref/heads/main" --jq .object.sha 2>/dev/null)" || main_sha=""
+          # 성공 기록 판정(보완): 상태 이력 전체를 보고, success를 만든 실행의 deploy job이 대상 SHA에서 성공했는지 본다.
+          # rollback job이 만든 success는 인정하지 않는다. 조회 하나라도 실패하면 lookup-failed로 차단한다.
+          lookup_ok=true
           has_success=false
           if [ -n "$target_tag" ]; then
-            gh api "repos/${REPO}/deployments?environment=devai-web&sha=${target_tag}" > "$work/deps.json" 2>/dev/null || echo '[]' > "$work/deps.json"
-            : > "$work/states.tsv"
+            if ! gh api "repos/${REPO}/deployments?environment=devai-web&sha=${target_tag}&per_page=100" > "$work/deps.json" 2>/dev/null; then
+              lookup_ok=false
+              echo '[]' > "$work/deps.json"
+            fi
+            rm -rf "$work/st" "$work/jobs"
+            mkdir -p "$work/st" "$work/jobs"
             for id in $(jq -r '.[].id' "$work/deps.json"); do
-              st="$(gh api "repos/${REPO}/deployments/${id}/statuses?per_page=1" --jq '.[0].state // ""' 2>/dev/null)" || st="?"
-              printf '%s\t%s\n' "$id" "$st" >> "$work/states.tsv"
+              if ! gh api "repos/${REPO}/deployments/${id}/statuses?per_page=100" > "$work/st/${id}.json" 2>/dev/null; then
+                lookup_ok=false
+              fi
             done
-            has_success="$(DEPS="$work/deps.json" STATES="$work/states.tsv" TARGET="$target_tag" node --input-type=module <<'JS'
+            cand_run_ids="$(WORK="$work" node --input-type=module <<'JS'
             import { readFileSync } from 'node:fs';
-            import { hasSuccessRecord } from './scripts/web-release-policy.mjs';
-            const deps = JSON.parse(readFileSync(process.env.DEPS, 'utf8'));
-            const states = Object.fromEntries(readFileSync(process.env.STATES, 'utf8').split('\n').filter(Boolean).map((l) => l.split('\t')));
-            process.stdout.write(String(hasSuccessRecord(deps, states, process.env.TARGET)));
+            import { successCandidates } from './scripts/web-release-policy.mjs';
+            const W = process.env.WORK;
+            const deps = JSON.parse(readFileSync(W + '/deps.json', 'utf8'));
+            const byId = {};
+            for (const d of deps) byId[String(d.id)] = JSON.parse(readFileSync(`${W}/st/${d.id}.json`, 'utf8'));
+            const ids = [...new Set(successCandidates(deps, byId).map((c) => c.runId).filter(Boolean))];
+            process.stdout.write(ids.join('\n'));
+          JS
+          )" || lookup_ok=false
+            for rid in $cand_run_ids; do
+              if ! gh api "repos/${REPO}/actions/runs/${rid}/jobs?per_page=100" --jq '[.jobs[] | {name, conclusion, head_sha}]' > "$work/jobs/${rid}.json" 2>/dev/null; then
+                lookup_ok=false
+              fi
+            done
+            verdict="$(WORK="$work" LOOKUP_OK="$lookup_ok" TARGET="$target_tag" node --input-type=module <<'JS'
+            import { existsSync, readFileSync } from 'node:fs';
+            import { successCandidates, verifiedDeploySuccess } from './scripts/web-release-policy.mjs';
+            const W = process.env.WORK;
+            let ok = process.env.LOOKUP_OK === 'true';
+            const readJson = (p) => {
+              try { return JSON.parse(readFileSync(p, 'utf8')); } catch { ok = false; return null; }
+            };
+            const deps = readJson(W + '/deps.json') ?? [];
+            const byId = {};
+            for (const d of deps) byId[String(d.id)] = readJson(`${W}/st/${d.id}.json`) ?? [];
+            const cands = successCandidates(deps, byId);
+            const jobs = {};
+            for (const c of cands) {
+              if (!c.runId || c.runId in jobs) continue;
+              const p = `${W}/jobs/${c.runId}.json`;
+              jobs[c.runId] = existsSync(p) ? readJson(p) : null;
+            }
+            const hasSuccess = verifiedDeploySuccess(process.env.TARGET, cands, jobs);
+            process.stdout.write(JSON.stringify({ hasSuccess, lookupOk: ok }));
           JS
           )"
+            has_success="$(jq -r '.hasSuccess' <<< "$verdict")"
+            lookup_ok="$(jq -r '.lookupOk' <<< "$verdict")"
           fi
           is_anc=false
           if [ -n "$target_tag" ] && [ -n "$main_sha" ] && git merge-base --is-ancestor "$target_tag" "$main_sha"; then is_anc=true; fi
-          decision="$(FOUND="$found" TARGET="$target_tag" LIVE="$live_tag" IS_ANC="$is_anc" HAS_SUCCESS="$has_success" node --input-type=module <<'JS'
+          decision="$(FOUND="$found" TARGET="$target_tag" LIVE="$live_tag" IS_ANC="$is_anc" HAS_SUCCESS="$has_success" LOOKUP_OK="$lookup_ok" node --input-type=module <<'JS'
           import { execFileSync } from 'node:child_process';
           import { legalContentMatch, legalFilesFromSource, rollbackDecision } from './scripts/web-release-policy.mjs';
           const show = (sha, p) => {
@@ -524,6 +565,7 @@ jobs:
             hasSuccessRecord: process.env.HAS_SUCCESS === 'true',
             liveTag: l || null,
             legalMatch: legal,
+            lookupOk: process.env.LOOKUP_OK === 'true',
           });
           process.stdout.write(JSON.stringify(d));
           JS
