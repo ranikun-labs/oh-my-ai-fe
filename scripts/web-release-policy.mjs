@@ -103,3 +103,50 @@ export function parseChangedFiles(text) {
     .map((line) => line.trim())
     .filter((line) => line !== '');
 }
+
+// ── 법률 변경 판정(RPL-393, Owner 2026-12-30 추가 요구) ──
+// 법률 문구 파일을 바꾼 배포만 Owner 승인 환경(devai-web-legal)을 거친다. 일반 배포는 main 병합이 승인을 겸한다.
+// 기준은 GitHub Deployments의 마지막 success 배포 SHA다. 같은 PR에서 문서와 기준 파일을 함께 고쳐도 우회되지 않게
+// 기준 SHA 대비 "법률 목록 파일 + legal-hash.mjs + legal-approved.json" 중 하나라도 바뀌면 승인을 요구한다.
+export const LEGAL_GATE_EXTRA_FILES = ['scripts/legal-hash.mjs', 'scripts/legal-approved.json'];
+
+// legal-hash.mjs 소스를 실행하지 않고 텍스트로 LEGAL_FILES 목록을 읽는다. 읽지 못하면 null.
+export function legalFilesFromSource(source) {
+  if (typeof source !== 'string') return null;
+  const m = source.match(/export const LEGAL_FILES = \[([\s\S]*?)\];/);
+  if (!m) return null;
+  const files = [...m[1].matchAll(/'([^'\n]+)'/g)].map((x) => x[1]);
+  return files.length > 0 ? files : null;
+}
+
+// 마지막 success 배포 SHA. deployments는 최신순이고 latestStateById는 배포 id → 최신 상태 문자열이다.
+export function latestSuccessSha(deployments, latestStateById) {
+  for (const d of Array.isArray(deployments) ? deployments : []) {
+    if (latestStateById?.[String(d.id)] === 'success' && isFullSha(d.sha)) return d.sha;
+  }
+  return null;
+}
+
+// 법률 승인이 필요한지 판정한다. 모르면 필요하다(fail-closed).
+export function legalGateDecision({
+  manualRelease = false,
+  baseSha,
+  isAncestor,
+  changedFiles,
+  baseSource,
+  headSource,
+}) {
+  if (manualRelease) return { legalChanged: true, reason: 'manual-release', files: [] };
+  if (!isFullSha(baseSha)) return { legalChanged: true, reason: 'base-unknown', files: [] };
+  if (isAncestor !== true) return { legalChanged: true, reason: 'base-not-ancestor', files: [] };
+  if (!Array.isArray(changedFiles))
+    return { legalChanged: true, reason: 'diff-unknown', files: [] };
+  const baseList = legalFilesFromSource(baseSource);
+  const headList = legalFilesFromSource(headSource);
+  if (!baseList || !headList)
+    return { legalChanged: true, reason: 'legal-list-unknown', files: [] };
+  const watched = new Set([...baseList, ...headList, ...LEGAL_GATE_EXTRA_FILES]);
+  const files = changedFiles.filter((file) => watched.has(file));
+  if (files.length > 0) return { legalChanged: true, reason: 'legal-file-changed', files };
+  return { legalChanged: false, reason: 'no-legal-change', files: [] };
+}

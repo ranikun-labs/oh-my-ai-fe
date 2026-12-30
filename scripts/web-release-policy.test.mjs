@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { LEGAL_FILES } from './legal-hash.mjs';
 import {
+  legalFilesFromSource,
+  latestSuccessSha,
+  legalGateDecision,
+} from './web-release-policy.mjs';
+import {
   activeVersions,
   autoRollbackDecision,
   hubProbePasses,
@@ -158,5 +163,116 @@ describe('자동 되돌리기 제외 조건', () => {
   it('diff 줄 파싱은 빈 줄을 버린다', () => {
     expect(parseChangedFiles('a.ts\n\nb.ts\n')).toEqual(['a.ts', 'b.ts']);
     expect(parseChangedFiles(undefined)).toEqual([]);
+  });
+});
+
+const SRC = (files) =>
+  `export const LEGAL_FILES = [\n${files.map((f) => `  '${f}',`).join('\n')}\n];\n`;
+const HEAD_SRC = SRC(LEGAL_FILES);
+const BASE = 'a'.repeat(40);
+const gate = (over) =>
+  legalGateDecision({
+    baseSha: BASE,
+    isAncestor: true,
+    changedFiles: ['src/components/Foo.tsx'],
+    baseSource: HEAD_SRC,
+    headSource: HEAD_SRC,
+    ...over,
+  });
+
+describe('법률 목록 텍스트 읽기(실행 없이)', () => {
+  it('현재 legal-hash.mjs의 LEGAL_FILES 전체를 같은 순서로 읽는다', () => {
+    expect(legalFilesFromSource(HEAD_SRC)).toEqual(LEGAL_FILES);
+    expect(LEGAL_FILES.length).toBe(20);
+  });
+  it('목록이 없거나 깨졌으면 null', () => {
+    expect(legalFilesFromSource(undefined)).toBeNull();
+    expect(legalFilesFromSource('export const OTHER = 1;')).toBeNull();
+    expect(legalFilesFromSource('export const LEGAL_FILES = [];')).toBeNull();
+  });
+});
+
+describe('기준 배포 SHA 고르기', () => {
+  it('최신순에서 최신 상태가 success인 첫 배포의 SHA를 쓴다', () => {
+    const deps = [
+      { id: 3, sha: 'c'.repeat(40) },
+      { id: 2, sha: 'b'.repeat(40) },
+      { id: 1, sha: 'a'.repeat(40) },
+    ];
+    expect(latestSuccessSha(deps, { 3: 'failure', 2: 'success', 1: 'success' })).toBe(
+      'b'.repeat(40),
+    );
+  });
+  it('success가 없으면 null(기준 모름)', () => {
+    expect(latestSuccessSha([{ id: 1, sha: BASE }], { 1: 'in_progress' })).toBeNull();
+    expect(latestSuccessSha([], {})).toBeNull();
+    expect(latestSuccessSha(undefined, undefined)).toBeNull();
+  });
+});
+
+describe('법률 승인 판정(legalGateDecision)', () => {
+  it('일반 코드 변경은 승인 없음', () => {
+    expect(gate({})).toMatchObject({ legalChanged: false, reason: 'no-legal-change' });
+  });
+  it('법률 문서만 바꾸면(해시 파일은 그대로) 승인 필요', () => {
+    const d = gate({ changedFiles: [LEGAL_FILES[0]] });
+    expect(d).toMatchObject({
+      legalChanged: true,
+      reason: 'legal-file-changed',
+      files: [LEGAL_FILES[0]],
+    });
+  });
+  it('문서와 기준 파일을 같은 변경에 함께 넣어도 승인 필요(우회 차단)', () => {
+    const d = gate({ changedFiles: [LEGAL_FILES[0], 'scripts/legal-approved.json'] });
+    expect(d.legalChanged).toBe(true);
+    expect(d.files).toEqual([LEGAL_FILES[0], 'scripts/legal-approved.json']);
+  });
+  it('기준 파일 해시 코드만 바꿔도 승인 필요', () => {
+    expect(gate({ changedFiles: ['scripts/legal-hash.mjs'] }).legalChanged).toBe(true);
+  });
+  it('목록에서 파일을 뺀 변경도 승인 필요(기준 쪽 목록 포함)', () => {
+    const headWithout = SRC(LEGAL_FILES.slice(1));
+    const removed = LEGAL_FILES[0];
+    const d = gate({ changedFiles: [removed], headSource: headWithout });
+    expect(d).toMatchObject({ legalChanged: true, reason: 'legal-file-changed' });
+  });
+  it('목록 밖 파일은 법률 변경이 아니다', () => {
+    expect(gate({ changedFiles: ['src/constants/routes.ts'] }).legalChanged).toBe(false);
+  });
+  it('기준 SHA를 모르면 승인 필요', () => {
+    expect(gate({ baseSha: null })).toMatchObject({ legalChanged: true, reason: 'base-unknown' });
+    expect(gate({ baseSha: 'xyz' })).toMatchObject({ legalChanged: true, reason: 'base-unknown' });
+  });
+  it('기준이 조상 커밋이 아니면 승인 필요', () => {
+    expect(gate({ isAncestor: false })).toMatchObject({
+      legalChanged: true,
+      reason: 'base-not-ancestor',
+    });
+    expect(gate({ isAncestor: undefined })).toMatchObject({ legalChanged: true });
+  });
+  it('변경 목록을 못 읽으면 승인 필요', () => {
+    expect(gate({ changedFiles: null })).toMatchObject({
+      legalChanged: true,
+      reason: 'diff-unknown',
+    });
+  });
+  it('기준이나 현재 목록을 텍스트로 못 읽으면 승인 필요', () => {
+    expect(gate({ baseSource: null })).toMatchObject({
+      legalChanged: true,
+      reason: 'legal-list-unknown',
+    });
+    expect(gate({ headSource: 'broken' })).toMatchObject({
+      legalChanged: true,
+      reason: 'legal-list-unknown',
+    });
+  });
+  it('수동 release는 항상 승인 필요', () => {
+    expect(gate({ manualRelease: true })).toMatchObject({
+      legalChanged: true,
+      reason: 'manual-release',
+    });
+  });
+  it('되돌리기 뒤처럼 기준이 없으면 승인 필요', () => {
+    expect(gate({ baseSha: null, changedFiles: [] }).legalChanged).toBe(true);
   });
 });
