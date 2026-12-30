@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -89,6 +89,26 @@ describe('법률 문구 지문 (RPL-647)', () => {
 
   it('목록의 파일은 모두 실제로 있다', () => {
     expect(() => readLegalFiles(ROOT)).not.toThrow();
+  });
+});
+
+// 새 게시 문서(src/legal/*.json, 버전 파일 src/constants/legal-versions/*.ts)는 목록이나 제외 근거 중 하나에 반드시 있어야 한다(RPL-393).
+describe('게시 문서 파일은 자동으로 목록에 잡힌다(RPL-393)', () => {
+  const listed = (dir, pattern) =>
+    readdirSync(path.join(ROOT, dir))
+      .filter((name) => pattern.test(name))
+      .map((name) => dir + '/' + name);
+  const docs = [
+    ...listed('src/legal', /\.json$/),
+    ...listed('src/constants/legal-versions', /^(?!.*\.test\.ts$).*\.ts$/),
+  ];
+
+  it('게시 문서 파일이 하나 이상 있다', () => {
+    expect(docs.length).toBeGreaterThan(0);
+  });
+  it('모든 게시 문서 파일은 목록에 있거나 이유 있는 제외 목록에 있다', () => {
+    const missing = docs.filter((file) => !LEGAL_FILES.includes(file) && !(file in LEGAL_EXCLUDED));
+    expect(missing).toEqual([]);
   });
 });
 

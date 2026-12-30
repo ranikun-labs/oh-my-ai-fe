@@ -20,6 +20,10 @@ export const LEGAL_FILES = [
   'src/constants/legal-document.ts',
   'src/constants/legal-owner-fields.ts',
   'src/constants/legal-periods.ts',
+  'src/constants/legal-versions/privacy-1.0.ts',
+  'src/constants/legal-versions/privacy-1.1.ts',
+  'src/constants/legal-versions/privacy-1.2.ts',
+  'src/constants/legal-versions/terms-1.0.ts',
   'src/constants/privacy-policy-hub.ts',
   'src/constants/privacy-policy.ts',
   'src/constants/public-notice.ts',
@@ -27,6 +31,12 @@ export const LEGAL_FILES = [
   'src/constants/terms-hub.ts',
   'src/constants/terms-version.ts',
   'src/constants/terms.ts',
+  'src/lib/legal-current-state.ts',
+  'src/lib/legal-current.ts',
+  'src/legal/privacy-1.0.json',
+  'src/legal/privacy-1.1.json',
+  'src/legal/privacy-1.2.json',
+  'src/legal/terms-1.0.json',
   'src/pages/beta/PrivacyPolicyPage.tsx',
   'src/pages/beta/TermsPage.tsx',
   'src/styles/legal.css',
@@ -36,6 +46,27 @@ export const LEGAL_FILES = [
 // 대상 기준: 문구, 시행일, 버전, 표시 조건, 표시 스타일 중 하나라도 바꿀 수 있으면 LEGAL_FILES에 넣는다.
 export const LEGAL_EXCLUDED = {
   'src/constants/routes.ts': '경로 상수만 있다(주소 문자열). 문구·시행일·표시 조건을 담지 않는다.',
+  'src/constants/devai-auth-flag.ts':
+    '인증 클라이언트 켜기 스위치 하나다. 문구·시행일·버전이 없다.',
+  'src/constants/devai-auth.ts':
+    '인증 화면의 입력 검사 상수(길이 등)와 안내 조건이다. 법률 문구·시행일·버전이 없다.',
+  'src/constants/service-open-rule.ts':
+    '기본 기능 공개 여부 규칙이다(RPL-673). 법률 문구·시행일·버전이 없다.',
+  'src/constants/service-open.ts':
+    '기본 기능 공개 값 하나를 내보낸다. 법률 문구·시행일·버전이 없다.',
+  'src/lib/beta-api/consent-entry.ts':
+    '동의 요청 진입 로직이다. 버전과 문구는 서버 현재 법률 값을 받아 쓴다(하드코딩 없음).',
+  'src/lib/beta-api/consent.ts':
+    '동의 요청 전송 로직이다. 버전과 문구는 서버 현재 법률 값을 받아 쓴다(하드코딩 없음).',
+  'src/lib/beta-api/origin.ts': 'API 주소 검사 로직이다. 법률 문구·시행일·버전이 없다.',
+  'src/lib/beta-api/rate-limit.ts': '요청 횟수 제한 로직이다. 법률 문구·시행일·버전이 없다.',
+  'src/lib/devai-auth/account-label.ts': '계정 표시 이름 로직이다. 법률 문구·시행일·버전이 없다.',
+  'src/lib/devai-auth/client.ts':
+    '인증 API 클라이언트다. 법률 문구·시행일·버전이 없다(응답 본문은 계약 검증만 한다).',
+  'src/lib/devai-auth/index.ts': '인증 모듈 진입점 재내보내기다. 법률 문구·시행일·버전이 없다.',
+  'src/lib/devai-auth/signup-marker.ts': '가입 표식 저장 로직이다. 법률 문구·시행일·버전이 없다.',
+  'src/constants/legal-versions/terms-draft-1.1.ts':
+    '약관 1.1 초안 빌더다. 아직 게시하지 않았고 화면이 쓰지 않는다. 게시할 때 src/legal/terms-1.1.json을 만들고 목록에 넣는다.',
 };
 
 // 비교 기준 파일(저장소 경로). 환경 변수는 읽지 않는다.
