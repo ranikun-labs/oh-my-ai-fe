@@ -152,8 +152,16 @@ export function documentHubGate(): Plugin {
     configResolved(config) {
       if (config.command !== 'build') return;
       const mismatches = [
-        findHubFixedMismatch(HUB_PRIVACY_OWNER_FIXED, PRIVACY_HUB_LEGAL.ownerFixed, 'HUB_PRIVACY_OWNER_FIXED'),
-        findHubFixedMismatch(HUB_TERMS_OWNER_FIXED, TERMS_HUB_LEGAL.ownerFixed, 'HUB_TERMS_OWNER_FIXED'),
+        findHubFixedMismatch(
+          HUB_PRIVACY_OWNER_FIXED,
+          PRIVACY_HUB_LEGAL.ownerFixed,
+          'HUB_PRIVACY_OWNER_FIXED',
+        ),
+        findHubFixedMismatch(
+          HUB_TERMS_OWNER_FIXED,
+          TERMS_HUB_LEGAL.ownerFixed,
+          'HUB_TERMS_OWNER_FIXED',
+        ),
       ].filter((m): m is string => m !== null);
       if (mismatches.length > 0) throw new Error(mismatches.join('\n'));
       const privacyError = findHubPrivacyGateError({

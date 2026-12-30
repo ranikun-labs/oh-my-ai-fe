@@ -58,7 +58,14 @@ describe('문서 허브를 여는 조건', () => {
     const closed = { open: false, sample: false };
     expect(hubBuildState({ ...hub, command: 'build', outDir: E2E_MOCK_OUT_DIR })).toEqual(sample);
     expect(hubBuildState({ ...hub, command: 'serve', outDir: 'dist' })).toEqual(sample);
-    expect(hubBuildState({ ...hub, command: 'build', outDir: 'dist' })).toEqual(closed);
+    expect(
+      hubBuildState({
+        ...hub,
+        command: 'build',
+        outDir: 'dist',
+        legal: { ...DONE, ownerFixed: false },
+      }),
+    ).toEqual(closed);
     const product = { ...base, mode: 'production', command: 'build' as const, outDir: 'dist' };
     expect(hubBuildState({ ...product, legal: DONE, now: BEFORE })).toEqual(closed);
     expect(hubBuildState({ ...product, legal: DONE })).toEqual({ open: true, sample: false });
