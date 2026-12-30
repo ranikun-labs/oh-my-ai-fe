@@ -1,24 +1,33 @@
 // 문서 허브 열림 값(빌드가 넣는 상수)별 화면 문구(RPL-633). 정확히 'true'일 때만 후보가 보이고, 그 밖의 값은 모두 공개 문구다.
+// 처리방침 본문은 서버가 정한 현재 버전(RPL-393)을 따른다. 허브 스위치 값으로 본문을 고르지 않는다.
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// 이 시험들은 처리방침 1.2와 이용약관 1.1을 게시하지 않은 화면을 본다. 실제 기록의 게시 판정은 privacy-policy-hub.test.tsx가 고정한다.
-vi.mock('@/constants/document-hub-legal', async (importOriginal) => {
-  const mod = await importOriginal<typeof import('@/constants/document-hub-legal')>();
-  const privacy = { ...mod.PRIVACY_HUB_LEGAL, ownerFixed: false };
-  const terms = { ...mod.TERMS_HUB_LEGAL, ownerFixed: false };
-  return {
-    ...mod,
-    HUB_PRIVACY_OWNER_FIXED: false,
-    HUB_TERMS_OWNER_FIXED: false,
-    PRIVACY_HUB_LEGAL: privacy,
-    TERMS_HUB_LEGAL: terms,
-    hubPrivacyPublished: (legal = privacy) => mod.hubPrivacyPublished(legal),
-    hubTermsPublished: (legal = terms) => mod.hubTermsPublished(legal),
-  };
-});
+const legal = vi.hoisted(() => ({ privacy: '1.1', terms: '1.0' }));
+
+// 서버 응답 대신 시험이 고른 현재 버전을 준다(화면은 이 훅으로만 버전을 읽는다).
+vi.mock('@/lib/legal-current-state', () => ({
+  useLegalCurrentResult: () => ({
+    kind: 'ok',
+    current: {
+      serverTime: '2026-12-30T08:00:00Z',
+      terms: {
+        version: legal.terms,
+        effectiveAt: '2026-01-01T00:00:00Z',
+        sha256: '0'.repeat(64),
+        reagree: false,
+      },
+      privacy: {
+        version: legal.privacy,
+        effectiveAt: '2026-01-01T00:00:00Z',
+        sha256: '0'.repeat(64),
+      },
+      upcoming: [],
+    },
+  }),
+}));
 
 import { CANDIDATE_COPY } from '@/constants/document-hub-candidates';
 import { PUBLISHED_COPY } from '@/constants/document-hub-copy';
@@ -47,14 +56,18 @@ async function renderPage(name: 'privacy' | 'terms' | 'guide' | 'connect') {
 }
 
 describe('document hub switch values on the screens (RPL-633)', () => {
-  beforeEach(() => vi.resetModules());
+  beforeEach(() => {
+    vi.resetModules();
+    legal.privacy = '1.1';
+    legal.terms = '1.0';
+  });
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.resetModules();
   });
 
   it.each(OFF_VALUES)(
-    'shows the published privacy and terms copy for switch value %j',
+    'shows the published privacy 1.1 and terms 1.0 copy for switch value %j',
     async (value) => {
       vi.stubEnv('DOCUMENT_HUB_OPEN', value);
       const privacy = await renderPage('privacy');
@@ -79,10 +92,21 @@ describe('document hub switch values on the screens (RPL-633)', () => {
     },
   );
 
-  it('shows the candidate guide copy only for exactly "true", and never the unreviewed privacy 1.2 or terms 1.1', async () => {
+  it('shows the privacy 1.2 hub copy when the server says 1.2, whatever the switch value', async () => {
+    legal.privacy = '1.2';
+    for (const value of ['', 'true', 'false']) {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+      vi.stubEnv('DOCUMENT_HUB_OPEN', value);
+      const privacy = await renderPage('privacy');
+      expect(privacy).toContain(HUB_PRIVACY_COPY.toolBullet);
+      expect(privacy).toContain('버전 1.1 전체 내용 보기');
+    }
+  });
+
+  it('shows the candidate guide copy only for exactly "true", and never the unreviewed privacy 1.2 or terms 1.1 on the policy pages', async () => {
     vi.stubEnv('DOCUMENT_HUB_OPEN', 'true');
     const privacy = await renderPage('privacy');
-    // 처리방침 1.2는 허브가 열렸는지가 아니라 법률 확인 기록으로만 나온다.
     expect(privacy).toContain(PUBLISHED_COPY.toolBullet);
     expect(privacy).not.toContain('문서 허브 호출 횟수 기록');
     const terms = await renderPage('terms');

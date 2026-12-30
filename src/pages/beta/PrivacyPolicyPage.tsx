@@ -1,45 +1,55 @@
 import { LegalDocumentView, OtherVersion } from '@/components/beta/LegalDocumentView';
-import { listDocumentPlaceholders } from '@/constants/legal-document';
+import { listDocumentPlaceholders, type LegalDocument } from '@/constants/legal-document';
 import {
   LEGAL_OWNER_FIELDS,
-  VISIT_STATISTICS_ENABLED,
   listBlankLegalFields,
+  VISIT_STATISTICS_ENABLED,
 } from '@/constants/legal-owner-fields';
-import { HUB_PRIVACY_OWNER_FIXED, hubPrivacyPublished } from '@/constants/document-hub-legal';
-import {
-  buildPrivacyPolicy,
-  emailPrivacyPublished,
-  PRIVACY_VERSION_BEFORE_EMAIL,
-  PRIVACY_VERSION_EMAIL,
-} from '@/constants/privacy-policy';
-import { buildHubPrivacyPolicy } from '@/constants/privacy-policy-hub';
+import { PRIVACY_DOCUMENT_1_0 } from '@/constants/legal-versions/privacy-1.0';
+import { PRIVACY_DOCUMENT_1_1 } from '@/constants/legal-versions/privacy-1.1';
+import { PRIVACY_DOCUMENT_1_2 } from '@/constants/legal-versions/privacy-1.2';
+import { useLegalCurrentResult } from '@/lib/legal-current-state';
 
-// 개인정보 처리방침(`/privacy`). 문구는 constants/privacy-policy.ts에 있다. SPA 라우트로만 연다(prerender 대상 아님).
-// 1.1은 이메일 가입 시행일(EMAIL_PRIVACY_EFFECTIVE_DATE)이 정해졌을 때만 나온다. 가입 스위치와는 무관하다(RPL-673).
-// 1.2는 법률 확인 기록(document-hub-legal.ts)이 모두 확정됐을 때만 나온다. 문서 허브가 열렸는지와 무관하다(RPL-633).
+// 게시한 처리방침 파일(src/legal/*.json, 스냅샷)만 보여 준다. 보이는 버전은 서버 응답의 유효 처리방침이 정한다.
+// 서버 응답을 얻지 못하면 가장 최근에 게시한 1.2를 보인다. 웹은 시각으로 버전을 고르지 않는다(RPL-393).
+// 방문 통계 문구가 문서에 들어 있는지 가리키는 문장(public-notice.ts의 고지와 같은 서비스 이름).
+const ANALYTICS_SENTENCE = 'Cloudflare Web Analytics';
+const PUBLISHED = [PRIVACY_DOCUMENT_1_2, PRIVACY_DOCUMENT_1_1, PRIVACY_DOCUMENT_1_0] as const;
+
+function privacyDocumentFor(version: string | null): (typeof PUBLISHED)[number] {
+  return PUBLISHED.find((doc) => doc.version === version) ?? PRIVACY_DOCUMENT_1_2;
+}
+
+// 현재 버전보다 오래된 버전만 접어 보여 준다. 서버가 아직 적용하지 않은 새 버전(예고)의 본문은 화면에 두지 않는다.
+function olderThan(current: (typeof PUBLISHED)[number]) {
+  return PUBLISHED.slice(PUBLISHED.indexOf(current) + 1);
+}
+
 export function PrivacyPolicyPage() {
-  const published = emailPrivacyPublished();
-  const before = buildPrivacyPolicy(LEGAL_OWNER_FIELDS, { emailOnly: published });
-  // HUB_PRIVACY_OWNER_FIXED를 여기서 직접 봐야 확정 전 빌드의 결과물에서 1.2 본문이 빠진다.
-  const hub = HUB_PRIVACY_OWNER_FIXED && hubPrivacyPublished();
-  const doc = HUB_PRIVACY_OWNER_FIXED && hub ? buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS) : before;
+  const result = useLegalCurrentResult();
+  const version = result?.kind === 'ok' ? result.current.privacy.version : null;
+  const current = privacyDocumentFor(version);
+  const doc: LegalDocument = current.build();
+  // 방문 통계 스위치가 게시한 문서와 어긋나면(스위치 참인데 문서에 문구가 없음) 초안으로 막아 둔다(RPL-393).
+  const analyticsMismatch =
+    VISIT_STATISTICS_ENABLED !== null &&
+    VISIT_STATISTICS_ENABLED !== JSON.stringify(doc).includes(ANALYTICS_SENTENCE);
   const draft =
     VISIT_STATISTICS_ENABLED === null ||
+    analyticsMismatch ||
     listBlankLegalFields(LEGAL_OWNER_FIELDS).length > 0 ||
     listDocumentPlaceholders(doc).length > 0;
   return (
     <>
       <LegalDocumentView id="privacy" document={doc} draft={draft} />
-      {hub ? (
-        <OtherVersion id="privacy-previous-email" version={PRIVACY_VERSION_EMAIL} doc={before} />
-      ) : null}
-      {published ? (
+      {olderThan(current).map((other) => (
         <OtherVersion
-          id="privacy-previous"
-          version={PRIVACY_VERSION_BEFORE_EMAIL}
-          doc={buildPrivacyPolicy(LEGAL_OWNER_FIELDS)}
+          key={other.version}
+          id={'privacy-version-' + other.version.replace('.', '-')}
+          version={other.version}
+          doc={other.build()}
         />
-      ) : null}
+      ))}
     </>
   );
 }

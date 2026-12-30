@@ -19,6 +19,28 @@ vi.mock('@/lib/devai-auth', () => ({
     restoreSessionFor: mocks.restore,
     loadGoogleAccount: mocks.loadAccount,
     getRefreshIssue: mocks.issue,
+    // 서버의 현재 버전(RPL-393). 웹이 게시한 파일의 해시와 같은 값을 준다.
+    legalCurrent: async () => {
+      const { webSha256 } = await import('@/lib/legal-current');
+      return {
+        kind: 'ok',
+        current: {
+          serverTime: '2026-12-30T08:00:00Z',
+          terms: {
+            version: '1.0',
+            effectiveAt: '2026-01-01T00:00:00Z',
+            sha256: webSha256('terms', '1.0') ?? '',
+            reagree: false,
+          },
+          privacy: {
+            version: '1.1',
+            effectiveAt: '2026-01-01T00:00:00Z',
+            sha256: webSha256('privacy', '1.1') ?? '',
+          },
+          upcoming: [],
+        },
+      };
+    },
   },
 }));
 vi.mock('@/lib/beta-api/google-login', () => ({
@@ -127,46 +149,46 @@ describe('Google 가입 확인', () => {
     expect(mocks.view).not.toHaveBeenCalled();
   });
 
-  // 보내는 처리방침 버전은 화면을 연 시각이 정한다. 1.2 시행(2026-12-30 17:00 KST) 직전과 정각을 고정해 본다.
-  it.each([
-    ['2026-12-30T16:59:59+09:00', '1.0'],
-    ['2026-12-30T17:00:00+09:00', '1.2'],
-  ])('가린 이메일과 꺼진 확인란 2개를 보이고, 모두 확인해야 보낸다(%s)', async (at, notice) => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date(at) });
-    await open();
-    expect(mocks.view).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(EMAIL)).toBeVisible();
-    expect(screen.getByRole('link', { name: '개인정보 처리방침 자세히 보기' })).toBeVisible();
-    expect(screen.getByText(/Google 계정의 이메일과 계정 식별값/)).toBeVisible();
-    expect(age()).not.toBeChecked();
-    expect(terms()).not.toBeChecked();
-    await press('가입하기');
-    expect(age()).toHaveFocus();
-    fireEvent.click(age());
-    await press('가입하기');
-    expect(terms()).toHaveFocus();
-    expect(mocks.view).toHaveBeenCalledTimes(1);
-    expect(mocks.confirm).not.toHaveBeenCalled();
-    fireEvent.click(terms());
-    await press('가입하기');
-    expect(mocks.confirm.mock.calls).toEqual([
-      [
-        {
-          ageConfirmed: true,
-          termsAgreed: true,
-          termsVersion: '1.0',
-          privacyNoticeVersion: notice,
-        },
-      ],
-    ]);
-    expect(screen.getByRole('heading', { level: 1, name: '로그인했어요' })).toHaveFocus();
-    expect(screen.getByText(/^a\*\*\*@example\.test 계정이에요/)).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Claude에 연결하기' })).toHaveAttribute(
-      'href',
-      '/connect',
-    );
-    expect(mocks.restore).not.toHaveBeenCalled();
-  });
+  // 보내는 처리방침 버전은 서버가 알려 준 값(여기서는 1.1)이다. 기기 시각이 1.2 시행 앞이든 뒤든 바뀌지 않는다.
+  it.each(['2026-12-30T16:59:59+09:00', '2026-12-30T17:00:00+09:00'])(
+    '가린 이메일과 꺼진 확인란 2개를 보이고, 모두 확인해야 보낸다(%s)',
+    async (at) => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(at) });
+      await open();
+      expect(mocks.view).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(EMAIL)).toBeVisible();
+      expect(screen.getByRole('link', { name: '개인정보 처리방침 자세히 보기' })).toBeVisible();
+      expect(screen.getByText(/Google 계정의 이메일과 계정 식별값/)).toBeVisible();
+      expect(age()).not.toBeChecked();
+      expect(terms()).not.toBeChecked();
+      await press('가입하기');
+      expect(age()).toHaveFocus();
+      fireEvent.click(age());
+      await press('가입하기');
+      expect(terms()).toHaveFocus();
+      expect(mocks.view).toHaveBeenCalledTimes(1);
+      expect(mocks.confirm).not.toHaveBeenCalled();
+      fireEvent.click(terms());
+      await press('가입하기');
+      expect(mocks.confirm.mock.calls).toEqual([
+        [
+          {
+            ageConfirmed: true,
+            termsAgreed: true,
+            termsVersion: '1.0',
+            privacyNoticeVersion: '1.1',
+          },
+        ],
+      ]);
+      expect(screen.getByRole('heading', { level: 1, name: '로그인했어요' })).toHaveFocus();
+      expect(screen.getByText(/^a\*\*\*@example\.test 계정이에요/)).toBeVisible();
+      expect(screen.getByRole('link', { name: 'Claude에 연결하기' })).toHaveAttribute(
+        'href',
+        '/connect',
+      );
+      expect(mocks.restore).not.toHaveBeenCalled();
+    },
+  );
 
   it('연결 중이었으면 진입값을 주소에 남기지 않고 허용 화면으로 넘긴다', async () => {
     mocks.confirm.mockResolvedValue({ kind: 'ok', entry: ENTRY });

@@ -183,7 +183,7 @@ const gate = (over) =>
 describe('법률 목록 텍스트 읽기(실행 없이)', () => {
   it('현재 legal-hash.mjs의 LEGAL_FILES 전체를 같은 순서로 읽는다', () => {
     expect(legalFilesFromSource(HEAD_SRC)).toEqual(LEGAL_FILES);
-    expect(LEGAL_FILES.length).toBe(20);
+    expect(LEGAL_FILES.length).toBe(30);
   });
   it('목록이 없거나 깨졌으면 null', () => {
     expect(legalFilesFromSource(undefined)).toBeNull();

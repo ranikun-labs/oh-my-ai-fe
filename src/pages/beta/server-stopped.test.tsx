@@ -11,6 +11,23 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';
+import { webSha256 } from '@/lib/legal-current';
+
+const LEGAL_OK = {
+  serverTime: '2026-12-30T08:00:00Z',
+  terms: {
+    version: '1.0',
+    effectiveAt: '2026-01-01T00:00:00Z',
+    sha256: webSha256('terms', '1.0') ?? '',
+    reagree: false,
+  },
+  privacy: {
+    version: '1.1',
+    effectiveAt: '2026-01-01T00:00:00Z',
+    sha256: webSha256('privacy', '1.1') ?? '',
+  },
+  upcoming: [],
+};
 
 type Reply = [number, unknown?];
 let paths: string[] = [];
@@ -57,7 +74,7 @@ describe('서버가 신규 가입을 멈췄을 때(503)', () => {
   const STOPPED: Reply = [503, { error: 'temporarily_unavailable' }];
 
   it('가입 화면은 지금 가입할 수 없다고 알리고 입력을 남긴다', async () => {
-    server({ '/signup': STOPPED });
+    server({ '/signup': STOPPED, '/legal/current': [200, LEGAL_OK] });
     await open('/beta/signup');
     type('이메일', 'synthetic@example.test');
     type('비밀번호', 'synthetic-pw-123');
@@ -67,7 +84,7 @@ describe('서버가 신규 가입을 멈췄을 때(503)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('지금은 가입을 처리할 수 없어요');
     expect(screen.getByLabelText('이메일')).toHaveValue('synthetic@example.test');
     expect(screen.getByRole('button', { name: '가입하기' })).toBeEnabled();
-    expect(paths).toEqual(['/signup']);
+    expect(paths).toEqual(['/legal/current', '/signup']);
   });
 
   it('예전 인증 화면의 재발송은 이미 받은 번호와 문의처를 함께 알린다', async () => {

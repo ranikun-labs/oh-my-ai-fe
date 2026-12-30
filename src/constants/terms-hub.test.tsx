@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ legal: null as unknown, terms: '1.0' }));
+const state = vi.hoisted(() => ({ legal: null as unknown, terms: '1.0', privacy: '1.1' }));
 const mocks = vi.hoisted(() => ({ signup: vi.fn(), confirm: vi.fn() }));
 
 vi.mock('@/constants/document-hub-legal', async (importOriginal) => {
@@ -35,6 +35,29 @@ vi.mock('@/lib/devai-auth', async (importOriginal) => ({
     getStatus: () => 'signed_out',
     subscribe: () => () => {},
     signupByEmail: mocks.signup,
+    // 서버가 알려 준 현재 버전(RPL-393). 가입 화면은 이 값을 보낸다.
+    legalCurrent: async () => {
+      // 웹이 게시한 파일의 해시와 같은 값을 준다(가입은 해시가 같을 때만 열린다).
+      const { webSha256 } = await import('@/lib/legal-current');
+      return {
+        kind: 'ok',
+        current: {
+          serverTime: '2026-12-30T08:00:00Z',
+          terms: {
+            version: state.terms,
+            effectiveAt: '2026-01-01T00:00:00Z',
+            sha256: webSha256('terms', state.terms) ?? '',
+            reagree: false,
+          },
+          privacy: {
+            version: state.privacy,
+            effectiveAt: '2026-01-01T00:00:00Z',
+            sha256: webSha256('privacy', state.privacy) ?? '',
+          },
+          upcoming: [],
+        },
+      };
+    },
     getGoogleSignup: async () => ({
       kind: 'ok',
       view: {
@@ -55,6 +78,7 @@ vi.mock('@/lib/beta-api/google-login', () => ({
 
 import { findHubTermsGateError } from '../../scripts/document-hub-gate';
 import { EmailOnlySignupForm } from '@/pages/beta/EmailOnlySignupPage';
+import { retryLegalCurrent } from '@/lib/legal-current-state';
 import { GoogleSignupConfirmPage } from '@/pages/beta/GoogleSignupConfirmPage';
 import { TermsPage } from '@/pages/beta/TermsPage';
 
@@ -62,7 +86,7 @@ import type { HubLegalRecord } from './document-hub-legal';
 import { LEGAL_OWNER_FIELDS } from './legal-owner-fields';
 import { buildTerms } from './terms';
 import { buildHubTerms, HUB_TERMS_COPY } from './terms-hub';
-import { appliedTermsVersion } from './terms-version';
+import { TERMS_VERSION } from './terms-version';
 
 const yes = (days: number) => ({ days, fixed: true });
 const DONE: HubLegalRecord = {
@@ -72,9 +96,6 @@ const DONE: HubLegalRecord = {
   noticeDate: '2030-03-01',
   periods: { backup: yes(35), withdrawal: yes(5), deletionMark: yes(40) },
 };
-// 2030-03-10 18:00 한국 시간 = 2030-03-10T09:00:00Z
-const BEFORE_DAY = new Date('2030-03-10T08:59:59Z');
-const DAY_START = new Date('2030-03-10T09:00:00Z');
 
 function at(now: Date) {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -98,49 +119,19 @@ describe('법률 기록이 비어 있는 지금', () => {
     expect(topText(container)).toContain(buildTerms(LEGAL_OWNER_FIELDS).meta);
     expect(container.textContent).not.toMatch(/예고|1\.1|문서 허브|확인 중/);
     expect(container.querySelector('details')).toBeNull();
-    expect(appliedTermsVersion(DAY_START)).toBe('1.0');
   });
 
   it('기록이 하나라도 덜 찼으면 1.0에 머문다', () => {
     state.legal = { ...DONE, ownerFixed: false };
-    at(DAY_START);
+    at(new Date('2030-03-10T09:00:00Z'));
     const { container } = render(<TermsPage />);
     expect(container.textContent).not.toContain('1.1');
-    expect(appliedTermsVersion()).toBe('1.0');
   });
 });
 
 describe('기록이 모두 확정됐을 때', () => {
   beforeEach(() => {
     state.legal = DONE;
-  });
-
-  it('시행 전날 23:59:59에는 1.0이 적용 중이고 1.1은 펼친 예고로 보인다', () => {
-    at(BEFORE_DAY);
-    const { container } = render(<TermsPage />);
-    const top = topText(container);
-    expect(top).toContain('지금은 버전 1.0이 적용됩니다. 버전 1.1(시행일: 2030-03-10 18:00)');
-    expect(top).toContain(buildTerms(LEGAL_OWNER_FIELDS).meta);
-    expect(top).not.toContain(HUB_TERMS_COPY.termsUse);
-    const next = container.querySelector('details');
-    expect(next?.open).toBe(true);
-    expect(next?.querySelector('summary')?.textContent).toContain('아직 시행 전');
-    expect(next?.textContent).toContain(
-      '시행일: 2030-03-10 18:00 · 변경 안내일: 2030-03-01 · 버전 1.1',
-    );
-    expect(next?.textContent).toContain(HUB_TERMS_COPY.termsUse);
-    const ids = [...container.querySelectorAll('[id]')].map((el) => el.id);
-    expect(new Set(ids).size).toBe(ids.length);
-  });
-
-  it('시행일 0시부터 1.1이 맨 위에 오고 1.0 전체는 접혀 남는다', () => {
-    at(DAY_START);
-    const { container } = render(<TermsPage />);
-    expect(topText(container)).toContain('버전 1.1');
-    expect(topText(container)).toContain(HUB_TERMS_COPY.termsUse);
-    const previous = container.querySelector('details');
-    expect(previous?.open).toBe(false);
-    expect(previous?.textContent).toContain(buildTerms(LEGAL_OWNER_FIELDS).meta);
   });
 
   it('1.1은 두 조항과 머리말만 1.0과 다르다', () => {
@@ -161,14 +152,17 @@ describe('기록이 모두 확정됐을 때', () => {
         if (/AI[가는].*글/.test(sentence)) expect(sentence).toContain('글 기능이 열린 뒤');
   });
 
+  // 서버가 정한 버전을 가입 화면이 그대로 보낸다. 웹은 시각으로 버전을 고르지 않는다(RPL-393).
   it.each([
-    ['시행 전날', BEFORE_DAY, '1.0', '1.1'],
-    ['시행일 0시', DAY_START, '1.1', '1.2'],
-  ])('%s에 연 가입 화면은 약관 화면 맨 위의 버전을 보낸다', async (_n, now, terms, privacy) => {
-    at(now);
+    ['서버가 약관 1.0·처리방침 1.1이라고 할 때', '1.0', '1.1'],
+    ['서버가 약관 1.0·처리방침 1.2라고 할 때', '1.0', '1.2'],
+  ])('%s 가입 화면은 그 버전을 보낸다', async (_n, terms, privacy) => {
     state.terms = terms;
+    state.privacy = privacy;
+    // 서버 응답이 바뀌었으니 저장된 조회 결과를 버리고 새로 받는다.
+    await retryLegalCurrent();
     const page = render(<TermsPage />);
-    expect(topText(page.container)).toContain(`버전 ${terms}`);
+    expect(topText(page.container)).toContain(`버전 ${TERMS_VERSION}`);
     page.unmount();
 
     const email = render(

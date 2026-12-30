@@ -18,6 +18,7 @@ import {
 import { isConsentEntry, type ConsentEntry } from '@/lib/beta-api/consent-entry';
 import { parseApprovedApiOrigin } from '@/lib/beta-api/origin';
 import { readRetryAfter } from '@/lib/beta-api/rate-limit';
+import { parseLegalCurrent, type LegalCurrent } from '@/lib/legal-current';
 
 export interface DevAiAuthPaths {
   signup: string;
@@ -31,6 +32,7 @@ export interface DevAiAuthPaths {
   googleSignup: string;
   googleSignupConfirm: string;
   googleDisconnectAccess: string;
+  legalCurrent: string;
 }
 
 export interface DevAiAuthConfig {
@@ -244,6 +246,13 @@ function errorFrom(res: Response, body: unknown): DevAiAuthError {
 const errorOf = async (res: Response): Promise<DevAiAuthError> =>
   errorFrom(res, await readJson(res));
 
+// 현재 약관·처리방침 조회 결과(RPL-393). not_found는 서버가 이 기능을 아직 내지 않았다는 뜻(404)이다.
+export type LegalCurrentResult =
+  | { kind: 'ok'; current: LegalCurrent }
+  | { kind: 'not_found' }
+  | { kind: 'unavailable' }
+  | { kind: 'malformed' };
+
 export function createDevAiAuthClient(config: DevAiAuthConfig) {
   // 승인 Origin과 정확히 같고 스위치가 ON일 때만 요청 주소가 생긴다.
   const base = config.enabled ? parseApprovedApiOrigin(config.origin) : null;
@@ -385,6 +394,23 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
 
   return {
     isAvailable: (): boolean => base !== null,
+    // 공개 조회(GET, 쿠키·Bearer 없음). 404는 not_found, 그 밖의 실패는 unavailable, 200이지만 형식이 다르면 malformed다.
+    // 응답을 고치거나 기본값을 채우지 않는다. 실패 시 호출자는 새 가입만 막는다.
+    async legalCurrent(): Promise<LegalCurrentResult> {
+      if (!base) return { kind: 'unavailable' };
+      const res = await send(config.paths.legalCurrent, { method: 'GET', credentials: 'omit' });
+      if (!res) return { kind: 'unavailable' };
+      if (res.status === 404) return { kind: 'not_found' };
+      if (res.status !== 200) return { kind: 'unavailable' };
+      let body: unknown;
+      try {
+        body = await res.json();
+      } catch {
+        return { kind: 'malformed' };
+      }
+      const current = parseLegalCurrent(body);
+      return current ? { kind: 'ok', current } : { kind: 'malformed' };
+    },
     // 401 복구 지점. refresh를 1회(동시 호출은 묶음) 하고 성공 여부를 돌려준다. 실패했으면 getRefreshIssue로 로그아웃인지 잠시 안 되는 것인지 가린다.
     // 이미 로그아웃 상태(Access 없음)면 refresh를 시작하지 않는다. 로그아웃 뒤 늦게 온 401이 로그인 상태를 되살리지 못하게 한다.
     refreshSession: (): Promise<boolean> =>

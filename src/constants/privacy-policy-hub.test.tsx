@@ -1,6 +1,6 @@
 // 처리방침 1.2의 게시 조건, 적용 시각, 화면 구성, 가입이 보내는 버전, 빌드 검사를 고정한다(RPL-633).
 // 확정 기록은 시험이 직접 넣는다. 날짜는 합성 값이며 실제 시행일이 아니다.
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({ legal: null as unknown }));
@@ -26,14 +26,13 @@ import {
   LEGAL_SOURCE,
 } from '../../scripts/check-hub-off-bundle.mjs';
 import { findHubFixedMismatch, findHubPrivacyGateError } from '../../scripts/document-hub-gate';
-import { usePrivacyVersionAtOpen } from '@/lib/privacy-version-at-open';
 import { PrivacyPolicyPage } from '@/pages/beta/PrivacyPolicyPage';
 
 import { PUBLISHED_COPY } from './document-hub-copy';
 import { hubPrivacyProblems, type HubLegalRecord } from './document-hub-legal';
 import type { LegalDocument } from './legal-document';
 import { LEGAL_OWNER_FIELDS } from './legal-owner-fields';
-import { appliedPrivacyVersion, buildPrivacyPolicy } from './privacy-policy';
+import { buildPrivacyPolicy } from './privacy-policy';
 import { buildHubPrivacyPolicy, HUB_PRIVACY_COPY } from './privacy-policy-hub';
 
 const yes = (days: number) => ({ days, fixed: true });
@@ -44,9 +43,6 @@ const DONE: HubLegalRecord = {
   noticeDate: '2030-03-01',
   periods: { backup: yes(35), withdrawal: yes(5), deletionMark: yes(40) },
 };
-// 2030-03-10 18:00 한국 시간 = 2030-03-10T09:00:00Z
-const BEFORE_DAY = new Date('2030-03-10T08:59:59Z');
-const DAY_START = new Date('2030-03-10T09:00:00Z');
 const ID_TEXT =
   '아이디(직접 정한 아이디. 이메일로 가입하면 서버가 만든 내부 아이디이며 화면에 보이지 않습니다)';
 
@@ -77,9 +73,6 @@ const INCOMPLETE: [string, HubLegalRecord][] = [
 describe('저장소의 실제 법률 기록', () => {
   it('실제 기록은 1.2 게시 조건을 모두 채운다', () => {
     expect(hubPrivacyProblems()).toEqual([]);
-    // 실제 기록은 2026-12-30 17:00 KST(= 08:00Z)에 1.2가 된다.
-    expect(appliedPrivacyVersion('2026-12-30', new Date('2026-12-30T07:59:59Z'))).toBe('1.1');
-    expect(appliedPrivacyVersion('2026-12-30', new Date('2026-12-30T08:00:00Z'))).toBe('1.2');
   });
 
   it('화면은 1.1과 접힌 1.0만 보인다', () => {
@@ -90,12 +83,9 @@ describe('저장소의 실제 법률 기록', () => {
 });
 
 describe.each(INCOMPLETE)('기록이 덜 찼을 때: %s', (_name, legal) => {
-  it('화면과 가입 버전은 1.1에 머물고, 운영 빌드는 실패한다', () => {
+  // 기록이 덜 차면 운영 빌드만 막는다. 화면이 보일 버전은 서버가 정한다(RPL-393).
+  it('운영 빌드 검사는 실패한다', () => {
     state.legal = legal;
-    const { container } = render(<PrivacyPolicyPage />);
-    expect(container.querySelector('article')?.textContent).toContain('버전 1.1');
-    expect(container.textContent).not.toContain('버전 1.2');
-    expect(appliedPrivacyVersion('2026-12-30', DAY_START, legal)).toBe('1.1');
     const clean: LegalDocument = { title: 'x', meta: '', intro: [], sections: [] };
     expect(findHubPrivacyGateError(BUILD, legal, [clean])).toMatch(/\[privacy-1\.2\]/);
   });
@@ -104,11 +94,6 @@ describe.each(INCOMPLETE)('기록이 덜 찼을 때: %s', (_name, legal) => {
 describe('기록이 모두 확정됐을 때', () => {
   beforeEach(() => {
     state.legal = DONE;
-  });
-
-  it('시행일 전날 23:59:59에는 1.1, 당일 한국 시간 0시부터 1.2를 적용한다', () => {
-    expect(appliedPrivacyVersion('2026-12-30', BEFORE_DAY, DONE)).toBe('1.1');
-    expect(appliedPrivacyVersion('2026-12-30', DAY_START, DONE)).toBe('1.2');
   });
 
   it('1.2의 시행일은 1.2 날짜로 나오고, 1.1의 아이디 설명을 유지한다', () => {
@@ -158,24 +143,6 @@ describe('기록이 모두 확정됐을 때', () => {
     }
     const ids = [...container.querySelectorAll('[id]')].map((el) => el.id);
     expect(new Set(ids).size).toBe(ids.length);
-  });
-
-  it.each([
-    ['시행일 전날', BEFORE_DAY, '1.1'],
-    ['시행일 당일 0시', DAY_START, '1.2'],
-  ])('%s에 연 가입 화면은 처리방침 화면이 적용 중이라고 적은 버전을 보낸다', (_name, now, sent) => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(now);
-    function Probe() {
-      return <output>{usePrivacyVersionAtOpen()}</output>;
-    }
-    render(<Probe />);
-    expect(screen.getByRole('status').textContent).toBe(sent);
-    // 처리방침 화면은 게시일부터 1.2를 보이고, 시행일 전에는 1.1이 적용된다고 적는다.
-    const { container } = render(<PrivacyPolicyPage />);
-    const top = container.querySelector('article')?.textContent ?? '';
-    expect(top).toContain('시행일: 2030-03-10');
-    expect(top).toContain('시행일 전까지는 이 화면 아래의 1.1이 적용됩니다.');
   });
 });
 
