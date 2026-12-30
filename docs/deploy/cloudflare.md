@@ -398,16 +398,29 @@ Owner 결정(2026-12-30, RPL-393): 공개 웹의 배포 기준은 `main`이다. 
 - `src/lib/beta-api/**` 또는 `src/lib/devai-auth/**`가 바뀌었다.
 - 직전 공개 SHA를 모른다(tag를 못 읽었거나 version이 100%가 아니다).
 
-그 밖의 실패는 직전 version ID로 되돌리고, 되돌린 뒤 `--rollback` 확인(자산 비교 없음)을 한다.
+그 밖의 실패는 직전 version ID로 되돌리기 전에 같은 서버 법률 확인(12.3의 5번, `scripts/web-release-legal-check.mjs`)을 한다. `match`일 때만 되돌리고, 되돌린 뒤 `--rollback` 확인(자산 비교 없음)을 한다. 서버 확인이 `match`가 아니면(404·503·시간 초과·형식 오류·파일 없음·불일치) 되돌리지 않고 실행을 실패로 끝내며, step summary에 사유와 "사람 확인 필요"를 남긴다.
 
 ### 12.3 되돌리기
 
 - 수동: Actions의 `web-release`를 `mode: rollback`, `version_id: <8장에 적은 Version ID>`로 실행한다. 같은 환경 `devai-web`을 거치고, 배포 뒤 화면을 확인한다.
+- 되돌리기 전 적합성 검사(MAJOR-01): 토큰 단계 안에서 대상과 현재 공개 버전을 다시 읽고, 아래를 모두 만족할 때만 공개한다. 하나라도 아니거나 조회에 실패하면 공개하지 않고 실패로 끝낸다.
+  1. 대상 version이 Worker `devai`에 있고 tag가 40자리 SHA다.
+  2. 그 SHA가 main의 조상이다.
+  3. GitHub Deployments의 `devai-web` 환경에 그 SHA의 배포 기록이 있고, 그 기록의 상태 이력 어디엔가 success가 있으며, 그 success를 만든 실행의 `deploy` job(main 배포 job)이 그 SHA에서 성공했다. 상태 이력은 최신 1건이 아니라 전체를 본다(이후 inactive로 바뀐 기록도 인정). 되돌리기 job이 만든 success는 인정하지 않는다. 실행 job은 상태의 `log_url`로 찾고 job 이름·결론·head SHA를 본다. 이 판정은 GitHub 공식 문서(deployment statuses, workflow run jobs)의 필드를 따른다. 실제 실행으로 확인하기 전까지 NOT_RUN이다.
+  4. 대상 SHA와 현재 공개 SHA의 법률 문구 파일 내용이 같다(목록 합집합 기준, 한쪽에만 있거나 읽지 못한 파일이 있으면 차단).
+  5. 서버 유효 법률과 일치한다. 서버 `GET /api/v1/auth/dev-ai/legal/current`(platform-services PR 263, e1e19471)의 약관·처리방침 버전과 sha256을 읽는다. 서버 sha256은 웹 원본 파일(`src/legal/terms-<버전>.json`, `src/legal/privacy-<버전>.json`)의 바이트 해시다(Product 5de5f3d에서 네 파일 모두 서버 값과 일치함을 확인). 대상 SHA에서 서버가 정한 버전의 두 파일을 읽어 해시가 서버 값과 둘 다 같고, 대상 SHA에 서버 버전을 가입 요청에 쓰는 `src/lib/legal-current.ts`(`signupVersionsFrom`)가 있을 때만 허용한다. 버전 문자열은 숫자.숫자 형식만 경로에 쓴다. 404(기존 방식), 503, 시간 초과, 형식 오류, 파일 없음(지금 main 구조), 읽기 실패는 모두 차단하고 사유를 남긴다. 근거와 한계: 대상 SHA의 정적 파일과 모듈 존재로 "그 웹이 서버 버전을 가입에 쓴다"를 확인하지만, 화면 표시 경로는 정적으로 확인하지 않았다. 이 한계 때문에 안전 쪽(차단)을 유지하고 Owner 확인 대상으로 둔다.
+  6. 상태 이력은 페이지를 끝까지 읽되 최대 5페이지(500건)까지만 본다. 상한에 걸려 다 못 읽었으면 `history-truncated`로 차단한다.
+  - 이 검사(5번 포함)가 막히면 수동·자동 되돌리기가 모두 실행되지 않는다. Cloudflare 화면에서 직접 되돌리지 않는다. 대신 main에 수정 또는 revert PR을 병합해 정상 배포 경로로 고친다.
+  - 현재 공개 SHA를 모르면 차단한다. 자동 배포 이전의 옛 version은 success 기록이 없어 차단한다. 이 경우도 main 수정 또는 revert PR로 고친다.
+  - 사유는 step summary에 적는다. 값(SHA·해시·토큰)은 적지 않는다.
+  - 수동·자동 되돌리기는 같은 확인 스크립트 `scripts/web-release-legal-check.mjs`(5번 판정, `serverLegalRollbackAllowed`)를 쓴다. 서버 조회 결과가 `match`가 아니면 되돌리지 않는다.
+
 - 중단: 저장소 변수 `DEVAI_WEB_RELEASE_ENABLED`를 `false`로 바꾸면 새 실행이 시작되지 않는다. 진행 중인 실행은 끝날 때까지 기다린다.
 - Cloudflare Git 연동(11장)이 남아 있으면 자동 공개가 따로 돌 수 있으므로 해제를 확인한다.
 
 ### 12.4 켜는 순서(아직 하지 않음)
 
+0. 선행 조건: 서버 법률 조회(12.3의 5번)와 새 웹이 먼저 공개되어 있어야 한다. 그래야 자동·수동 되돌리기가 모두 서버의 현재 유효 법률과 맞는지 확인할 수 있다. 이 조건이 없으면 스위치를 켜지 않는다. 자동 배포 스위치는 그 뒤에 켠다.
 1. 법률 기준 파일 비교가 현재 문구와 맞는지 확인한다(`scripts/legal-approved.json`, 11.8). 이 비교로 자동 배포를 켤 수 있다. 법률 문구가 바뀌었다면 같은 PR에서 파일을 맞춘 뒤에 켠다. 검사를 우회하거나 값을 자동으로 채우지 않는다.
 2. 환경 `devai-web`(승인자 없음, 배포 브랜치 `main`만)과 환경 `devai-web-legal`(Owner 승인 필수, 자격증명 없음)을 만든다. 일반 변경은 main 병합 승인이 배포 승인을 겸한다(AGENTS.md). 법률 변경은 main 병합만으로 공개되지 않고 `devai-web-legal` 승인이 있어야 한다. 첫 자동 배포는 기준 배포가 없어 승인이 한 번 필요하다. 배포 역할 이름은 `dev-devai-web-deploy`이며 그 ARN을 `vars.DEVAI_WEB_DEPLOY_ROLE_ARN`에 넣는다. SSM 토큰 이름은 `/ranikun/dev/devai-web/cloudflare-deploy-token`이다. 배포 역할의 신뢰 정책은 환경 `devai-web` 하나만 허용하고, 그 환경이 `main` 브랜치만 허용한다(`main` ref를 직접 허용하는 방식이 아니다). 이 설정은 운영 세션 한 곳에서 한다(DEC-085, RPL-400). 이 PR은 설정을 바꾸지 않는다.
 3. 저장소 변수 `DEVAI_CLOUDFLARE_ACCOUNT_ID`에 계정 ID를 넣는다(값은 운영 세션에서만. 12.5 참고).
@@ -419,7 +432,7 @@ Owner 결정(2026-12-30, RPL-393): 공개 웹의 배포 기준은 `main`이다. 
 ### 12.5 한계와 확인하지 못한 것(NOT_RUN)
 
 - 한계(Owner 확인): `web-release.yml` 자체를 바꾸는 PR은 이 법률 판정도 바꿀 수 있다. 그래서 워크플로 변경은 신뢰 루트로 보고 main 병합 때 Owner가 확인한다.
-- 한계: 기준은 GitHub Deployments의 최신 success 배포다. 되돌리기 실행도 같은 환경을 쓰므로 그 배포 기록이 기준을 흐릴 수 있다. 그 경우도 배포 단계의 직전 공개 SHA 재판정이 막는다.
+- 한계: check의 법률 판정 기준은 GitHub Deployments의 최신 success 배포다. 되돌리기 뒤에는 그 기록이 실제 공개 SHA와 다른 SHA를 가리킬 수 있다(되돌리기 job이 main SHA로 기록을 만들기 때문). 그래서 check 기준만으로는 법률 변경을 놓칠 수 있다. 그 경우도 배포 단계가 실제 공개 SHA(직전 version의 tag)와 다시 비교해 승인 없이는 업로드하지 않으므로 막힌다. 이 판단은 근거 기록이며 check 기준은 그대로 둔다.
 - 한계: 직전 공개 SHA를 tag로 읽지 못하면 법률 변경으로 본다. tag가 없는 이전 version을 되돌린 뒤에는 수동 release 승인이 한 번 필요하다.
 
 - 실제 실행: AWS 역할, SSM 값, Cloudflare 호출, GitHub 환경과 변수는 이 PR에서 호출하지 않았다. 워크플로 실행은 NOT_RUN이다.

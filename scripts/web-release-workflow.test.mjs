@@ -180,3 +180,131 @@ describe('법률 승인 게이트(RPL-393, Owner 2026-12-30 추가 요구)', () 
     expect(check).not.toMatch(/\.mjs"\s*\|\s*node/);
   });
 });
+
+describe('되돌리기 법률 적합성 검사(MAJOR-01, RPL-393)', () => {
+  const rb = () => {
+    const start = TEXT.indexOf('\n  rollback:\n');
+    expect(start, 'rollback job 없음').toBeGreaterThan(-1);
+    return TEXT.slice(start);
+  };
+
+  it('되돌리기 job은 배포 기록 읽기와 전체 이력 checkout을 가진다', () => {
+    const job = rb();
+    expect(job).toMatch(
+      /permissions:\n\s+contents: read\n\s+deployments: read\n\s+actions: read\n\s+id-token: write/,
+    );
+    expect(job).toMatch(/fetch-depth: 0/);
+  });
+
+  it('적합성 검사는 되돌리기 배포보다 먼저 실행되고, 결과가 아니면 배포하지 않는다', () => {
+    const job = rb();
+    const check = job.indexOf('rollbackDecision');
+    const deploy = job.indexOf('$WR versions deploy "${VERSION_ID}@100"');
+    expect(check, '검사 없음').toBeGreaterThan(-1);
+    expect(deploy, '배포 없음').toBeGreaterThan(-1);
+    expect(check).toBeLessThan(deploy);
+    const gate = job.slice(check, deploy);
+    expect(gate).toMatch(/allowed/);
+    expect(gate).toMatch(/exit 1/);
+  });
+
+  it('검사는 토큰을 쓰는 단계 안에서 대상과 현재 공개 버전을 다시 읽는다', () => {
+    const job = rb();
+    const token = job.indexOf('export CLOUDFLARE_API_TOKEN');
+    const check = job.indexOf('rollbackDecision');
+    expect(token).toBeGreaterThan(-1);
+    expect(token).toBeLessThan(check);
+    expect(job).toContain('versions view "$VERSION_ID"');
+    expect(job).toContain('singleLiveVersion');
+    expect(job).toContain('deployments?environment=devai-web');
+  });
+
+  it('되돌리기 검사는 자동 되돌리기 판정(autoRollbackDecision)을 바꾸지 않는다', () => {
+    expect(TEXT).toContain('autoRollbackDecision');
+    expect(rb()).not.toContain('autoRollbackDecision');
+  });
+});
+
+describe('되돌리기 성공 기록은 deploy job 성공으로만 인정한다(보완)', () => {
+  const rb = () => {
+    const start = TEXT.indexOf('\n  rollback:\n');
+    return TEXT.slice(start);
+  };
+
+  it('되돌리기 job은 job 목록 읽기 권한(actions read)을 가진다', () => {
+    expect(rb()).toMatch(/permissions:\n\s+contents: read\n\s+deployments: read\n\s+actions: read/);
+  });
+
+  it('성공 기록 판정은 상태 이력 전체(per_page=100)와 실행 job 확인을 쓴다', () => {
+    const job = rb();
+    expect(job).toContain('statuses?per_page=100');
+    expect(job).toContain('actions/runs/${rid}/jobs');
+    expect(job).toContain('verifiedDeploySuccess');
+    expect(job).not.toContain('statuses?per_page=1"');
+  });
+
+  it('조회 실패는 lookup-failed로 차단하고, 적합성 판정에 lookupOk를 넘긴다', () => {
+    const job = rb();
+    expect(job).toContain('lookup_ok=false');
+    expect(job).toContain('lookupOk: process.env.LOOKUP_OK');
+    expect(job).toContain('LOOKUP_OK="$lookup_ok"');
+  });
+});
+
+describe('되돌리기 서버 법률 확인과 상태 이력 페이지(PR 128)', () => {
+  const rb = () => TEXT.slice(TEXT.indexOf('\n  rollback:\n'));
+
+  it('서버 유효 법률 확인은 공용 스크립트가 맡고 되돌리기 판정보다 먼저 실행된다', () => {
+    const job = rb();
+    const query = job.indexOf('web-release-legal-check.mjs "$target_tag"');
+    const decide = job.indexOf('rollbackDecision');
+    expect(query).toBeGreaterThan(-1);
+    expect(query).toBeLessThan(decide);
+    expect(job).toContain('serverLegalMatch: process.env.SERVER_MATCH');
+  });
+
+  it('상태 이력은 페이지를 끝까지 읽되 상한을 두고 잘리면 판정에 넘긴다', () => {
+    const job = rb();
+    expect(job).toContain('&page=${page}');
+    expect(job).toContain('mergeStatusPages');
+    expect(job).toContain('historyTruncated: process.env.HISTORY_TRUNCATED');
+  });
+});
+
+describe('복구 경로 공통 스크립트와 문서(PR 128 보완 4)', () => {
+  const SCRIPT = readFileSync(path.join(ROOT, 'scripts/web-release-legal-check.mjs'), 'utf8');
+  const WF = readFileSync(path.join(ROOT, '.github/workflows/web-release.yml'), 'utf8');
+  const DOC = readFileSync(path.join(ROOT, 'docs/deploy/cloudflare.md'), 'utf8');
+
+  it('수동·자동 복구가 같은 스크립트를 부른다(중복 구현 없음)', () => {
+    const calls = WF.split('web-release-legal-check.mjs').length - 1;
+    expect(calls).toBeGreaterThanOrEqual(2);
+    expect(WF).not.toContain('import { serverLegalDecision }');
+  });
+  it('스크립트는 저장소 상수 주소와 계약 경로를 쓰고 대상 SHA 파일만 읽는다', () => {
+    expect(SCRIPT).toContain('HUB_API_ORIGIN');
+    expect(SCRIPT).toContain('LEGAL_CURRENT_PATH');
+    expect(SCRIPT).toContain('serverLegalDecision');
+    expect(SCRIPT).toContain('execFileSync');
+    expect(SCRIPT).toContain('AbortSignal.timeout(10_000)');
+  });
+  it('자동 되돌리기는 법률 확인을 통과한 뒤에만 versions deploy를 한다', () => {
+    const auto = WF.indexOf('web-release-legal-check.mjs "$live_tag"');
+    const deploy = WF.indexOf('$WR versions deploy "${live}@100"');
+    expect(auto).toBeGreaterThan(-1);
+    expect(deploy).toBeGreaterThan(auto);
+    expect(WF.slice(auto, deploy)).toContain('사람 확인 필요');
+  });
+  it('문서와 워크플로에 Cloudflare 대시보드 직접 되돌리기 안내가 없다', () => {
+    expect(DOC).not.toContain('대시보드에서 직접 되돌린다');
+    expect(DOC).not.toContain('Owner가 Cloudflare 화면에서 직접 되돌린다');
+    expect(WF).not.toContain('Owner가 Cloudflare 화면에서 직접 되돌린다');
+    expect(DOC).toContain('revert');
+  });
+  it('12.4 켜는 순서에 법률 서버 조회와 새 웹 출시가 선행 조건으로 있다', () => {
+    const sec = DOC.slice(DOC.indexOf('### 12.4'), DOC.indexOf('### 12.5'));
+    expect(sec).toMatch(/선행 조건/);
+    expect(sec).toMatch(/서버 법률 조회/);
+    expect(sec).toMatch(/새 웹이 먼저 공개/);
+  });
+});
