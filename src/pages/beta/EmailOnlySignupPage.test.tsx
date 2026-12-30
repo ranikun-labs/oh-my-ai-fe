@@ -6,6 +6,21 @@ import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { devAiAuth } from '@/lib/devai-auth';
 import { clearSignupMarker, readSignupMarker } from '@/lib/devai-auth/signup-marker';
 import { EmailOnlySignupCodePage, EmailOnlySignupForm } from '@/pages/beta/EmailOnlySignupPage';
+import { parseLegalCurrent, type LegalCurrent } from '@/lib/legal-current';
+import { loadLegalCurrent } from '@/lib/legal-current-state';
+
+// 서버가 준 현재 버전 응답(RPL-393). 웹이 가진 버전과 맞아 가입이 열려 있는 상태다.
+const LEGAL_CURRENT_OK = parseLegalCurrent({
+  serverTime: '2026-12-30T08:00:00Z',
+  terms: {
+    version: '1.0',
+    effectiveAt: '2026-01-01T00:00:00Z',
+    sha256: 'a'.repeat(64),
+    reagree: false,
+  },
+  privacy: { version: '1.1', effectiveAt: '2026-01-01T00:00:00Z', sha256: 'b'.repeat(64) },
+  upcoming: [],
+}) as LegalCurrent;
 
 const googleState = vi.hoisted(() => ({ on: false }));
 vi.mock('@/lib/beta-api/google-login', async (original) => ({
@@ -45,11 +60,17 @@ describe('이메일 가입 화면(RPL-673)', () => {
   let requestCode: ReturnType<typeof vi.spyOn>;
   let confirmCode: ReturnType<typeof vi.spyOn>;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     window.sessionStorage.clear();
     signup = vi.spyOn(devAiAuth, 'signupByEmail');
     requestCode = vi.spyOn(devAiAuth, 'requestSignupCode');
     confirmCode = vi.spyOn(devAiAuth, 'confirmSignupCode');
+    vi.spyOn(devAiAuth, 'legalCurrent').mockResolvedValue({
+      kind: 'ok',
+      current: LEGAL_CURRENT_OK,
+    });
+    // 서버 버전 조회를 미리 끝내 둔다(화면은 끝난 결과를 첫 그림부터 쓴다).
+    await loadLegalCurrent();
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -177,7 +198,7 @@ describe('이메일 가입 화면(RPL-673)', () => {
 });
 
 describe('이메일 가입 화면 보강(RPL-673 2차)', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     googleState.on = false;
     window.sessionStorage.clear();
   });
@@ -259,7 +280,7 @@ describe('이메일 가입 화면 보강(RPL-673 2차)', () => {
 
 describe('이메일 가입 화면 검수 수정(RPL-673 3차)', () => {
   const LIVE = 'omai.devai.signupMarker';
-  beforeEach(() => {
+  beforeEach(async () => {
     googleState.on = false;
     window.sessionStorage.clear();
   });
@@ -381,11 +402,17 @@ describe('이어서 하기: 이메일 없이 온 경우', () => {
   let requestCode: ReturnType<typeof vi.spyOn>;
   let confirmCode: ReturnType<typeof vi.spyOn>;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     window.sessionStorage.clear();
     window.localStorage.clear();
     requestCode = vi.spyOn(devAiAuth, 'requestSignupCode');
     confirmCode = vi.spyOn(devAiAuth, 'confirmSignupCode');
+    vi.spyOn(devAiAuth, 'legalCurrent').mockResolvedValue({
+      kind: 'ok',
+      current: LEGAL_CURRENT_OK,
+    });
+    // 서버 버전 조회를 미리 끝내 둔다(화면은 끝난 결과를 첫 그림부터 쓴다).
+    await loadLegalCurrent();
   });
 
   afterEach(() => {
@@ -493,7 +520,7 @@ function renderWithProbe(
 describe('이어서 하기 뒤 수정 네 가지', () => {
   const TYPED = 'typed@example.test';
 
-  beforeEach(() => {
+  beforeEach(async () => {
     window.sessionStorage.clear();
   });
 

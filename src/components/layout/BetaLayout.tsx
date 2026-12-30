@@ -5,7 +5,8 @@ import '@/styles/beta-landing.css';
 import '@/styles/dev-home.css';
 import { LOGIN_AVAILABILITY } from '@/constants/availability';
 
-import { DOCUMENT_HUB_OPEN, documentHubOpenNow } from '@/constants/document-hub-open';
+import { DOCUMENT_HUB_OPEN } from '@/constants/document-hub-open';
+import { useDocumentHubOpen } from '@/lib/legal-current-state';
 import { documentTitleFor } from '@/constants/page-titles';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
@@ -15,6 +16,8 @@ import { HomeFooter, PublicNotice } from '@/components/beta/PublicNotice';
 
 // Dev AI 공개 홈페이지 공통 셸. 외부 저장소·설치 안내로 가는 링크는 두지 않는다.
 export function BetaLayout() {
+  // 허브 메뉴: 서버 유효 처리방침이 1.2면 연다(RPL-393). 조회 실패 시 기존 시각 판정을 쓴다.
+  const hubOpen = useDocumentHubOpen();
   // Dev AI 로그인 클라이언트를 쓸 수 있으면(스위치 ON + 승인 Origin) 로그인 입구를 링크로 보인다. 아니면 기존 '준비 중' 표시를 그대로 둔다.
   const devAiLoginReady = DEVAI_LOGIN_TARGET !== null;
   // 이 탭의 메모리 상태만 본다. 화면을 열 때마다 서버에 묻지 않는다.
@@ -63,7 +66,7 @@ export function BetaLayout() {
           <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
             AI 연결
           </Link>
-          {DOCUMENT_HUB_OPEN && documentHubOpenNow() ? <DocumentHubNavLink /> : null}
+          {DOCUMENT_HUB_OPEN && hubOpen ? <DocumentHubNavLink /> : null}
           {loginPreparing && !onLogin ? (
             <button
               type="button"

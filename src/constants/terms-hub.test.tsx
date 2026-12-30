@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ legal: null as unknown, terms: '1.0' }));
+const state = vi.hoisted(() => ({ legal: null as unknown, terms: '1.0', privacy: '1.1' }));
 const mocks = vi.hoisted(() => ({ signup: vi.fn(), confirm: vi.fn() }));
 
 vi.mock('@/constants/document-hub-legal', async (importOriginal) => {
@@ -35,6 +35,25 @@ vi.mock('@/lib/devai-auth', async (importOriginal) => ({
     getStatus: () => 'signed_out',
     subscribe: () => () => {},
     signupByEmail: mocks.signup,
+    // 서버가 알려 준 현재 버전(RPL-393). 가입 화면은 이 값을 보낸다.
+    legalCurrent: async () => ({
+      kind: 'ok',
+      current: {
+        serverTime: '2026-12-30T08:00:00Z',
+        terms: {
+          version: state.terms,
+          effectiveAt: '2026-01-01T00:00:00Z',
+          sha256: 'a'.repeat(64),
+          reagree: false,
+        },
+        privacy: {
+          version: state.privacy,
+          effectiveAt: '2026-01-01T00:00:00Z',
+          sha256: 'b'.repeat(64),
+        },
+        upcoming: [],
+      },
+    }),
     getGoogleSignup: async () => ({
       kind: 'ok',
       view: {
@@ -55,6 +74,7 @@ vi.mock('@/lib/beta-api/google-login', () => ({
 
 import { findHubTermsGateError } from '../../scripts/document-hub-gate';
 import { EmailOnlySignupForm } from '@/pages/beta/EmailOnlySignupPage';
+import { retryLegalCurrent } from '@/lib/legal-current-state';
 import { GoogleSignupConfirmPage } from '@/pages/beta/GoogleSignupConfirmPage';
 import { TermsPage } from '@/pages/beta/TermsPage';
 
@@ -167,6 +187,9 @@ describe('기록이 모두 확정됐을 때', () => {
   ])('%s에 연 가입 화면은 약관 화면 맨 위의 버전을 보낸다', async (_n, now, terms, privacy) => {
     at(now);
     state.terms = terms;
+    state.privacy = privacy;
+    // 서버 응답이 바뀌었으니 저장된 조회 결과를 버리고 새로 받는다.
+    await retryLegalCurrent();
     const page = render(<TermsPage />);
     expect(topText(page.container)).toContain(`버전 ${terms}`);
     page.unmount();

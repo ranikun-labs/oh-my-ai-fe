@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { DEVAI_SIGNUP_RULES } from '@/constants/devai-auth';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { EMAIL_ONLY_SIGNUP_NOTICE_ITEMS } from '@/constants/signup-notice';
-import { usePrivacyVersionAtOpen, useTermsVersionAtOpen } from '@/lib/privacy-version-at-open';
+import { useSignupGate } from '@/lib/legal-current-state';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { rateLimitedText, rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
@@ -44,7 +44,8 @@ type SignupReason =
   | 'closed'
   | 'rate_limited'
   | 'failed'
-  | 'network';
+  | 'network'
+  | 'legal_unavailable';
 
 interface CodeState {
   email?: string;
@@ -63,8 +64,8 @@ export function EmailOnlySignupForm() {
   const resumeEmail = (location.state as Partial<CodeState> | null)?.email ?? '';
   const [liveMarker] = useState<string | null>(() => readSignupMarker());
   // 화면을 연 순간의 적용 버전(RPL-673). 전송할 때 다시 계산하지 않는다.
-  const privacyVersion = usePrivacyVersionAtOpen();
-  const termsVersion = useTermsVersionAtOpen();
+  // 서버의 현재 약관·처리방침 버전(RPL-393). 조회가 안 되면 새 가입만 막는다.
+  const [gate, retryGate] = useSignupGate();
   const [email, setEmail] = useState(resumeEmail);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -163,6 +164,10 @@ export function EmailOnlySignupForm() {
       document.getElementById(firstInvalid[1])?.focus();
       return;
     }
+    if (gate.kind !== 'ready') {
+      setReason('legal_unavailable');
+      return;
+    }
     // 진행 중인 인증이 있으면 새 가입이 표식을 덮는다. 한 번 더 누를 때까지 보내지 않아 조용히 덮이지 않게 한다.
     if (readSignupMarker() !== null && !overwriteArmed) {
       setOverwriteArmed(true);
@@ -174,8 +179,8 @@ export function EmailOnlySignupForm() {
       password,
       ageConfirmed,
       termsAgreed,
-      termsVersion,
-      privacyNoticeVersion: privacyVersion,
+      termsVersion: gate.versions.termsVersion,
+      privacyNoticeVersion: gate.versions.privacyNoticeVersion,
     });
   }
 
@@ -349,6 +354,16 @@ export function EmailOnlySignupForm() {
           </p>
         ) : null}
         {reason === 'network' ? <AuthStatusGuidance kind="error" /> : null}
+        {reason === 'legal_unavailable' || gate.kind === 'blocked' ? (
+          <section className="beta-alert" role="alert" aria-label="새 가입 일시 중지">
+            <p>
+              약관 정보를 지금 확인하지 못해 새 가입을 받을 수 없어요. 로그인은 그대로 할 수 있어요.
+            </p>
+            <button type="button" className="beta-btn beta-btn-second" onClick={retryGate}>
+              다시 시도
+            </button>
+          </section>
+        ) : null}
 
         <button
           type="submit"

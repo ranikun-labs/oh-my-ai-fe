@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { documentHubOpenNow } from '@/constants/document-hub-open';
+import { useDocumentHubOpen } from '@/lib/legal-current-state';
 import { Navigate, Route, Routes } from 'react-router';
 
 import { BetaLayout } from '@/components/layout/BetaLayout';
@@ -39,6 +39,8 @@ const DocumentHub =
 // 제품 라우트는 이 목록뿐이다. Starter 템플릿 경로(/:locale, /app/*)는 라우터에 두지 않는다.
 // 템플릿 페이지 파일은 남겨 두되(후속 정리), 사용자에게 렌더되지 않는다.
 export function AppRouter() {
+  // 문서 허브 경로: 서버 유효 처리방침 기준(RPL-393). 조회 실패 시 기존 시각 판정을 쓴다.
+  const hubOpen = useDocumentHubOpen();
   return (
     <Routes>
       <Route element={<BetaLayout />}>
@@ -85,7 +87,7 @@ export function AppRouter() {
         />
         <Route path={BETA_ROUTE_PATHS.oauthConsent} element={<OAuthConsentPage />} />
         <Route path={BETA_LEGACY_ROUTE_PATHS.oauthDisconnect} element={<DisconnectReturnPage />} />
-        {DocumentHub && documentHubOpenNow() ? (
+        {DocumentHub && hubOpen ? (
           <Route
             path={`${DOCUMENT_HUB_PATHS.home}/*`}
             element={

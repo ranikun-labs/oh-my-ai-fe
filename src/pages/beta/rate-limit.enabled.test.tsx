@@ -31,6 +31,7 @@ vi.mock('@/lib/beta-api/disconnect-handoff', async (importOriginal) => ({
   },
 }));
 
+import { forgetLegalCurrent } from '@/lib/legal-current-state';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
@@ -49,6 +50,18 @@ const limited = (value?: string) =>
     headers: value === undefined ? {} : { 'Retry-After': value },
   });
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+const LEGAL_OK = {
+  serverTime: '2026-12-30T08:00:00Z',
+  terms: {
+    version: '1.0',
+    effectiveAt: '2026-01-01T00:00:00Z',
+    sha256: 'a'.repeat(64),
+    reagree: false,
+  },
+  privacy: { version: '1.1', effectiveAt: '2026-01-01T00:00:00Z', sha256: 'b'.repeat(64) },
+  upcoming: [],
+};
+
 const VIEW = {
   kind: 'signup',
   maskedEmail: 'a***@example.test',
@@ -95,7 +108,11 @@ const CASES: Record<string, Case> = {
   가입: {
     page: <EmailOnlySignupForm />,
     path: '/beta/signup',
-    act: () => {
+    // 가입 화면은 먼저 서버의 현재 버전을 받는다(RPL-393).
+    before: () => [json(LEGAL_OK)],
+    act: async () => {
+      // 서버 버전 조회가 끝난 뒤에 입력한다(화면은 조회 전 가입을 막는다).
+      await new Promise((resolve) => setTimeout(resolve, 0));
       type('이메일', 'synthetic01@example.test');
       type('비밀번호', 'synthetic-pw-123');
       type('비밀번호 확인', 'synthetic-pw-123');
@@ -147,6 +164,7 @@ const CASES: Record<string, Case> = {
 };
 
 beforeEach(() => {
+  forgetLegalCurrent();
   window.sessionStorage.setItem(
     'omai.disconnect.session',
     JSON.stringify({ disconnectKey: 'key-1', startedAt: Math.floor(Date.now() / 1000) }),
