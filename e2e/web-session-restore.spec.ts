@@ -238,3 +238,24 @@ test('5. 저장된 로그인이 있는 상태에서 로그인 화면은 기존�
   expect(refreshCount(server) - before).toBe(1);
   await context.close();
 });
+
+// 문서 허브는 공통 머리글 확인과 허브 자체 확인이 같은 화면에서 겹친다. 같은 갱신 토큰을 두 번 쓰면 로그인이 끊기므로 한 번만 나가야 한다.
+// 실제 API를 쓰는 빌드(deploy:build의 dist)에서 본다. 예시 자료 빌드는 API를 부르지 않아 이 시험의 근거가 아니다.
+test('6. 문서 허브를 새 탭으로 직접 열어도 갱신 요청은 한 번만 나가고 토큰이 끊기지 않는다', async ({
+  browser,
+}) => {
+  const server = newServer();
+  const { context } = await signedInContext(browser, server);
+  const before = refreshCount(server);
+  const page = await context.newPage();
+  await page.goto('/documents');
+  // 허브가 실제로 그려졌는지 먼저 본다. 빈 화면이면 갱신 횟수 0이 거짓 통과가 된다.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('문서 허브');
+  await page.waitForLoadState('networkidle');
+  // 늦게 나가는 두 번째 갱신을 잡으려고 잠깐 기다린다.
+  await page.waitForTimeout(1500);
+  expect(refreshCount(server) - before).toBe(1);
+  expect(server.reuseRejected).toBe(0);
+  expect(server.session).toBe(true);
+  await context.close();
+});
