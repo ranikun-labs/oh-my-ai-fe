@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { documentHubOpenNow } from '@/constants/document-hub-open';
 import { Navigate, Route, Routes } from 'react-router';
 
 import { BetaLayout } from '@/components/layout/BetaLayout';
@@ -29,7 +30,7 @@ import { PasswordResetPage } from '@/pages/beta/PasswordResetPage';
 import { PrivacyPolicyPage } from '@/pages/beta/PrivacyPolicyPage';
 import { TermsPage } from '@/pages/beta/TermsPage';
 
-// 문서 허브(RPL-633). DOCUMENT_HUB_OPEN과 같은 조건이지만 여기에 직접 써야 꺼진 빌드의 결과물에서 화면 코드가 통째로 빠진다.
+// 문서 허브(RPL-633). 빌드 조건이 아니면 화면 코드가 결과물에서 빠진다. 실행 시각이 시행 전이면 주소는 404이고 허브 API를 부르지 않는다.
 const DocumentHub =
   import.meta.env.DOCUMENT_HUB_OPEN === 'true'
     ? lazy(() => import('@/pages/document-hub/entry'))
@@ -84,7 +85,7 @@ export function AppRouter() {
         />
         <Route path={BETA_ROUTE_PATHS.oauthConsent} element={<OAuthConsentPage />} />
         <Route path={BETA_LEGACY_ROUTE_PATHS.oauthDisconnect} element={<DisconnectReturnPage />} />
-        {DocumentHub ? (
+        {DocumentHub && documentHubOpenNow() ? (
           <Route
             path={`${DOCUMENT_HUB_PATHS.home}/*`}
             element={
