@@ -5,7 +5,7 @@ import {
   VISIT_STATISTICS_ENABLED,
   listBlankLegalFields,
 } from '@/constants/legal-owner-fields';
-import { HUB_LEGAL_REVIEWED, hubPrivacyPublished } from '@/constants/document-hub-legal';
+import { HUB_PRIVACY_OWNER_FIXED, hubPrivacyPublished } from '@/constants/document-hub-legal';
 import {
   buildPrivacyPolicy,
   emailPrivacyPublished,
@@ -20,9 +20,9 @@ import { buildHubPrivacyPolicy } from '@/constants/privacy-policy-hub';
 export function PrivacyPolicyPage() {
   const published = emailPrivacyPublished();
   const before = buildPrivacyPolicy(LEGAL_OWNER_FIELDS, { emailOnly: published });
-  // HUB_LEGAL_REVIEWED를 여기서 직접 봐야 확정 전 빌드의 결과물에서 1.2 본문이 빠진다.
-  const hub = HUB_LEGAL_REVIEWED && hubPrivacyPublished();
-  const doc = HUB_LEGAL_REVIEWED && hub ? buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS) : before;
+  // HUB_PRIVACY_OWNER_FIXED를 여기서 직접 봐야 확정 전 빌드의 결과물에서 1.2 본문이 빠진다.
+  const hub = HUB_PRIVACY_OWNER_FIXED && hubPrivacyPublished();
+  const doc = HUB_PRIVACY_OWNER_FIXED && hub ? buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS) : before;
   const draft =
     VISIT_STATISTICS_ENABLED === null ||
     listBlankLegalFields(LEGAL_OWNER_FIELDS).length > 0 ||

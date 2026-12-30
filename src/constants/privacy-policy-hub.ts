@@ -3,8 +3,9 @@
 // 법률 확인이 끝나지 않은 사실은 [확인 중]으로 둔다. {백업} 같은 자리는 법률 기록의 기간으로 채운다.
 import { PUBLISHED_COPY, type CopyKey } from './document-hub-copy';
 import {
-  DOCUMENT_HUB_LEGAL,
   HUB_LEGAL_BLANK,
+  hubEffectiveLabel,
+  PRIVACY_HUB_LEGAL,
   legalPeriodText,
   type HubLegalRecord,
 } from './document-hub-legal';
@@ -15,7 +16,7 @@ import { buildPrivacyPolicyWith, PRIVACY_VERSION_HUB } from './privacy-policy';
 export const HUB_PRIVACY_COPY = {
   toolPurpose: '요청한 결과 제공(글 저장을 요청한 경우가 아니면 따로 저장하지 않음)',
   toolBullet:
-    '글 기능으로 저장하는 제목, 본문, 카테고리, 만든 시각과 고친 시각, 저장한 곳(웹 또는 AI 연결)은 이용자가 지우거나 탈퇴할 때까지 보관합니다. 그 밖의 도구 입력과 결과는 처리한 뒤 따로 저장하지 않습니다. 문서 제목과 본문은 서비스 기록에 남기지 않도록 설계했습니다. 문서에 비밀번호나 주민등록번호, 건강 정보처럼 민감한 정보와 다른 사람의 개인정보를 적지 마세요. [확인 중: 그 밖의 항목이 맞는지 법률 확인 필요]',
+    '글 기능으로 저장하는 제목, 본문, 카테고리, 만든 시각과 고친 시각, 저장한 곳(웹 또는 AI 연결)은 이용자가 지우거나 탈퇴할 때까지 보관합니다. 그 밖의 도구 입력과 결과는 처리한 뒤 따로 저장하지 않습니다. 문서 제목과 본문은 서비스 기록에 남기지 않도록 설계했습니다. 문서에 비밀번호나 주민등록번호, 건강 정보처럼 민감한 정보와 다른 사람의 개인정보를 적지 마세요.',
   ownerAwsInfo:
     '계정·로그인·연결 정보, 도구 요청, 글(제목·본문·카테고리·만든 시각과 고친 시각·저장한 곳), 서버 기록, 인증 메일',
   awsSeoul:
@@ -29,7 +30,7 @@ const INFO_ROW: string[] = [
   '글 저장(문서 허브)',
   '글 제목, 본문(Markdown 원문), 카테고리 이름, 만든 시각과 고친 시각, 글을 만든 곳(웹 또는 AI 연결)',
   '이용자가 웹에서 글을 쓰고 관리할 수 있게 함. AI 앱의 글 기능이 열린 뒤에는, 이용자가 AI 앱 연결에서 문서 권한을 따로 허용한 때에만 그 AI가 글을 찾아 읽거나 새로 만들 수 있게 함',
-  '[확인 중: 글 저장의 근거]',
+  '계약의 이행',
 ];
 
 const RETENTION_ROWS: string[][] = [
@@ -41,18 +42,21 @@ const RETENTION_ROWS: string[][] = [
     '글 요청 기록(같은 요청 중복 방지)',
     '24시간 뒤에는 새 요청으로 봅니다. 실제로 지워지기까지 며칠 더 걸릴 수 있습니다.',
   ],
-  ['문서 허브 호출 횟수 기록', '[확인 중: 보관 기간]'],
-  ['탈퇴 때 남기는 삭제 기록', '[확인 중: 보관 기간과 계정 번호 포함 여부]'],
+  [
+    '문서 허브 호출 횟수 기록',
+    '호출을 세는 구간(1분 또는 하루)이 끝난 뒤 약 1분 뒤에 지우도록 설정합니다. 실제로 지우는 시점은 이보다 늦을 수 있습니다.',
+  ],
+  ['탈퇴 때 남기는 삭제 기록(계정 번호 포함, 제목과 본문 없음)', '마지막 삭제 뒤 40일 보관합니다.'],
 ];
 
-// 백업을 복원하면 탈퇴한 이용자의 문서를 다시 지운다. 기존 이용자의 안내 확인 방법과 다른 사람 정보의 처리 근거는 결정 목록이며 [확인 중]으로 둔다.
+// 백업을 복원하면 탈퇴한 이용자의 문서를 다시 지운다.
 const DELETE_ITEMS: string[] = [
   '문서를 웹에서 하나씩 지우면 화면에서 바로 볼 수 없게 되고, 문서 번호와 지운 시각만 담은 삭제 표시가 남습니다. 삭제 표시는 제목·본문 없이 {삭제표시} 보관합니다. 지운 문서는 운영 백업에 최대 {백업} 남습니다. 백업을 되살리면, 되살아난 문서 가운데 이미 지운 것은 지운 기록을 보고 다시 지웁니다. 이 방법은 {백업} 안의 백업에서 작동합니다.',
   '지운 카테고리도 운영 백업에 최대 {백업} 남습니다.',
-  '탈퇴가 처리되면 바로 글을 볼 수 없게 합니다. 글, 카테고리, 사용량을 지우는 기한은 [확인 중]입니다. 지운 뒤 운영 백업에는 최대 {백업} 남을 수 있습니다. 백업을 복원하면 탈퇴한 이용자의 문서를 다시 지웁니다.',
+  '탈퇴 처리 뒤 지체 없이, 늦어도 5일 안에 지웁니다. 탈퇴가 처리되면 바로 글을 볼 수 없게 합니다. 지운 뒤 운영 백업에는 최대 {백업} 남을 수 있습니다. 백업을 복원하면 탈퇴한 이용자의 문서를 다시 지웁니다.',
   '외부 AI 연결을 끊어도 글은 지워지지 않습니다.',
-  '이용자가 글에 적은 다른 사람의 정보를 지우는 요청과 처리 방법은 [확인 중]입니다.',
-  '기존 이용자에게 이 안내를 확인받는 방법과 기록은 [확인 중]입니다.',
+  '글에 적은 다른 사람의 정보를 지워 달라는 요청은 문의 메일로 보내 주세요. 요청을 받으면 확인한 뒤 처리합니다.',
+  '글이나 카테고리 이름을 처음 저장하기 전에 저장 안내를 보여 주고 확인을 받습니다. 확인한 기록은 화면을 여는 동안 메모리에만 두며 서버나 브라우저 저장소에는 남기지 않습니다. 화면을 새로고침하거나 다시 열면 안내가 다시 나옵니다.',
 ];
 
 const CHANGE_NOTE =
@@ -70,7 +74,7 @@ const CHANGED_ITEMS: [keyof typeof HUB_PRIVACY_COPY, string][] = [
 
 export function buildHubPrivacyPolicy(
   fields: LegalOwnerFields,
-  legal: HubLegalRecord = DOCUMENT_HUB_LEGAL,
+  legal: HubLegalRecord = PRIVACY_HUB_LEGAL,
 ): LegalDocument {
   const fill = (text: string) =>
     text
@@ -87,7 +91,7 @@ export function buildHubPrivacyPolicy(
       deleteItems,
       head: {
         version: PRIVACY_VERSION_HUB,
-        effectiveDate: legal.effectiveDate ?? HUB_LEGAL_BLANK,
+        effectiveDate: hubEffectiveLabel(legal) ?? HUB_LEGAL_BLANK,
         noticeDate: legal.noticeDate ?? HUB_LEGAL_BLANK,
         intro: [
           { kind: 'text', text: CHANGE_NOTE },

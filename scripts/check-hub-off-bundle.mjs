@@ -2,7 +2,7 @@
 // 사용: node scripts/check-hub-off-bundle.mjs <dist 폴더> [--expect-candidates]
 //   기본(꺼진 운영 빌드): 후보 문구가 하나라도 있으면 실패한다.
 //   --expect-candidates(켠 시험용 빌드): 후보 문구가 모두 있어야 통과한다.
-// 처리방침 1.2와 이용약관 1.1 본문은 스위치와 무관하게 법률 확인 기록(HUB_LEGAL_REVIEWED)을 따른다. false면 하나도 없어야 하고, true면 모두 있어야 한다.
+// 처리방침 1.2와 이용약관 1.1 본문은 스위치와 무관하게 각각의 값 확정 상수(HUB_PRIVACY_OWNER_FIXED, HUB_TERMS_OWNER_FIXED)를 따로 따른다. false면 그 문서 문구가 하나도 없어야 하고, true면 모두 있어야 한다.
 // 표식은 후보 파일의 한글 문자열 리터럴 전부에서 뽑는다. 손으로 목록을 두지 않으므로 문구를 고쳐도 빠지지 않는다.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -14,19 +14,20 @@ export const PRIVACY_SOURCE = path.resolve(HERE, '../src/constants/privacy-polic
 export const TERMS_SOURCE = path.resolve(HERE, '../src/constants/terms-hub.ts');
 export const LEGAL_SOURCE = path.resolve(HERE, '../src/constants/document-hub-legal.ts');
 
-// 법률 확인 완료 여부. 선언을 읽지 못하면 통과시키지 않고 실패한다.
-export function readLegalReviewed(source) {
-  const found = source.match(/^export const HUB_LEGAL_REVIEWED: boolean = (true|false);$/m);
-  if (!found) throw new Error('[hub-bundle] HUB_LEGAL_REVIEWED 선언을 읽지 못했습니다.');
+// 값 확정 여부. 선언을 읽지 못하면 통과시키지 않고 실패한다.
+export function readOwnerFixed(source, name) {
+  const pattern = new RegExp(`^export const ${name}: boolean = (true|false);$`, 'm');
+  const found = source.match(pattern);
+  if (!found) throw new Error(`[hub-bundle] ${name} 선언을 읽지 못했습니다.`);
   return found[1] === 'true';
 }
 
 // 처리방침 1.2와 이용약관 1.1 본문이 법률 확인 기록과 맞게 들어갔는지 본다. 맞으면 null.
-export function privacyBundleProblem(reviewed, found, total) {
-  if (!reviewed && found > 0)
-    return `[hub-bundle] 법률 확인 전인데 처리방침 1.2·이용약관 1.1 문구가 ${found}개 들어 있습니다.`;
-  if (reviewed && found < total)
-    return `[hub-bundle] 법률 확인을 마쳤는데 처리방침 1.2·이용약관 1.1 문구가 ${total - found}개 없습니다.`;
+export function privacyBundleProblem(label, fixed, found, total) {
+  if (!fixed && found > 0)
+    return `[hub-bundle] 값이 확정되지 않았는데 ${label} 문구가 ${found}개 들어 있습니다.`;
+  if (fixed && found < total)
+    return `[hub-bundle] 값을 확정했는데 ${label} 문구가 ${total - found}개 없습니다.`;
   return null;
 }
 
@@ -64,17 +65,27 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   const markers = candidateLiterals(readFileSync(CANDIDATE_SOURCE, 'utf8'));
   const found = findCandidates(dir, markers);
-  const privacy = [PRIVACY_SOURCE, TERMS_SOURCE].flatMap((file) =>
-    candidateLiterals(readFileSync(file, 'utf8')),
+  // 처리방침 1.2 문구와 약관 1.1 문구를 따로 센다. 두 파일이 같은 문구를 쓰면 약관 쪽에서 뺀다.
+  const legal = readFileSync(LEGAL_SOURCE, 'utf8');
+  const privacyLiterals = candidateLiterals(readFileSync(PRIVACY_SOURCE, 'utf8'));
+  const privacySet = new Set(privacyLiterals);
+  const termsLiterals = candidateLiterals(readFileSync(TERMS_SOURCE, 'utf8')).filter(
+    (m) => !privacySet.has(m),
   );
-  const privacyFound = findCandidates(dir, privacy).length;
-  const reviewed = readLegalReviewed(readFileSync(LEGAL_SOURCE, 'utf8'));
-  const problem = privacyBundleProblem(reviewed, privacyFound, privacy.length);
-  if (problem !== null) {
-    console.error(problem);
-    process.exit(1);
+  const parts = [
+    ['처리방침 1.2', 'HUB_PRIVACY_OWNER_FIXED', privacyLiterals],
+    ['이용약관 1.1', 'HUB_TERMS_OWNER_FIXED', termsLiterals],
+  ];
+  for (const [label, name, literals] of parts) {
+    const fixed = readOwnerFixed(legal, name);
+    const foundCount = findCandidates(dir, literals).length;
+    const problem = privacyBundleProblem(label, fixed, foundCount, literals.length);
+    if (problem !== null) {
+      console.error(problem);
+      process.exit(1);
+    }
+    console.log(`[hub-bundle] ${label} 문구 ${foundCount}/${literals.length}개`);
   }
-  console.log(`[hub-bundle] 처리방침 1.2·이용약관 1.1 문구 ${privacyFound}/${privacy.length}개`);
   if (expect) {
     const missing = markers.filter((m) => !found.includes(m));
     if (missing.length > 0) {
