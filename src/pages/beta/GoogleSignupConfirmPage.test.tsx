@@ -19,6 +19,19 @@ vi.mock('@/lib/devai-auth', () => ({
     restoreSessionFor: mocks.restore,
     loadGoogleAccount: mocks.loadAccount,
     getRefreshIssue: mocks.issue,
+    // 서버의 현재 버전(RPL-393). 웹이 게시한 파일의 해시와 같은 값을 준다.
+    legalCurrent: async () => {
+      const { webSha256 } = await import('@/lib/legal-current');
+      return {
+        kind: 'ok',
+        current: {
+          serverTime: '2026-12-30T08:00:00Z',
+          terms: { version: '1.0', effectiveAt: '2026-01-01T00:00:00Z', sha256: webSha256('terms', '1.0') ?? '', reagree: false },
+          privacy: { version: '1.1', effectiveAt: '2026-01-01T00:00:00Z', sha256: webSha256('privacy', '1.1') ?? '' },
+          upcoming: [],
+        },
+      };
+    },
   },
 }));
 vi.mock('@/lib/beta-api/google-login', () => ({
@@ -142,7 +155,7 @@ describe('Google 가입 확인', () => {
     fireEvent.click(terms());
     await press('가입하기');
     expect(mocks.confirm.mock.calls).toEqual([
-      [{ ageConfirmed: true, termsAgreed: true, termsVersion: '1.0', privacyNoticeVersion: '1.0' }],
+      [{ ageConfirmed: true, termsAgreed: true, termsVersion: '1.0', privacyNoticeVersion: '1.1' }],
     ]);
     expect(screen.getByRole('heading', { level: 1, name: '로그인했어요' })).toHaveFocus();
     expect(screen.getByText(/^a\*\*\*@example\.test 계정이에요/)).toBeVisible();

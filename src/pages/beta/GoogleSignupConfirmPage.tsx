@@ -10,7 +10,7 @@ import { TermsChangedNotice } from '@/components/beta/TermsChangedNotice';
 import { PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { GOOGLE_SIGNUP_NOTICE_ITEMS } from '@/constants/signup-notice';
-import { usePrivacyVersionAtOpen, useTermsVersionAtOpen } from '@/lib/privacy-version-at-open';
+import { gateOf, loadLegalCurrent } from '@/lib/legal-current-state';
 import { buildLoginPath, reauthState, type ConsentEntry } from '@/lib/beta-api/consent-entry';
 import {
   STORAGE_BLOCKED_COPY,
@@ -64,9 +64,6 @@ export function GoogleSignupConfirmPage() {
     !open ? 'unavailable' : validResult ? 'checking' : 'restart',
   );
   const [view, setView] = useState<GoogleSignupView | null>(null);
-  // 확인 화면을 연 순간의 적용 버전(RPL-673). 전송할 때 다시 계산하지 않는다.
-  const privacyVersion = usePrivacyVersionAtOpen();
-  const termsVersion = useTermsVersionAtOpen();
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState(false);
   const [attempted, setAttempted] = useState(false);
@@ -82,8 +79,11 @@ export function GoogleSignupConfirmPage() {
     const result = await devAiAuth.getGoogleSignup();
     if (result.kind === 'ok') {
       setView(result.view);
+      // 서버의 현재 약관 버전(RPL-393). 웹이 게시한 파일과 해시가 맞지 않으면 새 가입 동의를 받지 않는다.
+      const legal = gateOf(await loadLegalCurrent());
+      if (legal.kind !== 'ready') return setStage('load_failed');
       // 이 화면이 보여 줄 약관이 현재 약관이 아니면 동의를 받지 않는다.
-      setStage(result.view.termsVersion === termsVersion ? 'form' : 'terms_changed');
+      setStage(result.view.termsVersion === legal.versions.termsVersion ? 'form' : 'terms_changed');
       return;
     }
     setLoadLimited(rateLimitTextOf(result));
@@ -115,6 +115,9 @@ export function GoogleSignupConfirmPage() {
     if (latest.kind === 'error' && latest.reason === 'forbidden') return setStage('restart');
     if (latest.kind !== 'ok') return setMessage(rateLimitTextOf(latest) ?? LATER);
     const now = latest.view;
+    const legal = gateOf(await loadLegalCurrent());
+    if (legal.kind !== 'ready') return setMessage(LATER);
+    const { termsVersion, privacyNoticeVersion } = legal.versions;
     if (
       now.maskedEmail !== shown.maskedEmail ||
       now.kind !== shown.kind ||
@@ -128,7 +131,7 @@ export function GoogleSignupConfirmPage() {
       termsAgreed,
       termsVersion,
       // 신규 가입 확인에서만 처리방침 버전을 보낸다. 재동의는 보내지 않는다.
-      ...(shown.kind === 'signup' ? { privacyNoticeVersion: privacyVersion } : {}),
+      ...(shown.kind === 'signup' ? { privacyNoticeVersion } : {}),
     });
     if (result.kind === 'ok') {
       if (result.entry === undefined) return setStage('signed_in');
