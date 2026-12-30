@@ -2,12 +2,6 @@
 // 대괄호 숫자([130] 등)는 아직 확정하지 않은 기간이다. 값을 확정한 기록을 남긴 뒤 대괄호를 뺀다. 남아 있으면 초안 표시가 유지되고 가입이 열린 운영 빌드가 실패한다.
 // 운영자가 채우는 값은 여기에 적지 않고 legal-owner-fields.ts 한 곳에서 가져온다.
 import {
-  hubEffectiveAt,
-  hubPrivacyPublished,
-  PRIVACY_HUB_LEGAL,
-  type HubLegalRecord,
-} from './document-hub-legal';
-import {
   EMAIL_PRIVACY_EFFECTIVE_DATE,
   EMAIL_PRIVACY_NOTICE_DATE,
   isCalendarDate,
@@ -48,7 +42,7 @@ export interface PolicyOptions {
 }
 
 // 처리방침 버전. 시행일이 정해진 문서는 1.1이고, 1.0 전체 내용을 화면 맨 아래에 접어 함께 보여 준다.
-// 1.1 화면은 시행일 전에 예고로 게시할 수 있다. 실제로 적용되는 버전은 appliedPrivacyVersion이 정한다.
+// 1.1 화면은 시행일 전에 예고로 게시할 수 있다. 실제로 적용되는 버전은 서버 응답이 정한다(legal-current).
 export const PRIVACY_VERSION_BEFORE_EMAIL = '1.0';
 export const PRIVACY_VERSION_EMAIL = '1.1';
 export const PRIVACY_VERSION_HUB = '1.2';
@@ -63,35 +57,9 @@ const EMAIL_CHANGE_NOTE = `1.1에서 바뀐 점: 아이디 설명. 변경 전(1.
 const EMAIL_PENDING_NOTE = '시행일 전까지는 이 화면 맨 아래의 1.0이 적용됩니다.';
 
 // 1.1 처리방침을 보여 줄지 정한다. 시행일이 빈칸이 아니고 달력 날짜일 때만 참이다(앞뒤 빈칸도 거부). 가입 스위치와는 무관하다.
-// 예고 기간에도 참이다. 가입 요청이 보내는 버전은 appliedPrivacyVersion을 쓴다.
+// 예고 기간에도 참이다. 가입 요청이 보내는 버전은 서버 응답의 버전이다.
 export function emailPrivacyPublished(date: string | null = EMAIL_PRIVACY_EFFECTIVE_DATE): boolean {
   return date !== null && isCalendarDate(date);
-}
-
-// 한국 시간(Asia/Seoul) 오늘 날짜를 YYYY-MM-DD로 돌려준다(RPL-673).
-export function koreaToday(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Seoul',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
-}
-
-// 지금 적용 중인 처리방침 버전(RPL-673). 시행일이 한국 시간 오늘 이전 또는 당일이면 1.1, 없거나 미래면 1.0이다.
-// 1.2는 처리방침 1.2 기록(PRIVACY_HUB_LEGAL)이 게시 조건을 채우고 그 시행일이 됐을 때만 적용한다(RPL-633). 처리방침 화면과 같은 판정(hubPrivacyPublished)을 쓴다.
-// 예고 기간의 1.1 화면도 1.0을 보낸다. 서버 버전이 1.0인 동안 1.1을 보내면 가입이 409로 막히기 때문이다.
-// 가입 화면은 연 순간 한 번만 이 값을 정하고, 전송할 때 다시 계산하지 않는다(usePrivacyVersionAtOpen).
-export function appliedPrivacyVersion(
-  date: string | null = EMAIL_PRIVACY_EFFECTIVE_DATE,
-  now: Date = new Date(),
-  hub: HubLegalRecord = PRIVACY_HUB_LEGAL,
-): string {
-  if (hubPrivacyPublished(hub) && (hubEffectiveAt(hub) ?? Infinity) <= now.getTime())
-    return PRIVACY_VERSION_HUB;
-  return emailPrivacyPublished(date) && date !== null && date <= koreaToday(now)
-    ? PRIVACY_VERSION_EMAIL
-    : PRIVACY_VERSION_BEFORE_EMAIL;
 }
 
 const ACCOUNT_INFO =

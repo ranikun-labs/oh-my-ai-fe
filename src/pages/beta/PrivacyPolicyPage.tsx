@@ -18,6 +18,11 @@ export function privacyDocumentFor(version: string | null): (typeof PUBLISHED)[n
   return PUBLISHED.find((doc) => doc.version === version) ?? PRIVACY_DOCUMENT_1_2;
 }
 
+// 현재 버전보다 오래된 버전만 접어 보여 준다. 서버가 아직 적용하지 않은 새 버전(예고)의 본문은 화면에 두지 않는다.
+function olderThan(current: (typeof PUBLISHED)[number]) {
+  return PUBLISHED.slice(PUBLISHED.indexOf(current) + 1);
+}
+
 export function PrivacyPolicyPage() {
   const result = useLegalCurrentResult();
   const version = result?.kind === 'ok' ? result.current.privacy.version : null;
@@ -30,7 +35,7 @@ export function PrivacyPolicyPage() {
   return (
     <>
       <LegalDocumentView id="privacy" document={doc} draft={draft} />
-      {PUBLISHED.filter((other) => other !== current).map((other) => (
+      {olderThan(current).map((other) => (
         <OtherVersion
           key={other.version}
           id={'privacy-version-' + other.version.replace('.', '-')}

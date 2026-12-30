@@ -40,6 +40,7 @@ import { buildPrivacyPolicy } from '@/constants/privacy-policy';
 import { PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { buildTerms } from '@/constants/terms';
+import { PRIVACY_DOCUMENT_1_2 } from '@/constants/legal-versions/privacy-1.2';
 
 function renderAt(path: string) {
   return render(
@@ -51,9 +52,17 @@ function renderAt(path: string) {
 
 const main = () => document.querySelector('main') as HTMLElement;
 const mainText = () => main().textContent ?? '';
+// 접힌 이전 버전(details)을 뺀 현재 문서만 본다. 이전 버전 본문은 따로 시험한다.
+const currentOnly = () => {
+  const clone = main().cloneNode(true) as HTMLElement;
+  clone.querySelectorAll('details').forEach((d) => d.remove());
+  return clone;
+};
+const currentTables = () => Array.from(main().querySelectorAll('table')).filter((t) => !t.closest('details'));
 
 const PAGES = [
-  ['/privacy', buildPrivacyPolicy(LEGAL_OWNER_FIELDS), 12],
+  // 서버 응답이 없을 때 화면이 보이는 1.2 스냅샷(src/legal/privacy-1.2.json)이 기준이다.
+  ['/privacy', PRIVACY_DOCUMENT_1_2.build(), 12],
   ['/terms', buildTerms(LEGAL_OWNER_FIELDS), 10],
 ] as const;
 
@@ -66,8 +75,8 @@ describe('개인정보 처리방침과 이용약관 화면', () => {
   it.each(PAGES)('%s는 상수 파일의 문구를 빠짐없이 보여 준다', (path, doc, sectionCount) => {
     renderAt(path);
     expect(screen.getByRole('heading', { level: 1, name: doc.title })).toBeVisible();
-    expect(within(main()).getAllByRole('heading', { level: 2 })).toHaveLength(sectionCount);
-    const text = mainText();
+    expect(currentOnly().querySelectorAll('h2')).toHaveLength(sectionCount);
+    const text = currentOnly().textContent ?? '';
     for (const part of legalDocumentTexts(doc)) expect(text).toContain(legalDisplayText(part));
     // 원문의 대괄호는 빌드 검사용이다. 이용자에게는 '(예정)'으로 보인다.
     expect(text).not.toMatch(/[[\]]/);
@@ -179,8 +188,9 @@ describe('개인정보 처리방침과 이용약관 화면', () => {
 
   it('표는 이름이 있고 키보드로 움직일 수 있는 영역 안에 있다', () => {
     renderAt('/privacy');
-    const tables = within(main()).getAllByRole('table');
-    expect(tables).toHaveLength(4);
+    const tables = currentTables();
+    // 표 개수는 게시한 1.2 문서에서 센다(문서가 바뀌면 같이 바뀐다).
+    expect(tables).toHaveLength(JSON.stringify(PRIVACY_DOCUMENT_1_2.build()).split('"kind":"table"').length - 1);
     for (const table of tables) {
       const region = table.parentElement as HTMLElement;
       expect(region).toHaveAttribute('tabindex', '0');
@@ -191,7 +201,7 @@ describe('개인정보 처리방침과 이용약관 화면', () => {
   it.each(PAGES)('%s에 개발 상태·내부 표현과 옛 신청 안내가 없다', (path) => {
     renderAt(path);
     // '처리할 수 있'은 운영자가 하는 일을 흐리는 말이라 막는다. Google이 메일을 다루는 방식을 알리는 이 문장만 예외다.
-    const text = mainText()!.replace('메일 내용을 자동으로 처리할 수 있습니다.', '');
+    const text = (currentOnly().textContent ?? '').replace('메일 내용을 자동으로 처리할 수 있습니다.', '');
     for (const phrase of [
       '확인 필요',
       '구현',
