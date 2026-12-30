@@ -1,3 +1,4 @@
-// 문서 허브 빌드 조건(RPL-633). 승인된 API 주소와 처리방침 1.2 기록이 게시 조건을 채운 빌드에서만 'true'다.
-// 예약 공개는 하지 않는다(Owner 상시 규칙). 배포되면 바로 열린다. 법률 문서 버전만 서버 응답을 따른다.
+// 문서 허브 메뉴와 주소를 여는지. 빌드가 조건을 계산해 넣는 상수이고 빌드 변수로는 바꿀 수 없다(RPL-633).
+// 조건: 승인된 API 주소와 게시된 처리방침 1.2 기록(scripts/document-hub-gate.ts의 resolveHubOpen).
+// 열린 빌드는 배포되는 즉시 열린다. 시행 시각을 실행 시점에 따로 보지 않는다.
 export const DOCUMENT_HUB_OPEN: boolean = import.meta.env.DOCUMENT_HUB_OPEN === 'true';
