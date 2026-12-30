@@ -5,7 +5,7 @@ import '@/styles/beta-landing.css';
 import '@/styles/dev-home.css';
 import { LOGIN_AVAILABILITY } from '@/constants/availability';
 
-import { DOCUMENT_HUB_OPEN, documentHubOpenNow } from '@/constants/document-hub-open';
+import { DOCUMENT_HUB_OPEN } from '@/constants/document-hub-open';
 import { documentTitleFor } from '@/constants/page-titles';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
@@ -63,7 +63,7 @@ export function BetaLayout() {
           <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
             AI 연결
           </Link>
-          {DOCUMENT_HUB_OPEN && documentHubOpenNow() ? <DocumentHubNavLink /> : null}
+          {DOCUMENT_HUB_OPEN ? <DocumentHubNavLink /> : null}
           {loginPreparing && !onLogin ? (
             <button
               type="button"

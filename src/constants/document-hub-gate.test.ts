@@ -11,7 +11,6 @@ import {
 } from '../../scripts/document-hub-gate';
 import { E2E_MOCK_OUT_DIR } from '../../scripts/legal-fields-gate';
 import { APPROVED_BETA_API_ORIGIN } from '../lib/beta-api/origin';
-import { documentHubOpenNow } from './document-hub-open';
 import type { HubLegalRecord } from './document-hub-legal';
 
 const yes = (days: number) => ({ days, fixed: true });
@@ -39,13 +38,6 @@ describe('문서 허브를 여는 조건', () => {
     ],
   ])('%s', (_name, api, legal, open) => {
     expect(resolveHubOpen(api, legal)).toBe(open);
-  });
-
-  it('실행 조건은 처리방침 1.2 시행 시각(17:00 KST)에 맞춰 정각부터 연다', () => {
-    // 실제 처리방침 1.2 기록(2026-12-30 17:00 KST) 기준이다.
-    expect(documentHubOpenNow(new Date('2026-12-30T16:59:59+09:00'))).toBe(false);
-    expect(documentHubOpenNow(new Date('2026-12-30T17:00:00+09:00'))).toBe(true);
-    expect(documentHubOpenNow(new Date('2027-01-01T00:00:00+09:00'))).toBe(true);
   });
 
   it('시험용 모드는 임시 폴더와 개발 서버에서만 예시 자료로 열고, 배포 폴더로는 열지 않는다', () => {

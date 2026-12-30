@@ -39,10 +39,10 @@
 - 빌드: `pnpm build`(client, SSR, prerender, prerender 검증). 출력은 `dist/`.
 - 빌드는 두 종류다. 값은 빌드 환경에서 주입하고 번들에 공개되므로 Secret을 넣지 않는다.
 
-| 종류    | 넣는 변수          | 화면에서 되는 일                                                                               | 빌드 결과                                                                                             |
-| ------- | ------------------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| 준비 중 | 없음               | 안내만 본다. 가입·로그인·연결 정보는 준비 중이다                                               | 통과                                                                                                  |
-| 공개    | 아래 주소 변수 3개 | 이메일 가입, Google 가입·로그인, 로그인, 이메일 인증, 비밀번호 재설정, Claude 연결과 연결 해제 | 법률 승인 값이 다르거나, 처리방침 시행일 전이거나, 처리방침·이용약관에 빈칸이나 임시 값이 있으면 실패 |
+| 종류    | 넣는 변수          | 화면에서 되는 일                                                                               | 빌드 결과                                                                                                                                          |
+| ------- | ------------------ | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 준비 중 | 없음               | 안내만 본다. 가입·로그인·연결 정보는 준비 중이다                                               | 통과                                                                                                                                               |
+| 공개    | 아래 주소 변수 3개 | 이메일 가입, Google 가입·로그인, 로그인, 이메일 인증, 비밀번호 재설정, Claude 연결과 연결 해제 | 법률 기준 파일(`scripts/legal-approved.json`)이 현재 문구와 다르거나, 처리방침 시행일 전이거나, 처리방침·이용약관에 빈칸이나 임시 값이 있으면 실패 |
 
 기본 기능은 따로 켜는 변수가 없다(RPL-673). 승인된 API 주소가 있으면 모두 함께 열리고, 없으면 모두 준비 중이다. 규칙은 `src/constants/service-open-rule.ts` 하나이고 화면과 빌드 검사가 함께 쓴다. Google 로그인과 연결 해제는 같은 값을 쓰므로, Google로 가입한 사람이 스스로 연결을 끊을 화면이 늘 함께 있다.
 
@@ -78,7 +78,7 @@
 
 처리방침 1.2와 이용약관 1.1(문서 허브의 웹 글 저장)은 `src/constants/document-hub-legal.ts`의 기록 하나로 함께 게시한다(RPL-633). 허브 화면을 열기 전에 예고할 수 있다. 서버 코드는 바꾸지 않고 설정 두 개만 바꾼다.
 
-1. 법률 확인이 끝나면 기록을 채우고 [확인 중] 문구를 확정한다. 변경 안내일은 실제 배포일과 같아야 하고, 시행일 7일 전까지여야 한다(불리하거나 중요한 변경이면 30일 전까지이고 이메일로도 알린다. 이용약관 제7조). 승인 값을 새로 등록한 뒤(11.8) 배포한다. 예고 기간의 가입 요청은 약관 1.0과 처리방침 1.1을 보낸다.
+1. 법률 확인이 끝나면 기록을 채우고 [확인 중] 문구를 확정한다. 변경 안내일은 실제 배포일과 같아야 하고, 시행일 7일 전까지여야 한다(불리하거나 중요한 변경이면 30일 전까지이고 이메일로도 알린다. 이용약관 제7조). 기준 파일을 같은 PR에서 맞춘 뒤(11.8) 배포한다. 예고 기간의 가입 요청은 약관 1.0과 처리방침 1.1을 보낸다.
 2. 예고 화면을 배포해 확인한 뒤, 시행일 전에 서버 설정 `PLATFORM_IDENTITY_DEVAIAUTH_TERMS`의 끝에 `;1.1|<시행일>|<reagree 또는 notice>`를 더한다. 1.0 항목은 지우지 않는다. 서버가 시행일 한국 시간 0시에 재기동 없이 1.1로 바꾼다. 웹보다 먼저 시행일이 오면 모든 가입이 409로 멈춘다. 반대로 시행일까지 이 목록에 1.1이 없어도, 웹은 1.1을 보내므로 신규 가입이 멈춘다. `reagree`면 1.0에 동의한 Google 이용자가 다음 로그인 때 기존 재동의 화면을 본다. 어느 쪽인지는 법률 확인으로 정한다.
 3. 시행일 0시가 지나면 서버 설정 `PLATFORM_IDENTITY_DEVAIAUTH_PRIVACYNOTICEVERSION`을 `1.2`로 바꾼다. 이 값은 스스로 바뀌지 않는다. 0시부터 바꿀 때까지 새 가입은 409 TERMS_CHANGED로 멈춘다. 0시 전에 바꾸면 그때부터 0시까지 멈춘다. 재동의를 받을 때 서버는 화면이 보여 준 버전이 아니라 이 설정값을 기록한다. 그래서 0시 직후 다른 일보다 먼저 바꾼다.
 4. 시행 뒤에는 1.0만 아는 이전 웹으로 되돌리지 않는다. 가입이 모두 409로 멈춘다. `reagree`로 정했다면 재동의도 끝낼 수 없어, 아직 다시 동의하지 않은 기존 Google 이용자의 로그인까지 막힌다. 문제가 있으면 고친 버전을 새로 배포한다. 시행 전에 예고를 거두면 서버 목록의 1.1 항목도 시행일 전에 뺀다.
@@ -139,7 +139,7 @@ Google 로그인은 공개 빌드에 언제나 나오므로 아래가 모두 끝
 
 ## 6. 현재 공개 방식: 버전 등록(`versions upload`)과 운영 반영 (Owner 결정)
 
-- 지금 적용 중인 방식이다. 11장의 자동 배포는 아직 켜지 않았고, 이 장의 방식은 그대로다. 자동 배포로 바꾸기 전까지 적용하며, 전환 뒤에는 11장을 따른다.
+- 지금 적용 중인 방식이다. 12장의 자동 배포(`DEVAI_WEB_RELEASE_ENABLED`)를 켜기 전까지 이 장이 유효하다. 스위치를 켜면 공개는 12장을 따르고, 이 장은 되돌리기 기록으로 남는다. 11장의 `dev` 자동 공개안은 main 기준으로 대체됐다(RPL-393).
 - 확정 방식: `versions upload`. 자동 배포 대신 버전만 등록하고, 운영 반영은 Owner가 승인한 Version ID를 따로 승격한다.
 - `main` 병합: 자동 빌드와 Worker 버전 등록만 한다. 운영 주소의 응답은 바뀌지 않는다.
 - 승격 직전 필수 확인(하나라도 안 되면 승격하지 않는다):
@@ -254,6 +254,8 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 
 ## 11. 공개 DEV 웹 자동 배포 전환 준비 (RPL-647, 아직 켜지 않음)
 
+> **대체됨(RPL-393, Owner 2026-12-30).** 공개 웹 배포 기준은 `main`이다. 이 장의 `dev` 자동 공개안(Cloudflare Git 연동)은 쓰지 않는다. 대신 12장의 GitHub Actions 배포를 쓴다. 이 장은 이전 기록으로만 남긴다.
+
 확정 사실(Owner):
 
 - 별도 PROD 서버와 PROD 웹은 아직 없다. Worker `devai`(https://devai.ranikunlabs.com)가 지금의 공개 DEV 웹이며 Open Beta를 제공한다.
@@ -263,21 +265,21 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 
 ### 11.1 지금과 바뀔 상태
 
-| 항목                | 지금 (6장 기준)                             | 전환 후                                                                                                                | Cloudflare 실제 값 |
-| ------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| 대상 Worker         | `devai` (공개 DEV 웹)                       | 같음                                                                                                                   | 확인 필요          |
-| Production branch   | `main`                                      | `dev`                                                                                                                  | 확인 필요          |
-| Build command       | 확인 필요 (저장소에 정의 없음)              | `pnpm install --frozen-lockfile && pnpm deploy:build`                                                                  | 확인 필요          |
-| Deploy command      | `pnpm dlx wrangler@4.173.1 versions upload` | `pnpm dlx wrangler@4.173.1 deploy`                                                                                     | 확인 필요          |
-| 빌드 변수           | 지금 공개 빌드의 변수                       | 주소 변수 3개는 바꾸지 않는다(11.4의 이름·값과 같은지 확인). 승인 값 `DEVAI_LEGAL_APPROVED_SHA256`만 새로 넣는다(11.8) | 확인 필요          |
-| Preview·workers.dev | OFF (`wrangler.jsonc`)                      | OFF                                                                                                                    | 확인 필요          |
+| 항목                | 지금 (6장 기준)                             | 전환 후                                                                                                          | Cloudflare 실제 값 |
+| ------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------ |
+| 대상 Worker         | `devai` (공개 DEV 웹)                       | 같음                                                                                                             | 확인 필요          |
+| Production branch   | `main`                                      | `dev`                                                                                                            | 확인 필요          |
+| Build command       | 확인 필요 (저장소에 정의 없음)              | `pnpm install --frozen-lockfile && pnpm deploy:build`                                                            | 확인 필요          |
+| Deploy command      | `pnpm dlx wrangler@4.173.1 versions upload` | `pnpm dlx wrangler@4.173.1 deploy`                                                                               | 확인 필요          |
+| 빌드 변수           | 지금 공개 빌드의 변수                       | 주소 변수 3개는 바꾸지 않는다(11.4의 이름·값과 같은지 확인). Cloudflare에 법률 값을 넣지 않는다(기준 파일, 11.8) | 확인 필요          |
+| Preview·workers.dev | OFF (`wrangler.jsonc`)                      | OFF                                                                                                              | 확인 필요          |
 
 - `deploy:build`는 format·lint·typecheck·test를 공개 변수를 뺀 환경에서 돌린다. 배포할 `dist`는 원래 변수로 만든 뒤 `verify:leakage`를 돌린다. 어느 단계든 실패하면 0이 아닌 코드로 끝나 배포가 멈춘다. 공개 변수가 있는 환경에서 `pnpm verify`를 그대로 쓰면 시험이 실패하므로 Build command에는 `pnpm deploy:build`를 넣는다.
 - 지금의 Deploy command가 `versions upload`이므로 `main` 병합은 Version만 등록하고 공개하지 않는다(6장). 현재 공개 중인 Version을 누가 어떻게 승격했는지는 확인 필요다.
 
 ### 11.2 Owner가 Cloudflare에서 누를 것
 
-0. 법률 승인 값 `DEVAI_LEGAL_APPROVED_SHA256`을 빌드 변수에 먼저 넣는다(11.8). 값이 없으면 `deploy:build`가 실패한다.
+0. 법률 기준 파일 `scripts/legal-approved.json`이 현재 문구 해시와 같은지 확인한다(11.8). Cloudflare에는 법률 값을 넣지 않는다.
 1. Build command를 `pnpm install --frozen-lockfile && pnpm deploy:build`로 넣는다. 검사가 실패하면 배포가 멈춘다.
 2. Production branch를 `dev`로 바꾼다.
 3. Deploy command를 `pnpm dlx wrangler@4.173.1 deploy`로 바꾼다. 한 단계로 공개되고, 출력된 Version ID를 6장·8장에 적는다.
@@ -286,16 +288,16 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 
 ### 11.3 위험과 막는 방법
 
-| #   | 위험                                                                                                                                                          | 막는 방법                                                                                                                                                                                         | 상태                                                            |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| 1   | 검사가 실패한 커밋이 공개된다. Workers Builds는 GitHub CI를 기다리지 않는다. `pr-verify.yml`의 `push`는 `main`만 대상이라 dev 병합 커밋에는 검사 기록이 없다. | Build command에 `pnpm deploy:build`를 넣어 실패하면 배포를 멈춘다. `dev` push를 워크플로에 추가하는 것은 11.5 제안.                                                                               | Owner 설정 필요                                                 |
-| 2   | 주소 변수가 빠져도 `pnpm build`는 통과하면서 기능이 조용히 빠진다. 변수는 대시보드에만 있어 저장소가 알 수 없다.                                              | `deploy:build`가 3개 중 하나라도 없으면 빠진 이름만 알리고 실패한다(값은 출력하지 않는다). 검사가 실패해도 변수는 지우지 않는다. 원인을 고친 뒤 다시 실행한다. 켜기 전에 11.4의 확인 목록을 본다. | 검사 구현됨, Owner 설정 확인 필요                               |
-| 3   | 문서 허브가 시행일이나 법률 확인 전에 공개된다.                                                                                                               | 켜는 변수가 없다. `scripts/document-hub-gate.ts`가 조건을 계산하고, 결과물에 들어간 파일이 판정과 다르면 빌드를 실패시킨다. `check-hub-off-bundle`이 문구도 센다.                                 | 검사 구현됨                                                     |
-| 4   | 공개 후 문제가 나면 되돌려야 한다. 되돌리면 이용자 화면이 바로 바뀐다.                                                                                        | 8장에 적은 전환 직전 Version ID로 `versions deploy <ID>`를 쓴다. 되돌리기 순서는 11.6.                                                                                                            | 절차 있음, 실행은 NOT_RUN                                       |
-| 5   | 되돌린 뒤 다음 `dev` 병합이 다시 공개해 되돌림을 덮는다.                                                                                                      | 자동 공개를 멈추는 공식 방법은 Deploy command를 `versions upload`로 바꾸는 것이다. 되돌리기 순서 2단계에서 진행 중인 빌드를 끝내거나 취소한다. 원인을 고친 뒤 다시 켠다.                          | 확인 필요                                                       |
-| 6   | 아직 서버에 없는 새 기능 화면이 `dev`에 병합되면 바로 공개된다. 웹이 서버보다 먼저 나간다(4장 "서버를 먼저 배포한다").                                        | 서버를 먼저 배포하고 확인한 뒤 새 화면을 `dev`에 병합한다. 문서 허브는 시행일 전까지 빌드가 뺀다. 시행일이 지나면 `dev`의 다음 빌드가 허브를 열므로 서버 경로를 그 전에 준비한다.                 | 절차로만 막음                                                   |
-| 7   | 병합 승인이 standing이라 `dev` 병합이 Owner 확인 없이 이용자 화면을 바꿀 수 있다.                                                                             | 병합 전에 11.4의 확인 목록을 본다.                                                                                                                                                                | 절차로만 막음                                                   |
-| 8   | 개인정보 처리방침·이용약관·시행일이 병합만으로 발효된다.                                                                                                      | 배포 빌드가 법률 문구 지문(11.8)을 승인 값과 대조한다. 값이 다르거나 없으면 빌드가 실패해 공개되지 않는다. 승인 값을 Owner가 넣기 전까지 자동 공개는 켜지 않는다.                                 | 구현됨(`deploy:build`). 변수 설정과 승인 절차는 Owner 확인 필요 |
+| #   | 위험                                                                                                                                                          | 막는 방법                                                                                                                                                                                         | 상태                                                     |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| 1   | 검사가 실패한 커밋이 공개된다. Workers Builds는 GitHub CI를 기다리지 않는다. `pr-verify.yml`의 `push`는 `main`만 대상이라 dev 병합 커밋에는 검사 기록이 없다. | Build command에 `pnpm deploy:build`를 넣어 실패하면 배포를 멈춘다. `dev` push를 워크플로에 추가하는 것은 11.5 제안.                                                                               | Owner 설정 필요                                          |
+| 2   | 주소 변수가 빠져도 `pnpm build`는 통과하면서 기능이 조용히 빠진다. 변수는 대시보드에만 있어 저장소가 알 수 없다.                                              | `deploy:build`가 3개 중 하나라도 없으면 빠진 이름만 알리고 실패한다(값은 출력하지 않는다). 검사가 실패해도 변수는 지우지 않는다. 원인을 고친 뒤 다시 실행한다. 켜기 전에 11.4의 확인 목록을 본다. | 검사 구현됨, Owner 설정 확인 필요                        |
+| 3   | 문서 허브가 시행일이나 법률 확인 전에 공개된다.                                                                                                               | 켜는 변수가 없다. `scripts/document-hub-gate.ts`가 조건을 계산하고, 결과물에 들어간 파일이 판정과 다르면 빌드를 실패시킨다. `check-hub-off-bundle`이 문구도 센다.                                 | 검사 구현됨                                              |
+| 4   | 공개 후 문제가 나면 되돌려야 한다. 되돌리면 이용자 화면이 바로 바뀐다.                                                                                        | 8장에 적은 전환 직전 Version ID로 `versions deploy <ID>`를 쓴다. 되돌리기 순서는 11.6.                                                                                                            | 절차 있음, 실행은 NOT_RUN                                |
+| 5   | 되돌린 뒤 다음 `dev` 병합이 다시 공개해 되돌림을 덮는다.                                                                                                      | 자동 공개를 멈추는 공식 방법은 Deploy command를 `versions upload`로 바꾸는 것이다. 되돌리기 순서 2단계에서 진행 중인 빌드를 끝내거나 취소한다. 원인을 고친 뒤 다시 켠다.                          | 확인 필요                                                |
+| 6   | 아직 서버에 없는 새 기능 화면이 `dev`에 병합되면 바로 공개된다. 웹이 서버보다 먼저 나간다(4장 "서버를 먼저 배포한다").                                        | 서버를 먼저 배포하고 확인한 뒤 새 화면을 `dev`에 병합한다. 문서 허브는 시행일 전까지 빌드가 뺀다. 시행일이 지나면 `dev`의 다음 빌드가 허브를 열므로 서버 경로를 그 전에 준비한다.                 | 절차로만 막음                                            |
+| 7   | 병합 승인이 standing이라 `dev` 병합이 Owner 확인 없이 이용자 화면을 바꿀 수 있다.                                                                             | 병합 전에 11.4의 확인 목록을 본다.                                                                                                                                                                | 절차로만 막음                                            |
+| 8   | 개인정보 처리방침·이용약관·시행일이 병합만으로 발효된다.                                                                                                      | 배포 빌드가 법률 문구 지문(11.8)을 기준 파일과 대조한다. 다르거나 없으면 빌드가 실패해 공개되지 않는다. 기준 파일 변경은 Owner 승인 뒤 같은 PR에서만 한다.                                        | 구현됨(`deploy:build`, 기준 파일 방식, Owner 2026-12-30) |
 
 ### 11.4 켜기 전과 첫 공개 뒤 확인
 
@@ -303,7 +305,7 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 
 - 빌드 변수 3개의 이름과 값이 4장 "공개 빌드 변수" 표와 같다. 값은 공개 주소이며 비밀값이 아니지만, 로그나 PR 본문에 옮기지 않는다.
 - 예전 문서 허브 변수 두 개(`VITE_DEVAI_DOCUMENT_HUB_ENABLED`, `VITE_DEVAI_DOCUMENT_HUB_API`)가 대시보드에 없다.
-- 법률 승인 값 `DEVAI_LEGAL_APPROVED_SHA256`이 대시보드에 있고, 승인된 문구 리비전에서 `pnpm legal:hash`로 나온 값과 같다(11.8).
+- 법률 기준 파일 `scripts/legal-approved.json`의 값이 현재 `pnpm legal:hash` 값과 같다(11.8). Cloudflare 값은 없다.
 - `git diff --name-only origin/main origin/dev`로 변경 파일을 본다. 법률 파일(`scripts/legal-hash.mjs`의 `LEGAL_FILES` 목록에 있는 파일)이 변경 목록에 있으면 중단하고 Owner에게 확인받는다.
 - 이용자가 보는 화면 변경을 Owner에게 목록으로 보인다.
 
@@ -315,21 +317,21 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
   - `/connect`: 서버 주소를 복사할 수 있고 연결 해제 시작 버튼이 보인다.
   - `/documents`(허브를 열기 전): '페이지를 찾을 수 없어요'가 나온다. 허브가 닫힌 빌드에서는 이 경로가 붙지 않아 `src/app/AppRouter.tsx`의 404 화면이 나온다.
 
-### 11.8 법률 문구 승인 값 (`DEVAI_LEGAL_APPROVED_SHA256`)
+### 11.8 법률 문구 기준 파일 (`scripts/legal-approved.json`, Owner 2026-12-30)
 
-- 변수 이름은 `DEVAI_LEGAL_APPROVED_SHA256`이다. `VITE_`로 시작하지 않으므로 화면 번들에 들어가지 않는다. 값은 SHA-256 64자리 소문자 16진수다.
+- Cloudflare 환경 변수 `DEVAI_LEGAL_APPROVED_SHA256`은 읽지 않는다. Cloudflare에 법률 값을 넣는 절차는 없다. 비교 기준은 저장소 파일 `scripts/legal-approved.json`(`{"sha256": "<현재 legalHash>"}`) 하나다. 값은 SHA-256 64자리 소문자 16진수다.
+- 이 파일은 임시 기준이다. 로그인 서버의 법률 목록(RPL-393, platform-services PR 263)으로 비교가 옮겨 가면 이 파일과 비교 코드를 지운다.
 - 해시 대상은 `scripts/legal-hash.mjs`의 `LEGAL_FILES` 20개 파일이다. 처리방침·이용약관 문구, 시행일, 버전, 문서 허브 후보 문구, 법률 화면이 쓰는 표시 규칙을 포함한다. 목록 빠짐은 `scripts/legal-hash.test.mjs`가 법률 화면 진입 파일부터 정적 import, 다시 내보내기, 동적 import, json 가져오기를 따라가 막는다. 저장소 안 import를 찾지 못하면 시험이 실패한다. 제외한 파일(`routes.ts`)은 이유와 함께 `LEGAL_EXCLUDED`에 적는다.
-- 승인 절차:
+- 바꾸는 절차(Owner 승인 뒤, 같은 PR):
   1. 약관·처리방침 변경을 Owner가 승인한다.
-  2. 승인된 커밋에서 `pnpm legal:hash`를 실행해 64자리 값을 얻는다. 이 명령은 읽기 전용이다.
-  3. Owner가 Cloudflare 빌드 변수 `DEVAI_LEGAL_APPROVED_SHA256`에 그 값을 넣는다. 값은 PR 본문과 로그에 옮기지 않는다.
-  4. 그 뒤 빌드(자동 배포 또는 수동)를 진행한다.
-- 승인된 API 주소가 있으면 `pnpm build`에서도 승인 값과 안내 검사를 한다. 주소가 없는 `pnpm build`에는 이 검사가 없다. PR 검사(`pr-verify.yml`)는 승인 값 없이 주소만 넣은 공개 빌드가 승인 값 누락으로만 실패하는지 확인하고, 열린 화면은 화면 시험용 빌드로 컴파일한다. 자동 배포의 Build command는 `pnpm deploy:build`여야 한다.
-- 해시는 비밀값이 아니지만, 승인 기준을 Cloudflare 한 곳에 두려고 PR과 빌드 로그에 적지 않는다.
-- 주석이나 서식만 바꿔도 해시가 바뀐다. 그때도 새 승인 값이 필요하다.
-- 값이 없거나 형식이 틀리거나 법률 파일을 읽지 못하면 `deploy:build`가 다른 검사보다 먼저 실패한다. 값이 다르면 실패한다. 실패 메시지는 해결 방법만 말하고 값은 출력하지 않는다.
-- 약관이 바뀌었는데 값을 바꾸지 않으면 자동 배포가 멈춘다. 의도된 동작이다. 멈춘 상태에서 공개 변수를 지우지 않는다.
-- 막지 못하는 경우: (a) Cloudflare 설정 권한이 있는 사람이 승인 없이 값을 바꾼 경우, (b) 승인 값을 잘못된 리비전의 해시로 넣은 경우, (c) 해시 대상 밖의 문구(서버 쪽 약관 등)가 바뀌는 경우, (d) 해시 대상 밖의 코드가 법률 화면의 연결이나 표시를 바꾸는 경우(`src/app/AppRouter.tsx`의 `/privacy`·`/terms` 연결, `src/constants/routes.ts`의 주소, 공통 스타일 등). 이 넷은 Owner 확인과 리비전 기록으로만 잡는다.
+  2. 같은 PR에서 `pnpm legal:hash`(읽기 전용)가 낸 값으로 `scripts/legal-approved.json`의 `sha256`을 고친다. 자동으로 파일을 고쳐 통과시키는 코드는 없다.
+  3. 시험과 `pr-verify.yml`이 파일과 현재 문구를 비교한다. 법률 문구만 바뀌고 파일이 그대로면 dev 단계(vitest, 공개 빌드 검사)에서 실패한다.
+  4. main 병합(Owner 승인)이 배포 승인을 겸한다. 파일 변경은 main 대상 PR의 job summary에 이름이 보인다(막지 않음).
+- 판정은 `scripts/deploy-build.mjs`의 `legalApprovalProblem`과 `scripts/legal-fields-gate.ts`가 같은 함수로 한다. 파일이 없거나 형식이 틀리거나 현재 해시를 못 구하거나 다르면 실패한다. 실패 메시지는 해결 방법만 말하고 해시 값은 출력하지 않는다.
+- 주석이나 서식만 바꿔도 해시가 바뀐다(raw 해시). 그때도 파일을 같은 PR에서 고친다.
+- 승인된 API 주소가 있으면 `pnpm build`에서도 이 판정을 한다. PR 검사(`pr-verify.yml`)는 법률 문구 한 글자를 바꾼 임시 복사본의 공개 빌드가 기록 불일치로만 실패하는지 확인한다. 자동 배포의 Build command는 `pnpm deploy:build`여야 한다.
+- 약관이 바뀌었는데 파일을 고치지 않으면 자동 배포가 멈춘다. 의도된 동작이다. 멈춘 상태에서 공개 변수를 지우지 않는다.
+- 막지 못하는 경우: (a) Owner 승인 없이 같은 PR에서 파일만 맞춰 기록을 바꾼 경우(main 대상 PR의 요약과 Owner 병합 확인으로만 잡는다), (b) 기록을 잘못된 리비전의 해시로 맞춘 경우, (c) 해시 대상 밖의 문구(서버 쪽 약관 등)가 바뀌는 경우, (d) 해시 대상 밖의 코드가 법률 화면의 연결이나 표시를 바꾸는 경우(`src/app/AppRouter.tsx`의 `/privacy`·`/terms` 연결, `src/constants/routes.ts`의 주소, 공통 스타일 등). 이 넷은 Owner 확인과 리비전 기록으로만 잡는다.
 
 ### 11.5 저장소에서 할 일 (제안, 이번 PR에서 바꾸지 않음)
 
@@ -353,3 +355,81 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 - Cloudflare 실제 값 전부: 대상 Worker 설정, 3개 설정의 현재 값, 빌드 변수의 실제 대시보드 값, 지금 공개 중인 Version ID.
 - Workers Builds의 빌드 환경(Node·pnpm 설정 방식)과 진행 중 빌드 취소 방법.
 - 실제 배포, 되돌리기 명령 실행, 9장 smoke, 11.4의 첫 공개 뒤 확인.
+
+## 12. 공개 웹 자동 배포: main 병합 뒤 GitHub Actions (RPL-393, 기본 꺼짐)
+
+Owner 결정(2026-12-30, RPL-393): 공개 웹의 배포 기준은 `main`이다. `dev`는 개발과 검증에만 쓴다. `main` 병합은 기존 필수 CI·Review·Owner 승인을 그대로 거친다. 병합이 끝나면 GitHub Actions가 Cloudflare Worker `devai`를 배포한다. 매번 Cloudflare 대시보드에서 Version Promotion을 누르는 절차는 이 자동 배포로 없앤다. 법률 승인 SHA를 Cloudflare에 수동으로 넣는 절차는 없앴다. 비교 기준은 저장소 파일 `scripts/legal-approved.json`(11.8)이다. 이 파일은 로그인 서버의 법률 목록(RPL-393, platform-services PR 263)으로 비교가 옮겨 가면 삭제하는 임시 기준이다.
+
+이 절은 구현과 준비만 다룬다. 지금은 켜지 않았다. 배포 설정 변경, 실제 배포, 병합은 Owner의 별도 승인이 필요하다. 6장의 기존 절차(`versions upload` 뒤 Owner 승인 Version을 승격)가 지금 유효하다.
+
+### 12.1 구성
+
+| 파일                                | 역할                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.github/workflows/web-release.yml` | `push` on `main`, `workflow_dispatch`(mode: `release` \| `rollback`, `version_id`). job `check`(main 끝 확인), `build`(설치, `pnpm verify`, `pnpm deploy:build`, 민감정보 검사, dist artifact 업로드. environment와 id-token 없음), `deploy`(environment `devai-web`, id-token. 설치 없음. main 끝 재확인, 허브 401 확인, 배포, 확인), `rollback`(수동 되돌리기) |
+| `scripts/web-release-policy.mjs`    | 판단 함수: version 읽기, 같은 SHA 건너뛰기, 자동 되돌리기 제외 조건, UUID 검사                                                                                                                                                                                                                                                                                   |
+| `scripts/web-smoke.mjs`             | 배포 뒤 HTTP 확인(9장 목록, 보안 헤더 4개, 자산 경로와 Content-Type). 재시도 상한 6회 × 10초                                                                                                                                                                                                                                                                     |
+| `scripts/deploy-build.mjs`          | 빠진 공개 주소 변수 3개를 `src/lib/beta-api/origin.ts`의 승인 값으로 채운다(값이 다르면 여전히 실패)                                                                                                                                                                                                                                                             |
+
+- 모든 job은 `vars.DEVAI_WEB_RELEASE_ENABLED == 'true'`이고 ref가 `refs/heads/main`일 때만 시작한다. 꺼져 있으면 `devai-web` 환경을 참조하지 않아 GitHub가 보호 없는 환경을 만들지 않는다.
+- `concurrency` 그룹은 하나이고 `cancel-in-progress: false`다. 배포 중간에 취소하지 않는다.
+- 셸에 `${{ inputs }}`를 직접 넣지 않는다. 입력은 `env`로 넘기고 UUID 형식을 검사한다.
+- 자격증명은 배포 step 안에서만 GitHub OIDC → AWS 역할(`vars.DEVAI_WEB_DEPLOY_ROLE_ARN`) → SSM `/ranikun/dev/devai-web/cloudflare-deploy-token` 순서로 얻고, 즉시 마스킹해 그 step의 환경 변수로만 전달한다.
+- 모든 run 단계는 `defaults.run.shell: bash`(pipefail 켜짐)로 돈다. 파이프 앞 단계가 실패하면 step이 실패한다. `web-release-workflow.test.mjs`가 이 설정과 job 분리를 막는다.
+- AWS 리전은 워크플로에 `ap-northeast-2`로 적었다. 계정은 저장소 변수 `vars.DEVAI_CLOUDFLARE_ACCOUNT_ID`를 wrangler의 공식 환경 변수 `CLOUDFLARE_ACCOUNT_ID`로 넘긴다. 값은 문서와 저장소에 적지 않는다.
+- artifact 액션은 확인한 커밋 SHA로 고정했다: `actions/upload-artifact@ea165f8d…`(v4.6.2), `actions/download-artifact@d3f86a10…`(v4.3.0).
+
+### 12.2 배포 순서(한 번 실행할 때)
+
+1. main 끝인지 확인한다. 아니면 건너뛴다.
+   1a. 법률 판정(`check`): 기준은 환경 `devai-web`의 마지막 success 배포 SHA다. 그 SHA와 이번 SHA 사이에서 법률 목록 파일(`LEGAL_FILES`), `scripts/legal-hash.mjs`, `scripts/legal-approved.json` 중 하나라도 바뀌었으면 `legal-approval` job이 환경 `devai-web-legal`의 Owner 승인을 기다린다. 기준이 없거나 읽지 못하거나 조상이 아니면 바뀐 것으로 본다. 수동 release는 항상 승인을 거친다. 법률 판정은 기준 커밋의 코드를 실행하지 않고 목록을 텍스트로만 읽는다.
+2. build: `pnpm verify`로 전체 검사를 먼저 하고, 그 뒤 `pnpm deploy:build`로 공개 dist를 만든다. 민감정보 검사(7.1)와 번들 주소 허용 목록 검사(7.2)를 같이 돈다. 검사가 하나라도 실패하면 dist는 artifact로 올라가지 않는다.
+3. deploy: 승인 job이 success이거나, 법률 변경이 없어 승인 job이 skipped일 때만 돈다. build 실패나 취소는 통과하지 않는다. 설치 없이 artifact의 dist를 받고, 배포 직전 main 끝을 다시 확인한다. 문서 허브 API는 빌드 로그와 무관하게 항상 미인증 401인지 본다. 401이 아니면 중단한다(허브 열림 여부는 실행 시각 기준으로 바뀔 수 있다).
+4. 지금 공개 중인 version과 tag(main SHA)를 `deployments status`와 `versions view`로 기록한다. 하나가 100%가 아니거나 tag를 못 읽으면 "모름"으로 적는다.
+5. 같은 SHA가 이미 공개 중이고 수동 release가 아니면 건너뛴다. 건너뛰지 않으면 직전 공개 SHA 대비 법률 변경을 한 번 더 판정한다. 기준을 모르거나 법률이 바뀌었는데 이번 승인(`legal-approval`)이 success가 아니면 업로드하지 않고 멈춘다. 되돌리기 뒤 기준이 어긋나는 경우를 막는 장치다. 해결은 수동 release로 승인을 거치는 것이다.
+6. `versions upload --tag <SHA>` → 출력의 `version_id`(UUID 검사) → `versions deploy <id>@100 --yes`.
+7. `scripts/web-smoke.mjs --dist dist`로 확인한다. 공개 index의 자산 경로가 방금 만든 dist와 같아야 한다.
+8. 확인이 실패하면 아래 자동 되돌리기 규칙을 본다. 되돌리든 말든 run은 실패로 끝난다.
+9. 결과(SHA, 이전/새 version ID, 확인 결과)를 step summary에 적는다. 토큰과 계정번호는 적지 않는다.
+
+자동 되돌리기 제외 조건(하나라도 해당하면 되돌리지 않고 사람이 확인한다):
+
+- 법률 문구 파일(`scripts/legal-hash.mjs`의 `LEGAL_FILES`)이 직전 공개 SHA 대비 바뀌었다.
+- `src/lib/beta-api/**` 또는 `src/lib/devai-auth/**`가 바뀌었다.
+- 직전 공개 SHA를 모른다(tag를 못 읽었거나 version이 100%가 아니다).
+
+그 밖의 실패는 직전 version ID로 되돌리고, 되돌린 뒤 `--rollback` 확인(자산 비교 없음)을 한다.
+
+### 12.3 되돌리기
+
+- 수동: Actions의 `web-release`를 `mode: rollback`, `version_id: <8장에 적은 Version ID>`로 실행한다. 같은 환경 `devai-web`을 거치고, 배포 뒤 화면을 확인한다.
+- 중단: 저장소 변수 `DEVAI_WEB_RELEASE_ENABLED`를 `false`로 바꾸면 새 실행이 시작되지 않는다. 진행 중인 실행은 끝날 때까지 기다린다.
+- Cloudflare Git 연동(11장)이 남아 있으면 자동 공개가 따로 돌 수 있으므로 해제를 확인한다.
+
+### 12.4 켜는 순서(아직 하지 않음)
+
+1. 법률 기준 파일 비교가 현재 문구와 맞는지 확인한다(`scripts/legal-approved.json`, 11.8). 이 비교로 자동 배포를 켤 수 있다. 법률 문구가 바뀌었다면 같은 PR에서 파일을 맞춘 뒤에 켠다. 검사를 우회하거나 값을 자동으로 채우지 않는다.
+2. 환경 `devai-web`(승인자 없음, 배포 브랜치 `main`만)과 환경 `devai-web-legal`(Owner 승인 필수, 자격증명 없음)을 만든다. 일반 변경은 main 병합 승인이 배포 승인을 겸한다(AGENTS.md). 법률 변경은 main 병합만으로 공개되지 않고 `devai-web-legal` 승인이 있어야 한다. 첫 자동 배포는 기준 배포가 없어 승인이 한 번 필요하다. 배포 역할 이름은 `dev-devai-web-deploy`이며 그 ARN을 `vars.DEVAI_WEB_DEPLOY_ROLE_ARN`에 넣는다. SSM 토큰 이름은 `/ranikun/dev/devai-web/cloudflare-deploy-token`이다. 배포 역할의 신뢰 정책은 환경 `devai-web` 하나만 허용하고, 그 환경이 `main` 브랜치만 허용한다(`main` ref를 직접 허용하는 방식이 아니다). 이 설정은 운영 세션 한 곳에서 한다(DEC-085, RPL-400). 이 PR은 설정을 바꾸지 않는다.
+3. 저장소 변수 `DEVAI_CLOUDFLARE_ACCOUNT_ID`에 계정 ID를 넣는다(값은 운영 세션에서만. 12.5 참고).
+4. 스위치 `DEVAI_WEB_RELEASE_ENABLED=true`를 켠다. Owner 승인 뒤에만.
+5. 실제 배포 1회와 되돌리기 1회(`rollback`)를 확인하고 8장에 기록한다.
+6. Cloudflare 대시보드의 Git 연동(Build·Deploy command, Production branch)을 해제한다. 옛 변수(`DEVAI_LEGAL_APPROVED_SHA256` 등)는 첫 자동 배포와 되돌리기가 성공한 뒤에만 지운다.
+7. 확인이 끝나면 임시 스위치 설명을 이 절에서 지운다.
+
+### 12.5 한계와 확인하지 못한 것(NOT_RUN)
+
+- 한계(Owner 확인): `web-release.yml` 자체를 바꾸는 PR은 이 법률 판정도 바꿀 수 있다. 그래서 워크플로 변경은 신뢰 루트로 보고 main 병합 때 Owner가 확인한다.
+- 한계: 기준은 GitHub Deployments의 최신 success 배포다. 되돌리기 실행도 같은 환경을 쓰므로 그 배포 기록이 기준을 흐릴 수 있다. 그 경우도 배포 단계의 직전 공개 SHA 재판정이 막는다.
+- 한계: 직전 공개 SHA를 tag로 읽지 못하면 법률 변경으로 본다. tag가 없는 이전 version을 되돌린 뒤에는 수동 release 승인이 한 번 필요하다.
+
+- 실제 실행: AWS 역할, SSM 값, Cloudflare 호출, GitHub 환경과 변수는 이 PR에서 호출하지 않았다. 워크플로 실행은 NOT_RUN이다.
+- wrangler 4.173.1 소스(npm 패키지를 새 폴더에 받아 읽기만, 실행하지 않음)로 확인한 출력 구조:
+  - `deployments status --json`: 최신 deployment 객체. `versions[].version_id`와 `percentage`가 있다. 파서는 이 구조를 쓴다.
+  - `versions view <id> --json`: version 객체. tag는 `annotations["workers/tag"]`에 있다(`versions upload --tag`가 이 값을 쓴다).
+  - `WRANGLER_OUTPUT_FILE_PATH`: `type: "version-upload"`, `worker_name`, `version_id` 줄. 파서는 이름이 `devai`인 기록만 받는다.
+  - 이 구조는 소스 기준이며, 실제 CLI 실행으로는 NOT_RUN이다. 읽지 못하면 "모름"으로 처리하고 자동 되돌리기를 하지 않는다(fail-closed).
+- 계정 ID: `CLOUDFLARE_ACCOUNT_ID`(wrangler 공식 환경 변수)에 `vars.DEVAI_CLOUDFLARE_ACCOUNT_ID`를 넣는다. 저장소 변수가 비어 있으면 `versions upload`가 실패한다.
+- 리전: `ap-northeast-2`를 워크플로에 적었다. 별도 변수는 없다.
+- 남은 한계: 배포 뒤 확인은 HTTP 응답만 본다. 자산이 HTML 200으로 오는 경우는 막지 못한다(10장).
+- 배포 뒤 확인은 HTTP 응답만 본다. 자산이 HTML 200으로 오는 경우는 막지 못한다(10장).
+- 되돌리기 뒤에도 다음 `main` 병합은 다시 배포한다. 멈추려면 12.3의 스위치를 쓴다.

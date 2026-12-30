@@ -19,8 +19,8 @@ import { resolveServiceOpen } from '../src/constants/service-open-rule';
 import { buildTerms } from '../src/constants/terms';
 import { EMAIL_ONLY_SIGNUP_NOTICE_ITEMS } from '../src/constants/signup-notice';
 import { EMAIL_PRIVACY_EFFECTIVE_DATE } from '../src/constants/legal-owner-fields';
-import { failureMessages, legalApprovalProblem, LEGAL_HASH_VAR } from './deploy-build.mjs';
-import { legalHash, readLegalFiles } from './legal-hash.mjs';
+import { failureMessages, legalApprovalProblem } from './deploy-build.mjs';
+import { legalHash, readLegalApproved, readLegalFiles } from './legal-hash.mjs';
 
 // API를 가짜로 바꿔 돌리는 화면 시험용 빌드. 정해진 임시 폴더로 내보낼 때만 검사를 건너뛴다.
 // 배포 폴더(dist)로는 이 예외를 쓸 수 없다.
@@ -45,7 +45,7 @@ export const SIGNUP_NOTICE_DOCUMENT: LegalDocument = {
 };
 
 // 이메일로만 가입하는 화면(RPL-673). 가입이 열린 운영 빌드에는 언제나 나온다(SERVICE_OPEN과 같은 규칙).
-// 문안이 바뀌면 법률 문구 지문도 바뀌므로 승인 값(DEVAI_LEGAL_APPROVED_SHA256)이 현재 지문과 같아야 한다.
+// 문안이 바뀌면 법률 문구 지문도 바뀌므로 scripts/legal-approved.json의 값이 현재 지문과 같아야 한다.
 // 판정은 deploy:build와 같은 함수(legalApprovalProblem)를 쓴다. 가입이 닫힌 빌드는 통과한다.
 export const EMAIL_SIGNUP_NOTICE_DOCUMENT: LegalDocument = {
   title: '가입 전 안내',
@@ -81,7 +81,7 @@ export function koreaToday(now: number = Date.now()): string {
 export function findEmailSignupGateError(input: EmailSignupGateInput): string | null {
   if (!resolveServiceOpen(input.apiOrigin) || isMockBuild(input)) return null;
   const errors: string[] = [];
-  const kind = legalApprovalProblem({ [LEGAL_HASH_VAR]: input.approvedHash }, input.currentHash);
+  const kind = legalApprovalProblem(input.approvedHash, input.currentHash);
   if (kind !== null) errors.push(...failureMessages({ ok: false, stage: 'legal', kind }));
   const receive = (input.items ?? EMAIL_ONLY_SIGNUP_NOTICE_ITEMS).find(
     (item) => item.label === '받는 정보:',
@@ -188,7 +188,7 @@ export function legalFieldsGate(): Plugin {
       if (privacyDateError !== null) throw new Error(privacyDateError);
       const emailError = findEmailSignupGateError({
         apiOrigin,
-        approvedHash: process.env[LEGAL_HASH_VAR],
+        approvedHash: readLegalApproved(config.root),
         currentHash: currentLegalHash(config.root),
         mode: config.mode,
         root: config.root,

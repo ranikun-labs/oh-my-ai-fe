@@ -1,0 +1,278 @@
+import { describe, expect, it } from 'vitest';
+
+import { LEGAL_FILES } from './legal-hash.mjs';
+import {
+  legalFilesFromSource,
+  latestSuccessSha,
+  legalGateDecision,
+} from './web-release-policy.mjs';
+import {
+  activeVersions,
+  autoRollbackDecision,
+  hubProbePasses,
+  isMainHead,
+  isVersionId,
+  parseChangedFiles,
+  shouldSkipDeploy,
+  singleLiveVersion,
+  tagFromVersionView,
+  uploadedVersionId,
+} from './web-release-policy.mjs';
+
+const SHA_A = 'a'.repeat(40);
+const SHA_B = 'b'.repeat(40);
+const ID_1 = '095f00a7-23a7-43b7-a227-e4c97cab5f22';
+const ID_2 = '1a88955c-2fbd-4a72-9d9b-3ba1e59842f2';
+
+describe('주소와 main 끝 확인', () => {
+  it('main 끝과 같은 전체 SHA만 통과한다', () => {
+    expect(isMainHead(SHA_A, SHA_A)).toBe(true);
+    expect(isMainHead(SHA_A, SHA_B)).toBe(false);
+    expect(isMainHead(SHA_A.slice(0, 10), SHA_A.slice(0, 10))).toBe(false);
+    expect(isMainHead(null, SHA_A)).toBe(false);
+  });
+
+  it('version id는 UUID 형식만 통과한다', () => {
+    expect(isVersionId(ID_1)).toBe(true);
+    expect(isVersionId(ID_1.toUpperCase())).toBe(true);
+    expect(isVersionId(`${ID_1} `)).toBe(false);
+    expect(isVersionId('; rm -rf /')).toBe(false);
+    expect(isVersionId('')).toBe(false);
+  });
+});
+
+describe('허브 확인(실행 시각 기준, 빌드 로그와 무관)', () => {
+  it('미인증 401만 통과하고 404·200·오류는 모두 막는다', () => {
+    expect(hubProbePasses(401)).toBe(true);
+    expect(hubProbePasses(404)).toBe(false);
+    expect(hubProbePasses(200)).toBe(false);
+    expect(hubProbePasses(0)).toBe(false);
+  });
+});
+
+describe('version-upload 기록 읽기(wrangler 4.173.1 출력 구조)', () => {
+  const line = (obj) => JSON.stringify(obj);
+
+  it('version-upload 줄에서 version_id를 읽는다', () => {
+    const text = [
+      line({ type: 'other', version: 1 }),
+      line({ type: 'version-upload', version: 1, worker_name: 'devai', version_id: ID_1 }),
+    ].join('\n');
+    expect(uploadedVersionId(text)).toBe(ID_1);
+  });
+
+  it('기록이 없거나 이름이 다르거나 UUID가 아니면 null이다', () => {
+    expect(uploadedVersionId('')).toBeNull();
+    expect(
+      uploadedVersionId(line({ type: 'version-upload', worker_name: 'other', version_id: ID_1 })),
+    ).toBeNull();
+    expect(
+      uploadedVersionId(line({ type: 'version-upload', worker_name: 'devai', version_id: 'x' })),
+    ).toBeNull();
+    expect(uploadedVersionId('not json\n')).toBeNull();
+  });
+});
+
+describe('공개 version 읽기', () => {
+  const status = {
+    versions: [{ version_id: ID_1, percentage: 100 }],
+  };
+
+  it('100%로 공개 중인 version 하나를 찾는다', () => {
+    expect(activeVersions(status)).toEqual([{ id: ID_1, percentage: 100 }]);
+    expect(singleLiveVersion(status)).toBe(ID_1);
+  });
+
+  it('나뉘어 공개 중이면 현재 version을 모른다(null)', () => {
+    const split = {
+      versions: [
+        { version_id: ID_1, percentage: 60 },
+        { version_id: ID_2, percentage: 40 },
+      ],
+    };
+    expect(singleLiveVersion(split)).toBeNull();
+  });
+
+  it('공개 중인 version이 없으면 null이다', () => {
+    expect(singleLiveVersion({})).toBeNull();
+    expect(singleLiveVersion({ versions: [] })).toBeNull();
+  });
+
+  it('version 보기 결과에서 tag(main SHA)를 읽고, 형식이 틀리면 null이다', () => {
+    expect(tagFromVersionView({ annotations: { 'workers/tag': SHA_A } })).toBe(SHA_A);
+    expect(tagFromVersionView({ annotations: { 'workers/tag': 'not-a-sha' } })).toBeNull();
+    expect(tagFromVersionView({})).toBeNull();
+  });
+});
+
+describe('같은 SHA 건너뛰기', () => {
+  it('같은 SHA가 공개 중이면 자동 실행은 건너뛴다', () => {
+    expect(shouldSkipDeploy({ liveTag: SHA_A, sha: SHA_A, manualRelease: false })).toBe(true);
+  });
+
+  it('수동 release면 같은 SHA여도 다시 올린다', () => {
+    expect(shouldSkipDeploy({ liveTag: SHA_A, sha: SHA_A, manualRelease: true })).toBe(false);
+  });
+
+  it('다른 SHA이거나 현재 tag를 모르면 건너뛰지 않는다', () => {
+    expect(shouldSkipDeploy({ liveTag: SHA_B, sha: SHA_A, manualRelease: false })).toBe(false);
+    expect(shouldSkipDeploy({ liveTag: null, sha: SHA_A, manualRelease: false })).toBe(false);
+  });
+});
+
+describe('자동 되돌리기 제외 조건', () => {
+  it('직전 SHA를 모르면 되돌리지 않는다', () => {
+    expect(autoRollbackDecision({ prevSha: null, changedFiles: [] })).toEqual({
+      allowed: false,
+      reason: 'prev-sha-unknown',
+    });
+    expect(autoRollbackDecision({ prevSha: 'abc', changedFiles: [] }).allowed).toBe(false);
+  });
+
+  it('diff를 읽지 못하면 되돌리지 않는다', () => {
+    expect(autoRollbackDecision({ prevSha: SHA_A, changedFiles: null }).allowed).toBe(false);
+  });
+
+  it('법률 문구 파일(LEGAL_FILES) 중 하나라도 바뀌었으면 되돌리지 않는다', () => {
+    for (const file of LEGAL_FILES) {
+      expect(autoRollbackDecision({ prevSha: SHA_A, changedFiles: [file] })).toEqual({
+        allowed: false,
+        reason: 'legal-files-changed',
+      });
+    }
+  });
+
+  it('src/lib/beta-api 또는 src/lib/devai-auth가 바뀌었으면 되돌리지 않는다', () => {
+    for (const file of ['src/lib/beta-api/login.ts', 'src/lib/devai-auth/session.ts']) {
+      expect(autoRollbackDecision({ prevSha: SHA_A, changedFiles: ['src/a.ts', file] })).toEqual({
+        allowed: false,
+        reason: 'beta-api-or-auth-changed',
+      });
+    }
+  });
+
+  it('그 밖의 변경만 있으면 직전 version으로 되돌린다', () => {
+    expect(
+      autoRollbackDecision({
+        prevSha: SHA_A,
+        changedFiles: ['src/pages/Home.tsx', 'src/lib/beta-api-like/other.ts'],
+      }),
+    ).toEqual({ allowed: true, reason: 'ok' });
+  });
+
+  it('diff 줄 파싱은 빈 줄을 버린다', () => {
+    expect(parseChangedFiles('a.ts\n\nb.ts\n')).toEqual(['a.ts', 'b.ts']);
+    expect(parseChangedFiles(undefined)).toEqual([]);
+  });
+});
+
+const SRC = (files) =>
+  `export const LEGAL_FILES = [\n${files.map((f) => `  '${f}',`).join('\n')}\n];\n`;
+const HEAD_SRC = SRC(LEGAL_FILES);
+const BASE = 'a'.repeat(40);
+const gate = (over) =>
+  legalGateDecision({
+    baseSha: BASE,
+    isAncestor: true,
+    changedFiles: ['src/components/Foo.tsx'],
+    baseSource: HEAD_SRC,
+    headSource: HEAD_SRC,
+    ...over,
+  });
+
+describe('법률 목록 텍스트 읽기(실행 없이)', () => {
+  it('현재 legal-hash.mjs의 LEGAL_FILES 전체를 같은 순서로 읽는다', () => {
+    expect(legalFilesFromSource(HEAD_SRC)).toEqual(LEGAL_FILES);
+    expect(LEGAL_FILES.length).toBe(20);
+  });
+  it('목록이 없거나 깨졌으면 null', () => {
+    expect(legalFilesFromSource(undefined)).toBeNull();
+    expect(legalFilesFromSource('export const OTHER = 1;')).toBeNull();
+    expect(legalFilesFromSource('export const LEGAL_FILES = [];')).toBeNull();
+  });
+});
+
+describe('기준 배포 SHA 고르기', () => {
+  it('최신순에서 최신 상태가 success인 첫 배포의 SHA를 쓴다', () => {
+    const deps = [
+      { id: 3, sha: 'c'.repeat(40) },
+      { id: 2, sha: 'b'.repeat(40) },
+      { id: 1, sha: 'a'.repeat(40) },
+    ];
+    expect(latestSuccessSha(deps, { 3: 'failure', 2: 'success', 1: 'success' })).toBe(
+      'b'.repeat(40),
+    );
+  });
+  it('success가 없으면 null(기준 모름)', () => {
+    expect(latestSuccessSha([{ id: 1, sha: BASE }], { 1: 'in_progress' })).toBeNull();
+    expect(latestSuccessSha([], {})).toBeNull();
+    expect(latestSuccessSha(undefined, undefined)).toBeNull();
+  });
+});
+
+describe('법률 승인 판정(legalGateDecision)', () => {
+  it('일반 코드 변경은 승인 없음', () => {
+    expect(gate({})).toMatchObject({ legalChanged: false, reason: 'no-legal-change' });
+  });
+  it('법률 문서만 바꾸면(해시 파일은 그대로) 승인 필요', () => {
+    const d = gate({ changedFiles: [LEGAL_FILES[0]] });
+    expect(d).toMatchObject({
+      legalChanged: true,
+      reason: 'legal-file-changed',
+      files: [LEGAL_FILES[0]],
+    });
+  });
+  it('문서와 기준 파일을 같은 변경에 함께 넣어도 승인 필요(우회 차단)', () => {
+    const d = gate({ changedFiles: [LEGAL_FILES[0], 'scripts/legal-approved.json'] });
+    expect(d.legalChanged).toBe(true);
+    expect(d.files).toEqual([LEGAL_FILES[0], 'scripts/legal-approved.json']);
+  });
+  it('기준 파일 해시 코드만 바꿔도 승인 필요', () => {
+    expect(gate({ changedFiles: ['scripts/legal-hash.mjs'] }).legalChanged).toBe(true);
+  });
+  it('목록에서 파일을 뺀 변경도 승인 필요(기준 쪽 목록 포함)', () => {
+    const headWithout = SRC(LEGAL_FILES.slice(1));
+    const removed = LEGAL_FILES[0];
+    const d = gate({ changedFiles: [removed], headSource: headWithout });
+    expect(d).toMatchObject({ legalChanged: true, reason: 'legal-file-changed' });
+  });
+  it('목록 밖 파일은 법률 변경이 아니다', () => {
+    expect(gate({ changedFiles: ['src/constants/routes.ts'] }).legalChanged).toBe(false);
+  });
+  it('기준 SHA를 모르면 승인 필요', () => {
+    expect(gate({ baseSha: null })).toMatchObject({ legalChanged: true, reason: 'base-unknown' });
+    expect(gate({ baseSha: 'xyz' })).toMatchObject({ legalChanged: true, reason: 'base-unknown' });
+  });
+  it('기준이 조상 커밋이 아니면 승인 필요', () => {
+    expect(gate({ isAncestor: false })).toMatchObject({
+      legalChanged: true,
+      reason: 'base-not-ancestor',
+    });
+    expect(gate({ isAncestor: undefined })).toMatchObject({ legalChanged: true });
+  });
+  it('변경 목록을 못 읽으면 승인 필요', () => {
+    expect(gate({ changedFiles: null })).toMatchObject({
+      legalChanged: true,
+      reason: 'diff-unknown',
+    });
+  });
+  it('기준이나 현재 목록을 텍스트로 못 읽으면 승인 필요', () => {
+    expect(gate({ baseSource: null })).toMatchObject({
+      legalChanged: true,
+      reason: 'legal-list-unknown',
+    });
+    expect(gate({ headSource: 'broken' })).toMatchObject({
+      legalChanged: true,
+      reason: 'legal-list-unknown',
+    });
+  });
+  it('수동 release는 항상 승인 필요', () => {
+    expect(gate({ manualRelease: true })).toMatchObject({
+      legalChanged: true,
+      reason: 'manual-release',
+    });
+  });
+  it('되돌리기 뒤처럼 기준이 없으면 승인 필요', () => {
+    expect(gate({ baseSha: null, changedFiles: [] }).legalChanged).toBe(true);
+  });
+});

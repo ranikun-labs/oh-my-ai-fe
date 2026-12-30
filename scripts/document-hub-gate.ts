@@ -68,7 +68,7 @@ export function findHubTermsGateError(
 }
 
 // 빌드 조건: 승인된 API 주소가 있고 처리방침 1.2 기록이 게시 조건을 채웠을 때 허브 코드를 결과물에 넣는다.
-// 시행 시각은 여기서 보지 않는다. 메뉴와 주소를 여는 실행 조건은 documentHubOpenNow(src/constants/document-hub-open.ts)가 본다.
+// 시행 시각은 보지 않는다. 열린 빌드는 배포되는 즉시 메뉴와 주소가 열린다.
 export function resolveHubOpen(
   apiOrigin: string | null,
   legal: HubLegalRecord = PRIVACY_HUB_LEGAL,
