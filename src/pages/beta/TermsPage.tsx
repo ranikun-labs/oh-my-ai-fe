@@ -4,8 +4,9 @@ import { LegalDocumentView, OtherVersion } from '@/components/beta/LegalDocument
 import { HUB_TERMS_OWNER_FIXED, hubTermsPublished } from '@/constants/document-hub-legal';
 import { listDocumentPlaceholders } from '@/constants/legal-document';
 import { LEGAL_OWNER_FIELDS, listBlankLegalFields } from '@/constants/legal-owner-fields';
-import { buildTerms } from '@/constants/terms';
-import { buildHubTerms, withHubTermsNotice } from '@/constants/terms-hub';
+import { withHubTermsNotice } from '@/constants/terms-hub';
+import { TERMS_DOCUMENT_1_0 } from '@/constants/legal-versions/terms-1.0';
+import { TERMS_DOCUMENT_1_1 } from '@/constants/legal-versions/terms-1.1';
 import { appliedTermsVersion, TERMS_VERSION, TERMS_VERSION_HUB } from '@/constants/terms-version';
 
 // 이용약관(`/terms`). 문구는 constants/terms.ts에 있다. SPA 라우트로만 연다(prerender 대상 아님).
@@ -14,10 +15,12 @@ import { appliedTermsVersion, TERMS_VERSION, TERMS_VERSION_HUB } from '@/constan
 // 맨 위 문서는 언제나 지금 적용 중인 버전이고, 가입 화면이 보내는 버전과 같다. 시행 전의 1.1은 그 아래에 예고로 펼쳐 둔다.
 export function TermsPage() {
   const [applied] = useState(() => appliedTermsVersion());
-  const current = buildTerms(LEGAL_OWNER_FIELDS);
+  const current = TERMS_DOCUMENT_1_0.build(LEGAL_OWNER_FIELDS);
   // HUB_TERMS_OWNER_FIXED를 여기서 직접 봐야 확정 전 빌드의 결과물에서 1.1 본문이 빠진다.
   const next =
-    HUB_TERMS_OWNER_FIXED && hubTermsPublished() ? buildHubTerms(LEGAL_OWNER_FIELDS) : null;
+    HUB_TERMS_OWNER_FIXED && hubTermsPublished()
+      ? TERMS_DOCUMENT_1_1.build(LEGAL_OWNER_FIELDS)
+      : null;
   const inEffect = next !== null && applied === TERMS_VERSION_HUB;
   const doc =
     HUB_TERMS_OWNER_FIXED && next !== null
