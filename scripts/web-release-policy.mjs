@@ -328,3 +328,10 @@ export function webLegalFacts({ server, termsBytes, privacyBytes, moduleOk }) {
     privacySha256: bytesSha256(privacyBytes),
   };
 }
+
+// 수동·자동 복구 공통 게이트(PR 128 보완 4). 서버 법률 판정이 match일 때만 복구를 허용한다.
+export function serverLegalRollbackAllowed(match) {
+  if (match === 'match') return { allowed: true, reason: 'ok' };
+  const reason = { mismatch: 'server-legal-mismatch', unknown: 'server-legal-unknown' }[match];
+  return { allowed: false, reason: reason ?? match ?? 'server-legal-unknown' };
+}

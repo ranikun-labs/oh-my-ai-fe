@@ -254,14 +254,12 @@ describe('되돌리기 성공 기록은 deploy job 성공으로만 인정한다(
 describe('되돌리기 서버 법률 확인과 상태 이력 페이지(PR 128)', () => {
   const rb = () => TEXT.slice(TEXT.indexOf('\n  rollback:\n'));
 
-  it('서버 유효 법률 조회는 저장소 상수 경로를 쓰고 되돌리기 판정보다 먼저 실행된다', () => {
+  it('서버 유효 법률 확인은 공용 스크립트가 맡고 되돌리기 판정보다 먼저 실행된다', () => {
     const job = rb();
-    const query = job.indexOf('LEGAL_CURRENT_PATH');
+    const query = job.indexOf('web-release-legal-check.mjs "$target_tag"');
     const decide = job.indexOf('rollbackDecision');
     expect(query).toBeGreaterThan(-1);
     expect(query).toBeLessThan(decide);
-    expect(job).toContain('serverLegalDecision');
-    expect(job).toContain('--max-time 10');
     expect(job).toContain('serverLegalMatch: process.env.SERVER_MATCH');
   });
 
@@ -270,5 +268,43 @@ describe('되돌리기 서버 법률 확인과 상태 이력 페이지(PR 128)',
     expect(job).toContain('&page=${page}');
     expect(job).toContain('mergeStatusPages');
     expect(job).toContain('historyTruncated: process.env.HISTORY_TRUNCATED');
+  });
+});
+
+describe('복구 경로 공통 스크립트와 문서(PR 128 보완 4)', () => {
+  const SCRIPT = readFileSync(path.join(ROOT, 'scripts/web-release-legal-check.mjs'), 'utf8');
+  const WF = readFileSync(path.join(ROOT, '.github/workflows/web-release.yml'), 'utf8');
+  const DOC = readFileSync(path.join(ROOT, 'docs/deploy/cloudflare.md'), 'utf8');
+
+  it('수동·자동 복구가 같은 스크립트를 부른다(중복 구현 없음)', () => {
+    const calls = WF.split('web-release-legal-check.mjs').length - 1;
+    expect(calls).toBeGreaterThanOrEqual(2);
+    expect(WF).not.toContain('import { serverLegalDecision }');
+  });
+  it('스크립트는 저장소 상수 주소와 계약 경로를 쓰고 대상 SHA 파일만 읽는다', () => {
+    expect(SCRIPT).toContain('HUB_API_ORIGIN');
+    expect(SCRIPT).toContain('LEGAL_CURRENT_PATH');
+    expect(SCRIPT).toContain('serverLegalDecision');
+    expect(SCRIPT).toContain('execFileSync');
+    expect(SCRIPT).toContain('AbortSignal.timeout(10_000)');
+  });
+  it('자동 되돌리기는 법률 확인을 통과한 뒤에만 versions deploy를 한다', () => {
+    const auto = WF.indexOf('web-release-legal-check.mjs "$live_tag"');
+    const deploy = WF.indexOf('$WR versions deploy "${live}@100"');
+    expect(auto).toBeGreaterThan(-1);
+    expect(deploy).toBeGreaterThan(auto);
+    expect(WF.slice(auto, deploy)).toContain('사람 확인 필요');
+  });
+  it('문서와 워크플로에 Cloudflare 대시보드 직접 되돌리기 안내가 없다', () => {
+    expect(DOC).not.toContain('대시보드에서 직접 되돌린다');
+    expect(DOC).not.toContain('Owner가 Cloudflare 화면에서 직접 되돌린다');
+    expect(WF).not.toContain('Owner가 Cloudflare 화면에서 직접 되돌린다');
+    expect(DOC).toContain('revert');
+  });
+  it('12.4 켜는 순서에 법률 서버 조회와 새 웹 출시가 선행 조건으로 있다', () => {
+    const sec = DOC.slice(DOC.indexOf('### 12.4'), DOC.indexOf('### 12.5'));
+    expect(sec).toMatch(/선행 조건/);
+    expect(sec).toMatch(/서버 법률 조회/);
+    expect(sec).toMatch(/새 웹이 먼저 공개/);
   });
 });

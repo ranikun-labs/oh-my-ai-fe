@@ -15,6 +15,7 @@ import {
   legalDocPath,
   bytesSha256,
   webLegalFacts,
+  serverLegalRollbackAllowed,
   legalGateDecision,
 } from './web-release-policy.mjs';
 import {
@@ -677,5 +678,41 @@ describe('서버 버전과 대상 SHA 원본 파일 바이트 일치(PR 128 보�
   it('대상 SHA 웹에 서버 버전을 가입에 쓰는 모듈이 없으면 unknown', () => {
     const s = serverBody('TERMS', 'PRIV');
     expect(decide(s, facts(s, Buffer.from('TERMS'), Buffer.from('PRIV'), false))).toBe('unknown');
+  });
+});
+
+describe('복구 공통 법률 게이트(PR 128 보완 4)', () => {
+  it('일치만 복구를 허용한다', () => {
+    expect(serverLegalRollbackAllowed('match')).toEqual({ allowed: true, reason: 'ok' });
+  });
+  it.each([
+    ['mismatch', 'server-legal-mismatch'],
+    ['unknown', 'server-legal-unknown'],
+    ['server-404', 'server-404'],
+    ['server-503', 'server-503'],
+    ['server-timeout', 'server-timeout'],
+    ['server-format', 'server-format'],
+    [undefined, 'server-legal-unknown'],
+  ])('%s면 차단하고 사유 %s를 남긴다', (input, reason) => {
+    expect(serverLegalRollbackAllowed(input)).toEqual({ allowed: false, reason });
+  });
+  it('자동 되돌리기의 제외 조건은 그대로 남는다(법률 파일 변경, 베타·인증 변경, SHA 모름)', () => {
+    expect(autoRollbackDecision({ prevSha: null, changedFiles: [] })).toMatchObject({
+      allowed: false,
+      reason: 'prev-sha-unknown',
+    });
+    expect(autoRollbackDecision({ prevSha: 'a'.repeat(40), changedFiles: null })).toMatchObject({
+      allowed: false,
+      reason: 'diff-unknown',
+    });
+    expect(
+      autoRollbackDecision({ prevSha: 'a'.repeat(40), changedFiles: [LEGAL_FILES[0]] }),
+    ).toMatchObject({ allowed: false, reason: 'legal-files-changed' });
+    expect(
+      autoRollbackDecision({ prevSha: 'a'.repeat(40), changedFiles: ['src/lib/beta-api/x.ts'] }),
+    ).toMatchObject({ allowed: false, reason: 'beta-api-or-auth-changed' });
+    expect(
+      autoRollbackDecision({ prevSha: 'a'.repeat(40), changedFiles: ['src/app/x.tsx'] }),
+    ).toEqual({ allowed: true, reason: 'ok' });
   });
 });
