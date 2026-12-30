@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent } from 'react';
+import { documentHubOpenNow } from '@/constants/document-hub-open';
 import { Link } from 'react-router';
 
 import {
@@ -69,7 +70,7 @@ export function GuidePage() {
           Dev AI와 일하는 방법
         </h1>
         <p className="beta-lead">
-          {import.meta.env.DOCUMENT_HUB_OPEN === 'true'
+          {import.meta.env.DOCUMENT_HUB_OPEN === 'true' && documentHubOpenNow()
             ? hubCandidate('guideLead')
             : PUBLISHED_COPY.guideLead}
         </p>
@@ -124,7 +125,7 @@ export function GuidePage() {
             </p>
             <h3 className="beta-h3">누가 무엇을 하나요</h3>
             <p>
-              {import.meta.env.DOCUMENT_HUB_OPEN === 'true'
+              {import.meta.env.DOCUMENT_HUB_OPEN === 'true' && documentHubOpenNow()
                 ? hubCandidate('guideWho')
                 : PUBLISHED_COPY.guideWho}
             </p>
@@ -189,7 +190,7 @@ export function GuidePage() {
               ]}
             />
             <p>
-              {import.meta.env.DOCUMENT_HUB_OPEN === 'true'
+              {import.meta.env.DOCUMENT_HUB_OPEN === 'true' && documentHubOpenNow()
                 ? hubCandidate('guideRole')
                 : PUBLISHED_COPY.guideRole}
             </p>

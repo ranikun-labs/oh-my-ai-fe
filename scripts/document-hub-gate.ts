@@ -1,5 +1,5 @@
 // 문서 허브(RPL-633)를 여는 유일한 규칙과 그 빌드 검사. 켜고 끄는 빌드 변수는 없다.
-// 열리는 조건: 승인된 API 주소가 있고, 처리방침 1.2 기록이 게시 조건을 채우고, 시행 시각(한국 시간 18:00)이 빌드 시각보다 이르거나 같다.
+// 빌드 조건: 승인된 API 주소가 있고, 처리방침 1.2 기록이 게시 조건을 채운다. 메뉴와 주소는 실행 시각이 시행 시각 뒤일 때만 연다.
 // 조건이 안 맞으면 빌드는 성공하고 허브만 빠진다. 시행 전에 새 문서를 예고하는 빌드가 여기에 해당한다.
 // 처리방침 1.2와 이용약관 1.1은 각각의 기록으로 게시하므로, 기록을 일부만 채운 운영 빌드는 여기서 멈춘다.
 import path from 'node:path';
@@ -8,7 +8,6 @@ import { loadEnv, type Plugin } from 'vite';
 import {
   HUB_PRIVACY_OWNER_FIXED,
   HUB_TERMS_OWNER_FIXED,
-  hubEffectiveAt,
   hubPrivacyProblems,
   hubPrivacyPublished,
   hubTermsProblems,
@@ -68,14 +67,13 @@ export function findHubTermsGateError(
   return hubDocumentGateError(input, 'terms-1.1', legal, hubTermsProblems, documents);
 }
 
-// 시행 시각(처리방침 1.2, 한국 시간 18:00)이 빌드 시각보다 이르거나 같을 때만 연다. 빌드 시각에 한 번 정한다.
+// 빌드 조건: 승인된 API 주소가 있고 처리방침 1.2 기록이 게시 조건을 채웠을 때 허브 코드를 결과물에 넣는다.
+// 시행 시각은 여기서 보지 않는다. 메뉴와 주소를 여는 실행 조건은 documentHubOpenNow(src/constants/document-hub-open.ts)가 본다.
 export function resolveHubOpen(
   apiOrigin: string | null,
-  now: number = Date.now(),
   legal: HubLegalRecord = PRIVACY_HUB_LEGAL,
 ): boolean {
-  const at = hubEffectiveAt(legal);
-  return resolveServiceOpen(apiOrigin) && hubPrivacyPublished(legal) && at !== null && at <= now;
+  return resolveServiceOpen(apiOrigin) && hubPrivacyPublished(legal);
 }
 
 // 허브 화면을 예시 자료로 미리 보는 모드. 개발 서버와, 정해진 임시 폴더로 내보내는 시험용 빌드에서만 듣는다. 배포 폴더로는 열리지 않는다.
@@ -85,11 +83,10 @@ export function hubBuildState(input: {
   root: string;
   outDir: string;
   apiOrigin: string | null;
-  now?: number;
   legal?: HubLegalRecord;
 }): { open: boolean; sample: boolean } {
   const preview = input.command === 'serve' || isMockBuild(input);
-  const open = resolveHubOpen(input.apiOrigin, input.now, input.legal);
+  const open = resolveHubOpen(input.apiOrigin, input.legal);
   if (preview && input.mode === E2E_MOCK_HUB_MODE) return { open: true, sample: true };
   return { open, sample: input.command === 'build' && preview };
 }
