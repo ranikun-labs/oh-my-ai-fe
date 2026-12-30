@@ -14,6 +14,7 @@ export const CANDIDATE_SOURCE = path.resolve(HERE, '../src/constants/document-hu
 export const PRIVACY_SOURCE = path.resolve(HERE, '../src/constants/privacy-policy-hub.ts');
 export const TERMS_SOURCE = path.resolve(HERE, '../src/constants/terms-hub.ts');
 export const LEGAL_SOURCE = path.resolve(HERE, '../src/constants/document-hub-legal.ts');
+export const PUBLISHED_PRIVACY_1_2 = path.resolve(HERE, '../src/legal/privacy-1.2.json');
 
 // 값 확정 여부. 선언을 읽지 못하면 통과시키지 않고 실패한다.
 export function readOwnerFixed(source, name) {
@@ -30,6 +31,25 @@ export function candidateBundleProblem(reviewed, expect, found, total) {
   if (expect) return `켠 빌드에 후보 문구가 ${total - found}개 없습니다.`;
   if (found > 0) return `후보 문구가 일부만(${found}/${total}개) 들어 있습니다.`;
   return null;
+}
+
+// 게시한 처리방침 1.2 문구(src/legal/privacy-1.2.json)는 이미 시행된 문서라 번들에 항상 모두 있어야 한다. 값 확정 상수와 무관하다.
+export function publishedBundleProblem(label, found, total) {
+  if (found < total) return `[hub-bundle] 게시한 ${label} 문구가 ${total - found}개 없습니다.`;
+  return null;
+}
+
+// 게시 스냅샷(JSON)의 한글 문자열 전부. 번들에 그대로 들어간다고 본다.
+export function snapshotLiterals(jsonText) {
+  const found = new Set();
+  const walk = (node) => {
+    if (typeof node === 'string') {
+      if (/[가-힣]/.test(node)) found.add(node);
+    } else if (Array.isArray(node)) node.forEach(walk);
+    else if (node && typeof node === 'object') Object.values(node).forEach(walk);
+  };
+  walk(JSON.parse(jsonText));
+  return [...found];
 }
 
 export function privacyBundleProblem(label, fixed, found, total) {
@@ -81,20 +101,24 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const termsLiterals = candidateLiterals(readFileSync(TERMS_SOURCE, 'utf8')).filter(
     (m) => !privacySet.has(m),
   );
-  const parts = [
-    ['처리방침 1.2', 'HUB_PRIVACY_OWNER_FIXED', privacyLiterals],
-    ['이용약관 1.1', 'HUB_TERMS_OWNER_FIXED', termsLiterals],
-  ];
-  for (const [label, name, literals] of parts) {
-    const fixed = readOwnerFixed(legal, name);
-    const foundCount = findCandidates(dir, literals).length;
-    const problem = privacyBundleProblem(label, fixed, foundCount, literals.length);
-    if (problem !== null) {
-      console.error(problem);
-      process.exit(1);
-    }
-    console.log(`[hub-bundle] ${label} 문구 ${foundCount}/${literals.length}개`);
+  // 처리방침 1.2는 게시 스냅샷 전체 문자열을 기준으로 센다(확정 상수와 무관, 하나라도 빠지면 실패).
+  const publishedLiterals = snapshotLiterals(readFileSync(PUBLISHED_PRIVACY_1_2, 'utf8'));
+  const publishedFound = findCandidates(dir, publishedLiterals).length;
+  const publishedProblem = publishedBundleProblem('처리방침 1.2', publishedFound, publishedLiterals.length);
+  if (publishedProblem !== null) {
+    console.error(publishedProblem);
+    process.exit(1);
   }
+  console.log(`[hub-bundle] 게시 처리방침 1.2 문구 ${publishedFound}/${publishedLiterals.length}개`);
+  // 이용약관 1.1 문구는 기존 확정 상수 규칙을 그대로 쓴다.
+  const termsFixed = readOwnerFixed(legal, 'HUB_TERMS_OWNER_FIXED');
+  const termsFound = findCandidates(dir, termsLiterals).length;
+  const termsProblem = privacyBundleProblem('이용약관 1.1', termsFixed, termsFound, termsLiterals.length);
+  if (termsProblem !== null) {
+    console.error(termsProblem);
+    process.exit(1);
+  }
+  console.log(`[hub-bundle] 이용약관 1.1 문구 ${termsFound}/${termsLiterals.length}개`);
   const reviewed = readOwnerFixed(legal, 'HUB_PRIVACY_OWNER_FIXED');
   const candidateProblem = candidateBundleProblem(reviewed, expect, found.length, markers.length);
   if (candidateProblem !== null) {
