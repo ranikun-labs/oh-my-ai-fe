@@ -20,7 +20,7 @@ export function BetaLayout() {
   // 이 탭의 메모리 상태만 본다. 화면을 열 때마다 서버에 묻지 않는다.
   const signedIn = useSignedIn();
   const loginPreparing = LOGIN_AVAILABILITY === 'preparing' && !devAiLoginReady;
-  // 전문 개인정보 고지(수집 항목·보관 기간·동의 맥락)는 신청 화면에만 둔다. 다른 화면은 홈과 같은 바닥글을 쓴다.
+  // 바닥글은 홈에만 둔다(RPL-633). 전문 개인정보 고지(수집 항목·보관 기간·동의 맥락)는 신청 화면(/beta)에만 둔다. 나머지 화면은 바닥글이 없고, 처리방침·약관·문의 링크는 가이드와 내 계정 화면에 둔다.
   const { pathname, hash } = useLocation();
   // matchPath는 끝 슬래시(/beta/)와 대소문자를 같은 경로로 본다. Workers가 /beta를 /beta/로 리다이렉트하므로 둘 다 전문 고지여야 한다.
   const fullNotice = matchPath({ path: BETA_ROUTE_PATHS.beta, end: true }, pathname) !== null;
@@ -90,11 +90,12 @@ export function BetaLayout() {
       <main id="beta-main" className={home ? undefined : 'beta-wrap'}>
         <Outlet />
       </main>
-      {home ? (
-        <HomeFooter />
-      ) : (
-        <div className="beta-wrap">{fullNotice ? <PublicNotice /> : <HomeFooter />}</div>
-      )}
+      {home ? <HomeFooter /> : null}
+      {!home && fullNotice ? (
+        <div className="beta-wrap">
+          <PublicNotice />
+        </div>
+      ) : null}
     </div>
   );
 }

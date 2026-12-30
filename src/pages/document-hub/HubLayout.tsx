@@ -3,6 +3,7 @@ import { Link, matchPath, Outlet, useLocation, useNavigate, useSearchParams } fr
 
 import { DOCUMENT_HUB_PATHS } from '@/constants/routes';
 import type { ResumeResult } from '@/lib/document-hub/api-session';
+import { hasSeenStorageNotice, markStorageNoticeSeen } from '@/lib/document-hub/storage-notice';
 import type { DocumentHubClient } from '@/lib/document-hub/types';
 
 import { CategoryDialog } from './CategoryDialog';
@@ -28,7 +29,12 @@ interface HubLayoutProps {
   onResume?: () => Promise<ResumeResult>;
   onCloseKept?: () => void;
   noticeSeen?: boolean;
+  noticeKey?: () => string | null;
 }
+
+// 알림은 이만큼 떠 있다가 내려간다. 내려가는 동안(EXIT)에도 글자는 남는다.
+const TOAST_MS = 4000;
+const TOAST_EXIT_MS = 120;
 
 // 카테고리 | 찾기와 목록 | 읽기·쓰기. 휴대폰과 PC가 이 한 벌을 함께 쓰고, 폭은 몇 칸을 나란히 둘지만 정한다.
 // 읽기·쓰기 칸(Outlet)은 칸 수와 상관없이 늘 같은 자리에 있어서, 폭이 바뀌어도 쓰던 글과 커서가 남는다.
@@ -37,14 +43,38 @@ export function HubLayout({
   onResume,
   onCloseKept,
   noticeSeen: seenAtStart = false,
+  noticeKey = () => null,
 }: HubLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [managing, setManaging] = useState(false);
-  // 안내 확인은 메모리에만 둔다. 서버에 계정별 기록이 없어, 새로 열거나 계정이 바뀌면 다시 확인한다.
-  const [noticeSeen, setNoticeSeen] = useState(seenAtStart);
-  const confirmNotice = useCallback(() => setNoticeSeen(true), []);
+  // 안내 확인은 이 화면의 메모리에 한 번 더 둔다. 저장소를 못 쓰거나 계정을 모를 때도 이 화면에서는 다시 묻지 않는다.
+  // 저장소 표시는 계정 번호의 해시 키로 남는다(계정·브라우저마다 한 번). 계정이 바뀌면 허브가 새로 시작해 이 값도 새로 잡힌다.
+  const [noticeMemo, setNoticeMemo] = useState(seenAtStart);
+  const isNoticeSeen = useCallback(
+    () => noticeMemo || hasSeenStorageNotice(noticeKey()),
+    [noticeMemo, noticeKey],
+  );
+  const confirmNotice = useCallback(() => {
+    setNoticeMemo(true);
+    markStorageNoticeSeen(noticeKey());
+  }, [noticeKey]);
+  // 저장 성공 알림(Toast). 글자만 바꾸는 빈 상자를 처음부터 DOM에 둔다. 초점은 옮기지 않는다.
+  // 같은 글자라도 새 알림이면 새 객체라서 시간을 다시 잰다.
+  const [toast, setToast] = useState<{ text: string } | null>(null);
+  const [toastShown, setToastShown] = useState(false);
+  const [toastSpan, setToastSpan] = useState<{ left: number; width: number } | null>(null);
+  // 글자와 보임을 한 번에 바꾼다. 글자만 먼저 들어가면 잠깐 숨은 상태로 남는다.
+  const notify = useCallback((text: string) => {
+    setToast({ text });
+    setToastShown(true);
+  }, []);
+  const hush = useCallback(() => {
+    setToastShown(false);
+    setToast(null);
+  }, []);
+  const rootRef = useRef<HTMLDivElement>(null);
   const [firstKey] = useState(location.key);
   const fits = useColumns();
   const { pathname } = location;
@@ -75,6 +105,45 @@ export function HubLayout({
   }, [params, setParams]);
   // 허브를 떠나면 찾기 말을 비운다.
   useEffect(() => clearSearchText, []);
+  // 화면(주소)을 떠나면 알림을 바로 내린다. 이전 주소의 알림이 새 화면에 남지 않게 그리는 중에 맞춘다.
+  // 저장 뒤 옮겨 온 화면이 넘긴 알림은 바로 아래에서 새로 잡는다. 이 순서라서 저장 알림은 지워지지 않는다.
+  const [toastPath, setToastPath] = useState(pathname);
+  if (toastPath !== pathname) {
+    setToastPath(pathname);
+    setToast(null);
+    setToastShown(false);
+  }
+  // 저장 뒤 옮겨 온 화면이 넘긴 알림은 한 번만 띄우고, 주소 기록에서 지운다. 새로고침하면 다시 나오지 않게 한다.
+  const passedNotice = (location.state as { notice?: string } | null)?.notice;
+  const [noticeKeyTaken, setNoticeKeyTaken] = useState(location.key);
+  if (passedNotice !== undefined && noticeKeyTaken !== location.key) {
+    setNoticeKeyTaken(location.key);
+    setToast({ text: passedNotice });
+    setToastShown(true);
+  }
+  useEffect(() => {
+    if (passedNotice === undefined) return;
+    void navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    // 주소 기록이 바뀔 때(새 키)만 지운다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
+  // 알림은 4초 뒤 내린다. 새 알림은 앞 알림을 바꾸고 시간을 다시 잰다.
+  useEffect(() => {
+    if (toast === null) return;
+    const root = rootRef.current;
+    const detail = document.getElementById('dh-detail');
+    // 두세 칸일 때는 읽기 칸의 아래 가운데에 놓는다. 한 칸이면 화면 폭을 쓴다.
+    const span = root?.dataset.columns !== '1' && detail ? detail.getBoundingClientRect() : null;
+    setToastSpan(span ? { left: span.left, width: span.width } : null);
+    setToastShown(true);
+    const hide = window.setTimeout(() => setToastShown(false), TOAST_MS);
+    return () => window.clearTimeout(hide);
+  }, [toast]);
+  useEffect(() => {
+    if (toastShown || toast === null) return;
+    const clear = window.setTimeout(() => setToast(null), TOAST_EXIT_MS);
+    return () => window.clearTimeout(clear);
+  }, [toastShown, toast]);
   const pages = useDocumentPages(client, categoryId, q);
   const reloadOverview = overview.reload;
   const reloadPages = pages.reload;
@@ -188,11 +257,12 @@ export function HubLayout({
     previewId,
     search,
     refresh,
-    noticeSeen,
+    isNoticeSeen,
     confirmNotice,
+    notify,
+    hush,
     arrived: location.key !== firstKey,
   };
-  const notice = atHome ? (location.state as { notice?: string } | null)?.notice : undefined;
   // 문서를 연 동안의 h1은 그 문서의 제목이다.
   const HomeTitle = atHome && !empty ? 'h1' : 'h2';
   const picker = { categories, usage, categoryId };
@@ -207,7 +277,7 @@ export function HubLayout({
   );
 
   return (
-    <div className="document-hub" data-columns={columns}>
+    <div ref={rootRef} className="document-hub" data-columns={columns}>
       {columns > 1 ? (
         <button
           type="button"
@@ -253,11 +323,6 @@ export function HubLayout({
             )}
           </div>
           {columns < 3 && denied === null ? usageLine : null}
-          {notice ? (
-            <p className="beta-alert" role="status">
-              {notice}
-            </p>
-          ) : null}
           {usage.state === 'full' ? (
             <div id="dh-full" className="beta-alert beta-alert-danger">
               <strong>저장 공간이 가득 찼어요.</strong> 지금 있는 문서는 그대로 읽을 수 있어요. 안
@@ -298,7 +363,7 @@ export function HubLayout({
 
       {managing && !kept ? (
         <CategoryDialog
-          noticeSeen={noticeSeen}
+          isNoticeSeen={isNoticeSeen}
           confirmNotice={confirmNotice}
           client={client}
           categories={categories}
@@ -314,6 +379,18 @@ export function HubLayout({
           onClose={() => setManaging(false)}
         />
       ) : null}
+      {/* 빈 상자는 늘 있고 글자만 바뀐다. 고정 위치라 본문을 밀지 않는다. */}
+      <div
+        role="status"
+        className="dh-toast"
+        style={
+          toastSpan ? { left: toastSpan.left, width: toastSpan.width, right: 'auto' } : undefined
+        }
+      >
+        <p className="dh-toast-text" data-shown={toastShown ? 'true' : 'false'}>
+          {toast?.text ?? ''}
+        </p>
+      </div>
     </div>
   );
 }

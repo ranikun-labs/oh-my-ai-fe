@@ -1,0 +1,456 @@
+# 공개 웹(Cloudflare Worker `devai`) 자동 배포(RPL-393). 기본 꺼짐.
+# 켜기: 저장소 변수 DEVAI_WEB_RELEASE_ENABLED=true 와 환경 devai-web의 준비(docs/deploy/cloudflare.md 12장).
+# 이 파일의 모든 job은 그 변수가 'true'이고 ref가 main일 때만 시작한다. 꺼져 있으면 환경을 참조하지 않는다.
+# job 구성: check(main 끝 확인) → build(설치·pnpm verify·deploy:build·검사, 자격증명 없음, dist 업로드)
+#          → deploy(environment devai-web, id-token, 설치 없음, 배포와 확인). rollback은 수동이다.
+# 판단 로직은 scripts/web-release-policy.mjs와 scripts/web-smoke.mjs에 있다(시험: *.test.mjs, web-release-workflow.test.mjs).
+name: web-release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'release: main 끝 배포, rollback: version_id로 되돌리기'
+        type: choice
+        options: [release, rollback]
+        default: release
+      version_id:
+        description: 'rollback일 때 되돌릴 Worker version ID(UUID)'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+# 모든 run 단계는 pipefail을 켠 bash로 돈다. 파이프 앞 단계가 실패하면 step이 실패해야 한다.
+defaults:
+  run:
+    shell: bash
+
+# 배포는 한 번에 하나만. 실행 중인 배포를 취소하지 않는다(중간에 끊기면 공개 상태를 알 수 없다).
+concurrency:
+  group: devai-web-release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: vars.DEVAI_WEB_RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main' && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'rollback')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      proceed: ${{ steps.main.outputs.proceed }}
+      legal_changed: ${{ steps.legal.outputs.legal_changed }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: 이 SHA가 아직 main 끝인지 확인
+        id: main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          main_sha="$(gh api "repos/${REPO}/git/ref/heads/main" --jq .object.sha)"
+          if [ "$main_sha" = "$SHA" ]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::이 실행의 SHA는 main 끝이 아니므로 배포하지 않습니다."
+          fi
+
+      # 법률 승인 판정: 기준 = 환경 devai-web의 마지막 success 배포 SHA. 읽기 실패·기준 모름은 모두 승인 필요다.
+      # 기준 커밋의 코드는 실행하지 않는다(법률 목록은 텍스트로만 읽는다). 수동 release는 항상 승인 필요다.
+      - name: 법률 승인 필요 여부 판정
+        id: legal
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          MANUAL_RELEASE: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/legal-gate"
+          rm -rf "$work"
+          mkdir -p "$work"
+          gh api "repos/${REPO}/deployments?environment=devai-web&per_page=20" > "$work/deployments.json" 2>/dev/null || echo '[]' > "$work/deployments.json"
+          : > "$work/states.tsv"
+          for id in $(jq -r '.[].id' "$work/deployments.json"); do
+            st="$(gh api "repos/${REPO}/deployments/${id}/statuses?per_page=1" --jq '.[0].state // ""' 2>/dev/null)" || st="?"
+            printf '%s\t%s\n' "$id" "$st" >> "$work/states.tsv"
+          done
+          base="$(DEPS="$work/deployments.json" STATES="$work/states.tsv" node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          import { latestSuccessSha } from './scripts/web-release-policy.mjs';
+          const deps = JSON.parse(readFileSync(process.env.DEPS, 'utf8'));
+          const states = Object.fromEntries(
+            readFileSync(process.env.STATES, 'utf8').split('\n').filter(Boolean).map((l) => l.split('\t')),
+          );
+          process.stdout.write(latestSuccessSha(deps, states) ?? '');
+          JS
+          )"
+          is_anc=false
+          if [ -n "$base" ] && git merge-base --is-ancestor "$base" "$SHA"; then is_anc=true; fi
+          changed_ok=false
+          : > "$work/changed.txt"
+          if [ "$is_anc" = true ] && git diff --name-only "$base" "$SHA" > "$work/changed.txt" 2>/dev/null; then changed_ok=true; fi
+          base_src=""
+          if [ -n "$base" ] && git show "$base:scripts/legal-hash.mjs" > "$work/base-legal.mjs" 2>/dev/null; then base_src="$work/base-legal.mjs"; fi
+          cp scripts/legal-hash.mjs "$work/head-legal.mjs"
+          decision="$(MANUAL="$MANUAL_RELEASE" BASE="$base" IS_ANC="$is_anc" CHANGED_OK="$changed_ok" CHANGED_FILE="$work/changed.txt" BASE_SRC="$base_src" HEAD_SRC="$work/head-legal.mjs" node --input-type=module <<'JS'
+          import { existsSync, readFileSync } from 'node:fs';
+          import { legalGateDecision, parseChangedFiles } from './scripts/web-release-policy.mjs';
+          const rd = (p) => (p && existsSync(p) ? readFileSync(p, 'utf8') : null);
+          const d = legalGateDecision({
+            manualRelease: process.env.MANUAL === 'true',
+            baseSha: process.env.BASE || null,
+            isAncestor: process.env.IS_ANC === 'true',
+            changedFiles: process.env.CHANGED_OK === 'true' ? parseChangedFiles(rd(process.env.CHANGED_FILE)) : null,
+            baseSource: rd(process.env.BASE_SRC),
+            headSource: rd(process.env.HEAD_SRC),
+          });
+          process.stdout.write(JSON.stringify(d));
+          JS
+          )"
+          legal="$(jq -r '.legalChanged' <<< "$decision")"
+          reason="$(jq -r '.reason' <<< "$decision")"
+          echo "legal_changed=${legal}" >> "$GITHUB_OUTPUT"
+          {
+            echo "### 법률 승인 판정"
+            echo "- 기준 배포 SHA: ${base:-모름}"
+            echo "- 이번 커밋 SHA: ${SHA}"
+            echo "- 판정 사유: ${reason}"
+            if [ "$legal" = "true" ]; then
+              echo "- 법률 승인 필요: 환경 devai-web-legal 승인 뒤 배포합니다. 일반 변경은 main 병합이 승인을 겸합니다."
+              if [ -n "$base" ]; then echo "- 비교: https://github.com/${REPO}/compare/${base}...${SHA}"; fi
+              jq -r '.files[]? | "- 바뀐 법률 파일: " + .' <<< "$decision"
+            else
+              echo "- 법률 승인 불필요(일반 변경)"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # 법률 문구 변경만 Owner 승인 환경을 거친다. 자격증명·id-token 없음. 승인 전 요약은 check job에서 본다.
+  legal-approval:
+    needs: check
+    if: vars.DEVAI_WEB_RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main' && needs.check.result == 'success' && needs.check.outputs.proceed == 'true' && needs.check.outputs.legal_changed == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'rollback')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: devai-web-legal
+    permissions:
+      contents: read
+    steps:
+      - name: 법률 승인 확인(환경 승인 통과 뒤 실행)
+        run: |
+          echo "법률 문구 변경 배포가 Owner 승인(devai-web-legal)을 통과했습니다. 배포 job이 이 결과를 확인합니다."
+
+  # 자격증명이 없는 빌드다. environment도 id-token 권한도 없다. 설치 스크립트가 배포 토큰에 닿지 않게 한다.
+  build:
+    needs: check
+    if: vars.DEVAI_WEB_RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main' && needs.check.outputs.proceed == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'rollback')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      CI: 'true'
+      SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 11.15.1
+          run_install: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.23.1
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: 빌드 직전 main 끝 재확인
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          main_sha="$(gh api "repos/${REPO}/git/ref/heads/main" --jq .object.sha)"
+          if [ "$main_sha" != "$SHA" ]; then
+            echo "::error::빌드 전에 main이 바뀌었습니다. 이 실행을 실패로 끝냅니다."
+            exit 1
+          fi
+
+      - name: 배포 전 전체 검사(pnpm verify)
+        run: pnpm verify
+
+      - name: 공개 빌드(deploy:build)
+        run: pnpm deploy:build
+
+      - name: 배포 전 민감정보 검사(docs 7.1)
+        run: |
+          test -d dist || { echo "ERROR: dist 디렉터리 없음"; exit 2; }
+          status=0
+          check() {
+            local files rc
+            files=$(grep -rlIE -- "$2" dist 2>/dev/null); rc=$?
+            case $rc in
+              0) echo "DETECTED $1: $(printf '%s\n' "$files" | wc -l | tr -d ' ')개 파일"; status=3 ;;
+              1) echo "OK $1: 검출 없음" ;;
+              *) echo "ERROR $1: grep 실행 오류(rc=$rc)"; exit 2 ;;
+            esac
+          }
+          check private-key 'BEGIN (RSA |EC |OPENSSH |)PRIVATE KEY'
+          check aws-key 'AKIA[0-9A-Z]{16}'
+          check stripe-like 'sk_(live|test)_[A-Za-z0-9]{10,}'
+          check github-token 'ghp_[A-Za-z0-9]{20,}'
+          check bearer-literal 'Bearer [A-Za-z0-9._~+/=-]{20,}'
+          check client-secret-literal 'client_secret["'"'"']?[[:space:]]*[:=][[:space:]]*["'"'"'][^"'"'"']{8,}'
+          [ "$status" -eq 0 ] || { echo "::error::민감정보 검사 검출(원문은 출력하지 않음). 배포 중단."; exit 3; }
+
+      - name: 번들 https 주소 허용 목록 검사(docs 7.2)
+        run: |
+          out="$(grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
+            | grep -vE '^(https://api\.devai\.ranikunlabs\.com(/|$)|https://devai\.ranikunlabs\.com(/|$)|https://mcp\.devai\.ranikunlabs\.com/mcp(/|$)|https://oauth\.devai\.ranikunlabs\.com(/|$)|https://github\.com/ranikun-labs/oh-my-ai(/|#|$)|https://claude\.ai/customize/connectors$|http://www\.w3\.org(/|$)|https://react\.dev(/|$)|https://reactrouter\.com(/|$)|http://localhost$)' || true)"
+          if [ -n "$out" ]; then
+            echo "::error::허용 목록 밖의 https 주소가 번들에 있습니다. 배포 중단(주소 값은 출력하지 않음)."
+            exit 3
+          fi
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 3
+
+  # 설치를 하지 않는다. 자격증명은 배포 step 안에서만 요청한다. dist는 build의 artifact만 쓴다.
+  # always()는 법률 승인 job을 건너뛰어도 배포가 돌게 하려는 것이다. 그래서 build·check·승인 결과를 모두 명시한다.
+  # 승인 job이 success이거나, 법률 변경이 없어 승인 job이 skipped인 경우에만 배포한다. build 실패·취소는 통과하지 않는다.
+  deploy:
+    needs: [check, build, legal-approval]
+    if: always() && vars.DEVAI_WEB_RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main' && needs.check.result == 'success' && needs.check.outputs.proceed == 'true' && needs.build.result == 'success' && (needs.legal-approval.result == 'success' || (needs.legal-approval.result == 'skipped' && needs.check.outputs.legal_changed == 'false')) && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'rollback')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: devai-web
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CI: 'true'
+      DEPLOY_ROLE_ARN: ${{ vars.DEVAI_WEB_DEPLOY_ROLE_ARN }}
+      AWS_REGION: ap-northeast-2
+      SHA: ${{ github.sha }}
+      MANUAL_RELEASE: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
+      LEGAL_RESULT: ${{ needs.legal-approval.result }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 11.15.1
+          run_install: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.23.1
+
+      - name: 배포 직전 main 끝 재확인
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          main_sha="$(gh api "repos/${REPO}/git/ref/heads/main" --jq .object.sha)"
+          if [ "$main_sha" != "$SHA" ]; then
+            echo "::error::배포 전에 main이 바뀌었습니다. 이 실행을 실패로 끝냅니다."
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist
+          path: dist
+
+      - name: 문서 허브 API 미인증 확인(실행 시각 기준, 항상)
+        env:
+          HUB_URL: https://api.devai.ranikunlabs.com/api/v1/document-hub/categories
+        run: |
+          code="$(curl -s -o /dev/null -w '%{http_code}' "$HUB_URL")"
+          if [ "$code" != "401" ]; then
+            echo "::error::허브 API 미인증 응답이 401이 아닙니다(HTTP $code). 공개하지 않고 중단합니다."
+            exit 1
+          fi
+          echo "허브 API 미인증 401 확인."
+
+      - name: 배포(Cloudflare Worker devai, versions upload → deploy → 확인)
+        env:
+          PUBLIC_ORIGIN: https://devai.ranikunlabs.com
+          TOKEN_PARAMETER: /ranikun/dev/devai-web/cloudflare-deploy-token
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.DEVAI_CLOUDFLARE_ACCOUNT_ID }}
+          WR: pnpm dlx wrangler@4.173.1
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/deploy"
+          mkdir -p "$work"
+          summary() { echo "$1" >> "$GITHUB_STEP_SUMMARY"; }
+
+          # 1) GitHub OIDC 토큰 → AWS 역할(이 step 안에서만 쓴다). 값은 즉시 마스킹한다.
+          oidc="$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).value))')"
+          echo "::add-mask::$oidc"
+          printf '%s' "$oidc" > "$work/oidc.jwt"
+          unset oidc
+          creds="$(aws sts assume-role-with-web-identity --role-arn "$DEPLOY_ROLE_ARN" --role-session-name "devai-web-$GITHUB_RUN_ID" --web-identity-token "file://$work/oidc.jwt" --duration-seconds 900 --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' --output text)"
+          read -r AK SK ST <<< "$creds"
+          for v in "$AK" "$SK" "$ST"; do echo "::add-mask::$v"; done
+          rm -f "$work/oidc.jwt"
+
+          # 2) SSM에서 Cloudflare 배포 토큰을 읽는다. 이 step 환경 변수로만 전달한다.
+          token="$(AWS_ACCESS_KEY_ID="$AK" AWS_SECRET_ACCESS_KEY="$SK" AWS_SESSION_TOKEN="$ST" aws ssm get-parameter --name "$TOKEN_PARAMETER" --with-decryption --query Parameter.Value --output text --region "$AWS_REGION")"
+          echo "::add-mask::$token"
+          export CLOUDFLARE_API_TOKEN="$token"
+          unset AK SK ST creds token
+
+          # 3) 지금 공개 중인 version과 그 tag(main SHA)를 기록한다. 하나가 100%가 아니면 "모름"으로 둔다.
+          $WR deployments status --name devai --json > "$work/status.json"
+          live="$(node --input-type=module -e "import {singleLiveVersion} from './scripts/web-release-policy.mjs'; import {readFileSync} from 'node:fs'; process.stdout.write(singleLiveVersion(JSON.parse(readFileSync(process.argv[1],'utf8'))) ?? '')" "$work/status.json")"
+          live_tag=""
+          if [ -n "$live" ]; then
+            $WR versions view "$live" --name devai --json > "$work/view.json"
+            live_tag="$(node --input-type=module -e "import {tagFromVersionView} from './scripts/web-release-policy.mjs'; import {readFileSync} from 'node:fs'; process.stdout.write(tagFromVersionView(JSON.parse(readFileSync(process.argv[1],'utf8'))) ?? '')" "$work/view.json")"
+          fi
+          summary "- 직전 공개 version: ${live:-모름}, tag SHA: ${live_tag:-모름}"
+
+          # 4) 같은 SHA가 이미 공개 중이면 자동 실행은 건너뛴다(수동 release는 다시 올린다).
+          skip="$(node --input-type=module -e "import {shouldSkipDeploy} from './scripts/web-release-policy.mjs'; process.stdout.write(shouldSkipDeploy({liveTag: process.argv[1], sha: process.argv[2], manualRelease: process.argv[3] === 'true'}) ? 'skip' : 'go')" "$live_tag" "$SHA" "$MANUAL_RELEASE")"
+          if [ "$skip" = "skip" ]; then
+            summary "- 결과: 같은 SHA가 이미 공개 중이라 건너뜀"
+            exit 0
+          fi
+
+          # 4b) 되돌리기 뒤의 어긋남을 막는다: 직전 공개 SHA(live_tag) 대비 법률이 바뀌었는데 이번 실행의 법률 승인이 success가 아니면 업로드 전에 멈춘다.
+          #     기준을 모르면(live_tag 없음) 법률 변경으로 본다. 해결은 수동 release로 승인을 거치는 것이다.
+          cp scripts/legal-hash.mjs "$work/head-legal.mjs"
+          live_base_src=""
+          if [ -n "$live_tag" ] && git show "$live_tag:scripts/legal-hash.mjs" > "$work/live-legal.mjs" 2>/dev/null; then live_base_src="$work/live-legal.mjs"; fi
+          live_is_anc=false
+          if [ -n "$live_tag" ] && git merge-base --is-ancestor "$live_tag" "$SHA"; then live_is_anc=true; fi
+          live_changed_ok=false
+          : > "$work/live-changed.txt"
+          if [ "$live_is_anc" = true ] && git diff --name-only "$live_tag" "$SHA" > "$work/live-changed.txt" 2>/dev/null; then live_changed_ok=true; fi
+          live_decision="$(BASE="$live_tag" IS_ANC="$live_is_anc" CHANGED_OK="$live_changed_ok" CHANGED_FILE="$work/live-changed.txt" BASE_SRC="$live_base_src" HEAD_SRC="$work/head-legal.mjs" node --input-type=module <<'JS'
+          import { existsSync, readFileSync } from 'node:fs';
+          import { legalGateDecision, parseChangedFiles } from './scripts/web-release-policy.mjs';
+          const rd = (p) => (p && existsSync(p) ? readFileSync(p, 'utf8') : null);
+          const d = legalGateDecision({
+            baseSha: process.env.BASE || null,
+            isAncestor: process.env.IS_ANC === 'true',
+            changedFiles: process.env.CHANGED_OK === 'true' ? parseChangedFiles(rd(process.env.CHANGED_FILE)) : null,
+            baseSource: rd(process.env.BASE_SRC),
+            headSource: rd(process.env.HEAD_SRC),
+          });
+          process.stdout.write(JSON.stringify(d));
+          JS
+          )"
+          if [ "$(jq -r '.legalChanged' <<< "$live_decision")" = "true" ] && [ "$LEGAL_RESULT" != "success" ]; then
+            summary "- 중단: 직전 공개 SHA 대비 법률 변경 또는 기준 불명(사유: $(jq -r '.reason' <<< "$live_decision")). 이번 실행의 법률 승인(devai-web-legal)이 없어 업로드하지 않았다. 수동 release로 승인을 거친다."
+            exit 1
+          fi
+
+          # 5) 업로드 → 배포 → 확인. 새 version ID는 WRANGLER_OUTPUT_FILE_PATH의 version-upload 기록에서 읽는다.
+          export WRANGLER_OUTPUT_FILE_PATH="$work/upload.jsonl"
+          $WR versions upload --name devai --tag "$SHA"
+          new_id="$(node --input-type=module -e "import {uploadedVersionId} from './scripts/web-release-policy.mjs'; import {readFileSync} from 'node:fs'; const id=uploadedVersionId(readFileSync(process.argv[1],'utf8')); if(!id) process.exit(1); process.stdout.write(id)" "$WRANGLER_OUTPUT_FILE_PATH")"
+          unset WRANGLER_OUTPUT_FILE_PATH
+          $WR versions deploy "${new_id}@100" --name devai --yes
+          summary "- 새 version: ${new_id}, SHA: ${SHA}"
+
+          if node scripts/web-smoke.mjs --dist dist --base "$PUBLIC_ORIGIN"; then
+            summary "- 확인: 통과(경로·보안 헤더·자산 일치)"
+            exit 0
+          fi
+
+          # 6) 확인 실패: 법률 파일·beta-api·devai-auth가 직전 SHA 대비 바뀌지 않았고 직전 SHA를 알 때만 직전 version으로 되돌린다.
+          summary "- 확인: 실패"
+          changed=""
+          if [ -n "$live_tag" ] && git cat-file -e "$live_tag^{commit}" 2>/dev/null; then
+            changed="$(git diff --name-only "$live_tag" "$SHA")"
+          fi
+          decision="$(node --input-type=module -e "import {autoRollbackDecision, parseChangedFiles} from './scripts/web-release-policy.mjs'; const prev=process.argv[1]||null; const d=autoRollbackDecision({prevSha: prev, changedFiles: prev ? parseChangedFiles(process.argv[2]) : null}); process.stdout.write(d.allowed ? 'rollback' : 'stop:'+d.reason)" "$live_tag" "$changed")"
+          if [ "$decision" = "rollback" ] && [ -n "$live" ]; then
+            $WR versions deploy "${live}@100" --name devai --yes
+            if node scripts/web-smoke.mjs --rollback --base "$PUBLIC_ORIGIN"; then
+              summary "- 되돌림: 직전 version ${live}로 되돌렸고 확인 통과(run은 실패로 끝낸다)"
+            else
+              summary "- 되돌림: 직전 version ${live}로 되돌렸으나 확인 실패. 사람이 확인한다."
+            fi
+          else
+            summary "- 되돌리지 않음: ${decision}. 사람이 확인한다."
+          fi
+          exit 1
+
+  rollback:
+    if: vars.DEVAI_WEB_RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.mode == 'rollback'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: devai-web
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CI: 'true'
+      DEPLOY_ROLE_ARN: ${{ vars.DEVAI_WEB_DEPLOY_ROLE_ARN }}
+      AWS_REGION: ap-northeast-2
+      VERSION_ID: ${{ inputs.version_id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 11.15.1
+          run_install: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.23.1
+      - name: 되돌릴 version ID 형식 검사
+        run: |
+          node --input-type=module -e "import {isVersionId} from './scripts/web-release-policy.mjs'; process.exit(isVersionId(process.env.VERSION_ID) ? 0 : 1)" || { echo "::error::version_id 형식이 UUID가 아닙니다(값은 출력하지 않음)."; exit 1; }
+      - name: 되돌리기(versions deploy) → 확인
+        env:
+          PUBLIC_ORIGIN: https://devai.ranikunlabs.com
+          TOKEN_PARAMETER: /ranikun/dev/devai-web/cloudflare-deploy-token
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.DEVAI_CLOUDFLARE_ACCOUNT_ID }}
+          WR: pnpm dlx wrangler@4.173.1
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/rollback"
+          mkdir -p "$work"
+          oidc="$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).value))')"
+          echo "::add-mask::$oidc"
+          printf '%s' "$oidc" > "$work/oidc.jwt"
+          unset oidc
+          creds="$(aws sts assume-role-with-web-identity --role-arn "$DEPLOY_ROLE_ARN" --role-session-name "devai-web-rollback-$GITHUB_RUN_ID" --web-identity-token "file://$work/oidc.jwt" --duration-seconds 900 --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' --output text)"
+          read -r AK SK ST <<< "$creds"
+          for v in "$AK" "$SK" "$ST"; do echo "::add-mask::$v"; done
+          rm -f "$work/oidc.jwt"
+          token="$(AWS_ACCESS_KEY_ID="$AK" AWS_SECRET_ACCESS_KEY="$SK" AWS_SESSION_TOKEN="$ST" aws ssm get-parameter --name "$TOKEN_PARAMETER" --with-decryption --query Parameter.Value --output text --region "$AWS_REGION")"
+          echo "::add-mask::$token"
+          export CLOUDFLARE_API_TOKEN="$token"
+          unset AK SK ST creds token
+          $WR versions deploy "${VERSION_ID}@100" --name devai --yes
+          if node scripts/web-smoke.mjs --rollback --base "$PUBLIC_ORIGIN"; then
+            echo "- 되돌리기 ${VERSION_ID}: 확인 통과" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- 되돌리기 ${VERSION_ID}: 확인 실패. 사람이 확인한다." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi

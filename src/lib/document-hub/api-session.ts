@@ -10,6 +10,8 @@
 // - 한 번 누른 일은 갱신, 다시 보내기, 반영됐는지 확인하는 읽기까지 합쳐 상한이 하나다.
 import type { DevAiAuthClient } from '@/lib/devai-auth/client';
 
+import { storageNoticeKey } from './storage-notice';
+
 import type {
   Category,
   DocumentHubClient,
@@ -532,6 +534,10 @@ export function createDocumentHubSession(config: SessionConfig) {
         onEnded = null;
         release();
       };
+    },
+    // 저장 안내 확인 표시의 키(계정 번호의 해시). 계정을 모르거나 연결이 끝났으면 null이다.
+    noticeKey(): string | null {
+      return account === null || ended ? null : storageNoticeKey(account);
     },
     // 로그인이 풀린 뒤 다른 탭에서 다시 로그인했으면 이 화면을 그대로 이어 간다. 다른 계정이면 끝낸다.
     async resume(): Promise<ResumeResult> {

@@ -1,5 +1,6 @@
-// 승인된 약관·처리방침 문구의 지문(RPL-647). 값은 Cloudflare 빌드 변수 DEVAI_LEGAL_APPROVED_SHA256에 Owner가 넣는다.
-// 문구가 한 글자라도 바뀌면 해시가 바뀌고, deploy:build는 승인 값과 다르면 실패한다.
+// 승인된 약관·처리방침 문구의 지문(RPL-647). 비교 기준은 저장소 파일 scripts/legal-approved.json 하나다(Owner 2026-12-30).
+// 문구가 한 글자라도 바뀌면 해시가 바뀌고, 파일과 다르면 deploy:build·vite build·시험이 실패한다.
+// 이 파일은 임시 기준이다. 로그인 서버의 법률 목록(RPL-393, platform-services PR 263)으로 옮겨 가면 삭제한다.
 // `pnpm legal:hash`는 지금 파일의 해시를 출력만 한다(읽기 전용).
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -37,7 +38,8 @@ export const LEGAL_EXCLUDED = {
   'src/constants/routes.ts': '경로 상수만 있다(주소 문자열). 문구·시행일·표시 조건을 담지 않는다.',
 };
 
-export const LEGAL_HASH_VAR = 'DEVAI_LEGAL_APPROVED_SHA256';
+// 비교 기준 파일(저장소 경로). 환경 변수는 읽지 않는다.
+export const LEGAL_APPROVED_FILE = 'scripts/legal-approved.json';
 
 // 경로순으로 "경로 길이\n경로\n내용 길이\n내용"을 이어 붙여 해시한다. 경계가 섞이지 않는다.
 export function legalHash(files) {
@@ -63,6 +65,16 @@ export function readLegalFiles(root) {
   const files = {};
   for (const name of LEGAL_FILES) files[name] = readFileSync(path.join(root, name), 'utf8');
   return files;
+}
+
+// 승인 파일의 sha256 값. 파일이 없거나 JSON이 깨졌으면 null(판정에서 실패로 처리한다). 값은 출력하지 않는다.
+export function readLegalApproved(root) {
+  try {
+    const parsed = JSON.parse(readFileSync(path.join(root, LEGAL_APPROVED_FILE), 'utf8'));
+    return typeof parsed?.sha256 === 'string' ? parsed.sha256 : null;
+  } catch {
+    return null;
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

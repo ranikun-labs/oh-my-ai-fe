@@ -127,6 +127,8 @@ const save = () => {
 };
 
 describe('document hub screens on the api', () => {
+  // 저장 안내 확인은 브라우저 저장소에 남는다(RPL-633). 시험끼리 섞이지 않게 매번 새 브라우저처럼 비운다.
+  beforeEach(() => window.localStorage.clear());
   afterEach(() => vi.unstubAllGlobals());
 
   it('saves and reads back through the api', async () => {
@@ -278,7 +280,7 @@ describe('document hub screens on the api', () => {
     type('내용', '고친 글');
     save();
     expect(await screen.findByText('저장했어요.')).toBeVisible();
-    expect(screen.getByText('고친 글', { selector: '.dh-body p' })).toBeVisible();
+    expect(await screen.findByText('고친 글', { selector: '.dh-body p' })).toBeVisible();
     expect(await hubs.a.getUsage()).toMatchObject({ value: { documentCount: 2 } });
   });
 
@@ -326,7 +328,8 @@ describe('document hub screens on the api', () => {
     type('내용', '셋째 글');
     save();
     expect(await screen.findByText('저장했어요.')).toBeVisible();
-    expect(screen.getByText('셋째 글', { selector: '.dh-body p' })).toBeVisible();
+    // 알림은 서버가 성공을 돌려준 뒤 바로 뜨고, 읽기 칸의 본문은 그 뒤에 다시 읽어 채운다(RPL-633).
+    expect(await screen.findByText('셋째 글', { selector: '.dh-body p' })).toBeVisible();
   });
 
   it('clears the documents when I sign out or switch accounts', async () => {
@@ -366,6 +369,7 @@ describe('document hub screens on the api', () => {
 
 // 새로고침 뒤에는 메모리의 Access가 없고 갱신 쿠키만 남는다(RPL-633). 서버는 지금 토큰을 하나도 받지 않는다.
 describe('document hub after a page reload (RPL-633)', () => {
+  beforeEach(() => window.localStorage.clear());
   afterEach(() => vi.unstubAllGlobals());
 
   async function reloaded(refreshOpen: boolean) {

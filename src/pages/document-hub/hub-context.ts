@@ -26,9 +26,13 @@ export interface HubContext {
   search: string;
   // 문서가 바뀌었을 때 목록과 사용량을 새로 읽는다.
   refresh: () => void;
-  // 글을 저장한다는 안내를 이번에 연 화면에서 확인했는지. 확인하기 전에는 글을 보내지 않는다(RPL-633).
-  noticeSeen: boolean;
+  // 글을 저장한다는 안내를 확인했는지. 계정·브라우저마다 한 번이다. 확인하기 전에는 글을 보내지 않는다(RPL-633).
+  isNoticeSeen: () => boolean;
   confirmNotice: () => void;
+  // 저장 성공처럼 잠깐 알릴 문구를 띄운다(Toast). 오류 안내는 쓰지 않는다.
+  notify: (text: string) => void;
+  // 떠 있는 알림을 바로 내린다. 오류가 생겼을 때 쓴다.
+  hush: () => void;
   // 주소로 바로 연 첫 화면이 아니라 화면 안에서 옮겨 왔는지.
   arrived: boolean;
 }

@@ -46,12 +46,15 @@ describe.each([true, false, null])('방문 통계 스위치가 %s일 때', (valu
           <AppRouter />
         </StaticRouter>,
       );
-    // 게시한 처리방침(src/legal 스냅샷)에는 방문 통계 본문이 없다. 그래서 처리방침 화면에는 바닥글 문구만 나온다.
+    // 게시한 처리방침(src/legal 스냅샷)에는 방문 통계 본문이 없을 수 있다. 바닥글은 홈에만 있으므로(RPL-633) 처리방침 화면에는 본문만 센다.
     // 스위치가 참인데 게시 문서에 본문이 없으면 화면은 초안으로 막힌다(아래 시험).
-    const publishedHasBody = JSON.stringify(PRIVACY_DOCUMENT_1_2.build()).includes('Cloudflare Web Analytics');
-    expect(count(at('/privacy'))).toBe((publishedHasBody ? 1 : 0) + (enabled ? 1 : 0));
+    const publishedHasBody = JSON.stringify(PRIVACY_DOCUMENT_1_2.build()).includes(
+      'Cloudflare Web Analytics',
+    );
+    expect(count(at('/privacy'))).toBe(publishedHasBody ? 1 : 0);
     if (value === true && !publishedHasBody) expect(at('/privacy')).toContain('초안이에요');
-    expect(count(at('/connect'))).toBe(enabled ? 1 : 0);
+    expect(count(at('/'))).toBe(enabled ? 1 : 0);
+    expect(count(at('/connect'))).toBe(0);
     const notice = renderToString(
       <StaticRouter location="/">
         <PublicNotice />
@@ -62,4 +65,3 @@ describe.each([true, false, null])('방문 통계 스위치가 %s일 때', (valu
     vi.doUnmock('@/constants/legal-owner-fields');
   });
 });
-

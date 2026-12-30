@@ -7,9 +7,15 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { HASH_FORMAT, LEGAL_HASH_VAR, legalHash, readLegalFiles } from './legal-hash.mjs';
+import {
+  HASH_FORMAT,
+  LEGAL_APPROVED_FILE,
+  legalHash,
+  readLegalApproved,
+  readLegalFiles,
+} from './legal-hash.mjs';
 
-export { LEGAL_HASH_VAR };
+export { LEGAL_APPROVED_FILE };
 
 // 자동 배포 빌드가 요구하는 공개 변수. 주소 3개뿐이고 값은 승인 값과 정확히 같아야 한다(주소 규칙은 src/lib/beta-api/origin.ts의 파서와 같다).
 // 기본 기능은 주소가 맞으면 모두 나온다. 기능마다 켜는 변수는 없고, 예전 변수가 남아 있어도 읽지 않는다(RPL-673).
@@ -61,6 +67,23 @@ export function publicEnvProblems(env, canonical) {
   };
 }
 
+// 승인 주소 3개(정본 파일 기준). 빠진 변수만 이 값으로 채운다. 값은 로그에 출력하지 않는다.
+export function approvedPublicValues(canonical) {
+  return {
+    VITE_BETA_API_ORIGIN: canonical.api,
+    VITE_MCP_SERVER_URL: `https://${canonical.mcpHost}/mcp`,
+    VITE_OAUTH_ISSUER_ORIGIN: canonical.oauth,
+  };
+}
+
+// 값이 있는 변수는 그대로 둔다(다르면 앞에서 이미 막았다). 빠진 이름만 승인 값으로 넣는다.
+export function fillMissingPublicVars(env, canonical, missing) {
+  const values = approvedPublicValues(canonical);
+  const out = { ...env };
+  for (const name of missing) out[name] = values[name];
+  return out;
+}
+
 export const withoutViteVars = (env) =>
   Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith('VITE_')));
 
@@ -68,33 +91,34 @@ const CHECK_STEPS = ['format:check', 'lint', 'typecheck', 'test'];
 const BUILD_STEPS = ['build', 'verify:leakage'];
 
 // run(name, command, args, env)는 종료 코드를 돌려준다. 실패한 첫 단계에서 멈춘다.
-// 법률 문구 승인 해시(RPL-647). 변수가 없거나 형식이 틀리거나 파일을 못 읽거나 값이 다르면 실패한다.
-// 값과 해시는 출력하지 않는다. 승인 값이 바뀌었는지는 Owner가 Cloudflare에서 확인한다.
-export function legalApprovalProblem(env, currentHash) {
-  const value = env[LEGAL_HASH_VAR];
-  if (typeof value !== 'string' || value.trim() === '') return 'missing';
-  if (!HASH_FORMAT.test(value)) return 'format';
+// 법률 문구 비교(RPL-647, Owner 2026-12-30). 기준은 저장소 파일 scripts/legal-approved.json 하나다.
+// 환경 변수는 읽지 않는다. 파일이 없거나 형식이 틀리거나 현재 해시를 못 구하거나 다르면 실패한다.
+// 값과 해시는 출력하지 않는다. 자동으로 파일을 고쳐 통과시키지 않는다.
+export function legalApprovalProblem(approved, currentHash) {
+  if (typeof approved !== 'string' || approved.trim() === '') return 'missing';
+  if (!HASH_FORMAT.test(approved)) return 'format';
   if (currentHash === null || currentHash === undefined) return 'file';
-  if (value !== currentHash) return 'mismatch';
+  if (approved !== currentHash) return 'mismatch';
   return null;
 }
 
 export function runDeployBuild({ env, run, canonical, legal }) {
-  const legalKind = legalApprovalProblem(env, legal?.hash ?? null);
+  const legalKind = legalApprovalProblem(legal?.approved ?? null, legal?.hash ?? null);
   if (legalKind !== null) return { ok: false, stage: 'legal', kind: legalKind };
   if (!canonical || !canonical.api || !canonical.oauth || !canonical.mcpHost) {
     return { ok: false, stage: 'canonical' };
   }
   const problems = publicEnvProblems(env, canonical);
-  const envFailed = problems.missing.length > 0 || problems.address.length > 0;
-  if (envFailed) return { ok: false, stage: 'env', problems };
+  // 승인 주소와 다른 값만 막는다. 빠진 주소 변수는 승인 값으로 채운다(RPL-393). 주소는 공개 값이다.
+  if (problems.address.length > 0) return { ok: false, stage: 'env', problems };
+  const buildEnv = fillMissingPublicVars(env, canonical, problems.missing);
   const plain = withoutViteVars(env);
   for (const step of CHECK_STEPS) {
     const code = run(step, 'pnpm', [step], plain);
     if (code !== 0) return { ok: false, stage: step, code };
   }
   for (const step of BUILD_STEPS) {
-    const code = run(step, 'pnpm', [step], env);
+    const code = run(step, 'pnpm', [step], buildEnv);
     if (code !== 0) return { ok: false, stage: step, code };
   }
   return { ok: true };
@@ -104,10 +128,10 @@ export function runDeployBuild({ env, run, canonical, legal }) {
 export function failureMessages(result) {
   if (result.stage === 'legal') {
     const text = {
-      missing: `[deploy:build] 법률 승인 값(${LEGAL_HASH_VAR})이 없습니다. Owner가 승인한 해시를 Cloudflare 빌드 변수에 VITE_ 없이 넣으세요.`,
-      format: `[deploy:build] ${LEGAL_HASH_VAR} 형식이 틀립니다. 소문자 16진수 64자여야 합니다(값은 출력하지 않습니다). 승인된 해시를 다시 넣으세요.`,
+      missing: `[deploy:build] 법률 승인 파일(${LEGAL_APPROVED_FILE})에 sha256 값이 없습니다. 값은 Owner 승인 뒤 pnpm legal:hash 결과로 같은 PR에서 적으세요.`,
+      format: `[deploy:build] ${LEGAL_APPROVED_FILE}의 sha256 형식이 틀립니다. 소문자 16진수 64자여야 합니다(값은 출력하지 않습니다).`,
       file: '[deploy:build] 법률 문구 파일을 읽지 못했습니다. scripts/legal-hash.mjs의 파일 목록과 저장소 구조를 확인하세요.',
-      mismatch: `[deploy:build] 법률 문구가 승인 값과 다릅니다. 약관·처리방침이 바뀌었다면 Owner가 승인한 뒤 ${LEGAL_HASH_VAR}를 새 해시로 바꾸고 다시 빌드하세요. 현재 해시는 pnpm legal:hash로 확인합니다(값은 출력하지 않습니다).`,
+      mismatch: `[deploy:build] 법률 문구가 ${LEGAL_APPROVED_FILE}의 기록과 다릅니다. 문구를 바꿨다면 Owner 승인을 받은 뒤 같은 PR에서 파일을 새 해시로 고치세요. 현재 해시는 pnpm legal:hash로 확인합니다(값은 출력하지 않습니다).`,
     };
     return [text[result.kind] ?? text.mismatch];
   }
@@ -142,17 +166,22 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   } catch {
     canonical = null;
   }
-  let legal = { hash: null };
+  let legal = { hash: null, approved: readLegalApproved(root) };
   try {
-    legal = { hash: legalHash(readLegalFiles(root)) };
+    legal = { hash: legalHash(readLegalFiles(root)), approved: readLegalApproved(root) };
   } catch {
-    legal = { hash: null };
+    legal = { hash: null, approved: readLegalApproved(root) };
   }
   const run = (name, command, args, env) => {
     console.log(`[deploy:build] ${name}`);
     const result = spawnSync(command, args, { stdio: 'inherit', env });
     return result.status ?? 1;
   };
+  if (canonical?.api && canonical.oauth && canonical.mcpHost) {
+    const filled = publicEnvProblems(process.env, canonical).missing;
+    if (filled.length > 0)
+      console.log(`[deploy:build] 승인 값으로 채움(값은 출력하지 않음): ${filled.join(', ')}`);
+  }
   const result = runDeployBuild({ env: process.env, run, canonical, legal });
   if (!result.ok) {
     for (const line of failureMessages(result)) console.error(line);
