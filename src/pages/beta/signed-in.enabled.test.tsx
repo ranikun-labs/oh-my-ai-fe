@@ -24,6 +24,7 @@ import { StrictMode } from 'react';
 import { BrowserRouter, MemoryRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';
+import { restoreQuietly } from '@/lib/beta-api/signed-in';
 import { devAiAuth } from '@/lib/devai-auth';
 
 type Reply = () => Response | Promise<Response>;
@@ -95,6 +96,8 @@ afterEach(async () => {
   // 모듈에 남은 로그인 상태를 다음 시험에 넘기지 않는다.
   replies.logout = reply(200);
   await devAiAuth.login({ loginId: 'synthetic01', password: 'synthetic-pw' });
+  // 화면 밖의 직접 로그인도 이 탭이 본 로그인으로 친다(로그아웃 표식을 지운다).
+  await restoreQuietly();
   await devAiAuth.logout();
   vi.unstubAllGlobals();
   localStorage.clear();
@@ -193,13 +196,16 @@ describe('로그인된 화면', () => {
     expect(screen.queryByText(/이미 로그인돼 있어요/)).toBeNull();
   });
 
-  it('다른 공개 화면은 로그인을 확인하지 않는다', async () => {
+  // RPL-446: 홈·연결·가이드는 직접 열어도 남은 로그인을 한 번 확인한다(예전 기대값은 '확인하지 않음'이었다).
+  // 로그인이 없으면 로그인 메뉴가 그대로 보이고, 가입·재설정 같은 제외 화면은 여전히 확인하지 않는다.
+  it('허용 공개 화면은 각각 한 번 확인하고, 로그인이 없으면 로그인 메뉴를 보인다', async () => {
     for (const path of ['/', '/guide', '/connect']) {
+      calls = [];
       await open(path);
       expect(menu()).toBe('로그인');
+      expect(calls).toEqual(['refresh']);
       cleanup();
     }
-    expect(calls).toEqual([]);
   });
 });
 
@@ -288,13 +294,16 @@ describe('같은 화면 안의 이동', () => {
   afterEach(() => window.history.replaceState(null, '', '/'));
 
   it('본문으로 건너뛰어도 친 값을 지우지 않고 다시 확인하지 않는다', async () => {
+    // RPL-446: 처음 열린 /guide가 남은 로그인을 한 번 확인하고(새 동작), 이어서 /login이 자체로 한 번 확인한다(기존 동작).
     await clickMenu('로그인');
+    expect(calls).toEqual(['refresh', 'refresh']);
     type('이메일', 'synthetic01', 'insertText');
     await jump('/login#beta-main');
     expect(field('이메일')).toHaveValue('synthetic01');
     await jump('/login');
     expect(field('이메일')).toHaveValue('synthetic01');
-    expect(calls).toEqual(['refresh']);
+    // 같은 화면 안의 이동은 다시 확인하지 않는다.
+    expect(calls).toEqual(['refresh', 'refresh']);
   });
 
   it('본문으로 건너뛴 뒤 로그아웃해도 메뉴와 다시 로그인으로 처음부터 시작한다', async () => {

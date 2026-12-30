@@ -25,6 +25,7 @@ import {
 } from '@/lib/beta-api/google-disconnect';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
+import { pendingRestore } from '@/lib/beta-api/signed-in';
 import { devAiAuth } from '@/lib/devai-auth';
 import type { DevAiAuthFailure, GoogleSignupView } from '@/lib/devai-auth/client';
 
@@ -123,6 +124,9 @@ export function GoogleSignupConfirmPage() {
       return setStage('account_changed');
     if (now.termsVersion !== termsVersion) return setStage('terms_changed');
 
+    // 새 로그인 쿠키를 받기 전에 진행 중인 남은 로그인 확인을 끝낸다. 늦은 갱신 쿠키가 새 쿠키를 덮지 않게 한다(LoginPage와 같은 방식).
+    const pending = pendingRestore();
+    if (pending !== null) await pending;
     const result = await devAiAuth.confirmGoogleSignup({
       ...(shown.ageRequired ? { ageConfirmed } : {}),
       termsAgreed,
