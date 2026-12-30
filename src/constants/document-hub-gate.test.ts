@@ -3,7 +3,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { candidateBundleProblem } from '../../scripts/check-hub-off-bundle.mjs';
-import { findHubBundleError, hubBuildState, resolveHubOpen } from '../../scripts/document-hub-gate';
+import {
+  findHubBundleError,
+  hubBuildState,
+  renderedModuleIds,
+  resolveHubOpen,
+} from '../../scripts/document-hub-gate';
 import { E2E_MOCK_OUT_DIR } from '../../scripts/legal-fields-gate';
 import { APPROVED_BETA_API_ORIGIN } from '../lib/beta-api/origin';
 import type { HubLegalRecord } from './document-hub-legal';
@@ -64,6 +69,28 @@ describe('결과물 검사', () => {
     expect(findHubBundleError(closed, [ENTRY])).toMatch(/조건이 아닌데/);
     expect(findHubBundleError(open, [ENTRY])).toBeNull();
     expect(findHubBundleError(open, [])).toMatch(/결과물에 없습니다/);
+  });
+
+  it('닫힌 빌드에 후보 문구 모듈이 코드로 들어가면 실패한다', () => {
+    const candidates = '/repo/src/constants/document-hub-candidates.ts';
+    expect(findHubBundleError(closed, [candidates])).toMatch(/조건이 아닌데/);
+    expect(findHubBundleError(open, [ENTRY, candidates])).toBeNull();
+  });
+
+  it('코드가 빠진 후보 모듈 import는 결과물에 든 것으로 보지 않는다', () => {
+    const candidates = '/repo/src/constants/document-hub-candidates.ts';
+    const bundle = {
+      'main.js': {
+        type: 'chunk',
+        modules: {
+          '/repo/src/main.tsx': { renderedLength: 10 },
+          [candidates]: { renderedLength: 0 },
+        },
+      },
+      'style.css': { type: 'asset' },
+    };
+    expect(renderedModuleIds(bundle)).toEqual(['/repo/src/main.tsx']);
+    expect(findHubBundleError(closed, renderedModuleIds(bundle))).toBeNull();
   });
 
   it('예시 자료는 시험용 결과물에만 들어갈 수 있다', () => {

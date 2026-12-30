@@ -81,14 +81,27 @@ export function hubBuildState(input: {
 const HUB_ENTRY = 'src/pages/document-hub/entry.tsx';
 const HUB_SCREENS = 'src/pages/document-hub/';
 const HUB_SAMPLE = 'src/lib/document-hub/mock.ts';
+const HUB_CANDIDATES = 'src/constants/document-hub-candidates.ts';
+
+// 결과물에 코드가 실제로 들어간 모듈만 고른다. 모듈 목록에는 코드가 전부 빠진 import(닫힌 빌드의 후보 모듈)도 남는다.
+export function renderedModuleIds(
+  bundle: Record<string, { type: string; modules?: Record<string, { renderedLength: number }> }>,
+): string[] {
+  return Object.values(bundle).flatMap((file) =>
+    file.type === 'chunk' && file.modules
+      ? Object.entries(file.modules).flatMap(([id, info]) => (info.renderedLength > 0 ? [id] : []))
+      : [],
+  );
+}
 
 // 결과물에 실제로 들어간 파일이 판정과 맞는지 본다. 맞으면 null. 가이드·연결 문구는 check-hub-off-bundle.mjs가 본다.
+// 후보 모듈은 가이드·연결 화면이 DOCUMENT_HUB_OPEN 비교 안에서만 부른다. 닫힌 빌드에서는 그 비교가 접혀 코드가 빠진다.
 export function findHubBundleError(
   state: { open: boolean; sample: boolean },
   modules: readonly string[],
 ): string | null {
   const has = (part: string) => modules.some((id) => id.replaceAll('\\', '/').includes(part));
-  if (!state.open && has(HUB_SCREENS))
+  if (!state.open && (has(HUB_SCREENS) || has(HUB_CANDIDATES)))
     return '[document-hub-gate] 문서 허브를 여는 조건이 아닌데 허브 화면이나 문구가 결과물에 들어 있습니다.';
   if (state.open && !has(HUB_ENTRY))
     return '[document-hub-gate] 문서 허브를 여는 조건인데 허브 화면이 결과물에 없습니다.';
@@ -133,10 +146,7 @@ export function documentHubGate(): Plugin {
       config.logger.info(`문서 허브 판정: ${state.open ? '열림' : '닫힘'}`);
     },
     generateBundle(_options, bundle) {
-      const modules = Object.values(bundle).flatMap((file) =>
-        file.type === 'chunk' ? file.moduleIds : [],
-      );
-      const error = findHubBundleError(state, modules);
+      const error = findHubBundleError(state, renderedModuleIds(bundle));
       if (error !== null) throw new Error(error);
     },
   };
