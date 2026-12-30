@@ -12,6 +12,9 @@ import {
   parseLegalCurrent,
   mergeStatusPages,
   STATUS_MAX_PAGES,
+  legalDocPath,
+  bytesSha256,
+  webLegalFacts,
   legalGateDecision,
 } from './web-release-policy.mjs';
 import {
@@ -598,5 +601,81 @@ describe('배포 상태 이력 페이지(PR 128 MINOR-01)', () => {
       allowed: false,
       reason: 'history-truncated',
     });
+  });
+});
+
+describe('서버 버전과 대상 SHA 원본 파일 바이트 일치(PR 128 보완 3)', () => {
+  const T = 'b'.repeat(40);
+  const sha = (text) => bytesSha256(Buffer.from(text));
+  const serverBody = (termsText, privacyText, over = {}) => ({
+    serverTime: '2026-12-30T10:00:00+09:00',
+    terms: {
+      version: '1.0',
+      effectiveAt: '2026-12-24T00:00:00+09:00',
+      sha256: sha(termsText),
+      reagree: true,
+    },
+    privacy: { version: '1.2', effectiveAt: '2026-12-30T17:00:00+09:00', sha256: sha(privacyText) },
+    upcoming: [],
+    ...over,
+  });
+  const facts = (server, termsBytes, privacyBytes, moduleOk = true) =>
+    webLegalFacts({ server, termsBytes, privacyBytes, moduleOk });
+  const decide = (server, f) => serverLegalDecision({ status: 'ok', server, web: f });
+
+  it('문서 경로는 엄격한 숫자 버전만 쓴다', () => {
+    expect(legalDocPath('terms', '1.0')).toBe('src/legal/terms-1.0.json');
+    expect(legalDocPath('privacy', '1.2')).toBe('src/legal/privacy-1.2.json');
+    expect(legalDocPath('terms', '../x')).toBeNull();
+    expect(legalDocPath('terms', '1.0/../../etc')).toBeNull();
+    expect(legalDocPath('terms', '1')).toBeNull();
+    expect(legalDocPath('privacy', '1.2.3')).toBeNull();
+    expect(legalDocPath('privacy', '')).toBeNull();
+  });
+
+  it('약관과 처리방침 원본 바이트 해시가 서버와 둘 다 같으면 일치', () => {
+    const s = serverBody('TERMS', 'PRIV');
+    expect(decide(s, facts(s, Buffer.from('TERMS'), Buffer.from('PRIV')))).toBe('match');
+  });
+  it('약관만 다르면 mismatch', () => {
+    const s = serverBody('TERMS', 'PRIV');
+    expect(decide(s, facts(s, Buffer.from('TERMS changed'), Buffer.from('PRIV')))).toBe('mismatch');
+  });
+  it('처리방침만 다르면 mismatch', () => {
+    const s = serverBody('TERMS', 'PRIV');
+    expect(decide(s, facts(s, Buffer.from('TERMS'), Buffer.from('PRIV changed')))).toBe('mismatch');
+  });
+  it('파일이 없으면(지금 main 구조) unknown으로 차단', () => {
+    const s = serverBody('TERMS', 'PRIV');
+    expect(decide(s, facts(s, null, Buffer.from('PRIV')))).toBe('unknown');
+    expect(decide(s, facts(s, Buffer.from('TERMS'), null))).toBe('unknown');
+  });
+  it('이상한 버전 문자열이면 파일을 고르지 않고 unknown', () => {
+    const s = serverBody('TERMS', 'PRIV', {
+      terms: {
+        version: '../x',
+        effectiveAt: '2026-12-24T00:00:00+09:00',
+        sha256: sha('TERMS'),
+        reagree: true,
+      },
+    });
+    expect(decide(s, facts(s, Buffer.from('TERMS'), Buffer.from('PRIV')))).toBe('unknown');
+  });
+  it('서버 응답 형식이 틀리면 파일을 고르지 않고 unknown', () => {
+    expect(
+      decide(
+        null,
+        webLegalFacts({
+          server: null,
+          termsBytes: Buffer.from('x'),
+          privacyBytes: Buffer.from('y'),
+          moduleOk: true,
+        }),
+      ),
+    ).toBe('server-format');
+  });
+  it('대상 SHA 웹에 서버 버전을 가입에 쓰는 모듈이 없으면 unknown', () => {
+    const s = serverBody('TERMS', 'PRIV');
+    expect(decide(s, facts(s, Buffer.from('TERMS'), Buffer.from('PRIV'), false))).toBe('unknown');
   });
 });

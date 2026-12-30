@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 // 공개 웹 자동 배포 워크플로(.github/workflows/web-release.yml)의 판단 함수(RPL-393).
 // 워크플로 셸은 이 함수들의 결과만 따른다. 값·토큰·계정번호는 다루지 않고 판정 결과만 돌려준다.
 import { LEGAL_FILES } from './legal-hash.mjs';
@@ -293,4 +294,37 @@ export function mergeStatusPages(pages) {
     Array.isArray(last) &&
     last.length === STATUS_PAGE_SIZE;
   return { items, truncated, ok };
+}
+
+// ── 서버 버전과 대상 SHA의 원본 파일 바이트 비교(PR 128 보완 3) ──
+// 서버 legal-policy.json의 sha256은 웹 원본 파일(src/legal/<종류>-<버전>.json)의 바이트 해시다(Product 5de5f3d로 확인).
+// 서버가 정한 버전의 파일을 대상 SHA에서 읽어 해시가 서버 값과 같을 때만 일치로 본다.
+// 버전 문자열은 숫자.숫자 형식만 경로에 쓴다. 파일이 없거나 읽지 못하면 unknown이다(차단).
+export const LEGAL_VERSION_FORMAT = /^\d+\.\d+$/;
+
+export function legalDocPath(type, version) {
+  if (type !== 'terms' && type !== 'privacy') return null;
+  if (typeof version !== 'string' || !LEGAL_VERSION_FORMAT.test(version)) return null;
+  return 'src/legal/' + type + '-' + version + '.json';
+}
+
+export function bytesSha256(buffer) {
+  if (!Buffer.isBuffer(buffer)) return null;
+  return createHash('sha256').update(buffer).digest('hex');
+}
+
+// 서버 응답이 맞고 대상 SHA에 서버 버전 문서 파일과 서버 버전을 쓰는 모듈이 있을 때만 웹 쪽 값을 채운다.
+// 하나라도 없으면 전부 null이고, serverLegalDecision이 unknown으로 판정한다.
+export function webLegalFacts({ server, termsBytes, privacyBytes, moduleOk }) {
+  const none = { termsVersion: null, termsSha256: null, privacyVersion: null, privacySha256: null };
+  const s = parseLegalCurrent(server);
+  if (!s || moduleOk !== true) return none;
+  if (!legalDocPath('terms', s.terms.version) || !legalDocPath('privacy', s.privacy.version))
+    return none;
+  return {
+    termsVersion: s.terms.version,
+    termsSha256: bytesSha256(termsBytes),
+    privacyVersion: s.privacy.version,
+    privacySha256: bytesSha256(privacyBytes),
+  };
 }

@@ -585,15 +585,28 @@ jobs:
               *) server_status=http-other ;;
             esac
           fi
-          server_match="$(STATUS="$server_status" WORK="$work" node --input-type=module <<'JS'
+          server_match="$(TARGET="$target_tag" STATUS="$server_status" WORK="$work" node --input-type=module <<'JS'
           import { readFileSync } from 'node:fs';
-          import { serverLegalDecision } from './scripts/web-release-policy.mjs';
+          import { execFileSync } from 'node:child_process';
+          import { legalDocPath, parseLegalCurrent, serverLegalDecision, webLegalFacts } from './scripts/web-release-policy.mjs';
+          const target = process.env.TARGET || '';
           let server = null;
           if (process.env.STATUS === 'ok') {
             try { server = JSON.parse(readFileSync(process.env.WORK + '/server.json', 'utf8')); } catch { server = null; }
           }
-          // 웹 쪽 문서별 버전·해시를 서버 방식(legal-policy.json의 문서별 sha256)으로 얻을 수 없다. 그래서 null이고 unknown으로 차단된다.
-          const web = { termsVersion: null, termsSha256: null, privacyVersion: null, privacySha256: null };
+          // 대상 SHA의 git 객체만 읽는다(실행하지 않는다). 없으면 null.
+          const show = (p) => {
+            if (!target || !p) return null;
+            try { return execFileSync('git', ['show', target + ':' + p], { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 24 }); }
+            catch { return null; }
+          };
+          const s = parseLegalCurrent(server);
+          const termsPath = s ? legalDocPath('terms', s.terms.version) : null;
+          const privacyPath = s ? legalDocPath('privacy', s.privacy.version) : null;
+          // 대상 SHA 웹이 서버가 정한 버전을 가입 요청에 쓰는 모듈(src/lib/legal-current.ts의 signupVersionsFrom)이 있는지 본다.
+          const moduleText = show('src/lib/legal-current.ts');
+          const moduleOk = moduleText !== null && moduleText.toString('utf8').includes('export function signupVersionsFrom');
+          const web = webLegalFacts({ server, termsBytes: show(termsPath), privacyBytes: show(privacyPath), moduleOk });
           process.stdout.write(serverLegalDecision({ status: process.env.STATUS, server, web }));
           JS
           )"
