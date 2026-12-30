@@ -78,7 +78,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const legal = readFileSync(LEGAL_SOURCE, 'utf8');
   const privacyLiterals = candidateLiterals(readFileSync(PRIVACY_SOURCE, 'utf8'));
   const privacySet = new Set(privacyLiterals);
-  const termsLiterals = candidateLiterals(readFileSync(TERMS_SOURCE, 'utf8')).filter((m) => !privacySet.has(m));
+  const termsLiterals = candidateLiterals(readFileSync(TERMS_SOURCE, 'utf8')).filter(
+    (m) => !privacySet.has(m),
+  );
   const parts = [
     ['처리방침 1.2', 'HUB_PRIVACY_OWNER_FIXED', privacyLiterals],
     ['이용약관 1.1', 'HUB_TERMS_OWNER_FIXED', termsLiterals],
