@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import { buildDocumentEditPath, DOCUMENT_HUB_PATHS } from '@/constants/routes';
 import { safely } from '@/lib/document-hub/safely';
@@ -21,16 +21,12 @@ interface DocumentReadPageProps {
 }
 
 export function DocumentReadPage({ documentId, preview = false }: DocumentReadPageProps) {
-  const { client, categories, search, refresh } = useHub();
+  const { client, categories, search, refresh, notify } = useHub();
   const navigate = useNavigate();
-  const { state } = useLocation();
   const [dialog, setDialog] = useState<'move' | 'delete' | null>(null);
   const [target, setTarget] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DocumentHubErrorCode | null>(null);
-  const [notice, setNotice] = useState<string | null>(
-    (state as { notice?: string } | null)?.notice ?? null,
-  );
 
   // 응답이 늦는 사이 이 글을 떠났는지.
   const here = useRef(true);
@@ -63,7 +59,6 @@ export function DocumentReadPage({ documentId, preview = false }: DocumentReadPa
   function open(next: 'move' | 'delete') {
     setTarget('');
     setError(null);
-    setNotice(null);
     setDialog(next);
   }
 
@@ -121,11 +116,6 @@ export function DocumentReadPage({ documentId, preview = false }: DocumentReadPa
           .filter(Boolean)
           .join(' · ')}
       </p>
-      {notice ? (
-        <p className="beta-alert" role="status">
-          {notice}
-        </p>
-      ) : null}
       {dialog === null ? alert : null}
       <MarkdownView source={content} />
 
@@ -177,7 +167,7 @@ export function DocumentReadPage({ documentId, preview = false }: DocumentReadPa
                       }),
                     () => {
                       setDialog(null);
-                      setNotice('문서를 옮겼어요.');
+                      notify('문서를 옮겼어요.');
                       reload();
                       refresh();
                     },

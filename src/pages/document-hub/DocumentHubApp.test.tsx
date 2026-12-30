@@ -75,8 +75,10 @@ function HubHarness({ client, categories }: { client: DocumentHubClient; categor
     closeKept: undefined,
     search: '',
     refresh: () => {},
-    noticeSeen: true,
+    isNoticeSeen: () => true,
     confirmNotice: () => {},
+    notify: () => {},
+    hush: () => {},
     arrived: false,
   };
   return <Outlet context={context} />;
@@ -214,7 +216,8 @@ describe('document hub screens', () => {
     type('내용', '안녕');
     press('저장하기');
     expect(await screen.findByRole('heading', { level: 1, name: '첫 글' })).toBeVisible();
-    expect(screen.getByText('저장했어요.')).toHaveAttribute('role', 'status');
+    // 저장 성공은 알림(Toast, role=status 상자)으로 알린다(RPL-633).
+    expect(screen.getByRole('status')).toHaveTextContent('저장했어요.');
     // 고르지 않은 글은 categoryId 항목 없이 보낸다.
     expect(createDocument.mock.calls[0][0]).not.toHaveProperty('categoryId');
     expect(await real.listCategories()).toMatchObject({

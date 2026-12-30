@@ -75,8 +75,10 @@ function Editor({ current, first, onReload }: EditorProps) {
     denied,
     resume,
     closeKept,
-    noticeSeen,
+    isNoticeSeen,
     confirmNotice,
+    notify,
+    hush,
   } = useHub();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -134,7 +136,8 @@ function Editor({ current, first, onReload }: EditorProps) {
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DocumentHubErrorCode | null>(null);
-  const [copied, setCopied] = useState<'done' | 'failed' | null>(null);
+  // 복사 실패만 여기에 남긴다. 복사 성공은 알림(Toast)으로 간다.
+  const [copied, setCopied] = useState<'failed' | null>(null);
   // 안내를 확인하면 이어서 할 저장. null이면 묻고 있지 않다.
   const [noticeFor, setNoticeFor] = useState<{ asNew: boolean } | null>(null);
   const [resuming, setResuming] = useState(false);
@@ -185,7 +188,7 @@ function Editor({ current, first, onReload }: EditorProps) {
     if (first) (closeKept ?? endFirst)?.();
   }
 
-  async function save(asNew: boolean, confirmed = noticeSeen) {
+  async function save(asNew: boolean, confirmed = isNoticeSeen()) {
     if (busy || kept) return;
     setAttempted(true);
     if (title.trim() === '') {
@@ -213,6 +216,8 @@ function Editor({ current, first, onReload }: EditorProps) {
       // 떠난 뒤라도 앞 요청은 저장됐을 수 있으니 목록을 새로 읽는다.
       if (!here.current) return refresh();
       setError(saved.error);
+      // 실패했으면 떠 있는 저장 알림을 바로 내린다. 오류는 아래 안내에 남긴다.
+      hush();
       setUnsure(saver.unsure());
       // 다시 고르기를 풀지 정하는 기준은 지금 고른 값이 아니라, 결과를 모르는 요청이 보낸 값이다.
       setSentTo(saver.pendingCategory());
@@ -239,8 +244,10 @@ function Editor({ current, first, onReload }: EditorProps) {
   async function copyText() {
     try {
       await navigator.clipboard.writeText(`${title}\n\n${content}`);
-      setCopied('done');
+      setCopied(null);
+      notify('글을 복사했어요.');
     } catch {
+      hush();
       setCopied('failed');
     }
   }
@@ -253,9 +260,7 @@ function Editor({ current, first, onReload }: EditorProps) {
 
   const copyNote = copied ? (
     <p className="beta-note" role="status">
-      {copied === 'done'
-        ? '글을 복사했어요.'
-        : '복사하지 못했어요. 내용을 직접 선택해서 복사해 주세요.'}
+      복사하지 못했어요. 내용을 직접 선택해서 복사해 주세요.
     </p>
   ) : null;
 
