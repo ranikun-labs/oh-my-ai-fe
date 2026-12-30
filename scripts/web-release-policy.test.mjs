@@ -4,7 +4,6 @@ import { LEGAL_FILES } from './legal-hash.mjs';
 import {
   activeVersions,
   autoRollbackDecision,
-  hubOpenFromLog,
   hubProbePasses,
   isMainHead,
   isVersionId,
@@ -12,6 +11,7 @@ import {
   shouldSkipDeploy,
   singleLiveVersion,
   tagFromVersionView,
+  uploadedVersionId,
 } from './web-release-policy.mjs';
 
 const SHA_A = 'a'.repeat(40);
@@ -36,18 +36,35 @@ describe('주소와 main 끝 확인', () => {
   });
 });
 
-describe('허브 확인과 허브 판정 줄', () => {
+describe('허브 확인(실행 시각 기준, 빌드 로그와 무관)', () => {
   it('미인증 401만 통과하고 404·200·오류는 모두 막는다', () => {
     expect(hubProbePasses(401)).toBe(true);
     expect(hubProbePasses(404)).toBe(false);
     expect(hubProbePasses(200)).toBe(false);
     expect(hubProbePasses(0)).toBe(false);
   });
+});
 
-  it('빌드 로그의 열림 판정만 허브 확인 대상으로 본다', () => {
-    expect(hubOpenFromLog('x\n문서 허브 판정: 열림\n')).toBe(true);
-    expect(hubOpenFromLog('문서 허브 판정: 닫힘')).toBe(false);
-    expect(hubOpenFromLog(undefined)).toBe(false);
+describe('version-upload 기록 읽기(wrangler 4.173.1 출력 구조)', () => {
+  const line = (obj) => JSON.stringify(obj);
+
+  it('version-upload 줄에서 version_id를 읽는다', () => {
+    const text = [
+      line({ type: 'other', version: 1 }),
+      line({ type: 'version-upload', version: 1, worker_name: 'devai', version_id: ID_1 }),
+    ].join('\n');
+    expect(uploadedVersionId(text)).toBe(ID_1);
+  });
+
+  it('기록이 없거나 이름이 다르거나 UUID가 아니면 null이다', () => {
+    expect(uploadedVersionId('')).toBeNull();
+    expect(
+      uploadedVersionId(line({ type: 'version-upload', worker_name: 'other', version_id: ID_1 })),
+    ).toBeNull();
+    expect(
+      uploadedVersionId(line({ type: 'version-upload', worker_name: 'devai', version_id: 'x' })),
+    ).toBeNull();
+    expect(uploadedVersionId('not json\n')).toBeNull();
   });
 });
 

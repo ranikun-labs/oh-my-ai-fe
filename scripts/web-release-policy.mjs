@@ -8,7 +8,6 @@ export const PUBLIC_ORIGIN = 'https://devai.ranikunlabs.com';
 export const HUB_PROBE_PATH = '/api/v1/document-hub/categories';
 export const HUB_API_ORIGIN = 'https://api.devai.ranikunlabs.com';
 export const TOKEN_PARAMETER = '/ranikun/dev/devai-web/cloudflare-deploy-token';
-export const HUB_OPEN_LINE = '문서 허브 판정: 열림';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FULL_SHA = /^[0-9a-f]{40}$/;
@@ -26,9 +25,23 @@ export function hubProbePasses(status) {
   return status === 401;
 }
 
-// 빌드 로그에 허브가 열렸다는 판정이 있는지. 닫힌 빌드면 허브 확인을 건너뛴다.
-export function hubOpenFromLog(logText) {
-  return typeof logText === 'string' && logText.includes(HUB_OPEN_LINE);
+// `wrangler versions upload`의 WRANGLER_OUTPUT_FILE_PATH 출력(JSON Lines)에서 새 version ID를 읽는다.
+// wrangler 4.173.1 소스의 versionsUpload: type "version-upload", worker_name, version_id.
+// 기록이 없거나 이름이 다르거나 UUID가 아니면 null이다.
+export function uploadedVersionId(jsonlText, workerName = WORKER_NAME) {
+  const records = String(jsonlText ?? '')
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => {
+      try {
+        return JSON.parse(line);
+      } catch {
+        return null;
+      }
+    });
+  const record = records.find((r) => r && r.type === 'version-upload');
+  if (!record || record.worker_name !== workerName) return null;
+  return isVersionId(record.version_id) ? record.version_id : null;
 }
 
 // `wrangler deployments status --json`에서 공개 중인 version(id·비율)을 찾는다.

@@ -1,8 +1,9 @@
 # 공개 웹(Cloudflare Worker `devai`) 자동 배포(RPL-393). 기본 꺼짐.
 # 켜기: 저장소 변수 DEVAI_WEB_RELEASE_ENABLED=true 와 환경 devai-web의 준비(docs/deploy/cloudflare.md 12장).
 # 이 파일의 모든 job은 그 변수가 'true'이고 ref가 main일 때만 시작한다. 꺼져 있으면 환경을 참조하지 않는다.
-# 판단 로직은 scripts/web-release-policy.mjs와 scripts/web-smoke.mjs에 있다(시험: 같은 이름의 *.test.mjs).
-# 외부 Action은 커밋 SHA로 고정한다. 이 파일에는 artifact 액션을 쓰지 않는다(SHA를 확인하지 못해서, 12장 한계).
+# job 구성: check(main 끝 확인) → build(설치·pnpm verify·deploy:build·검사, 자격증명 없음, dist 업로드)
+#          → deploy(environment devai-web, id-token, 설치 없음, 배포와 확인). rollback은 수동이다.
+# 판단 로직은 scripts/web-release-policy.mjs와 scripts/web-smoke.mjs에 있다(시험: *.test.mjs, web-release-workflow.test.mjs).
 name: web-release
 
 on:
@@ -23,6 +24,11 @@ on:
 
 permissions:
   contents: read
+
+# 모든 run 단계는 pipefail을 켠 bash로 돈다. 파이프 앞 단계가 실패하면 step이 실패해야 한다.
+defaults:
+  run:
+    shell: bash
 
 # 배포는 한 번에 하나만. 실행 중인 배포를 취소하지 않는다(중간에 끊기면 공개 상태를 알 수 없다).
 concurrency:
@@ -54,28 +60,21 @@ jobs:
             echo "::notice::이 실행의 SHA는 main 끝이 아니므로 배포하지 않습니다."
           fi
 
-  # 빌드·검사와 배포가 한 job에 있다. 자격증명(OIDC 토큰)은 배포 step 안에서만 요청한다.
-  # 빌드 단계는 Cloudflare·AWS 자격증명을 받지 않는다(환경 보호 규칙은 job 전체에 걸린다).
-  release:
+  # 자격증명이 없는 빌드다. environment도 id-token 권한도 없다. 설치 스크립트가 배포 토큰에 닿지 않게 한다.
+  build:
     needs: check
     if: vars.DEVAI_WEB_RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main' && needs.check.outputs.proceed == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'rollback')
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: devai-web
     permissions:
       contents: read
-      id-token: write
     env:
       CI: 'true'
-      DEPLOY_ROLE_ARN: ${{ vars.DEVAI_WEB_DEPLOY_ROLE_ARN }}
-      AWS_REGION: ${{ vars.DEVAI_AWS_REGION }}
       SHA: ${{ github.sha }}
-      MANUAL_RELEASE: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-          fetch-depth: 0
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
           version: 11.15.1
@@ -94,17 +93,18 @@ jobs:
         run: |
           main_sha="$(gh api "repos/${REPO}/git/ref/heads/main" --jq .object.sha)"
           if [ "$main_sha" != "$SHA" ]; then
-            echo "::error::빌드 중 main이 바뀌었습니다. 이 실행을 실패로 끝냅니다."
+            echo "::error::빌드 전에 main이 바뀌었습니다. 이 실행을 실패로 끝냅니다."
             exit 1
           fi
 
-      - name: 공개 빌드(deploy:build)
-        run: |
-          pnpm deploy:build 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: 배포 전 전체 검사(pnpm verify)
+        run: pnpm verify
 
-      - name: 배포 전 민감정보 검사(docs 7장)
+      - name: 공개 빌드(deploy:build)
+        run: pnpm deploy:build
+
+      - name: 배포 전 민감정보 검사(docs 7.1)
         run: |
-          set -u
           test -d dist || { echo "ERROR: dist 디렉터리 없음"; exit 2; }
           status=0
           check() {
@@ -133,17 +133,65 @@ jobs:
             exit 3
           fi
 
-      - name: 문서 허브 API 확인(허브가 열린 빌드만)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 3
+
+  # 설치를 하지 않는다. 자격증명은 배포 step 안에서만 요청한다. dist는 build의 artifact만 쓴다.
+  deploy:
+    needs: [check, build]
+    if: vars.DEVAI_WEB_RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main' && needs.check.outputs.proceed == 'true' && needs.build.result == 'success' && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'rollback')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: devai-web
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CI: 'true'
+      DEPLOY_ROLE_ARN: ${{ vars.DEVAI_WEB_DEPLOY_ROLE_ARN }}
+      AWS_REGION: ap-northeast-2
+      SHA: ${{ github.sha }}
+      MANUAL_RELEASE: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 11.15.1
+          run_install: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.23.1
+
+      - name: 배포 직전 main 끝 재확인
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          main_sha="$(gh api "repos/${REPO}/git/ref/heads/main" --jq .object.sha)"
+          if [ "$main_sha" != "$SHA" ]; then
+            echo "::error::배포 전에 main이 바뀌었습니다. 이 실행을 실패로 끝냅니다."
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist
+          path: dist
+
+      - name: 문서 허브 API 미인증 확인(실행 시각 기준, 항상)
         env:
           HUB_URL: https://api.devai.ranikunlabs.com/api/v1/document-hub/categories
         run: |
-          if ! grep -qF '문서 허브 판정: 열림' "$RUNNER_TEMP/build.log"; then
-            echo "허브가 닫힌 빌드라 허브 API 확인을 건너뜁니다."
-            exit 0
-          fi
           code="$(curl -s -o /dev/null -w '%{http_code}' "$HUB_URL")"
           if [ "$code" != "401" ]; then
-            echo "::error::허브 API 미인증 응답이 401이 아닙니다(HTTP $code). 허브를 공개하지 않고 중단합니다."
+            echo "::error::허브 API 미인증 응답이 401이 아닙니다(HTTP $code). 공개하지 않고 중단합니다."
             exit 1
           fi
           echo "허브 API 미인증 401 확인."
@@ -152,6 +200,7 @@ jobs:
         env:
           PUBLIC_ORIGIN: https://devai.ranikunlabs.com
           TOKEN_PARAMETER: /ranikun/dev/devai-web/cloudflare-deploy-token
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.DEVAI_CLOUDFLARE_ACCOUNT_ID }}
           WR: pnpm dlx wrangler@4.173.1
         run: |
           set -euo pipefail
@@ -193,10 +242,10 @@ jobs:
             exit 0
           fi
 
-          # 5) 업로드 → 배포 → 확인. 업로드 기록은 WRANGLER_OUTPUT_FILE_PATH의 version-upload 줄에서 읽는다.
+          # 5) 업로드 → 배포 → 확인. 새 version ID는 WRANGLER_OUTPUT_FILE_PATH의 version-upload 기록에서 읽는다.
           export WRANGLER_OUTPUT_FILE_PATH="$work/upload.jsonl"
           $WR versions upload --name devai --tag "$SHA"
-          new_id="$(node --input-type=module -e "import {readFileSync} from 'node:fs'; import {isVersionId} from './scripts/web-release-policy.mjs'; const rec=readFileSync(process.argv[1],'utf8').split('\n').filter(Boolean).map(l=>JSON.parse(l)).find(r=>r.type==='version-upload'); const id=rec?.version_id ?? ''; if(!isVersionId(id)) process.exit(1); process.stdout.write(id)" "$work/upload.jsonl")"
+          new_id="$(node --input-type=module -e "import {uploadedVersionId} from './scripts/web-release-policy.mjs'; import {readFileSync} from 'node:fs'; const id=uploadedVersionId(readFileSync(process.argv[1],'utf8')); if(!id) process.exit(1); process.stdout.write(id)" "$WRANGLER_OUTPUT_FILE_PATH")"
           unset WRANGLER_OUTPUT_FILE_PATH
           $WR versions deploy "${new_id}@100" --name devai --yes
           summary "- 새 version: ${new_id}, SHA: ${SHA}"
@@ -212,7 +261,7 @@ jobs:
           if [ -n "$live_tag" ] && git cat-file -e "$live_tag^{commit}" 2>/dev/null; then
             changed="$(git diff --name-only "$live_tag" "$SHA")"
           fi
-          decision="$(node --input-type=module -e "import {autoRollbackDecision, parseChangedFiles} from './scripts/web-release-policy.mjs'; const d=autoRollbackDecision({prevSha: process.argv[1] || null, changedFiles: process.argv[1] ? parseChangedFiles(process.argv[2]) : null}); process.stdout.write(d.allowed ? 'rollback' : 'stop:'+d.reason)" "$live_tag" "$changed")"
+          decision="$(node --input-type=module -e "import {autoRollbackDecision, parseChangedFiles} from './scripts/web-release-policy.mjs'; const prev=process.argv[1]||null; const d=autoRollbackDecision({prevSha: prev, changedFiles: prev ? parseChangedFiles(process.argv[2]) : null}); process.stdout.write(d.allowed ? 'rollback' : 'stop:'+d.reason)" "$live_tag" "$changed")"
           if [ "$decision" = "rollback" ] && [ -n "$live" ]; then
             $WR versions deploy "${live}@100" --name devai --yes
             if node scripts/web-smoke.mjs --rollback --base "$PUBLIC_ORIGIN"; then
@@ -234,13 +283,18 @@ jobs:
       contents: read
       id-token: write
     env:
+      CI: 'true'
       DEPLOY_ROLE_ARN: ${{ vars.DEVAI_WEB_DEPLOY_ROLE_ARN }}
-      AWS_REGION: ${{ vars.DEVAI_AWS_REGION }}
+      AWS_REGION: ap-northeast-2
       VERSION_ID: ${{ inputs.version_id }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 11.15.1
+          run_install: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22.23.1
@@ -251,6 +305,7 @@ jobs:
         env:
           PUBLIC_ORIGIN: https://devai.ranikunlabs.com
           TOKEN_PARAMETER: /ranikun/dev/devai-web/cloudflare-deploy-token
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.DEVAI_CLOUDFLARE_ACCOUNT_ID }}
           WR: pnpm dlx wrangler@4.173.1
         run: |
           set -euo pipefail
