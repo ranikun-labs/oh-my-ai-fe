@@ -484,6 +484,7 @@ jobs:
           # rollback job이 만든 success는 인정하지 않는다. 조회 하나라도 실패하면 lookup-failed로 차단한다.
           lookup_ok=true
           has_success=false
+          history_truncated=false
           if [ -n "$target_tag" ]; then
             if ! gh api "repos/${REPO}/deployments?environment=devai-web&sha=${target_tag}&per_page=100" > "$work/deps.json" 2>/dev/null; then
               lookup_ok=false
@@ -491,20 +492,34 @@ jobs:
             fi
             rm -rf "$work/st" "$work/jobs"
             mkdir -p "$work/st" "$work/jobs"
+            # 상태 이력은 페이지를 끝까지 읽되 상한(STATUS_MAX_PAGES 페이지)까지만 읽는다. 상한에 걸리면 history-truncated로 차단한다.
             for id in $(jq -r '.[].id' "$work/deps.json"); do
-              if ! gh api "repos/${REPO}/deployments/${id}/statuses?per_page=100" > "$work/st/${id}.json" 2>/dev/null; then
-                lookup_ok=false
-              fi
+              for page in 1 2 3 4 5; do
+                if ! gh api "repos/${REPO}/deployments/${id}/statuses?per_page=100&page=${page}" > "$work/st/${id}-${page}.json" 2>/dev/null; then
+                  lookup_ok=false
+                  break
+                fi
+                n="$(jq 'length' "$work/st/${id}-${page}.json" 2>/dev/null)" || n=0
+                if [ "$n" -lt 100 ]; then break; fi
+              done
             done
             cand_run_ids="$(WORK="$work" node --input-type=module <<'JS'
-            import { readFileSync } from 'node:fs';
-            import { successCandidates } from './scripts/web-release-policy.mjs';
-            const W = process.env.WORK;
-            const deps = JSON.parse(readFileSync(W + '/deps.json', 'utf8'));
-            const byId = {};
-            for (const d of deps) byId[String(d.id)] = JSON.parse(readFileSync(`${W}/st/${d.id}.json`, 'utf8'));
-            const ids = [...new Set(successCandidates(deps, byId).map((c) => c.runId).filter(Boolean))];
-            process.stdout.write(ids.join('\n'));
+          import { existsSync, readFileSync } from 'node:fs';
+          import { successCandidates, mergeStatusPages, STATUS_MAX_PAGES } from './scripts/web-release-policy.mjs';
+          const W = process.env.WORK;
+          const deps = JSON.parse(readFileSync(W + '/deps.json', 'utf8'));
+          const byId = {};
+          for (const d of deps) {
+            const pages = [];
+            for (let p = 1; p <= STATUS_MAX_PAGES; p++) {
+              const f = `${W}/st/${d.id}-${p}.json`;
+              if (!existsSync(f)) break;
+              pages.push(JSON.parse(readFileSync(f, 'utf8')));
+            }
+            byId[String(d.id)] = mergeStatusPages(pages).items;
+          }
+          const ids = [...new Set(successCandidates(deps, byId).map((c) => c.runId).filter(Boolean))];
+          process.stdout.write(ids.join('\n'));
           JS
           )" || lookup_ok=false
             for rid in $cand_run_ids; do
@@ -513,33 +528,78 @@ jobs:
               fi
             done
             verdict="$(WORK="$work" LOOKUP_OK="$lookup_ok" TARGET="$target_tag" node --input-type=module <<'JS'
-            import { existsSync, readFileSync } from 'node:fs';
-            import { successCandidates, verifiedDeploySuccess } from './scripts/web-release-policy.mjs';
-            const W = process.env.WORK;
-            let ok = process.env.LOOKUP_OK === 'true';
-            const readJson = (p) => {
-              try { return JSON.parse(readFileSync(p, 'utf8')); } catch { ok = false; return null; }
-            };
-            const deps = readJson(W + '/deps.json') ?? [];
-            const byId = {};
-            for (const d of deps) byId[String(d.id)] = readJson(`${W}/st/${d.id}.json`) ?? [];
-            const cands = successCandidates(deps, byId);
-            const jobs = {};
-            for (const c of cands) {
-              if (!c.runId || c.runId in jobs) continue;
-              const p = `${W}/jobs/${c.runId}.json`;
-              jobs[c.runId] = existsSync(p) ? readJson(p) : null;
+          import { existsSync, readFileSync } from 'node:fs';
+          import { successCandidates, verifiedDeploySuccess, mergeStatusPages, STATUS_MAX_PAGES } from './scripts/web-release-policy.mjs';
+          const W = process.env.WORK;
+          let ok = process.env.LOOKUP_OK === 'true';
+          const readJson = (p) => {
+            try { return JSON.parse(readFileSync(p, 'utf8')); } catch { ok = false; return null; }
+          };
+          const deps = readJson(W + '/deps.json') ?? [];
+          let truncated = deps.length >= 100;
+          const byId = {};
+          for (const d of deps) {
+            const pages = [];
+            for (let p = 1; p <= STATUS_MAX_PAGES; p++) {
+              const f = `${W}/st/${d.id}-${p}.json`;
+              if (!existsSync(f)) break;
+              pages.push(readJson(f) ?? []);
             }
-            const hasSuccess = verifiedDeploySuccess(process.env.TARGET, cands, jobs);
-            process.stdout.write(JSON.stringify({ hasSuccess, lookupOk: ok }));
+            const m = mergeStatusPages(pages);
+            if (!m.ok) ok = false;
+            if (m.truncated) truncated = true;
+            byId[String(d.id)] = m.items;
+          }
+          const cands = successCandidates(deps, byId);
+          const jobs = {};
+          for (const c of cands) {
+            if (!c.runId || c.runId in jobs) continue;
+            const p = `${W}/jobs/${c.runId}.json`;
+            jobs[c.runId] = existsSync(p) ? readJson(p) : null;
+          }
+          const hasSuccess = verifiedDeploySuccess(process.env.TARGET, cands, jobs);
+          process.stdout.write(JSON.stringify({ hasSuccess, lookupOk: ok, historyTruncated: truncated }));
           JS
           )"
             has_success="$(jq -r '.hasSuccess' <<< "$verdict")"
             lookup_ok="$(jq -r '.lookupOk' <<< "$verdict")"
+            history_truncated="$(jq -r '.historyTruncated' <<< "$verdict")"
           fi
+          # 서버 유효 법률 조회(PR 128 MAJOR-01). 주소는 저장소 상수(HUB_API_ORIGIN)다. 응답 본문은 출력하지 않는다.
+          legal_url="$(node --input-type=module <<'JS'
+          import { HUB_API_ORIGIN, LEGAL_CURRENT_PATH } from './scripts/web-release-policy.mjs';
+          process.stdout.write(HUB_API_ORIGIN + LEGAL_CURRENT_PATH);
+          JS
+          )"
+          curl_rc=0
+          http_code="$(curl -sS --max-time 10 -o "$work/server.json" -w '%{http_code}' -H 'Accept: application/json' "$legal_url" 2>/dev/null)" || curl_rc=$?
+          if [ "$curl_rc" -eq 28 ]; then
+            server_status=timeout
+          elif [ "$curl_rc" -ne 0 ]; then
+            server_status=unreachable
+          else
+            case "$http_code" in
+              200) server_status=ok ;;
+              404) server_status=http-404 ;;
+              503) server_status=http-503 ;;
+              *) server_status=http-other ;;
+            esac
+          fi
+          server_match="$(STATUS="$server_status" WORK="$work" node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          import { serverLegalDecision } from './scripts/web-release-policy.mjs';
+          let server = null;
+          if (process.env.STATUS === 'ok') {
+            try { server = JSON.parse(readFileSync(process.env.WORK + '/server.json', 'utf8')); } catch { server = null; }
+          }
+          // 웹 쪽 문서별 버전·해시를 서버 방식(legal-policy.json의 문서별 sha256)으로 얻을 수 없다. 그래서 null이고 unknown으로 차단된다.
+          const web = { termsVersion: null, termsSha256: null, privacyVersion: null, privacySha256: null };
+          process.stdout.write(serverLegalDecision({ status: process.env.STATUS, server, web }));
+          JS
+          )"
           is_anc=false
           if [ -n "$target_tag" ] && [ -n "$main_sha" ] && git merge-base --is-ancestor "$target_tag" "$main_sha"; then is_anc=true; fi
-          decision="$(FOUND="$found" TARGET="$target_tag" LIVE="$live_tag" IS_ANC="$is_anc" HAS_SUCCESS="$has_success" LOOKUP_OK="$lookup_ok" node --input-type=module <<'JS'
+          decision="$(FOUND="$found" TARGET="$target_tag" LIVE="$live_tag" IS_ANC="$is_anc" HAS_SUCCESS="$has_success" LOOKUP_OK="$lookup_ok" SERVER_MATCH="$server_match" HISTORY_TRUNCATED="$history_truncated" node --input-type=module <<'JS'
           import { execFileSync } from 'node:child_process';
           import { legalContentMatch, legalFilesFromSource, rollbackDecision } from './scripts/web-release-policy.mjs';
           const show = (sha, p) => {
@@ -566,6 +626,8 @@ jobs:
             liveTag: l || null,
             legalMatch: legal,
             lookupOk: process.env.LOOKUP_OK === 'true',
+            serverLegalMatch: process.env.SERVER_MATCH,
+            historyTruncated: process.env.HISTORY_TRUNCATED === 'true',
           });
           process.stdout.write(JSON.stringify(d));
           JS

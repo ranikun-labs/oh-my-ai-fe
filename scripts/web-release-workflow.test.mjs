@@ -250,3 +250,25 @@ describe('되돌리기 성공 기록은 deploy job 성공으로만 인정한다(
     expect(job).toContain('LOOKUP_OK="$lookup_ok"');
   });
 });
+
+describe('되돌리기 서버 법률 확인과 상태 이력 페이지(PR 128)', () => {
+  const rb = () => TEXT.slice(TEXT.indexOf('\n  rollback:\n'));
+
+  it('서버 유효 법률 조회는 저장소 상수 경로를 쓰고 되돌리기 판정보다 먼저 실행된다', () => {
+    const job = rb();
+    const query = job.indexOf('LEGAL_CURRENT_PATH');
+    const decide = job.indexOf('rollbackDecision');
+    expect(query).toBeGreaterThan(-1);
+    expect(query).toBeLessThan(decide);
+    expect(job).toContain('serverLegalDecision');
+    expect(job).toContain('--max-time 10');
+    expect(job).toContain('serverLegalMatch: process.env.SERVER_MATCH');
+  });
+
+  it('상태 이력은 페이지를 끝까지 읽되 상한을 두고 잘리면 판정에 넘긴다', () => {
+    const job = rb();
+    expect(job).toContain('&page=${page}');
+    expect(job).toContain('mergeStatusPages');
+    expect(job).toContain('historyTruncated: process.env.HISTORY_TRUNCATED');
+  });
+});

@@ -203,8 +203,10 @@ export function rollbackDecision({
   targetTag,
   isAncestor,
   hasSuccessRecord: successRecord,
+  historyTruncated = false,
   liveTag,
   legalMatch,
+  serverLegalMatch,
   lookupOk = true,
 }) {
   if (lookupOk !== true) return { allowed: false, reason: 'lookup-failed' };
@@ -212,8 +214,83 @@ export function rollbackDecision({
   if (!isFullSha(targetTag)) return { allowed: false, reason: 'tag-invalid' };
   if (isAncestor !== true) return { allowed: false, reason: 'not-ancestor' };
   if (successRecord !== true) return { allowed: false, reason: 'no-success-record' };
+  if (historyTruncated === true) return { allowed: false, reason: 'history-truncated' };
   if (!isFullSha(liveTag)) return { allowed: false, reason: 'live-unknown' };
   if (legalMatch === 'mismatch') return { allowed: false, reason: 'legal-mismatch' };
   if (legalMatch !== 'match') return { allowed: false, reason: 'legal-unknown' };
+  if (serverLegalMatch !== 'match') {
+    const reason = { mismatch: 'server-legal-mismatch', unknown: 'server-legal-unknown' }[
+      serverLegalMatch
+    ];
+    return { allowed: false, reason: reason ?? serverLegalMatch ?? 'server-legal-unknown' };
+  }
   return { allowed: true, reason: 'ok' };
+}
+
+// ── 서버 유효 법률과의 일치(PR 128 MAJOR-01) ──
+// 서버 GET /api/v1/auth/dev-ai/legal/current(platform-services PR 263, e1e19471 DevAiLegalController)의 응답:
+// { serverTime, terms: {version, effectiveAt, sha256, reagree}, privacy: {version, effectiveAt, sha256}, upcoming: [...] }.
+// 서버 sha256은 서버 legal-policy.json에 문서별로 적힌 값이며, 웹의 LEGAL_FILES 20개 해시와 계산 대상이 다르다.
+// 그래서 웹 쪽 문서별 해시를 같은 방식으로 얻을 수 없으면 unknown으로 차단한다(현재 구조의 한계).
+export const LEGAL_CURRENT_PATH = '/api/v1/auth/dev-ai/legal/current';
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+
+export function parseLegalCurrent(json) {
+  const t = json?.terms;
+  const p = json?.privacy;
+  if (
+    !t ||
+    !p ||
+    typeof t.version !== 'string' ||
+    typeof p.version !== 'string' ||
+    typeof t.effectiveAt !== 'string' ||
+    typeof p.effectiveAt !== 'string' ||
+    !SHA256_HEX.test(t.sha256 ?? '') ||
+    !SHA256_HEX.test(p.sha256 ?? '')
+  ) {
+    return null;
+  }
+  return {
+    terms: { version: t.version, sha256: t.sha256 },
+    privacy: { version: p.version, sha256: p.sha256 },
+  };
+}
+
+// status: 'ok' | 'http-404' | 'http-503' | 'timeout' | 그 밖. web: 대상 SHA 웹의 약관·처리방침 버전과 해시(없으면 null).
+// 결과: match | mismatch | unknown | server-404 | server-503 | server-timeout | server-format | server-error
+export function serverLegalDecision({ status, server, web }) {
+  const STATUS = { 'http-404': 'server-404', 'http-503': 'server-503', timeout: 'server-timeout' };
+  if (status !== 'ok') return STATUS[status] ?? 'server-error';
+  const s = parseLegalCurrent(server);
+  if (!s) return 'server-format';
+  const values = [web?.termsVersion, web?.termsSha256, web?.privacyVersion, web?.privacySha256];
+  if (values.some((v) => typeof v !== 'string' || v === '')) return 'unknown';
+  if (s.terms.version !== web.termsVersion || s.privacy.version !== web.privacyVersion)
+    return 'mismatch';
+  if (s.terms.sha256 !== web.termsSha256 || s.privacy.sha256 !== web.privacySha256)
+    return 'mismatch';
+  return 'match';
+}
+
+// 배포 상태 이력 페이지를 합친다. 페이지 상한(STATUS_MAX_PAGES)까지 꽉 찼으면 truncated다(뒤는 못 읽었다).
+export const STATUS_PAGE_SIZE = 100;
+export const STATUS_MAX_PAGES = 5;
+export function mergeStatusPages(pages) {
+  const list = Array.isArray(pages) ? pages : [];
+  const items = [];
+  let ok = true;
+  for (const page of list) {
+    if (!Array.isArray(page)) {
+      ok = false;
+      break;
+    }
+    items.push(...page);
+  }
+  const last = list[list.length - 1];
+  const truncated =
+    ok &&
+    list.length >= STATUS_MAX_PAGES &&
+    Array.isArray(last) &&
+    last.length === STATUS_PAGE_SIZE;
+  return { items, truncated, ok };
 }

@@ -408,9 +408,13 @@ Owner 결정(2026-12-30, RPL-393): 공개 웹의 배포 기준은 `main`이다. 
   2. 그 SHA가 main의 조상이다.
   3. GitHub Deployments의 `devai-web` 환경에 그 SHA의 배포 기록이 있고, 그 기록의 상태 이력 어디엔가 success가 있으며, 그 success를 만든 실행의 `deploy` job(main 배포 job)이 그 SHA에서 성공했다. 상태 이력은 최신 1건이 아니라 전체를 본다(이후 inactive로 바뀐 기록도 인정). 되돌리기 job이 만든 success는 인정하지 않는다. 실행 job은 상태의 `log_url`로 찾고 job 이름·결론·head SHA를 본다. 이 판정은 GitHub 공식 문서(deployment statuses, workflow run jobs)의 필드를 따른다. 실제 실행으로 확인하기 전까지 NOT_RUN이다.
   4. 대상 SHA와 현재 공개 SHA의 법률 문구 파일 내용이 같다(목록 합집합 기준, 한쪽에만 있거나 읽지 못한 파일이 있으면 차단).
+  5. 서버 유효 법률과 일치한다. 서버 `GET /api/v1/auth/dev-ai/legal/current`(platform-services PR 263, e1e19471)의 약관·처리방침 버전과 sha256을 읽고, 대상 SHA 웹의 같은 값과 둘 다 같아야 한다. 서버 조회가 404(기존 방식), 503, 시간 초과, 형식 오류이면 차단하고 사유를 적는다. 웹 쪽 문서별 해시를 서버와 같은 방식으로 얻을 수 없어(서버 `legal-policy.json`의 sha256은 문서별로 적힌 값이고, 웹 해시는 LEGAL_FILES 20개 파일 기준이다) 현재 구조에서는 이 비교가 항상 unknown으로 차단된다.
+  6. 상태 이력은 페이지를 끝까지 읽되 최대 5페이지(500건)까지만 본다. 상한에 걸려 다 못 읽었으면 `history-truncated`로 차단한다.
+  - 서버 조회가 켜지기 전까지(위 5번이 맞춰질 때까지) 수동 되돌리기는 차단된다. 그때는 Owner가 Cloudflare 대시보드에서 직접 되돌린다. 우회 입력은 만들지 않는다.
   - 현재 공개 SHA를 모르면 차단한다. 자동 배포 이전의 옛 version은 success 기록이 없어 차단한다. 이 경우 Owner가 Cloudflare 대시보드에서 직접 되돌린다(우회 입력은 만들지 않는다).
   - 사유는 step summary에 적는다. 값(SHA·해시·토큰)은 적지 않는다.
   - 자동 되돌리기(확인 실패 시)는 이 검사를 쓰지 않는다. 그 판정은 위 "자동 되돌리기 제외 조건"을 그대로 따른다.
+
 - 중단: 저장소 변수 `DEVAI_WEB_RELEASE_ENABLED`를 `false`로 바꾸면 새 실행이 시작되지 않는다. 진행 중인 실행은 끝날 때까지 기다린다.
 - Cloudflare Git 연동(11장)이 남아 있으면 자동 공개가 따로 돌 수 있으므로 해제를 확인한다.
 

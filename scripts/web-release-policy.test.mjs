@@ -8,6 +8,10 @@ import {
   successCandidates,
   verifiedDeploySuccess,
   legalContentMatch,
+  serverLegalDecision,
+  parseLegalCurrent,
+  mergeStatusPages,
+  STATUS_MAX_PAGES,
   legalGateDecision,
 } from './web-release-policy.mjs';
 import {
@@ -291,6 +295,7 @@ describe('되돌리기 법률 적합성 판정(MAJOR-01, RPL-393)', () => {
     hasSuccessRecord: true,
     liveTag: L,
     legalMatch: 'match',
+    serverLegalMatch: 'match',
   };
   const decide = (over) => rollbackDecision({ ...ok, ...over });
 
@@ -453,5 +458,145 @@ describe('배포 성공 이력 판정(RPL-393 MAJOR-01 보완)', () => {
         lookupOk: false,
       }),
     ).toEqual({ allowed: false, reason: 'lookup-failed' });
+  });
+});
+
+describe('서버 유효 법률과 대상 웹의 일치(PR 128 MAJOR-01)', () => {
+  const H1 = 'a'.repeat(64);
+  const H2 = 'b'.repeat(64);
+  const server = (over = {}) => ({
+    terms: { version: '1.0', effectiveAt: '2026-12-24T00:00:00+09:00', sha256: H1, reagree: true },
+    privacy: { version: '1.2', effectiveAt: '2026-12-30T17:00:00+09:00', sha256: H2 },
+    ...over,
+  });
+  const webSame = {
+    termsVersion: '1.0',
+    termsSha256: H1,
+    privacyVersion: '1.2',
+    privacySha256: H2,
+  };
+
+  it('서버 1.2·웹 1.1 상황은 차단된다(버전 다름)', () => {
+    const s = server({ privacy: { version: '1.2', effectiveAt: 'x', sha256: H2 } });
+    const web = { ...webSame, privacyVersion: '1.1' };
+    expect(serverLegalDecision({ status: 'ok', server: s, web })).toBe('mismatch');
+  });
+  it('버전은 같고 해시만 다르면 차단된다', () => {
+    const s = server({ terms: { version: '1.0', effectiveAt: 'x', sha256: H2, reagree: true } });
+    expect(serverLegalDecision({ status: 'ok', server: s, web: webSame })).toBe('mismatch');
+  });
+  it('웹 쪽 해시를 얻을 수 없으면 unknown(차단)', () => {
+    expect(
+      serverLegalDecision({
+        status: 'ok',
+        server: server(),
+        web: { ...webSame, termsSha256: null },
+      }),
+    ).toBe('unknown');
+  });
+  it('버전과 해시가 모두 같으면 match', () => {
+    expect(serverLegalDecision({ status: 'ok', server: server(), web: webSame })).toBe('match');
+  });
+  it('404(기존 방식)는 server-404로 차단된다', () => {
+    expect(serverLegalDecision({ status: 'http-404', server: null, web: webSame })).toBe(
+      'server-404',
+    );
+  });
+  it('503은 server-503으로 차단된다', () => {
+    expect(serverLegalDecision({ status: 'http-503', server: null, web: webSame })).toBe(
+      'server-503',
+    );
+  });
+  it('시간 초과는 server-timeout으로 차단된다', () => {
+    expect(serverLegalDecision({ status: 'timeout', server: null, web: webSame })).toBe(
+      'server-timeout',
+    );
+  });
+  it('형식이 틀리면 server-format으로 차단된다', () => {
+    expect(parseLegalCurrent({ terms: { version: '1.0' } })).toBeNull();
+    expect(parseLegalCurrent(null)).toBeNull();
+    expect(serverLegalDecision({ status: 'ok', server: null, web: webSame })).toBe('server-format');
+    const ok = parseLegalCurrent({
+      terms: { version: '1.0', effectiveAt: 'x', sha256: H1 },
+      privacy: { version: '1.2', effectiveAt: 'x', sha256: H2 },
+    });
+    expect(ok).toEqual({
+      terms: { version: '1.0', sha256: H1 },
+      privacy: { version: '1.2', sha256: H2 },
+    });
+  });
+  it('rollbackDecision은 서버 판정이 match가 아니면 차단한다', () => {
+    const base = {
+      versionFound: true,
+      targetTag: 'b'.repeat(40),
+      isAncestor: true,
+      hasSuccessRecord: true,
+      liveTag: 'c'.repeat(40),
+      legalMatch: 'match',
+      lookupOk: true,
+      historyTruncated: false,
+    };
+    expect(rollbackDecision({ ...base, serverLegalMatch: 'match' })).toEqual({
+      allowed: true,
+      reason: 'ok',
+    });
+    expect(rollbackDecision({ ...base, serverLegalMatch: 'mismatch' })).toMatchObject({
+      allowed: false,
+      reason: 'server-legal-mismatch',
+    });
+    expect(rollbackDecision({ ...base, serverLegalMatch: 'server-404' })).toMatchObject({
+      allowed: false,
+      reason: 'server-404',
+    });
+    expect(rollbackDecision({ ...base })).toMatchObject({
+      allowed: false,
+      reason: 'server-legal-unknown',
+    });
+  });
+});
+
+describe('배포 상태 이력 페이지(PR 128 MINOR-01)', () => {
+  const T = 'b'.repeat(40);
+  const full = (n) =>
+    Array.from({ length: n }, (_, i) => ({
+      state: 'in_progress',
+      log_url: `https://github.com/o/r/actions/runs/${1000 + i}`,
+    }));
+
+  it('101건째 success를 읽는다(100건 페이지 + 1건)', () => {
+    const page1 = full(100);
+    const page2 = [{ state: 'success', log_url: 'https://github.com/o/r/actions/runs/77' }];
+    const merged = mergeStatusPages([page1, page2]);
+    expect(merged).toEqual({ items: [...page1, ...page2], truncated: false, ok: true });
+    const cands = successCandidates([{ id: 1, sha: T }], { 1: merged.items });
+    expect(cands).toEqual([{ deploymentSha: T, runId: '77' }]);
+    expect(
+      verifiedDeploySuccess(T, cands, {
+        77: [{ name: 'deploy', conclusion: 'success', head_sha: T }],
+      }),
+    ).toBe(true);
+  });
+  it('상한(5페이지)까지 꽉 찼으면 truncated로 표시한다', () => {
+    const pages = Array.from({ length: STATUS_MAX_PAGES }, () => full(100));
+    expect(mergeStatusPages(pages).truncated).toBe(true);
+  });
+  it('한 페이지라도 읽지 못하면 ok가 false다', () => {
+    expect(mergeStatusPages([full(3), null]).ok).toBe(false);
+  });
+  it('잘린 이력은 history-truncated로 차단한다', () => {
+    const base = {
+      versionFound: true,
+      targetTag: T,
+      isAncestor: true,
+      hasSuccessRecord: true,
+      liveTag: 'c'.repeat(40),
+      legalMatch: 'match',
+      serverLegalMatch: 'match',
+      lookupOk: true,
+    };
+    expect(rollbackDecision({ ...base, historyTruncated: true })).toMatchObject({
+      allowed: false,
+      reason: 'history-truncated',
+    });
   });
 });
