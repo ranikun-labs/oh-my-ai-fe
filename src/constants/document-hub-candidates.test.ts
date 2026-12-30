@@ -75,7 +75,7 @@ describe('document hub candidate copy (RPL-633)', () => {
     const privacy = JSON.stringify(buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS));
     expect(privacy).toContain('문서 허브 호출 횟수 기록');
     expect(privacy).toContain(HUB_PRIVACY_COPY.toolBullet);
-    expect(privacy).toContain('시행일: 2026-12-30 18:00');
+    expect(privacy).toContain('시행일: 2026-12-30 17:00');
     expect(JSON.stringify(buildHubTerms(LEGAL_OWNER_FIELDS))).toContain(HUB_TERMS_COPY.termsUse);
   });
 

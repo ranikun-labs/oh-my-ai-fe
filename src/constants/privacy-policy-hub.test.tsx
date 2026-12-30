@@ -77,9 +77,9 @@ const INCOMPLETE: [string, HubLegalRecord][] = [
 describe('저장소의 실제 법률 기록', () => {
   it('실제 기록은 1.2 게시 조건을 모두 채운다', () => {
     expect(hubPrivacyProblems()).toEqual([]);
-    // 실제 기록은 2026-12-30 18:00 KST(= 09:00Z)에 1.2가 된다.
-    expect(appliedPrivacyVersion('2026-12-30', new Date('2026-12-30T08:59:59Z'))).toBe('1.1');
-    expect(appliedPrivacyVersion('2026-12-30', new Date('2026-12-30T09:00:00Z'))).toBe('1.2');
+    // 실제 기록은 2026-12-30 17:00 KST(= 08:00Z)에 1.2가 된다.
+    expect(appliedPrivacyVersion('2026-12-30', new Date('2026-12-30T07:59:59Z'))).toBe('1.1');
+    expect(appliedPrivacyVersion('2026-12-30', new Date('2026-12-30T08:00:00Z'))).toBe('1.2');
   });
 
   it('화면은 1.1과 접힌 1.0만 보인다', () => {
