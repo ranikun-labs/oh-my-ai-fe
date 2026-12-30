@@ -24,6 +24,8 @@ export const DEVAI_AUTH_PATHS = {
   googleSignup: '/api/v1/auth/dev-ai/google/signup',
   googleSignupConfirm: '/api/v1/auth/dev-ai/google/signup/confirm',
   googleDisconnectAccess: '/api/v1/auth/dev-ai/google/signup/disconnect-access',
+  // 현재 약관·처리방침 버전 조회(RPL-393, 공개 GET, 로그인 불필요). 서버 PR 263 형식(lib/legal-current.ts).
+  legalCurrent: '/api/v1/auth/dev-ai/legal/current',
 } as const;
 
 // 동의 API 경로(기존 계약, 변경 없음): G4 발급·G2 확정. 승인된 API Origin 아래에만 붙는다. 값 표 §5.
