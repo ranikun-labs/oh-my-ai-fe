@@ -139,7 +139,7 @@ Google 로그인은 공개 빌드에 언제나 나오므로 아래가 모두 끝
 
 ## 6. 현재 공개 방식: 버전 등록(`versions upload`)과 운영 반영 (Owner 결정)
 
-- 지금 적용 중인 방식이다. 11장의 자동 배포는 아직 켜지 않았고, 이 장의 방식은 그대로다. 자동 배포로 바꾸기 전까지 적용하며, 전환 뒤에는 11장을 따른다.
+- 지금 적용 중인 방식이다. 12장의 자동 배포(`DEVAI_WEB_RELEASE_ENABLED`)를 켜기 전까지 이 장이 유효하다. 스위치를 켜면 공개는 12장을 따르고, 이 장은 되돌리기 기록으로 남는다. 11장의 `dev` 자동 공개안은 main 기준으로 대체됐다(RPL-393).
 - 확정 방식: `versions upload`. 자동 배포 대신 버전만 등록하고, 운영 반영은 Owner가 승인한 Version ID를 따로 승격한다.
 - `main` 병합: 자동 빌드와 Worker 버전 등록만 한다. 운영 주소의 응답은 바뀌지 않는다.
 - 승격 직전 필수 확인(하나라도 안 되면 승격하지 않는다):
@@ -254,6 +254,8 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 
 ## 11. 공개 DEV 웹 자동 배포 전환 준비 (RPL-647, 아직 켜지 않음)
 
+> **대체됨(RPL-393, Owner 2026-12-30).** 공개 웹 배포 기준은 `main`이다. 이 장의 `dev` 자동 공개안(Cloudflare Git 연동)은 쓰지 않는다. 대신 12장의 GitHub Actions 배포를 쓴다. 이 장은 이전 기록으로만 남긴다.
+
 확정 사실(Owner):
 
 - 별도 PROD 서버와 PROD 웹은 아직 없다. Worker `devai`(https://devai.ranikunlabs.com)가 지금의 공개 DEV 웹이며 Open Beta를 제공한다.
@@ -353,3 +355,69 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 - Cloudflare 실제 값 전부: 대상 Worker 설정, 3개 설정의 현재 값, 빌드 변수의 실제 대시보드 값, 지금 공개 중인 Version ID.
 - Workers Builds의 빌드 환경(Node·pnpm 설정 방식)과 진행 중 빌드 취소 방법.
 - 실제 배포, 되돌리기 명령 실행, 9장 smoke, 11.4의 첫 공개 뒤 확인.
+
+## 12. 공개 웹 자동 배포: main 병합 뒤 GitHub Actions (RPL-393, 기본 꺼짐)
+
+Owner 결정(2026-12-30, RPL-393): 공개 웹의 배포 기준은 `main`이다. `dev`는 개발과 검증에만 쓴다. `main` 병합은 기존 필수 CI·Review·Owner 승인을 그대로 거친다. 병합이 끝나면 GitHub Actions가 Cloudflare Worker `devai`를 배포한다. 매번 Cloudflare 대시보드에서 Version Promotion을 누르는 절차는 이 자동 배포로 없앤다. 법률 승인 SHA를 Cloudflare에 수동으로 넣는 절차는 법률 정본을 Backend로 옮기는 RPL-393/RPL-647 중앙화 작업에서 없앤다.
+
+이 절은 구현과 준비만 다룬다. 지금은 켜지 않았다. 배포 설정 변경, 실제 배포, 병합은 Owner의 별도 승인이 필요하다. 6장의 기존 절차(`versions upload` 뒤 Owner 승인 Version을 승격)가 지금 유효하다.
+
+### 12.1 구성
+
+| 파일                                | 역할                                                                                                                                                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.github/workflows/web-release.yml` | `push` on `main`, `workflow_dispatch`(mode: `release` \| `rollback`, `version_id`). job `check`(main 끝 확인), `release`(빌드·민감정보 검사·허브 확인·배포·확인), `rollback`(수동 되돌리기) |
+| `scripts/web-release-policy.mjs`    | 판단 함수: version 읽기, 같은 SHA 건너뛰기, 자동 되돌리기 제외 조건, UUID 검사                                                                                                              |
+| `scripts/web-smoke.mjs`             | 배포 뒤 HTTP 확인(9장 목록, 보안 헤더 4개, 자산 경로와 Content-Type). 재시도 상한 6회 × 10초                                                                                                |
+| `scripts/deploy-build.mjs`          | 빠진 공개 주소 변수 3개를 `src/lib/beta-api/origin.ts`의 승인 값으로 채운다(값이 다르면 여전히 실패)                                                                                        |
+
+- 모든 job은 `vars.DEVAI_WEB_RELEASE_ENABLED == 'true'`이고 ref가 `refs/heads/main`일 때만 시작한다. 꺼져 있으면 `devai-web` 환경을 참조하지 않아 GitHub가 보호 없는 환경을 만들지 않는다.
+- `concurrency` 그룹은 하나이고 `cancel-in-progress: false`다. 배포 중간에 취소하지 않는다.
+- 셸에 `${{ inputs }}`를 직접 넣지 않는다. 입력은 `env`로 넘기고 UUID 형식을 검사한다.
+- 자격증명은 배포 step 안에서만 GitHub OIDC → AWS 역할(`vars.DEVAI_WEB_DEPLOY_ROLE_ARN`) → SSM `/ranikun/dev/devai-web/cloudflare-deploy-token` 순서로 얻고, 즉시 마스킹해 그 step의 환경 변수로만 전달한다.
+
+### 12.2 배포 순서(한 번 실행할 때)
+
+1. main 끝인지 확인한다. 아니면 건너뛴다.
+2. `pnpm deploy:build`로 빌드하고 검사한다. 민감정보 검사(7.1)와 번들 주소 허용 목록 검사(7.2)를 같이 돈다.
+3. 허브가 열린 빌드면 허브 API 미인증 응답이 401인지 본다. 404나 다른 값이면 중단한다.
+4. 지금 공개 중인 version과 tag(main SHA)를 `deployments status`와 `versions view`로 기록한다. 하나가 100%가 아니거나 tag를 못 읽으면 "모름"으로 적는다.
+5. 같은 SHA가 이미 공개 중이고 수동 release가 아니면 건너뛴다.
+6. `versions upload --tag <SHA>` → 출력의 `version_id`(UUID 검사) → `versions deploy <id>@100 --yes`.
+7. `scripts/web-smoke.mjs --dist dist`로 확인한다. 공개 index의 자산 경로가 방금 만든 dist와 같아야 한다.
+8. 확인이 실패하면 아래 자동 되돌리기 규칙을 본다. 되돌리든 말든 run은 실패로 끝난다.
+9. 결과(SHA, 이전/새 version ID, 확인 결과)를 step summary에 적는다. 토큰과 계정번호는 적지 않는다.
+
+자동 되돌리기 제외 조건(하나라도 해당하면 되돌리지 않고 사람이 확인한다):
+
+- 법률 문구 파일(`scripts/legal-hash.mjs`의 `LEGAL_FILES`)이 직전 공개 SHA 대비 바뀌었다.
+- `src/lib/beta-api/**` 또는 `src/lib/devai-auth/**`가 바뀌었다.
+- 직전 공개 SHA를 모른다(tag를 못 읽었거나 version이 100%가 아니다).
+
+그 밖의 실패는 직전 version ID로 되돌리고, 되돌린 뒤 `--rollback` 확인(자산 비교 없음)을 한다.
+
+### 12.3 되돌리기
+
+- 수동: Actions의 `web-release`를 `mode: rollback`, `version_id: <8장에 적은 Version ID>`로 실행한다. 같은 환경 `devai-web`을 거치고, 배포 뒤 화면을 확인한다.
+- 중단: 저장소 변수 `DEVAI_WEB_RELEASE_ENABLED`를 `false`로 바꾸면 새 실행이 시작되지 않는다. 진행 중인 실행은 끝날 때까지 기다린다.
+- Cloudflare Git 연동(11장)이 남아 있으면 자동 공개가 따로 돌 수 있으므로 해제를 확인한다.
+
+### 12.4 켜는 순서(아직 하지 않음)
+
+1. 법률 정본을 Backend로 옮긴다(별도 설계 승인). 그 전에는 `deploy:build`가 법률 승인 값 없음으로 실패하는 것이 정상이다. 이 검사를 우회하거나 값을 만들지 않는다. 이 문서는 "법률 정본을 Backend로 옮긴 뒤에 켠다"를 전제로 한다.
+2. 환경 `devai-web`을 만든다. 승인자는 두지 않고(main 병합 승인이 배포 승인을 겸한다, AGENTS.md), 배포 브랜치는 `main`만 허용한다. 배포 역할 이름은 `dev-devai-web-deploy`이며 그 ARN을 `vars.DEVAI_WEB_DEPLOY_ROLE_ARN`에 넣는다. SSM 토큰 이름은 `/ranikun/dev/devai-web/cloudflare-deploy-token`이다. 역할 신뢰 정책은 `main` ref만 허용한다. 이 설정은 운영 세션 한 곳에서 한다(DEC-085, RPL-400). 이 PR은 설정을 바꾸지 않는다.
+3. 저장소 변수 `DEVAI_AWS_REGION`을 넣는다(12.5 참고).
+4. 스위치 `DEVAI_WEB_RELEASE_ENABLED=true`를 켠다. Owner 승인 뒤에만.
+5. 실제 배포 1회와 되돌리기 1회(`rollback`)를 확인하고 8장에 기록한다.
+6. Cloudflare 대시보드의 Git 연동(Build·Deploy command, Production branch)을 해제하고 옛 변수를 정리한다.
+7. 확인이 끝나면 임시 스위치 설명을 이 절에서 지운다.
+
+### 12.5 한계와 확인하지 못한 것(NOT_RUN)
+
+- 실제 실행: AWS 역할, SSM 값, Cloudflare 호출, GitHub 환경과 변수는 이 PR에서 호출하지 않았다. 워크플로 실행은 NOT_RUN이다.
+- artifact 액션(`upload-artifact`·`download-artifact`)의 커밋 SHA를 이 세션에서 읽지 못했다. 고정되지 않은 액션은 쓰지 않으려고 build와 deploy를 한 job에 두었다. 자격증명은 배포 step에서만 받는다. 다만 job 전체의 `id-token: write` 권한은 빌드 step에서도 열려 있다. 빌드와 배포를 분리하려면 SHA를 확인한 뒤 artifact로 옮긴다.
+- `wrangler deployments status --json`과 `versions view --json`의 출력 구조(tag의 위치, `workers/tag` annotation)는 4.173.1 문서에 명시되지 않아 확인하지 못했다. 읽지 못하면 "모름"으로 처리하고 자동 되돌리기를 하지 않는다(fail-closed).
+- wrangler의 계정 ID: 워크플로는 계정 ID를 따로 넣지 않는다. 토큰 하나로 계정이 정해지지 않으면 `versions upload`가 실패한다. 계정 ID를 어떻게 줄지 Owner와 정한다. 계정번호는 저장소에 적지 않는다.
+- `AWS_REGION`은 `vars.DEVAI_AWS_REGION`에서 읽는다. 이 변수는 새로 필요하다.
+- 배포 뒤 확인은 HTTP 응답만 본다. 자산이 HTML 200으로 오는 경우는 막지 못한다(10장).
+- 되돌리기 뒤에도 다음 `main` 병합은 다시 배포한다. 멈추려면 12.3의 스위치를 쓴다.
