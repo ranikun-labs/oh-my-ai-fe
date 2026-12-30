@@ -21,7 +21,6 @@ async function renderConnect() {
 describe('connect page hub copy (RPL-633)', () => {
   beforeEach(() => vi.resetModules());
   afterEach(() => {
-    vi.useRealTimers();
     vi.unstubAllEnvs();
     vi.resetModules();
   });
@@ -34,9 +33,6 @@ describe('connect page hub copy (RPL-633)', () => {
   });
 
   it('shows the candidate removal copy when the switch is "true"', async () => {
-    // 실행 조건(17:00 KST) 뒤 시각으로 고정한다.
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-12-30T18:00:00+09:00'));
     vi.stubEnv('DOCUMENT_HUB_OPEN', 'true');
     const text = await renderConnect();
     expect(text).toContain(CANDIDATE_COPY.connectRemove);

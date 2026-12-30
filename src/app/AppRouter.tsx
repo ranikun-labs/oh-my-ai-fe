@@ -1,5 +1,4 @@
 import { lazy, Suspense } from 'react';
-import { documentHubOpenNow } from '@/constants/document-hub-open';
 import { Navigate, Route, Routes } from 'react-router';
 
 import { BetaLayout } from '@/components/layout/BetaLayout';
@@ -85,7 +84,7 @@ export function AppRouter() {
         />
         <Route path={BETA_ROUTE_PATHS.oauthConsent} element={<OAuthConsentPage />} />
         <Route path={BETA_LEGACY_ROUTE_PATHS.oauthDisconnect} element={<DisconnectReturnPage />} />
-        {DocumentHub && documentHubOpenNow() ? (
+        {DocumentHub ? (
           <Route
             path={`${DOCUMENT_HUB_PATHS.home}/*`}
             element={
