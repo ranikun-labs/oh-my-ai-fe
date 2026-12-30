@@ -19,6 +19,12 @@ import { isConsentEntry, type ConsentEntry } from '@/lib/beta-api/consent-entry'
 import { parseApprovedApiOrigin } from '@/lib/beta-api/origin';
 import { readRetryAfter } from '@/lib/beta-api/rate-limit';
 
+// 여러 탭의 갱신 요청을 Web Locks로 줄 세울 수 있는지. 자동 복원(공개 화면)은 이 값이 참일 때만 시작한다.
+export function canSerializeRefresh(): boolean {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  return typeof locks?.request === 'function';
+}
+
 export interface DevAiAuthPaths {
   signup: string;
   emailVerificationRequest: string;
@@ -322,10 +328,16 @@ export function createDevAiAuthClient(config: DevAiAuthConfig) {
   // 락은 응답 헤더(Set-Cookie 처리 포함)가 도착해야 풀리므로, 앞선 탭이 회전을 끝냈다면 뒤늦게 락을 잡은 탭은 새 쿠키로 요청한다.
   // 따라서 재사용 판정은 생기지 않고 불필요한 회전이 한 번 더 일어날 뿐이다(서버 D7: grace 없음과도 충돌하지 않는다).
   // 한계: 탭 사이 중복 회전을 막지는 못한다. 락이 없는 환경, 서로 다른 브라우저·프로필(쿠키 저장소가 다름)은 직렬화되지 않는다.
+  // 락 API가 없거나 request가 함수가 아니면 직렬화할 수 없다(RPL-446 E-01). 자동 복원은 이때 시작하지 않는다.
+  // 락 요청 자체가 동기적으로 던지면 요청을 보내지 않고 네트워크 실패로 본다(같은 쿠키를 두 번 회전시키지 않으려고).
   async function requestRefresh(): Promise<Response | null> {
     const run = () => send(config.paths.refresh, { credentials: 'include' });
-    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
-    return locks ? locks.request('devai-auth-refresh', run) : run();
+    if (!canSerializeRefresh()) return run();
+    try {
+      return await navigator.locks.request('devai-auth-refresh', run);
+    } catch {
+      return null;
+    }
   }
 
   // refresh는 동시에 한 번만 보낸다. 진행 중이면 같은 결과를 기다린다.

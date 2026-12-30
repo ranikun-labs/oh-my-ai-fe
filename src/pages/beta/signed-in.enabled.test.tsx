@@ -26,6 +26,7 @@ import { BrowserRouter, MemoryRouter } from 'react-router';
 import { AppRouter } from '@/app/AppRouter';
 import { restoreQuietly } from '@/lib/beta-api/signed-in';
 import { devAiAuth } from '@/lib/devai-auth';
+import { installWebLocks, removeWebLocks } from '@/test/web-locks.testhelper';
 
 type Reply = () => Response | Promise<Response>;
 const reply =
@@ -76,6 +77,8 @@ function hold(path: string) {
 }
 
 beforeEach(() => {
+  // Web Locks가 있는 브라우저를 흉내 낸다(RPL-446 E-01).
+  installWebLocks();
   calls = [];
   replies = {
     login: SIGNED_IN,
@@ -100,6 +103,7 @@ afterEach(async () => {
   await restoreQuietly();
   await devAiAuth.logout();
   vi.unstubAllGlobals();
+  removeWebLocks();
   localStorage.clear();
   sessionStorage.clear();
 });

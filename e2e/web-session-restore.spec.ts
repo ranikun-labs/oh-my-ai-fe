@@ -259,3 +259,48 @@ test('6. 문서 허브를 새 탭으로 직접 열어도 갱신 요청은 한 �
   expect(server.session).toBe(true);
   await context.close();
 });
+
+// RPL-446 E-01·E-02: Web Locks가 없는 브라우저와 제외 화면으로 옮긴 뒤의 재시도를 실제 빌드에서 본다.
+test('7. Web Locks가 없는 브라우저에서 두 탭이 가이드와 AI 연결을 동시에 열어도 갱신 요청이 나가지 않는다', async ({
+  browser,
+}) => {
+  const server = newServer();
+  const { context } = await signedInContext(browser, server);
+  await context.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'locks', {
+      get: () => undefined,
+      configurable: true,
+    });
+  });
+  server.calls.length = 0;
+  const first = await context.newPage();
+  const second = await context.newPage();
+  await Promise.all([first.goto('/guide/'), second.goto('/connect/')]);
+  await Promise.all([
+    first.waitForLoadState('networkidle'),
+    second.waitForLoadState('networkidle'),
+  ]);
+  expect(refreshCount(server)).toBe(0);
+  await expect(menuOf(first)).toHaveText('로그인');
+  await expect(first.getByRole('button', { name: '다시 시도' })).toHaveCount(0);
+});
+
+test('8. 허용 화면에서 갱신이 503으로 실패한 뒤 제외 화면으로 옮기면 다시 시도가 없고 갱신이 늘지 않는다', async ({
+  browser,
+}) => {
+  const server = newServer();
+  const { context } = await signedInContext(browser, server);
+  const page = await context.newPage();
+  server.failNextRefresh = 1;
+  await page.goto('/guide/');
+  await expect(page.getByRole('button', { name: '다시 시도' })).toBeVisible();
+  const before = refreshCount(server);
+  // 같은 탭 안의 화면 이동(주소 바꾸기 + 뒤로 가기 신호)으로 제외 화면을 연다.
+  await page.evaluate(() => {
+    window.history.pushState({}, '', '/beta/signup/');
+    window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+  });
+  await expect(page.getByRole('button', { name: '다시 시도' })).toHaveCount(0);
+  await expect(menuNav(page).getByRole('status')).toHaveCount(0);
+  expect(refreshCount(server)).toBe(before);
+});

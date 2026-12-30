@@ -19,6 +19,7 @@ import { MemoryRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';
 import { GOOGLE_DISCONNECT_STORAGE_KEY } from '@/lib/beta-api/google-disconnect';
+import { installWebLocks, removeWebLocks } from '@/test/web-locks.testhelper';
 
 const START = 'https://api.devai.ranikunlabs.com/api/v1/auth/dev-ai/google/start';
 const TOKEN = 'synthetic-google-access';
@@ -80,6 +81,8 @@ const click = (name: string) =>
 
 describe('Google 이용자의 연결 해제', () => {
   beforeEach(() => {
+    // Web Locks가 있는 브라우저를 흉내 낸다(RPL-446 E-01). 없는 경우는 web-session-restore 시험이 맡는다.
+    installWebLocks();
     mocks.assign.mockReset();
     sessionStorage.clear();
     server({});
@@ -87,6 +90,7 @@ describe('Google 이용자의 연결 해제', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    removeWebLocks();
     window.history.replaceState(null, '', '/');
   });
 

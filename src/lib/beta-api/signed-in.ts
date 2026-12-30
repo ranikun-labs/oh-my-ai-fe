@@ -8,6 +8,7 @@ import { BETA_ROUTE_PATHS, DOCUMENT_HUB_PATHS } from '@/constants/routes';
 import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
 import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
+import { canSerializeRefresh } from '@/lib/devai-auth/client';
 
 // 로그아웃 요청이 끝나지 않았거나 실패했다. 서버의 로그인은 남아 있을 수 있어 계속 로그인된 것으로 보인다.
 let logoutPending = false;
@@ -17,6 +18,8 @@ let loggedOutHere = false;
 let restoring: Promise<void> | null = null;
 // 마지막 복원이 인증 거부가 아닌 이유로 끝났다(네트워크·시간 초과·요청 과다·서버 장애). 로그아웃과 구분해 다시 시도를 보인다.
 let restoreFailed = false;
+// 진행 중인 인증 처리(Google 가입 확정 등)의 개수. 0이 아니면 자동 복원을 시작하지 않는다(RPL-446 E-02).
+let authSteps = 0;
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -119,11 +122,34 @@ export function restoreQuietly(): Promise<void> {
   return run;
 }
 
-// 확인 실패 화면의 '다시 시도'. 화면 이동마다 부르지 않고 사용자가 누를 때만 부른다.
-export function retryRestore(): Promise<void> {
+// 허용 화면에서만, Web Locks가 있을 때만, 인증 처리가 없을 때만 자동 복원을 시작한다(RPL-446 E-01·E-02).
+// 화면 함수(BetaLayout)가 아니라 여기서도 막아, 제외 화면에서 늦게 불려도 갱신 요청이 나가지 않게 한다.
+function autoRestoreAllowed(pathname: string): boolean {
+  return restoresOn(pathname) && canSerializeRefresh() && authSteps === 0;
+}
+
+// 허용 화면의 자동 복원. 제외 화면·Web Locks 없음·인증 처리 중이면 아무것도 하지 않는다. 화면 상태도 건드리지 않는다.
+export function restoreOnPublicScreen(pathname: string): Promise<void> {
+  if (!autoRestoreAllowed(pathname)) return Promise.resolve();
+  return restoreQuietly();
+}
+
+// 확인 실패 화면의 '다시 시도'. 화면 이동마다 부르지 않고 사용자가 누를 때만 부른다. 허용 화면이 아니면 아무것도 하지 않는다.
+export function retryRestore(pathname: string): Promise<void> {
+  if (!autoRestoreAllowed(pathname)) return Promise.resolve();
   restoreFailed = false;
   notify();
   return restoreQuietly();
+}
+
+// 인증 처리(로그인·가입·Google 가입 확정 등) 동안 표시한다. 끝나면 개수를 되돌린다.
+export async function withAuthStep<T>(run: () => Promise<T>): Promise<T> {
+  authSteps += 1;
+  try {
+    return await run();
+  } finally {
+    authSteps -= 1;
+  }
 }
 
 // 새 로그인을 보내기 전에 진행 중인 확인이 끝나기를 기다린다. 늦게 온 갱신 쿠키가 새 로그인 쿠키를 덮지 않게 한다.

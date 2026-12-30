@@ -25,7 +25,7 @@ import {
 } from '@/lib/beta-api/google-disconnect';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
-import { pendingRestore } from '@/lib/beta-api/signed-in';
+import { pendingRestore, withAuthStep } from '@/lib/beta-api/signed-in';
 import { devAiAuth } from '@/lib/devai-auth';
 import type { DevAiAuthFailure, GoogleSignupView } from '@/lib/devai-auth/client';
 
@@ -127,13 +127,16 @@ export function GoogleSignupConfirmPage() {
     // 새 로그인 쿠키를 받기 전에 진행 중인 남은 로그인 확인을 끝낸다. 늦은 갱신 쿠키가 새 쿠키를 덮지 않게 한다(LoginPage와 같은 방식).
     const pending = pendingRestore();
     if (pending !== null) await pending;
-    const result = await devAiAuth.confirmGoogleSignup({
-      ...(shown.ageRequired ? { ageConfirmed } : {}),
-      termsAgreed,
-      termsVersion,
-      // 신규 가입 확인에서만 처리방침 버전을 보낸다. 재동의는 보내지 않는다.
-      ...(shown.kind === 'signup' ? { privacyNoticeVersion: privacyVersion } : {}),
-    });
+    // 확정 요청이 끝날 때까지 자동 복원을 시작하지 않는다(RPL-446 E-02).
+    const result = await withAuthStep(() =>
+      devAiAuth.confirmGoogleSignup({
+        ...(shown.ageRequired ? { ageConfirmed } : {}),
+        termsAgreed,
+        termsVersion,
+        // 신규 가입 확인에서만 처리방침 버전을 보낸다. 재동의는 보내지 않는다.
+        ...(shown.kind === 'signup' ? { privacyNoticeVersion: privacyVersion } : {}),
+      }),
+    );
     if (result.kind === 'ok') {
       if (result.entry === undefined) return setStage('signed_in');
       // 허용 화면에 어느 계정인지 보이도록 한 번만 채운다. 실패해도 그대로 넘어간다.

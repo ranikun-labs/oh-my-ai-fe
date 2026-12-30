@@ -25,8 +25,15 @@ import { StrictMode } from 'react';
 import { MemoryRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';
-import { logOut, restoreQuietly } from '@/lib/beta-api/signed-in';
+import {
+  logOut,
+  restoreOnPublicScreen,
+  restoreQuietly,
+  retryRestore,
+  withAuthStep,
+} from '@/lib/beta-api/signed-in';
 import { devAiAuth } from '@/lib/devai-auth';
+import { installWebLocks, removeWebLocks } from '@/test/web-locks.testhelper';
 
 type Reply = () => Response | Promise<Response>;
 const reply =
@@ -72,6 +79,7 @@ function hold(path: string) {
 }
 
 beforeEach(() => {
+  installWebLocks();
   calls = [];
   replies = {
     login: SIGNED_IN,
@@ -97,6 +105,7 @@ afterEach(async () => {
   await restoreQuietly();
   await devAiAuth.logout();
   vi.unstubAllGlobals();
+  removeWebLocks();
   localStorage.clear();
   sessionStorage.clear();
 });
@@ -237,5 +246,86 @@ describe('로그아웃 이후 복원 차단', () => {
     await settle();
     expect(menu()).toBe('내 계정');
     expect(calls).not.toContain('refresh');
+  });
+});
+
+// RPL-446 E-01·E-02: Web Locks 유무, 제외 화면의 재시도, 인증 처리 중 복원 차단.
+describe('Web Locks 없는 환경과 제외 화면 경합', () => {
+  it('Web Locks가 없으면 허용 화면을 직접 열어도 갱신 요청이 없고 확인 중·오류 안내도 남지 않는다', async () => {
+    removeWebLocks();
+    replies.refresh = SIGNED_IN;
+    await open('/guide');
+    expect(calls).not.toContain('refresh');
+    expect(menu()).toBe('로그인');
+    expect(screen.queryByText('확인 중')).toBeNull();
+    expect(menuStatus()).toBeNull();
+    expect(retryButton()).toBeNull();
+  });
+
+  it('Web Locks가 없으면 허용 화면을 옮겨 다녀도 갱신 요청이 없다', async () => {
+    removeWebLocks();
+    replies.refresh = SIGNED_IN;
+    await open('/guide');
+    fireEvent.click(navLink('AI 연결'));
+    await settle();
+    expect(calls).not.toContain('refresh');
+    expect(menu()).toBe('로그인');
+  });
+
+  it('Web Locks가 있으면 허용 화면 직접 진입 복원은 기존처럼 한 번 확인한다', async () => {
+    replies.refresh = SIGNED_IN;
+    await open('/connect');
+    expect(calls).toEqual(['refresh']);
+    expect(menu()).toBe('내 계정');
+  });
+
+  it('허용 화면에서 503으로 실패한 뒤 제외 화면으로 가면 재시도 버튼과 안내가 없고 갱신이 늘지 않는다', async () => {
+    replies.refresh = reply(503, {});
+    await open('/guide');
+    expect(calls).toEqual(['refresh']);
+    expect(menuStatusRequired().textContent).toContain('로그인 상태를 확인하지 못했어요');
+    expect(retryButton()).not.toBeNull();
+    cleanup();
+    for (const path of ['/beta/signup', '/oauth/consent']) {
+      await open(path);
+      expect(retryButton()).toBeNull();
+      expect(menuStatus()).toBeNull();
+      cleanup();
+    }
+    expect(calls).toEqual(['refresh']);
+  });
+
+  it('제외 화면에서 retryRestore를 불러도 갱신 요청을 보내지 않는다', async () => {
+    replies.refresh = reply(503, {});
+    await open('/guide');
+    cleanup();
+    await open('/beta/signup');
+    await act(async () => void (await retryRestore('/beta/signup')));
+    expect(calls).toEqual(['refresh']);
+  });
+
+  it('제외 화면에서 다시 허용 화면으로 오면 확인을 다시 시도할 수 있다', async () => {
+    replies.refresh = reply(503, {});
+    await open('/guide');
+    cleanup();
+    await open('/beta/signup');
+    cleanup();
+    replies.refresh = SIGNED_IN;
+    await open('/guide');
+    expect(calls).toEqual(['refresh', 'refresh']);
+    expect(menu()).toBe('내 계정');
+    expect(retryButton()).toBeNull();
+  });
+
+  it('Google 가입 확정 같은 인증 처리가 진행 중이면 허용 화면에서도 복원을 시작하지 않는다', async () => {
+    replies.refresh = SIGNED_IN;
+    let finish: () => void = () => {};
+    const busy = withAuthStep(() => new Promise<void>((done) => (finish = done)));
+    await restoreOnPublicScreen('/guide');
+    expect(calls).not.toContain('refresh');
+    finish();
+    await busy;
+    await restoreOnPublicScreen('/guide');
+    expect(calls).toEqual(['refresh']);
   });
 });
