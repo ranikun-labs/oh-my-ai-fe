@@ -403,6 +403,14 @@ Owner 결정(2026-12-30, RPL-393): 공개 웹의 배포 기준은 `main`이다. 
 ### 12.3 되돌리기
 
 - 수동: Actions의 `web-release`를 `mode: rollback`, `version_id: <8장에 적은 Version ID>`로 실행한다. 같은 환경 `devai-web`을 거치고, 배포 뒤 화면을 확인한다.
+- 되돌리기 전 적합성 검사(MAJOR-01): 토큰 단계 안에서 대상과 현재 공개 버전을 다시 읽고, 아래를 모두 만족할 때만 공개한다. 하나라도 아니거나 조회에 실패하면 공개하지 않고 실패로 끝낸다.
+  1. 대상 version이 Worker `devai`에 있고 tag가 40자리 SHA다.
+  2. 그 SHA가 main의 조상이다.
+  3. GitHub Deployments의 `devai-web` 환경에 그 SHA의 success 기록이 있다.
+  4. 대상 SHA와 현재 공개 SHA의 법률 문구 파일 내용이 같다(목록 합집합 기준, 한쪽에만 있거나 읽지 못한 파일이 있으면 차단).
+  - 현재 공개 SHA를 모르면 차단한다. 자동 배포 이전의 옛 version은 success 기록이 없어 차단한다. 이 경우 Owner가 Cloudflare 대시보드에서 직접 되돌린다(우회 입력은 만들지 않는다).
+  - 사유는 step summary에 적는다. 값(SHA·해시·토큰)은 적지 않는다.
+  - 자동 되돌리기(확인 실패 시)는 이 검사를 쓰지 않는다. 그 판정은 위 "자동 되돌리기 제외 조건"을 그대로 따른다.
 - 중단: 저장소 변수 `DEVAI_WEB_RELEASE_ENABLED`를 `false`로 바꾸면 새 실행이 시작되지 않는다. 진행 중인 실행은 끝날 때까지 기다린다.
 - Cloudflare Git 연동(11장)이 남아 있으면 자동 공개가 따로 돌 수 있으므로 해제를 확인한다.
 

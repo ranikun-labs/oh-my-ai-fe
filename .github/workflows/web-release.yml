@@ -404,6 +404,7 @@ jobs:
     environment: devai-web
     permissions:
       contents: read
+      deployments: read
       id-token: write
     env:
       CI: 'true'
@@ -414,6 +415,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
           version: 11.15.1
@@ -430,6 +432,8 @@ jobs:
           TOKEN_PARAMETER: /ranikun/dev/devai-web/cloudflare-deploy-token
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.DEVAI_CLOUDFLARE_ACCOUNT_ID }}
           WR: pnpm dlx wrangler@4.173.1
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           umask 077
@@ -447,6 +451,88 @@ jobs:
           echo "::add-mask::$token"
           export CLOUDFLARE_API_TOKEN="$token"
           unset AK SK ST creds token
+          # 적합성 검사(MAJOR-01): 대상 version과 현재 공개 버전을 이 토큰 단계에서 다시 읽고, 확인 직후 배포한다.
+          # 하나라도 아니거나 조회에 실패하면 공개하지 않는다. 값(SHA·해시)은 출력하지 않고 사유만 적는다.
+          found=true
+          $WR versions view "$VERSION_ID" --name devai --json > "$work/target.json" 2>/dev/null || found=false
+          if [ "$found" != true ]; then echo '{}' > "$work/target.json"; fi
+          $WR deployments status --name devai --json > "$work/status.json" 2>/dev/null || echo '{}' > "$work/status.json"
+          live="$(WORK="$work" node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          import { singleLiveVersion } from './scripts/web-release-policy.mjs';
+          process.stdout.write(singleLiveVersion(JSON.parse(readFileSync(process.env.WORK + '/status.json', 'utf8'))) ?? '');
+          JS
+          )"
+          live_tag=""
+          if [ -n "$live" ] && $WR versions view "$live" --name devai --json > "$work/live.json" 2>/dev/null; then
+            live_tag="$(WORK="$work" node --input-type=module <<'JS'
+            import { readFileSync } from 'node:fs';
+            import { tagFromVersionView } from './scripts/web-release-policy.mjs';
+            process.stdout.write(tagFromVersionView(JSON.parse(readFileSync(process.env.WORK + '/live.json', 'utf8'))) ?? '');
+          JS
+          )"
+          fi
+          target_tag="$(WORK="$work" node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          import { tagFromVersionView } from './scripts/web-release-policy.mjs';
+          process.stdout.write(tagFromVersionView(JSON.parse(readFileSync(process.env.WORK + '/target.json', 'utf8'))) ?? '');
+          JS
+          )"
+          main_sha="$(gh api "repos/${REPO}/git/ref/heads/main" --jq .object.sha 2>/dev/null)" || main_sha=""
+          has_success=false
+          if [ -n "$target_tag" ]; then
+            gh api "repos/${REPO}/deployments?environment=devai-web&sha=${target_tag}" > "$work/deps.json" 2>/dev/null || echo '[]' > "$work/deps.json"
+            : > "$work/states.tsv"
+            for id in $(jq -r '.[].id' "$work/deps.json"); do
+              st="$(gh api "repos/${REPO}/deployments/${id}/statuses?per_page=1" --jq '.[0].state // ""' 2>/dev/null)" || st="?"
+              printf '%s\t%s\n' "$id" "$st" >> "$work/states.tsv"
+            done
+            has_success="$(DEPS="$work/deps.json" STATES="$work/states.tsv" TARGET="$target_tag" node --input-type=module <<'JS'
+            import { readFileSync } from 'node:fs';
+            import { hasSuccessRecord } from './scripts/web-release-policy.mjs';
+            const deps = JSON.parse(readFileSync(process.env.DEPS, 'utf8'));
+            const states = Object.fromEntries(readFileSync(process.env.STATES, 'utf8').split('\n').filter(Boolean).map((l) => l.split('\t')));
+            process.stdout.write(String(hasSuccessRecord(deps, states, process.env.TARGET)));
+          JS
+          )"
+          fi
+          is_anc=false
+          if [ -n "$target_tag" ] && [ -n "$main_sha" ] && git merge-base --is-ancestor "$target_tag" "$main_sha"; then is_anc=true; fi
+          decision="$(FOUND="$found" TARGET="$target_tag" LIVE="$live_tag" IS_ANC="$is_anc" HAS_SUCCESS="$has_success" node --input-type=module <<'JS'
+          import { execFileSync } from 'node:child_process';
+          import { legalContentMatch, legalFilesFromSource, rollbackDecision } from './scripts/web-release-policy.mjs';
+          const show = (sha, p) => {
+            try { return execFileSync('git', ['show', `${sha}:${p}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 24 }); }
+            catch { return null; }
+          };
+          const t = process.env.TARGET, l = process.env.LIVE;
+          let legal = 'unknown';
+          if (t && l) {
+            const listT = legalFilesFromSource(show(t, 'scripts/legal-hash.mjs'));
+            const listL = legalFilesFromSource(show(l, 'scripts/legal-hash.mjs'));
+            if (listT && listL) {
+              const names = [...new Set([...listT, ...listL])];
+              const filesT = Object.fromEntries(names.map((n) => [n, show(t, n)]));
+              const filesL = Object.fromEntries(names.map((n) => [n, show(l, n)]));
+              legal = legalContentMatch(listT, filesT, listL, filesL);
+            }
+          }
+          const d = rollbackDecision({
+            versionFound: process.env.FOUND === 'true',
+            targetTag: t || null,
+            isAncestor: process.env.IS_ANC === 'true',
+            hasSuccessRecord: process.env.HAS_SUCCESS === 'true',
+            liveTag: l || null,
+            legalMatch: legal,
+          });
+          process.stdout.write(JSON.stringify(d));
+          JS
+          )"
+          if [ "$(jq -r '.allowed' <<< "$decision")" != "true" ]; then
+            echo "- 되돌리기 차단: $(jq -r '.reason' <<< "$decision"). 공개하지 않았다. Owner가 Cloudflare 화면에서 직접 되돌린다(docs 12.3)." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
           $WR versions deploy "${VERSION_ID}@100" --name devai --yes
           if node scripts/web-smoke.mjs --rollback --base "$PUBLIC_ORIGIN"; then
             echo "- 되돌리기 ${VERSION_ID}: 확인 통과" >> "$GITHUB_STEP_SUMMARY"

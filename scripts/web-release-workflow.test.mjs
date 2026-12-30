@@ -180,3 +180,47 @@ describe('법률 승인 게이트(RPL-393, Owner 2026-12-30 추가 요구)', () 
     expect(check).not.toMatch(/\.mjs"\s*\|\s*node/);
   });
 });
+
+describe('되돌리기 법률 적합성 검사(MAJOR-01, RPL-393)', () => {
+  const rb = () => {
+    const start = TEXT.indexOf('\n  rollback:\n');
+    expect(start, 'rollback job 없음').toBeGreaterThan(-1);
+    return TEXT.slice(start);
+  };
+
+  it('되돌리기 job은 배포 기록 읽기와 전체 이력 checkout을 가진다', () => {
+    const job = rb();
+    expect(job).toMatch(
+      /permissions:\n\s+contents: read\n\s+deployments: read\n\s+id-token: write/,
+    );
+    expect(job).toMatch(/fetch-depth: 0/);
+  });
+
+  it('적합성 검사는 되돌리기 배포보다 먼저 실행되고, 결과가 아니면 배포하지 않는다', () => {
+    const job = rb();
+    const check = job.indexOf('rollbackDecision');
+    const deploy = job.indexOf('$WR versions deploy "${VERSION_ID}@100"');
+    expect(check, '검사 없음').toBeGreaterThan(-1);
+    expect(deploy, '배포 없음').toBeGreaterThan(-1);
+    expect(check).toBeLessThan(deploy);
+    const gate = job.slice(check, deploy);
+    expect(gate).toMatch(/allowed/);
+    expect(gate).toMatch(/exit 1/);
+  });
+
+  it('검사는 토큰을 쓰는 단계 안에서 대상과 현재 공개 버전을 다시 읽는다', () => {
+    const job = rb();
+    const token = job.indexOf('export CLOUDFLARE_API_TOKEN');
+    const check = job.indexOf('rollbackDecision');
+    expect(token).toBeGreaterThan(-1);
+    expect(token).toBeLessThan(check);
+    expect(job).toContain('versions view "$VERSION_ID"');
+    expect(job).toContain('singleLiveVersion');
+    expect(job).toContain('deployments?environment=devai-web');
+  });
+
+  it('되돌리기 검사는 자동 되돌리기 판정(autoRollbackDecision)을 바꾸지 않는다', () => {
+    expect(TEXT).toContain('autoRollbackDecision');
+    expect(rb()).not.toContain('autoRollbackDecision');
+  });
+});
