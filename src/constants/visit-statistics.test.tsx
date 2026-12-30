@@ -43,9 +43,10 @@ describe.each([true, false, null])('방문 통계 스위치가 %s일 때', (valu
           <AppRouter />
         </StaticRouter>,
       );
-    // 처리방침 화면은 본문 9절과 바닥글에 한 번씩, 다른 화면은 바닥글에 한 번 나온다.
-    expect(count(at('/privacy'))).toBe(enabled ? 2 : 0);
-    expect(count(at('/connect'))).toBe(enabled ? 1 : 0);
+    // 바닥글은 홈에만 있다(RPL-633). 처리방침 화면은 본문 9절에 한 번만 나오고, 홈은 바닥글에 한 번 나오며, 연결 화면에는 나오지 않는다.
+    expect(count(at('/privacy'))).toBe(enabled ? 1 : 0);
+    expect(count(at('/'))).toBe(enabled ? 1 : 0);
+    expect(count(at('/connect'))).toBe(0);
     const notice = renderToString(
       <StaticRouter location="/">
         <PublicNotice />
