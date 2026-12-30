@@ -42,7 +42,8 @@ describe('Dev AI 인증 스위치 켜짐 경로(모듈 목으로 주입)', () =>
         <BetaLayout />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: '로그인' })).toHaveAttribute(
+    // RPL-446: 사용 가이드는 열 때 남은 로그인을 확인한다. 확인이 끝나기 전에는 '로그인'으로 단정하지 않으므로 기다린다.
+    expect(await screen.findByRole('link', { name: '로그인' })).toHaveAttribute(
       'href',
       BETA_ROUTE_PATHS.login,
     );
