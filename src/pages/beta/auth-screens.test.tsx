@@ -396,7 +396,13 @@ describe('/oauth/consent', () => {
     unmount();
     show({
       appName: 'Claude',
-      permissions: ['documents:delete', 'documents:create', 'documents:read', 'mcp:read'],
+      permissions: [
+        'documents:delete',
+        'documents:update',
+        'documents:create',
+        'documents:read',
+        'mcp:read',
+      ],
     });
     expect(scopeItems()).toEqual([
       '답변 절차와 점검표 가져오기',
@@ -404,13 +410,59 @@ describe('/oauth/consent', () => {
       '보고서 형식 검사하기',
       '내 문서 허브의 문서와 카테고리 찾고 읽기, 사용량 보기',
       '내 문서 허브에 새 문서와 카테고리 만들기',
-      'documents:delete',
+      '내 문서 허브의 문서를 고치고 다른 카테고리로 옮기기',
+      '내 문서 허브의 문서 지우기 (되돌릴 수 없어요)',
     ]);
-    expect(screen.getByText('권한 이름: mcp:read, documents:read, documents:create')).toBeVisible();
+    expect(
+      screen.getByText(
+        '권한 이름: mcp:read, documents:read, documents:create, documents:update, documents:delete',
+      ),
+    ).toBeVisible();
     // 저장하는 권한이 있는데 안내만 한다고 말하지 않는다.
     expect(limits()).not.toContain('안내만 해요');
     expect(limits()).toContain('수정과 실행은 연결한 AI가 해요.');
+    expect(limits()).toContain(
+      '연결한 AI가 저장된 문서를 고치고 지울 수 있어요. 고치기 전 내용과 지운 문서는 되살릴 수 없어요.',
+    );
+    expect(limits()).not.toContain('고치거나 지우지는 못해요');
+    expect(screen.getByText('지운 문서는 되살릴 수 없어요')).toBeVisible();
     expect(screen.queryByText(/카테고리 목록도 읽지 못해요/)).toBeNull();
+  });
+
+  it.each([
+    [
+      ['documents:update', 'mcp:read'],
+      '연결한 AI가 저장된 문서를 고칠 수 있어요. 고치기 전 내용은 되살릴 수 없어요. 지우지는 못해요.',
+      false,
+    ],
+    [
+      ['documents:delete', 'mcp:read'],
+      '연결한 AI가 저장된 문서를 지울 수 있어요. 지운 문서는 되살릴 수 없어요. 고치지는 못해요.',
+      true,
+    ],
+    [
+      ['documents:update', 'documents:delete', 'documents:create', 'documents:read', 'mcp:read'],
+      '연결한 AI가 저장된 문서를 고치고 지울 수 있어요. 고치기 전 내용과 지운 문서는 되살릴 수 없어요.',
+      true,
+    ],
+  ])(
+    'says exactly what the document edit and delete permissions allow: %j',
+    (permissions, text, warns) => {
+      show({ appName: 'Claude', permissions });
+      const limits = document.querySelector('.consent-limits p')!.textContent!;
+      expect(limits).toContain(text);
+      expect(limits).not.toContain('안내만 해요');
+      expect(screen.queryAllByText('지운 문서는 되살릴 수 없어요')).toHaveLength(warns ? 1 : 0);
+    },
+  );
+
+  it('keeps the read and create screen unchanged without edit or delete', () => {
+    show({ appName: 'Claude', permissions: ['documents:create', 'documents:read', 'mcp:read'] });
+    const limits = document.querySelector('.consent-limits p')!.textContent;
+    expect(limits).toBe(
+      '코드나 내 컴퓨터의 파일을 바꾸지 못하고, 수정과 실행은 연결한 AI가 해요. 저장한 문서는 Dev AI 서버에 보관돼요. 저장된 문서를 고치거나 지우지는 못해요. 읽은 문서 내용은 요청 앱으로 전달돼요. 절차를 찾거나 검사할 때 보낸 글은 Dev AI 서버로 전달돼요.',
+    );
+    expect(screen.queryByText('지운 문서는 되살릴 수 없어요')).toBeNull();
   });
 
   it.each([

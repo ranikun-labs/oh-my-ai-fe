@@ -4,6 +4,8 @@ const PERMISSION_MEANINGS: ReadonlyMap<string, readonly string[]> = new Map([
   ['mcp:read', ['답변 절차와 점검표 가져오기', '요청에 맞는 절차 찾기', '보고서 형식 검사하기']],
   ['documents:read', ['내 문서 허브의 문서와 카테고리 찾고 읽기, 사용량 보기']],
   ['documents:create', ['내 문서 허브에 새 문서와 카테고리 만들기']],
+  ['documents:update', ['내 문서 허브의 문서를 고치고 다른 카테고리로 옮기기']],
+  ['documents:delete', ['내 문서 허브의 문서 지우기 (되돌릴 수 없어요)']],
 ]);
 
 // 보이는 순서는 위 표의 순서다. 모르는 권한은 받은 순서대로 뒤에 둔다. 서버로 보내는 값과는 상관없다.
