@@ -25,7 +25,12 @@ import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { createLoginApi, type LoginFailure } from '@/lib/beta-api/login';
 import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { clearAccessToken, setAccessToken } from '@/lib/beta-api/session';
-import { pendingRestore, restoreQuietly, useSignedIn } from '@/lib/beta-api/signed-in';
+import {
+  pendingRestore,
+  restoreQuietly,
+  useSignedIn,
+  withAuthStep,
+} from '@/lib/beta-api/signed-in';
 import { verifyLinkState } from '@/pages/beta/emailVerificationHandoff';
 
 export interface LoginInput {
@@ -109,7 +114,9 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
     void restoreQuietly();
   }, [plain, usesDevAi]);
 
-  const gatedSubmit: SubmitFn<LoginInput> = async (target, input) => {
+  // 로그인 요청(대기·토큰 비우기·요청·결과 반영)이 끝날 때까지 자동 복원을 시작하지 않는다(RPL-446 E-02).
+  // 대기를 안에 두어, 대기 중에 허용 화면으로 옮겨 새 복원이 끼어드는 경우를 막는다. 실패해도 표시는 0으로 돌아간다.
+  const submitLoginOnce: SubmitFn<LoginInput> = async (target, input) => {
     setFailure(null);
     setLimited(null);
     const pending = pendingRestore();
@@ -137,6 +144,8 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
     setLimited(rateLimitTextOf(result));
     return 'failed';
   };
+  const gatedSubmit: SubmitFn<LoginInput> = (target, input) =>
+    withAuthStep(() => submitLoginOnce(target, input));
   const { phase, run, ready, busy } = useGatedSubmit<LoginInput>(submitTarget, gatedSubmit);
   const navigate = useNavigate();
 

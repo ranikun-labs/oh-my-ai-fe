@@ -397,3 +397,61 @@ describe('로그아웃', () => {
     expect(menu()).toBeNull();
   });
 });
+
+// RPL-446 E-02 잔여 틈: 로그인 요청이 진행 중일 때 허용 화면으로 옮겨도 복원이 끼어들지 않는다.
+describe('로그인 요청 진행 중 복원 차단', () => {
+  it('로그인 요청을 멈춰 둔 채 허용 화면으로 가도 갱신을 보내지 않고, 로그인이 끝나면 로그인 상태가 유지된다', async () => {
+    replies.refresh = reply(400, {});
+    const releaseLogin = hold('login');
+    await open('/login');
+    type('이메일', 'synthetic01', 'insertText');
+    type('비밀번호', 'synthetic-pw', 'insertText');
+    fireEvent.click(screen.getByRole('button', { name: '로그인' }));
+    await settle();
+    expect(calls).toContain('login');
+    cleanup();
+    const refreshBefore = calls.filter((p) => p === 'refresh').length;
+    await open('/guide');
+    expect(calls.filter((p) => p === 'refresh').length).toBe(refreshBefore);
+    await settle();
+    expect(calls.filter((p) => p === 'refresh').length).toBe(refreshBefore);
+    await releaseLogin(200, { accessToken: 'synthetic-access-new' });
+    expect(devAiAuth.getAccessToken()).toBe('synthetic-access-new');
+    expect(menu()).toBe('내 계정');
+    // 다음 시험이 멈춘 응답을 기다리지 않도록 되돌린다.
+    replies.login = SIGNED_IN;
+  });
+
+  it('로그인 실패로 끝나도 진행 표시가 0으로 돌아가 다음 허용 화면에서 복원이 된다', async () => {
+    replies.refresh = reply(400, {});
+    replies.login = reply(401, {});
+    await open('/login');
+    type('이메일', 'synthetic01', 'insertText');
+    type('비밀번호', 'wrong-pw', 'insertText');
+    await press('로그인');
+    cleanup();
+    replies.refresh = SIGNED_IN;
+    const refreshBefore = calls.filter((p) => p === 'refresh').length;
+    await open('/connect');
+    expect(calls.filter((p) => p === 'refresh').length).toBe(refreshBefore + 1);
+    expect(menu()).toBe('내 계정');
+  });
+
+  it('옛 복원이 늦게 끝나도 그 뒤 로그인 결과를 덮지 않는다', async () => {
+    replies.refresh = reply(400, {});
+    replies.login = reply(200, { accessToken: 'synthetic-access-new' });
+    const releaseOld = hold('refresh');
+    await open('/guide');
+    expect(calls).toContain('refresh');
+    cleanup();
+    await open('/login');
+    type('이메일', 'synthetic01', 'insertText');
+    type('비밀번호', 'synthetic-pw', 'insertText');
+    fireEvent.click(screen.getByRole('button', { name: '로그인' }));
+    await settle();
+    await releaseOld(200, { accessToken: 'synthetic-access-old' });
+    await settle();
+    expect(devAiAuth.getAccessToken()).toBe('synthetic-access-new');
+    replies.refresh = reply(400, {});
+  });
+});
