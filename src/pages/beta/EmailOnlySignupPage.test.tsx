@@ -6,7 +6,7 @@ import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { devAiAuth } from '@/lib/devai-auth';
 import { clearSignupMarker, readSignupMarker } from '@/lib/devai-auth/signup-marker';
 import { EmailOnlySignupCodePage, EmailOnlySignupForm } from '@/pages/beta/EmailOnlySignupPage';
-import { parseLegalCurrent, type LegalCurrent } from '@/lib/legal-current';
+import { parseLegalCurrent, webSha256, type LegalCurrent } from '@/lib/legal-current';
 import { loadLegalCurrent } from '@/lib/legal-current-state';
 
 // 서버가 준 현재 버전 응답(RPL-393). 웹이 가진 버전과 맞아 가입이 열려 있는 상태다.
@@ -15,10 +15,10 @@ const LEGAL_CURRENT_OK = parseLegalCurrent({
   terms: {
     version: '1.0',
     effectiveAt: '2026-01-01T00:00:00Z',
-    sha256: 'a'.repeat(64),
+    sha256: webSha256('terms', '1.0') ?? '',
     reagree: false,
   },
-  privacy: { version: '1.1', effectiveAt: '2026-01-01T00:00:00Z', sha256: 'b'.repeat(64) },
+  privacy: { version: '1.1', effectiveAt: '2026-01-01T00:00:00Z', sha256: webSha256('privacy', '1.1') ?? '' },
   upcoming: [],
 }) as LegalCurrent;
 

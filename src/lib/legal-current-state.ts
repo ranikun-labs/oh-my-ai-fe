@@ -67,3 +67,18 @@ export function useSignupGate(): [SignupGate, () => void] {
   }, []);
   return [gateOf(result), retry];
 }
+
+// 화면이 서버 응답 자체를 볼 때 쓴다(버전 선택용). 조회 전이면 null이다.
+export function useLegalCurrentResult(): LegalCurrentResult | null {
+  const [result, setResult] = useState<LegalCurrentResult | null>(() => settled);
+  useEffect(() => {
+    let alive = true;
+    void loadLegalCurrent().then((value) => {
+      if (alive) setResult(value);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return result;
+}

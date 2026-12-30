@@ -75,9 +75,19 @@ export function parseLegalCurrent(body: unknown): LegalCurrent | null {
 
 export type SignupVersions = { termsVersion: string; privacyNoticeVersion: string };
 
-// 가입 요청에 보낼 버전. 서버의 현재 약관·처리방침이 웹이 가진 버전일 때만 준다. 아니면 null이고 새 가입을 막는다.
+// 웹이 게시한 문서 파일의 SHA-256(빌드 때 vite.config.ts가 계산해 넣는다). 키는 종류와 버전을 콜론으로 이은 값이다.
+declare const __LEGAL_DOCUMENT_SHA256__: Record<string, string>;
+
+export function webSha256(type: 'terms' | 'privacy', version: string): string | null {
+  return __LEGAL_DOCUMENT_SHA256__[type + ':' + version] ?? null;
+}
+
+// 가입 요청에 보낼 버전. 서버의 현재 약관·처리방침이 웹이 게시한 파일과 같을 때만 준다.
+// 웹에 없는 버전이거나 해시가 다르면 null이고 새 가입을 막는다. 로그인은 영향이 없다.
 export function signupVersionsFrom(current: LegalCurrent): SignupVersions | null {
   if (!WEB_TERMS_VERSIONS.includes(current.terms.version)) return null;
   if (!WEB_PRIVACY_VERSIONS.includes(current.privacy.version)) return null;
+  if (webSha256('terms', current.terms.version) !== current.terms.sha256) return null;
+  if (webSha256('privacy', current.privacy.version) !== current.privacy.sha256) return null;
   return { termsVersion: current.terms.version, privacyNoticeVersion: current.privacy.version };
 }

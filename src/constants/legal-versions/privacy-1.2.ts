@@ -1,10 +1,13 @@
-// 개인정보 처리방침 1.2 버전 문서(RPL-393). 화면은 이 파일로 1.2를 만든다. 문구 원본은 아직 privacy-policy-hub.ts에 있다(분리 1단계).
+// privacy 1.2 게시 문서(RPL-393). 문구는 src/legal/privacy-1.2.json 한 파일이 원본이다.
+// 파일 바이트의 SHA-256을 빌드 때 계산해 서버 응답의 sha256과 맞춘다(vite.config.ts의 __LEGAL_SHA256__).
+// 게시한 뒤에는 파일을 고치지 않는다. 바꾸려면 새 버전 파일을 만든다.
+import raw from '@/legal/privacy-1.2.json?raw';
+
 import type { LegalDocument } from '../legal-document';
-import type { LegalOwnerFields } from '../legal-owner-fields';
-import { buildHubPrivacyPolicy } from '../privacy-policy-hub';
 
 export const PRIVACY_DOCUMENT_1_2 = {
   type: 'privacy',
   version: '1.2',
-  build: (fields: LegalOwnerFields): LegalDocument => buildHubPrivacyPolicy(fields),
+  file: 'src/legal/privacy-1.2.json',
+  build: (): LegalDocument => JSON.parse(raw) as LegalDocument,
 } as const;

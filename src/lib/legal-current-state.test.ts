@@ -4,15 +4,15 @@ import { PRIVACY_VERSION_EMAIL } from '@/constants/privacy-policy';
 import { TERMS_VERSION } from '@/constants/terms-version';
 import type { LegalCurrentResult } from '@/lib/devai-auth/client';
 import { gateOf } from '@/lib/legal-current-state';
-import { parseLegalCurrent } from '@/lib/legal-current';
+import { parseLegalCurrent, webSha256 } from '@/lib/legal-current';
 
 const SHA = 'c'.repeat(64);
 
 function okWith(terms: string, privacy: string): LegalCurrentResult {
   const current = parseLegalCurrent({
     serverTime: '2026-12-30T08:00:00Z',
-    terms: { version: terms, effectiveAt: '2026-01-01T00:00:00Z', sha256: SHA, reagree: false },
-    privacy: { version: privacy, effectiveAt: '2026-12-30T08:00:00Z', sha256: SHA },
+    terms: { version: terms, effectiveAt: '2026-01-01T00:00:00Z', sha256: webSha256('terms', terms) ?? SHA, reagree: false },
+    privacy: { version: privacy, effectiveAt: '2026-12-30T08:00:00Z', sha256: webSha256('privacy', privacy) ?? SHA },
     upcoming: [],
   });
   if (current === null) throw new Error('fixture must parse');

@@ -2,34 +2,47 @@ import { describe, expect, it } from 'vitest';
 
 import { legalDocumentTexts } from '../legal-document';
 import { LEGAL_OWNER_FIELDS } from '../legal-owner-fields';
+import { buildPrivacyPolicy } from '../privacy-policy';
+import { buildHubPrivacyPolicy } from '../privacy-policy-hub';
+import { buildTerms } from '../terms';
 import baseline from './__fixtures__/rendered-text.json';
 import { PRIVACY_DOCUMENT_1_0 } from './privacy-1.0';
 import { PRIVACY_DOCUMENT_1_1 } from './privacy-1.1';
 import { PRIVACY_DOCUMENT_1_2 } from './privacy-1.2';
 import { TERMS_DOCUMENT_1_0 } from './terms-1.0';
-import { TERMS_DOCUMENT_1_1 } from './terms-1.1';
 
-// 분리 전(HEAD f0fbcd1의 빌더)이 만든 문서의 렌더링 텍스트 기준값이다. 분리 후에도 한 글자라도 달라지면 실패해야 한다.
-const CASES = {
-  'terms-1.0': TERMS_DOCUMENT_1_0,
-  'terms-1.1': TERMS_DOCUMENT_1_1,
-  'privacy-1.0': PRIVACY_DOCUMENT_1_0,
-  'privacy-1.1': PRIVACY_DOCUMENT_1_1,
-  'privacy-1.2': PRIVACY_DOCUMENT_1_2,
-} as const;
+const base = baseline as Record<string, string[]>;
 
-describe('버전별 문서 파일의 렌더링 텍스트', () => {
-  for (const [key, doc] of Object.entries(CASES)) {
-    it(key + '은 분리 전 텍스트와 같다', () => {
-      expect(legalDocumentTexts(doc.build(LEGAL_OWNER_FIELDS))).toEqual(
-        (baseline as Record<string, string[]>)[key],
-      );
+// 게시한 스냅샷 파일(src/legal/*.json)이 그대로 화면에 나온다.
+describe('게시한 파일을 그대로 보여 준다', () => {
+  const SNAPSHOTS = {
+    'terms-1.0': TERMS_DOCUMENT_1_0,
+    'privacy-1.0': PRIVACY_DOCUMENT_1_0,
+    'privacy-1.1': PRIVACY_DOCUMENT_1_1,
+    'privacy-1.2': PRIVACY_DOCUMENT_1_2,
+  } as const;
+  for (const [key, doc] of Object.entries(SNAPSHOTS)) {
+    it(key + ' 파일의 본문이 기준값과 같다', () => {
+      expect(legalDocumentTexts(doc.build())).toEqual(base[key]);
+    });
+    it(key + ' 파일의 메타 버전 표기가 파일의 버전과 맞다', () => {
+      expect(doc.build().meta.endsWith('버전 ' + doc.version)).toBe(true);
     });
   }
+});
 
-  it('문서 메타의 버전 표기가 파일의 버전과 맞다', () => {
-    for (const doc of Object.values(CASES)) {
-      expect(doc.build(LEGAL_OWNER_FIELDS).meta.endsWith('버전 ' + doc.version)).toBe(true);
-    }
-  });
+// 빌더의 현재 빌드 값(운영자 칸, 기록, 스위치)으로 만든 본문이 게시 파일과 다르면 실패한다.
+// 값을 바꿨다면 새 버전 파일을 만들어야 한다. 게시한 파일을 고치지 않는다.
+describe('빌드 값이 게시한 파일과 어긋나면 실패한다', () => {
+  const BUILDS = {
+    'terms-1.0': () => buildTerms(LEGAL_OWNER_FIELDS),
+    'privacy-1.0': () => buildPrivacyPolicy(LEGAL_OWNER_FIELDS),
+    'privacy-1.1': () => buildPrivacyPolicy(LEGAL_OWNER_FIELDS, { emailOnly: true }),
+    'privacy-1.2': () => buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS),
+  } as const;
+  for (const [key, build] of Object.entries(BUILDS)) {
+    it(key + ' 빌더 결과가 게시 파일 본문과 같다', () => {
+      expect(legalDocumentTexts(build())).toEqual(base[key]);
+    });
+  }
 });

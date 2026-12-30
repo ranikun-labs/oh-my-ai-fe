@@ -32,6 +32,7 @@ vi.mock('@/lib/beta-api/disconnect-handoff', async (importOriginal) => ({
 }));
 
 import { forgetLegalCurrent } from '@/lib/legal-current-state';
+import { webSha256 } from '@/lib/legal-current';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
@@ -55,10 +56,10 @@ const LEGAL_OK = {
   terms: {
     version: '1.0',
     effectiveAt: '2026-01-01T00:00:00Z',
-    sha256: 'a'.repeat(64),
+    sha256: webSha256('terms', '1.0') ?? '',
     reagree: false,
   },
-  privacy: { version: '1.1', effectiveAt: '2026-01-01T00:00:00Z', sha256: 'b'.repeat(64) },
+  privacy: { version: '1.1', effectiveAt: '2026-01-01T00:00:00Z', sha256: webSha256('privacy', '1.1') ?? '' },
   upcoming: [],
 };
 

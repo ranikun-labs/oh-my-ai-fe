@@ -11,16 +11,17 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';
+import { webSha256 } from '@/lib/legal-current';
 
 const LEGAL_OK = {
   serverTime: '2026-12-30T08:00:00Z',
   terms: {
     version: '1.0',
     effectiveAt: '2026-01-01T00:00:00Z',
-    sha256: 'a'.repeat(64),
+    sha256: webSha256('terms', '1.0') ?? '',
     reagree: false,
   },
-  privacy: { version: '1.1', effectiveAt: '2026-01-01T00:00:00Z', sha256: 'b'.repeat(64) },
+  privacy: { version: '1.1', effectiveAt: '2026-01-01T00:00:00Z', sha256: webSha256('privacy', '1.1') ?? '' },
   upcoming: [],
 };
 
