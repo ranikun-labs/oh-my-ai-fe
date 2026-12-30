@@ -1,5 +1,8 @@
 // 방문 통계 문구는 스위치 하나로 바닥글과 처리방침에서 함께 넣고 뺀다(RPL-626).
 import { renderToString } from 'react-dom/server';
+import { vi, describe, expect, it } from 'vitest';
+
+import { PRIVACY_DOCUMENT_1_2 } from '@/constants/legal-versions/privacy-1.2';
 
 // 시행일 값에 기대지 않도록 이메일 처리방침 시행일을 빈칸으로 고정한다(RPL-673).
 // 이 시험들은 처리방침 1.2와 이용약관 1.1을 게시하지 않은 화면을 본다. 실제 기록의 게시 판정은 privacy-policy-hub.test.tsx가 고정한다.
@@ -43,8 +46,11 @@ describe.each([true, false, null])('방문 통계 스위치가 %s일 때', (valu
           <AppRouter />
         </StaticRouter>,
       );
-    // 처리방침 화면은 본문 9절과 바닥글에 한 번씩, 다른 화면은 바닥글에 한 번 나온다.
-    expect(count(at('/privacy'))).toBe(enabled ? 2 : 0);
+    // 게시한 처리방침(src/legal 스냅샷)에는 방문 통계 본문이 없다. 그래서 처리방침 화면에는 바닥글 문구만 나온다.
+    // 스위치가 참인데 게시 문서에 본문이 없으면 화면은 초안으로 막힌다(아래 시험).
+    const publishedHasBody = JSON.stringify(PRIVACY_DOCUMENT_1_2.build()).includes('Cloudflare Web Analytics');
+    expect(count(at('/privacy'))).toBe((publishedHasBody ? 1 : 0) + (enabled ? 1 : 0));
+    if (value === true && !publishedHasBody) expect(at('/privacy')).toContain('초안이에요');
     expect(count(at('/connect'))).toBe(enabled ? 1 : 0);
     const notice = renderToString(
       <StaticRouter location="/">
@@ -56,3 +62,4 @@ describe.each([true, false, null])('방문 통계 스위치가 %s일 때', (valu
     vi.doUnmock('@/constants/legal-owner-fields');
   });
 });
+
