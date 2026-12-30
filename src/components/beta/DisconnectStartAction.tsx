@@ -41,7 +41,7 @@ const FAILURES: Partial<Record<Phase, string>> = {
 };
 
 // 해제 시작 버튼. 준비 확인(ready)과 기동 요청(wake)을 ①(최상위 이동) 전에 끝낸다.
-// 기능 플래그가 꺼져 있거나 해제 설정이 비어 있으면 아무것도 보이지 않는다(요청 0건). 그때의 안내는 연결 화면이 한다.
+// 승인된 API 주소가 없는 빌드이거나 해제 설정이 비어 있으면 아무것도 보이지 않는다(요청 0건). 그때의 안내는 연결 화면이 한다.
 function transportOf() {
   return createWakeTransport({
     fetch: (url, init) => fetch(url, init),

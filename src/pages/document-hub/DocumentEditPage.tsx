@@ -15,6 +15,7 @@ import { DEFAULT_CATEGORY_NAME, errorText } from './copy';
 import { useArrivalFocus, useHub } from './hub-context';
 import { MarkdownView } from './MarkdownView';
 import { HubDialog, HubFailure, HubLoading } from './parts';
+import { StorageNoticeDialog } from './StorageNoticeDialog';
 import { useLeaveGuard } from './useLeaveGuard';
 import { useLoad } from './useLoad';
 import { useReturnFocus } from './useReturnFocus';
@@ -64,8 +65,19 @@ interface EditorProps {
 }
 
 function Editor({ current, first, onReload }: EditorProps) {
-  const { client, categories, search, refresh, endFirst, holdFirst, denied, resume, closeKept } =
-    useHub();
+  const {
+    client,
+    categories,
+    search,
+    refresh,
+    endFirst,
+    holdFirst,
+    denied,
+    resume,
+    closeKept,
+    noticeSeen,
+    confirmNotice,
+  } = useHub();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const wanted = categories.find((category) => category.id === params.get('category'));
@@ -123,6 +135,8 @@ function Editor({ current, first, onReload }: EditorProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DocumentHubErrorCode | null>(null);
   const [copied, setCopied] = useState<'done' | 'failed' | null>(null);
+  // 안내를 확인하면 이어서 할 저장. null이면 묻고 있지 않다.
+  const [noticeFor, setNoticeFor] = useState<{ asNew: boolean } | null>(null);
   const [resuming, setResuming] = useState(false);
   const [resumeNote, setResumeNote] = useState<string | null>(null);
   const [saver] = useState(() => createDocumentSaver(client, current));
@@ -171,7 +185,7 @@ function Editor({ current, first, onReload }: EditorProps) {
     if (first) (closeKept ?? endFirst)?.();
   }
 
-  async function save(asNew: boolean) {
+  async function save(asNew: boolean, confirmed = noticeSeen) {
     if (busy || kept) return;
     setAttempted(true);
     if (title.trim() === '') {
@@ -180,6 +194,11 @@ function Editor({ current, first, onReload }: EditorProps) {
     }
     if (mustPick) {
       document.getElementById('dh-category')?.focus();
+      return;
+    }
+    // 앞선 안내는 글을 따로 저장하지 않는다고 했다. 저장한다는 안내를 확인하기 전에는 아무것도 보내지 않는다.
+    if (!confirmed) {
+      setNoticeFor({ asNew });
       return;
     }
     setBusy(true);
@@ -512,7 +531,7 @@ function Editor({ current, first, onReload }: EditorProps) {
         ) : (
           <div className="dh-help">
             <p id="dh-private-help" className="dh-note">
-              비밀번호나 주민등록번호 같은 정보는 적지 마세요.
+              비밀번호나 주민등록번호, 건강 정보처럼 민감한 정보와 다른 사람의 정보는 적지 마세요.
             </p>
             {kept ? null : (
               <p id="dh-marks-help" className="dh-note">
@@ -552,6 +571,17 @@ function Editor({ current, first, onReload }: EditorProps) {
         ) : null}
       </div>
 
+      {noticeFor !== null && !kept ? (
+        <StorageNoticeDialog
+          onClose={() => setNoticeFor(null)}
+          onConfirm={() => {
+            const { asNew } = noticeFor;
+            setNoticeFor(null);
+            confirmNotice();
+            void save(asNew, true);
+          }}
+        />
+      ) : null}
       {guard.asking ? (
         <HubDialog titleId="dh-leave-title" title="쓰던 글을 버리고 나갈까요?" onClose={guard.stay}>
           <p>

@@ -1,4 +1,3 @@
-// 문서 허브 화면을 여는 스위치. 정확히 'true'일 때만 메뉴와 주소가 생긴다. RPL-633.
-// 아직 공개 전이라 운영 빌드에서는 켤 수 없다(scripts/document-hub-gate.ts).
-export const DOCUMENT_HUB_OPEN: boolean =
-  import.meta.env.VITE_DEVAI_DOCUMENT_HUB_ENABLED === 'true';
+// 문서 허브 메뉴와 주소를 여는지. 빌드가 조건을 계산해 넣는 상수이고 빌드 변수로는 바꿀 수 없다(RPL-633).
+// 조건: 승인된 API 주소, 확정된 법률 확인 기록, 빌드 당일(한국 시간)까지 온 시행일(scripts/document-hub-gate.ts의 resolveHubOpen).
+export const DOCUMENT_HUB_OPEN: boolean = import.meta.env.DOCUMENT_HUB_OPEN === 'true';

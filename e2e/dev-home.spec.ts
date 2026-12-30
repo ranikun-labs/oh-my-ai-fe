@@ -4,7 +4,6 @@ import { expect, test, type Page } from '@playwright/test';
 
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
 const SIGNUP_READY = env?.DEVAI_MOCK_E2E === '1';
-const LOGIN_ONLY = env?.DEVAI_LOGIN_ONLY_E2E === '1';
 
 test.use({
   launchOptions: {
@@ -156,10 +155,7 @@ test('every home link opens a real page without a page error', async ({ page }) 
     ['main', '무료로 시작하기', /\/beta\/signup$/],
     ['main', '가입하기', /\/beta\/signup$/],
   ];
-  const whenClosed: [string, string, RegExp][] = [
-    ['main', '사용 가이드 보기', /\/guide$/],
-    ...(LOGIN_ONLY ? [['header', '로그인', /\/login$/] as [string, string, RegExp]] : []),
-  ];
+  const whenClosed: [string, string, RegExp][] = [['main', '사용 가이드 보기', /\/guide$/]];
   const targets = [...common, ...(SIGNUP_READY ? whenReady : whenClosed)];
 
   await page.goto('/');
@@ -179,8 +175,6 @@ test('every home link opens a real page without a page error', async ({ page }) 
   expect(errors).toEqual([]);
   // 로그인이 되는 빌드는 로그인 화면을 열 때 남은 로그인을 한 번 확인한다. 그 밖의 요청은 없다.
   expect(external).toEqual(
-    SIGNUP_READY || LOGIN_ONLY
-      ? ['https://api.devai.ranikunlabs.com/api/v1/auth/dev-ai/session/refresh']
-      : [],
+    SIGNUP_READY ? ['https://api.devai.ranikunlabs.com/api/v1/auth/dev-ai/session/refresh'] : [],
   );
 });

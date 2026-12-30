@@ -120,6 +120,11 @@ async function open(path: string, documents: number) {
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+// 계정 화면을 새로 열면 첫 저장 때 안내를 한 번 확인한다. 이미 확인했으면 바로 저장된다.
+const save = () => {
+  press('저장하기');
+  if (screen.queryByRole('button', { name: '확인하고 저장하기' })) press('확인하고 저장하기');
+};
 
 describe('document hub screens on the api', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -129,7 +134,7 @@ describe('document hub screens on the api', () => {
     await screen.findByLabelText('제목');
     type('제목', '새 글');
     type('내용', '안녕');
-    press('저장하기');
+    save();
     expect(await screen.findByRole('heading', { level: 1, name: '새 글' })).toBeVisible();
     expect(state.calls.filter((call) => call.startsWith('POST'))).toEqual(['POST /documents']);
   });
@@ -141,7 +146,7 @@ describe('document hub screens on the api', () => {
     type('내용', '남아야 하는 글');
     state.valid = null;
     state.refreshOpen = false;
-    press('저장하기');
+    save();
     const link = await screen.findByRole('link', { name: '새 탭에서 로그인하기' });
     expect(link).toHaveAttribute('target', '_blank');
     expect(screen.getByLabelText('내용')).toHaveValue('남아야 하는 글');
@@ -153,7 +158,7 @@ describe('document hub screens on the api', () => {
     state.refreshOpen = true;
     press('이어서 쓰기');
     expect(await screen.findByText(/다시 로그인했어요/)).toBeVisible();
-    press('저장하기');
+    save();
     expect(await screen.findByRole('heading', { level: 1, name: '쓰던 글' })).toBeVisible();
     expect(await hubs.a.getUsage()).toMatchObject({ value: { documentCount: 2 } });
   });
@@ -170,7 +175,7 @@ describe('document hub screens on the api', () => {
     type('제목', '앞 계정의 글');
     type('내용', '잃으면 안 되는 글');
     switchElsewhere(state);
-    press('저장하기');
+    save();
     expect(await screen.findByText('다른 계정으로 바뀌어 저장할 수 없어요.')).toBeVisible();
     expect(screen.getByLabelText('내용')).toHaveValue('잃으면 안 되는 글');
     // 사라진 저장 단추 대신 안내로 초점이 가고, 다음 순서가 복사 단추다.
@@ -213,6 +218,7 @@ describe('document hub screens on the api', () => {
     type('새 카테고리', '여행');
     switchElsewhere(state);
     press('만들기');
+    press('확인하고 저장하기');
     expect(await screen.findByText('다른 계정으로 바뀌어 저장할 수 없어요.')).toBeVisible();
     expect(screen.queryByLabelText('새 카테고리')).toBeNull();
     expect(screen.getByLabelText('내용')).toHaveValue('첫 글');
@@ -256,7 +262,7 @@ describe('document hub screens on the api', () => {
     type('제목', '하나여야 하는 글');
     type('내용', '첫 글');
     state.loseNextWrite = true;
-    press('저장하기');
+    save();
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(
       '저장됐는지 확인하지 못했어요. 쓴 글은 이 화면에 그대로 있어요.',
@@ -270,7 +276,7 @@ describe('document hub screens on the api', () => {
     );
     press('계속 쓰기');
     type('내용', '고친 글');
-    press('저장하기');
+    save();
     expect(await screen.findByText('저장했어요.')).toBeVisible();
     expect(screen.getByText('고친 글', { selector: '.dh-body p' })).toBeVisible();
     expect(await hubs.a.getUsage()).toMatchObject({ value: { documentCount: 2 } });
@@ -285,13 +291,13 @@ describe('document hub screens on the api', () => {
     type('제목', '확인할 글');
     type('내용', '앞서 보낸 글');
     state.loseNextWrite = true;
-    press('저장하기');
+    save();
     await screen.findByText(/저장됐는지 확인하지 못했어요/);
     type('내용', '버린 글');
     let release = () => {};
     state.holdNextWrite = new Promise((resolve) => (release = resolve));
     state.calls.length = 0;
-    press('저장하기');
+    save();
     await waitFor(() => expect(state.holdNextWrite).toBeNull());
     press('취소');
     press('버리고 나가기');
@@ -315,10 +321,10 @@ describe('document hub screens on the api', () => {
     await screen.findByLabelText('내용');
     type('내용', '둘째 글');
     state.loseNextWrite = true;
-    press('저장하기');
+    save();
     expect(await screen.findByRole('alert')).toHaveTextContent('저장됐는지 확인하지 못했어요.');
     type('내용', '셋째 글');
-    press('저장하기');
+    save();
     expect(await screen.findByText('저장했어요.')).toBeVisible();
     expect(screen.getByText('셋째 글', { selector: '.dh-body p' })).toBeVisible();
   });

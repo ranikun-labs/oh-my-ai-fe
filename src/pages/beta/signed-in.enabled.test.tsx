@@ -13,10 +13,9 @@ vi.mock('@/lib/devai-auth', async () => {
     }),
   };
 });
-vi.mock('@/constants/signup-open', () => ({ SIGNUP_OPEN: true }));
+vi.mock('@/constants/service-open', () => ({ SERVICE_OPEN: true }));
 vi.mock('@/lib/beta-api/google-login', () => ({
   googleLoginAvailable: () => true,
-  googleButtonVisible: () => true,
   buildGoogleStartHref: () => 'https://api.example.test/google/start',
 }));
 

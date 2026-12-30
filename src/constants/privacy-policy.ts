@@ -2,6 +2,12 @@
 // 대괄호 숫자([130] 등)는 아직 확정하지 않은 기간이다. 값을 확정한 기록을 남긴 뒤 대괄호를 뺀다. 남아 있으면 초안 표시가 유지되고 가입이 열린 운영 빌드가 실패한다.
 // 운영자가 채우는 값은 여기에 적지 않고 legal-owner-fields.ts 한 곳에서 가져온다.
 import {
+  hubEffectiveAt,
+  hubPrivacyPublished,
+  PRIVACY_HUB_LEGAL,
+  type HubLegalRecord,
+} from './document-hub-legal';
+import {
   EMAIL_PRIVACY_EFFECTIVE_DATE,
   EMAIL_PRIVACY_NOTICE_DATE,
   isCalendarDate,
@@ -14,7 +20,7 @@ import {
 import { SERVER_LOG_RETENTION } from './legal-periods';
 import { ANALYTICS_NOTICE_TEXT } from './public-notice';
 import { PUBLISHED_COPY, type CopyTable } from './document-hub-copy';
-import type { LegalDocument } from './legal-document';
+import type { LegalBlock, LegalDocument } from './legal-document';
 
 // 탈퇴한 계정의 번호와 이용 중단 표시를 지우는 기한. 인증 계약의 상한과 같아야 한다.
 const WITHDRAWN_MARK_PERIOD = '100일';
@@ -23,15 +29,17 @@ const WITHDRAWN_MARK_EXCEPTION =
 // 문의 메일은 운영자가 직접 지운다. 메일함과 휴지통에서 모두 지우는 기한이다.
 const INQUIRY_MAIL_PERIOD = '60일';
 
-// 스위치가 꺼진 기본 문서. 후보 문구와 행은 document-hub-candidates.ts가 따로 만든다.
+// 지금 공개된 기본 문서. 후보 문구와 행은 document-hub-candidates.ts가 따로 만든다.
 export interface PolicyExtras {
+  // 1절 표의 '도구 사용' 다음에 더하는 줄.
+  infoRows: string[][];
   retentionRows: string[][];
   deleteItems: string[];
-  // 머리말 시행일을 따로 쓸 때만 넣는다(후보 문서).
-  effectiveDate?: string;
+  // 1.2의 머리말. 넣으면 시행일, 변경 안내일, 버전, 변경 안내를 모두 이 값으로 쓴다. 없으면 1.0 또는 1.1 규칙 그대로다.
+  head?: { version: string; effectiveDate: string; noticeDate: string; intro: LegalBlock[] };
 }
 
-const NO_EXTRAS: PolicyExtras = { retentionRows: [], deleteItems: [] };
+const NO_EXTRAS: PolicyExtras = { infoRows: [], retentionRows: [], deleteItems: [] };
 
 // 이메일로만 가입하는 문구(아이디 설명)를 쓸지 정한다. 처리방침 화면은 시행일이 정해졌는지로 정하고, 가입 스위치와는 무관하다(RPL-673).
 // 꺼진 기본 문서의 문구는 이 값과 상관없이 지금 그대로다(__fixtures__/legal-hub-off.json이 고정한다).
@@ -43,6 +51,7 @@ export interface PolicyOptions {
 // 1.1 화면은 시행일 전에 예고로 게시할 수 있다. 실제로 적용되는 버전은 appliedPrivacyVersion이 정한다.
 export const PRIVACY_VERSION_BEFORE_EMAIL = '1.0';
 export const PRIVACY_VERSION_EMAIL = '1.1';
+export const PRIVACY_VERSION_HUB = '1.2';
 
 // 1.1에서 바뀐 점. 표준 지침(제21조)에 따라 변경 전·후를 나란히 적는다(RPL-673).
 // 두 문장은 아래 문안 상수와 같은 값이다. 시험이 실제 문안과 같은지 확인한다.
@@ -70,12 +79,16 @@ export function koreaToday(now: Date = new Date()): string {
 }
 
 // 지금 적용 중인 처리방침 버전(RPL-673). 시행일이 한국 시간 오늘 이전 또는 당일이면 1.1, 없거나 미래면 1.0이다.
+// 1.2는 처리방침 1.2 기록(PRIVACY_HUB_LEGAL)이 게시 조건을 채우고 그 시행일이 됐을 때만 적용한다(RPL-633). 처리방침 화면과 같은 판정(hubPrivacyPublished)을 쓴다.
 // 예고 기간의 1.1 화면도 1.0을 보낸다. 서버 버전이 1.0인 동안 1.1을 보내면 가입이 409로 막히기 때문이다.
 // 가입 화면은 연 순간 한 번만 이 값을 정하고, 전송할 때 다시 계산하지 않는다(usePrivacyVersionAtOpen).
 export function appliedPrivacyVersion(
   date: string | null = EMAIL_PRIVACY_EFFECTIVE_DATE,
   now: Date = new Date(),
+  hub: HubLegalRecord = PRIVACY_HUB_LEGAL,
 ): string {
+  if (hubPrivacyPublished(hub) && (hubEffectiveAt(hub) ?? Infinity) <= now.getTime())
+    return PRIVACY_VERSION_HUB;
   return emailPrivacyPublished(date) && date !== null && date <= koreaToday(now)
     ? PRIVACY_VERSION_EMAIL
     : PRIVACY_VERSION_BEFORE_EMAIL;
@@ -104,17 +117,21 @@ export function buildPrivacyPolicyWith(
   // 켠 문서의 시행일은 약관 시행일과 따로 둔다. 정하지 않았으면 확인 중으로 나오고, 빌드 검사가 막는다.
   const effective = emailOnly
     ? (EMAIL_PRIVACY_EFFECTIVE_DATE ?? LEGAL_BLANK_TEXT)
-    : (extras.effectiveDate ?? text('effectiveDate'));
+    : text('effectiveDate');
   const version = emailOnly ? PRIVACY_VERSION_EMAIL : PRIVACY_VERSION_BEFORE_EMAIL;
   // 1.1에는 변경 안내일을 시행일 옆에 둔다(시행 전후 모두 보인다). 1.0 문서는 이 줄을 바꾸지 않는다.
-  const meta = emailOnly
-    ? `시행일: ${effective} · 변경 안내일: ${EMAIL_PRIVACY_NOTICE_DATE} · 버전 ${version}`
-    : `시행일: ${effective} · 버전 ${version}`;
+  const { head } = extras;
+  const meta = head
+    ? `시행일: ${head.effectiveDate} · 변경 안내일: ${head.noticeDate} · 버전 ${head.version}`
+    : emailOnly
+      ? `시행일: ${effective} · 변경 안내일: ${EMAIL_PRIVACY_NOTICE_DATE} · 버전 ${version}`
+      : `시행일: ${effective} · 버전 ${version}`;
   return {
     title: '개인정보 처리방침',
     meta,
     intro: [
-      ...(emailOnly
+      ...(head?.intro ?? []),
+      ...(emailOnly && !head
         ? [
             { kind: 'text' as const, text: EMAIL_CHANGE_NOTE },
             { kind: 'text' as const, text: EMAIL_PENDING_NOTE },
@@ -174,6 +191,7 @@ export function buildPrivacyPolicyWith(
                 '위와 같음',
               ],
               ['도구 사용', copy.toolInfo, copy.toolPurpose, '계약의 이행(제15조 제1항 제4호)'],
+              ...extras.infoRows,
               [
                 '서버 요청',
                 '접속 IP, 브라우저 정보, 요청 경로, 이전 페이지 주소, 시각, 처리 결과, 계정 번호나 이를 바꾼 값, 접속 IP를 바꾼 값과 요청 횟수',

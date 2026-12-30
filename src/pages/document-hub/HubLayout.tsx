@@ -27,15 +27,24 @@ interface HubLayoutProps {
   client: DocumentHubClient;
   onResume?: () => Promise<ResumeResult>;
   onCloseKept?: () => void;
+  noticeSeen?: boolean;
 }
 
 // 카테고리 | 찾기와 목록 | 읽기·쓰기. 휴대폰과 PC가 이 한 벌을 함께 쓰고, 폭은 몇 칸을 나란히 둘지만 정한다.
 // 읽기·쓰기 칸(Outlet)은 칸 수와 상관없이 늘 같은 자리에 있어서, 폭이 바뀌어도 쓰던 글과 커서가 남는다.
-export function HubLayout({ client, onResume, onCloseKept }: HubLayoutProps) {
+export function HubLayout({
+  client,
+  onResume,
+  onCloseKept,
+  noticeSeen: seenAtStart = false,
+}: HubLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [managing, setManaging] = useState(false);
+  // 안내 확인은 메모리에만 둔다. 서버에 계정별 기록이 없어, 새로 열거나 계정이 바뀌면 다시 확인한다.
+  const [noticeSeen, setNoticeSeen] = useState(seenAtStart);
+  const confirmNotice = useCallback(() => setNoticeSeen(true), []);
   const [firstKey] = useState(location.key);
   const fits = useColumns();
   const { pathname } = location;
@@ -179,6 +188,8 @@ export function HubLayout({ client, onResume, onCloseKept }: HubLayoutProps) {
     previewId,
     search,
     refresh,
+    noticeSeen,
+    confirmNotice,
     arrived: location.key !== firstKey,
   };
   const notice = atHome ? (location.state as { notice?: string } | null)?.notice : undefined;
@@ -287,6 +298,8 @@ export function HubLayout({ client, onResume, onCloseKept }: HubLayoutProps) {
 
       {managing && !kept ? (
         <CategoryDialog
+          noticeSeen={noticeSeen}
+          confirmNotice={confirmNotice}
           client={client}
           categories={categories}
           refreshing={overview.result === null}

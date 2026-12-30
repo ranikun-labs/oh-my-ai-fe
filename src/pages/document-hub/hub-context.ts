@@ -26,6 +26,9 @@ export interface HubContext {
   search: string;
   // 문서가 바뀌었을 때 목록과 사용량을 새로 읽는다.
   refresh: () => void;
+  // 글을 저장한다는 안내를 이번에 연 화면에서 확인했는지. 확인하기 전에는 글을 보내지 않는다(RPL-633).
+  noticeSeen: boolean;
+  confirmNotice: () => void;
   // 주소로 바로 연 첫 화면이 아니라 화면 안에서 옮겨 왔는지.
   arrived: boolean;
 }

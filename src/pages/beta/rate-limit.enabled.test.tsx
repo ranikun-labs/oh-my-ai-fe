@@ -1,9 +1,7 @@
 // 요청 과다(429) 안내: 모든 인증 화면이 같은 문구를 쓴다. 실제 클라이언트를 쓰고 fetch만 가짜다. 모든 값은 합성이다.
-vi.mock('@/constants/signup-open', () => ({ SIGNUP_OPEN: true }));
-vi.mock('@/constants/password-reset-open', () => ({ PASSWORD_RESET_OPEN: true }));
+vi.mock('@/constants/service-open', () => ({ SERVICE_OPEN: true }));
 vi.mock('@/lib/beta-api/google-login', () => ({
   googleLoginAvailable: () => true,
-  googleButtonVisible: () => true,
   buildGoogleStartHref: () => 'https://api.example.test/google/start',
 }));
 vi.mock('@/lib/devai-auth', async () => {
@@ -39,7 +37,7 @@ import { MemoryRouter } from 'react-router';
 
 import { readRetryAfter, rateLimitedText } from '@/lib/beta-api/rate-limit';
 import { DisconnectReturnPage } from '@/pages/beta/DisconnectReturnPage';
-import { EmailSignupPage } from '@/pages/beta/EmailSignupPage';
+import { EmailOnlySignupForm } from '@/pages/beta/EmailOnlySignupPage';
 import { EmailVerificationPage } from '@/pages/beta/EmailVerificationPage';
 import { GoogleSignupConfirmPage } from '@/pages/beta/GoogleSignupConfirmPage';
 import { LoginPage } from '@/pages/beta/LoginPage';
@@ -95,10 +93,9 @@ const CASES: Record<string, Case> = {
   },
   '연결 해제 로그인': { page: <DisconnectReturnPage />, path: '/oauth/disconnect', act: login },
   가입: {
-    page: <EmailSignupPage />,
+    page: <EmailOnlySignupForm />,
     path: '/beta/signup',
     act: () => {
-      type('아이디', 'synthetic01');
       type('이메일', 'synthetic01@example.test');
       type('비밀번호', 'synthetic-pw-123');
       type('비밀번호 확인', 'synthetic-pw-123');

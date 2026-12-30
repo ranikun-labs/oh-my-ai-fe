@@ -8,7 +8,7 @@ import { BETA_ROUTE_PATHS } from '@/constants/routes';
 // 닫혀 있으면 그 자리에 '가입 준비 중' 안내 하나만 둔다.
 async function renderLoginWithSignup(open: boolean) {
   vi.resetModules();
-  vi.doMock('@/constants/signup-open', () => ({ SIGNUP_OPEN: open }));
+  vi.doMock('@/constants/service-open', () => ({ SERVICE_OPEN: open }));
   const { LoginPage } = await import('@/pages/beta/LoginPage');
   render(
     <MemoryRouter initialEntries={[BETA_ROUTE_PATHS.login]}>
@@ -22,7 +22,7 @@ async function renderLoginWithSignup(open: boolean) {
 describe('로그인 화면의 회원가입 자리', () => {
   afterEach(() => {
     cleanup();
-    vi.doUnmock('@/constants/signup-open');
+    vi.doUnmock('@/constants/service-open');
     vi.resetModules();
   });
 

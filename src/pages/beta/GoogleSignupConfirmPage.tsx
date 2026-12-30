@@ -7,29 +7,23 @@ import { GoogleLoginButton } from '@/components/beta/GoogleLoginButton';
 import { SignedInPanel } from '@/components/beta/SignedInPanel';
 import { SIGNUP_AGE_ID, SIGNUP_TERMS_ID, SignupNotice } from '@/components/beta/SignupNotice';
 import { TermsChangedNotice } from '@/components/beta/TermsChangedNotice';
-import { CLAUDE_CONNECTORS_URL } from '@/constants/claude-links';
 import { PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { GOOGLE_SIGNUP_NOTICE_ITEMS } from '@/constants/signup-notice';
-import { TERMS_VERSION } from '@/constants/terms-version';
-import { usePrivacyVersionAtOpen } from '@/lib/privacy-version-at-open';
+import { usePrivacyVersionAtOpen, useTermsVersionAtOpen } from '@/lib/privacy-version-at-open';
 import { buildLoginPath, reauthState, type ConsentEntry } from '@/lib/beta-api/consent-entry';
 import {
   STORAGE_BLOCKED_COPY,
   StorageBlockedError,
   startFlowDeps,
 } from '@/lib/beta-api/disconnect-browser';
-import {
-  DISCONNECT_CONFIG,
-  isDisconnectReady,
-  startDisconnect,
-} from '@/lib/beta-api/disconnect-handoff';
+import { DISCONNECT_CONFIG, startDisconnect } from '@/lib/beta-api/disconnect-handoff';
 import {
   clearGoogleDisconnectQuietly,
   readGoogleDisconnect,
   setGoogleDisconnect,
 } from '@/lib/beta-api/google-disconnect';
-import { googleButtonVisible, googleLoginAvailable } from '@/lib/beta-api/google-login';
+import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
 import { devAiAuth } from '@/lib/devai-auth';
 import type { DevAiAuthFailure, GoogleSignupView } from '@/lib/devai-auth/client';
@@ -72,6 +66,7 @@ export function GoogleSignupConfirmPage() {
   const [view, setView] = useState<GoogleSignupView | null>(null);
   // 확인 화면을 연 순간의 적용 버전(RPL-673). 전송할 때 다시 계산하지 않는다.
   const privacyVersion = usePrivacyVersionAtOpen();
+  const termsVersion = useTermsVersionAtOpen();
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState(false);
   const [attempted, setAttempted] = useState(false);
@@ -88,7 +83,7 @@ export function GoogleSignupConfirmPage() {
     if (result.kind === 'ok') {
       setView(result.view);
       // 이 화면이 보여 줄 약관이 현재 약관이 아니면 동의를 받지 않는다.
-      setStage(result.view.termsVersion === TERMS_VERSION ? 'form' : 'terms_changed');
+      setStage(result.view.termsVersion === termsVersion ? 'form' : 'terms_changed');
       return;
     }
     setLoadLimited(rateLimitTextOf(result));
@@ -126,12 +121,12 @@ export function GoogleSignupConfirmPage() {
       now.ageRequired !== shown.ageRequired
     )
       return setStage('account_changed');
-    if (now.termsVersion !== TERMS_VERSION) return setStage('terms_changed');
+    if (now.termsVersion !== termsVersion) return setStage('terms_changed');
 
     const result = await devAiAuth.confirmGoogleSignup({
       ...(shown.ageRequired ? { ageConfirmed } : {}),
       termsAgreed,
-      termsVersion: TERMS_VERSION,
+      termsVersion,
       // 신규 가입 확인에서만 처리방침 버전을 보낸다. 재동의는 보내지 않는다.
       ...(shown.kind === 'signup' ? { privacyNoticeVersion: privacyVersion } : {}),
     });
@@ -259,10 +254,8 @@ export function GoogleSignupConfirmPage() {
 
       {stage === 'restart' ? (
         <StopNotice title="Google로 다시 시작해 주세요">
-          확인 시간이 지났거나 이미 처리된 요청이에요.
-          {googleButtonVisible()
-            ? ' 이미 가입됐다면 Google로 계속하기를 눌러 로그인할 수 있어요.'
-            : null}
+          확인 시간이 지났거나 이미 처리된 요청이에요. 이미 가입됐다면 Google로 계속하기를 눌러
+          로그인할 수 있어요.
         </StopNotice>
       ) : null}
       {stage === 'account_changed' ? (
@@ -304,6 +297,11 @@ export function GoogleSignupConfirmPage() {
           <button type="button" className="beta-btn beta-btn-second" onClick={() => void load()}>
             다시 확인하기
           </button>
+          <p>
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
+              로그인 화면으로
+            </Link>
+          </p>
         </div>
       ) : null}
       {stage === 'unavailable' ? (
@@ -350,14 +348,13 @@ function StopNotice({ title, children }: { title: string; children: ReactNode })
   );
 }
 
-// 다시 동의하지 않을 때의 안내. 연결 끊기 버튼은 해제 기능을 연 빌드(VITE_DEVAI_DISCONNECT_ENABLED)에서만 나온다.
+// 다시 동의하지 않을 때의 안내. 이 화면은 Google이 열린 빌드에만 있고 연결 해제도 함께 열려 있어, 연결 끊기 버튼을 늘 둔다.
 function DeclineTerms() {
   const [failed, setFailed] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [moving, setMoving] = useState(false);
   // 화면이 바뀌기 전의 연속 클릭도 한 번만 시작하게 한다.
   const started = useRef(false);
-  const ready = isDisconnectReady(DISCONNECT_CONFIG);
   return (
     <section className="signup-notice" aria-labelledby="google-decline-title">
       <h2 id="google-decline-title" className="beta-label">
@@ -368,49 +365,39 @@ function DeclineTerms() {
         지워지거나 끊기지 않아요.
       </p>
       <p>계정 삭제는 {PRIVACY_NOTICE.generalContactChannel}으로 요청해 주세요.</p>
-      {ready ? (
-        <button
-          type="button"
-          className="beta-btn beta-btn-second"
-          disabled={moving}
-          onClick={() => {
-            if (started.current) return;
-            started.current = true;
-            let deps: ReturnType<typeof startFlowDeps> | undefined;
-            try {
-              deps = startFlowDeps();
-              setGoogleDisconnect('terms', deps.store);
-              setBlocked(false);
-              const result = startDisconnect(
-                deps,
-                DISCONNECT_CONFIG,
-                DISCONNECT_CONFIG.clientId ?? '',
-              );
-              started.current = result.kind === 'navigating';
-              if (!started.current) clearGoogleDisconnectQuietly(deps.store);
-            } catch (error) {
-              // 저장이 막히면 이동하지 않는다. 앞서 저장한 Google 표시는 지워 다음 시도를 잘못 이끌지 않게 한다.
-              started.current = false;
-              if (deps) clearGoogleDisconnectQuietly(deps.store);
-              if (!(error instanceof StorageBlockedError)) throw error;
-              setBlocked(true);
-              return;
-            }
-            setMoving(started.current);
-            setFailed(!started.current);
-          }}
-        >
-          AI 연결 끊기
-        </button>
-      ) : (
-        <p>
-          연결은{' '}
-          <a className="beta-link" href={CLAUDE_CONNECTORS_URL} target="_blank" rel="noreferrer">
-            Claude 커넥터 설정(새 탭)
-          </a>
-          에서 Dev AI를 제거해 끊을 수 있어요.
-        </p>
-      )}
+      <button
+        type="button"
+        className="beta-btn beta-btn-second"
+        disabled={moving}
+        onClick={() => {
+          if (started.current) return;
+          started.current = true;
+          let deps: ReturnType<typeof startFlowDeps> | undefined;
+          try {
+            deps = startFlowDeps();
+            setGoogleDisconnect('terms', deps.store);
+            setBlocked(false);
+            const result = startDisconnect(
+              deps,
+              DISCONNECT_CONFIG,
+              DISCONNECT_CONFIG.clientId ?? '',
+            );
+            started.current = result.kind === 'navigating';
+            if (!started.current) clearGoogleDisconnectQuietly(deps.store);
+          } catch (error) {
+            // 저장이 막히면 이동하지 않는다. 앞서 저장한 Google 표시는 지워 다음 시도를 잘못 이끌지 않게 한다.
+            started.current = false;
+            if (deps) clearGoogleDisconnectQuietly(deps.store);
+            if (!(error instanceof StorageBlockedError)) throw error;
+            setBlocked(true);
+            return;
+          }
+          setMoving(started.current);
+          setFailed(!started.current);
+        }}
+      >
+        AI 연결 끊기
+      </button>
       {blocked ? (
         <p className="beta-alert beta-alert-danger" role="alert">
           {STORAGE_BLOCKED_COPY}

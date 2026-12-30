@@ -27,7 +27,7 @@ function openTracked(client: DocumentHubClient, path = '/documents') {
     <MemoryRouter initialEntries={[path]}>
       <Where onLocation={(value) => (seen.current = value)} />
       <Routes>
-        <Route path="/documents/*" element={<DocumentHubApp client={client} />} />
+        <Route path="/documents/*" element={<DocumentHubApp client={client} noticeSeen />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -38,7 +38,7 @@ function open(client: DocumentHubClient, path = '/documents') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/documents/*" element={<DocumentHubApp client={client} />} />
+        <Route path="/documents/*" element={<DocumentHubApp client={client} noticeSeen />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -75,6 +75,8 @@ function HubHarness({ client, categories }: { client: DocumentHubClient; categor
     closeKept: undefined,
     search: '',
     refresh: () => {},
+    noticeSeen: true,
+    confirmNotice: () => {},
     arrived: false,
   };
   return <Outlet context={context} />;
@@ -539,7 +541,8 @@ describe('document hub screens', () => {
   it.each(['/documents/new', '/documents'])('tells me what not to write at %s', async (path) => {
     open(createMockDocumentHub(path === '/documents' ? 'empty' : 'normal'), path);
     const text = await screen.findByLabelText('내용');
-    const warning = '비밀번호나 주민등록번호 같은 정보는 적지 마세요.';
+    const warning =
+      '비밀번호나 주민등록번호, 건강 정보처럼 민감한 정보와 다른 사람의 정보는 적지 마세요.';
     expect(screen.getByText(warning)).toBeVisible();
     expect(text).toHaveAccessibleDescription(new RegExp(`^${warning} #이나`));
     press('미리보기');
@@ -747,7 +750,7 @@ describe('document hub screens', () => {
         <Routes>
           <Route
             path="/documents/*"
-            element={<DocumentHubApp client={real} onCloseKept={() => {}} />}
+            element={<DocumentHubApp client={real} noticeSeen onCloseKept={() => {}} />}
           />
         </Routes>
       </MemoryRouter>,
@@ -1468,7 +1471,7 @@ describe('document hub screens', () => {
       <MemoryRouter initialEntries={['/documents/new']}>
         <Link to="/guide?a=1">가이드</Link>
         <Routes>
-          <Route path="/documents/*" element={<DocumentHubApp client={real} />} />
+          <Route path="/documents/*" element={<DocumentHubApp client={real} noticeSeen />} />
           <Route path="/guide" element={<p>가이드 화면</p>} />
         </Routes>
       </MemoryRouter>,
@@ -1490,7 +1493,7 @@ describe('document hub screens', () => {
         <Routes>
           <Route
             path="/documents/*"
-            element={<DocumentHubApp client={createMockDocumentHub('normal')} />}
+            element={<DocumentHubApp client={createMockDocumentHub('normal')} noticeSeen />}
           />
           <Route path="/guide" element={<p>가이드 화면</p>} />
         </Routes>

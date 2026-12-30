@@ -3,8 +3,8 @@ import { MemoryRouter } from 'react-router';
 
 import { InviteAlreadyAcceptedNotice } from '@/components/beta/InviteAlreadyAcceptedNotice';
 
-// 가입이 열린 빌드를 시험한다. 닫힌 빌드는 constants/signup-switch.test.tsx에 있다.
-vi.mock('@/constants/signup-open', () => ({ SIGNUP_OPEN: true }));
+// 가입이 열린 빌드를 시험한다. 닫힌 빌드는 constants/service-open.test.tsx에 있다.
+vi.mock('@/constants/service-open', () => ({ SERVICE_OPEN: true }));
 
 describe('already accepted notice', () => {
   it('says it may already be accepted with a disabled login while login is preparing', () => {

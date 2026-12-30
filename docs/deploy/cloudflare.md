@@ -37,75 +37,74 @@
 ## 4. 빌드와 배포 절차
 
 - 빌드: `pnpm build`(client, SSR, prerender, prerender 검증). 출력은 `dist/`.
-- 빌드는 네 종류다. 값은 빌드 환경에서 주입하고 번들에 공개되므로 Secret을 넣지 않는다.
+- 빌드는 두 종류다. 값은 빌드 환경에서 주입하고 번들에 공개되므로 Secret을 넣지 않는다.
 
-| 종류          | 넣는 변수                                                                 | 화면에서 되는 일                                                                                | 빌드 결과                                          |
-| ------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| 준비 중       | 없음                                                                      | 안내만 본다. 가입·로그인·연결 정보는 준비 중이다                                                | 통과                                               |
-| 로그인·연결만 | `VITE_BETA_API_ORIGIN`, `VITE_MCP_SERVER_URL`, `VITE_OAUTH_ISSUER_ORIGIN` | 이미 가입한 사람의 로그인·이메일 인증·Claude 연결. 가입은 준비 중이고 가입 요청을 보내지 않는다 | 통과                                               |
-| 가입 공개     | 위 3개 + `VITE_DEVAI_SIGNUP_OPEN=true`                                    | 위 전부 + 새 이메일 가입                                                                        | 처리방침·이용약관에 빈칸이나 임시 값이 있으면 실패 |
-| 전체 공개     | 아래 '전체 공개 빌드 변수' 8개                                            | 위 전부 + Google 가입·로그인, 연결 해제, 비밀번호 재설정                                        | 위 조건과 Google 조건을 모두 지켜야 통과           |
+| 종류    | 넣는 변수          | 화면에서 되는 일                                                                               | 빌드 결과                                                                                             |
+| ------- | ------------------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| 준비 중 | 없음               | 안내만 본다. 가입·로그인·연결 정보는 준비 중이다                                               | 통과                                                                                                  |
+| 공개    | 아래 주소 변수 3개 | 이메일 가입, Google 가입·로그인, 로그인, 이메일 인증, 비밀번호 재설정, Claude 연결과 연결 해제 | 법률 승인 값이 다르거나, 처리방침 시행일 전이거나, 처리방침·이용약관에 빈칸이나 임시 값이 있으면 실패 |
 
-자동 배포로 바꾼 뒤에는 `deploy:build`가 8개를 모두 요구한다. 일부 기능만 끄려면 다음 순서를 지킨다.
+기본 기능은 따로 켜는 변수가 없다(RPL-673). 승인된 API 주소가 있으면 모두 함께 열리고, 없으면 모두 준비 중이다. 규칙은 `src/constants/service-open-rule.ts` 하나이고 화면과 빌드 검사가 함께 쓴다. Google 로그인과 연결 해제는 같은 값을 쓰므로, Google로 가입한 사람이 스스로 연결을 끊을 화면이 늘 함께 있다.
 
-1. `scripts/deploy-build.mjs`의 `REQUIRED_PUBLIC_VARS`에서 그 변수를 빼고, `scripts/deploy-build.test.mjs`의 개수 시험도 고친 PR을 병합한다.
-2. Owner가 Cloudflare 빌드 변수에서 그 변수를 지운다.
-3. 다시 빌드해 공개한다.
+### 공개 빌드 변수
 
-급할 때는 서버 기능을 끄거나 이전 Version으로 되돌린다.
+모두 번들에 공개되는 값이며 비밀값이 아니다. 이름과 값을 그대로 넣는다. `deploy:build`는 3개 중 하나라도 없거나 다르면 실패한다.
 
-### 전체 공개 빌드 변수
+| 변수                       | 값                                      | `pnpm build`만 썼을 때 없으면                          |
+| -------------------------- | --------------------------------------- | ------------------------------------------------------ |
+| `VITE_BETA_API_ORIGIN`     | `https://api.devai.ranikunlabs.com`     | 빌드는 되지만 모든 기능이 준비 중이다                  |
+| `VITE_MCP_SERVER_URL`      | `https://mcp.devai.ranikunlabs.com/mcp` | 빌드는 되지만 연결 화면에서 서버 주소를 복사할 수 없다 |
+| `VITE_OAUTH_ISSUER_ORIGIN` | `https://oauth.devai.ranikunlabs.com`   | 빌드는 되지만 허용한 뒤 Claude로 돌아가지 못한다       |
 
-모두 번들에 공개되는 값이며 비밀값이 아니다. 이름과 값을 그대로 넣는다. `true`는 소문자이고 앞뒤 공백이 없어야 한다.
+없앤 변수는 다음 6개다: `VITE_DEVAI_SIGNUP_OPEN`, `VITE_DEVAI_EMAIL_SIGNUP_ENABLED`, `VITE_DEVAI_PASSWORD_RESET_ENABLED`, `VITE_DEVAI_GOOGLE_LOGIN_ENABLED`, `VITE_DEVAI_GOOGLE_BUTTON_ENABLED`, `VITE_DEVAI_DISCONNECT_ENABLED`. 어떤 값으로 남아 있어도 빌드와 화면에 영향이 없다. 다만 이 변경 이전의 커밋을 다시 빌드하려면 앞의 이메일 가입 변수를 뺀 5개가 필요하므로, 그럴 일이 없어진 뒤에 Cloudflare에서 지운다.
 
-| 변수                                | 값                                      | 없으면                                                 |
-| ----------------------------------- | --------------------------------------- | ------------------------------------------------------ |
-| `VITE_BETA_API_ORIGIN`              | `https://api.devai.ranikunlabs.com`     | 가입 스위치와 함께 쓰면 빌드 실패                      |
-| `VITE_MCP_SERVER_URL`               | `https://mcp.devai.ranikunlabs.com/mcp` | 빌드는 되지만 연결 화면에서 서버 주소를 복사할 수 없다 |
-| `VITE_OAUTH_ISSUER_ORIGIN`          | `https://oauth.devai.ranikunlabs.com`   | 빌드는 되지만 허용한 뒤 Claude로 돌아가지 못한다       |
-| `VITE_DEVAI_SIGNUP_OPEN`            | `true`                                  | Google과 함께 쓰면 빌드 실패                           |
-| `VITE_DEVAI_DISCONNECT_ENABLED`     | `true`                                  | Google과 함께 쓰면 빌드 실패                           |
-| `VITE_DEVAI_PASSWORD_RESET_ENABLED` | `true`                                  | 재설정 화면이 준비 중으로 나온다                       |
-| `VITE_DEVAI_GOOGLE_LOGIN_ENABLED`   | `true`                                  | 버튼 스위치와 함께 쓰면 빌드 실패                      |
-| `VITE_DEVAI_GOOGLE_BUTTON_ENABLED`  | `true`                                  | Google 화면은 동작하고 버튼만 숨는다                   |
+문서 허브는 켜는 변수가 없다. 승인된 API 주소가 있고, `src/constants/document-hub-legal.ts`의 법률 확인 기록이 모두 확정됐고, 시행일이 빌드 당일(한국 시간)이거나 그 전이면 빌드가 허브를 넣는다. 아니면 허브만 빼고 빌드는 성공한다. 판정은 빌드 기록의 `문서 허브 판정: 열림/닫힘`으로 본다. 예전 허브 변수(`VITE_DEVAI_DOCUMENT_HUB_ENABLED`, `VITE_DEVAI_DOCUMENT_HUB_API`)는 읽지 않는다. 되돌리기는 이전 Version을 다시 배포하는 것이라 이 변수가 필요 없다. 원래 넣지 않던 값이고 이전 코드로 다시 빌드하면 오히려 실패하므로, 대시보드에 있으면 이 변경을 병합하기 전에 지운다.
 
-문서 허브 변수 두 개(`VITE_DEVAI_DOCUMENT_HUB_ENABLED`, `VITE_DEVAI_DOCUMENT_HUB_API`)는 공개 전에 넣지 않는다. `deploy:build`는 하나라도 있으면 실패한다. `pnpm build`만 쓰면 `VITE_DEVAI_DOCUMENT_HUB_ENABLED=true`는 실패하고, API 변수만 넣으면 빌드는 통과하지만 허브는 열리지 않는다.
+공개 빌드는 홈·가이드·가입·연결 화면에서 Claude 웹을 '사용 가능'으로 안내한다. 그래서 서버의 가입, Google, 연결 해제, 비밀번호 재설정을 먼저 켜고 지정 계정으로 실제 Claude 웹 연결 시험을 통과한 뒤에만 승격한다. 서버 약관 목록의 버전과 시행일은 `src/constants/terms-version.ts`, `src/constants/legal-owner-fields.ts`의 `effectiveDate`와 같아야 하고, 서버 개인정보 고지의 버전은 처리방침에 적힌 버전과 같아야 한다. 시행일 전(한국 시각 0시 기준)에는 서버가 가입을 받지 않는다.
 
-먼저 주소 변수 3개만 넣은 빌드를 승격해 시행일을 공개하고 `/privacy`와 `/terms`를 확인한다. Owner가 공개를 승인하면 서버의 가입, Google, 연결 해제, 비밀번호 재설정을 켜고 확인한다. 그 뒤에만 나머지 변수 5개를 넣고 같은 커밋을 다시 빌드해 승격한다. `main` 병합과 주소 변수 3개만 넣은 빌드의 승격은 Claude 연결 시험을 기다리지 않는다. 이 빌드는 Claude 연결을 준비 중으로 안내한다. 서버 주소와 `VITE_DEVAI_SIGNUP_OPEN=true`를 함께 넣은 빌드는 홈·가이드·가입·연결 화면에서 Claude 웹을 '사용 가능'으로 안내한다. 그래서 가입을 여는 빌드는 지정 계정으로 실제 Claude 웹 연결 시험을 통과하고 서버를 켜서 확인한 뒤에만 승격한다. 서버 약관 목록의 버전과 시행일은 `src/constants/terms-version.ts`, `src/constants/legal-owner-fields.ts`의 `effectiveDate`와 같아야 하고, 서버 개인정보 고지의 버전은 처리방침에 적힌 버전과 같아야 한다. 시행일 전(한국 시각 0시 기준)에는 서버가 가입을 받지 않는다.
+이 화면은 시행일에 상관없이 가입 요청에 `privacyNoticeVersion`을 보낸다. 이 필드를 아는 서버(platform-services PR 253)를 배포한 뒤에만 공개하고, 공개한 뒤에는 이 필드를 아는 서버로만 되돌린다. 더 이전 서버로 가야 하면 웹을 먼저 되돌린다. 서버 고지 버전을 1.1로 바꾼 뒤에는 이 필드를 보내지 않는 이전 웹이나 이 필드를 모르는 서버로 되돌리지 않는다. 문제가 있으면 고친 버전을 새로 배포한다.
 
-이 화면은 스위치와 시행일에 상관없이 가입 요청에 `privacyNoticeVersion`을 보낸다. 이 필드를 아는 서버(platform-services PR 253)를 배포한 뒤에만 공개하고, 공개한 뒤에는 이 필드를 아는 서버로만 되돌린다. 더 이전 서버로 가야 하면 웹을 먼저 되돌린다. 서버 고지 버전을 1.1로 바꾼 뒤에는 이 필드를 보내지 않는 이전 웹이나 이 필드를 모르는 서버로 되돌리지 않는다. 문제가 있으면 고친 버전을 새로 배포한다.
+이메일로만 가입하는 화면(RPL-673)은 공개 빌드에 언제나 나온다. 공개 전에 같은 버전이나 더 새 버전의 탈퇴 처리 도구가 먼저 배포되어 있어야 한다. 처리방침 1.1 전환은 두 서버가 같다.
 
-이메일로만 가입하는 화면(`VITE_DEVAI_EMAIL_SIGNUP_ENABLED`, RPL-673)은 다음 순서로 켠다. 켜기 전 조건: 이메일 로그인이 먼저 켜져 있어야 하고, 같은 버전의 탈퇴 처리 도구가 먼저 배포되어 있어야 한다. (1) 서버 코드를 배포하고 서버 설정 `PLATFORM_IDENTITY_DEVAIAUTH_PRIVACYNOTICEVERSION`은 `1.0`으로 둔다. (2) 시행일(`src/constants/legal-owner-fields.ts`의 `EMAIL_PRIVACY_EFFECTIVE_DATE`, Owner와 법률 확인으로 정한 YYYY-MM-DD)을 채운 1.1 화면을 시행 전에 예고로 게시한다. 예고 기간에도 가입 요청은 적용 중인 1.0을 보내므로 서버 1.0과 맞아 가입이 막히지 않는다. 새 승인 값 등록은 이 변경이 들어간 첫 `deploy:build` 전에 한다. (3) 시행일 당일 한국 시간 0시가 지나면 서버 설정을 `1.1`로 바꾼다. 0시 뒤에 연 화면은 1.1을 보내므로 이 변경 전까지 409 TERMS_CHANGED로 멈추고 새로고침 안내가 나온다. 0시 전에 연 화면은 1.0을 보내 서버를 바꾸기 전까지 가입되며, 연 시점의 버전 1.0으로 기록된다. 기록은 어긋나지 않는다. (4) Owner가 가입 공개를 승인하면 서버 가입을 켠다. (5) `VITE_DEVAI_SIGNUP_OPEN=true`와 승인된 API 주소가 있는 상태에서 `VITE_DEVAI_EMAIL_SIGNUP_ENABLED=true`로 화면 스위치를 켜고 빌드해 공개한다. 가입이 열리지 않은 채 스위치만 켜거나, 시행일이 비어 있거나 형식이 틀리거나 오늘(한국 시간)보다 뒤이면 빌드가 실패한다. 되돌릴 때는 화면 스위치를 끄고 빌드해 공개한 뒤, 인증 대기 시간이 지나면 서버 가입을 끈다. 서버 고지 버전은 1.1로 두고, 처리방침 1.1은 내리지 않는다. 이메일로만 가입한 사람이 생긴 뒤에는 이메일 로그인을 끄지 않는다. 기존 가입자에게 재동의를 요구하는지는 아직 정하지 않았다(Owner와 법률 확인). 승인 값 등록과 공개는 가입 공개 승인 묶음에서 Owner가 한다.
+1. `privacyNoticeVersion`을 아는 서버를 배포하고 서버 설정 `PLATFORM_IDENTITY_DEVAIAUTH_PRIVACYNOTICEVERSION`은 `1.0`으로 둔다. 이때의 서버는 이메일 스위치가 있는 이전 서버다.
+2. 시행일(`src/constants/legal-owner-fields.ts`의 `EMAIL_PRIVACY_EFFECTIVE_DATE`, Owner와 법률 확인으로 정한 YYYY-MM-DD)을 채운 1.1 화면을 시행 전에 예고로 게시한다. 예고 기간에도 가입 요청은 적용 중인 1.0을 보내므로 서버 1.0과 맞아 가입이 막히지 않는다. 새 승인 값 등록은 이 변경이 들어간 첫 `deploy:build` 전에 한다.
+3. 시행일 당일 한국 시간 0시가 지나면 서버 설정을 `1.1`로 바꾼다. 0시 뒤에 연 화면은 1.1을 보내므로 이 변경 전까지 409 TERMS_CHANGED로 멈추고 새로고침 안내가 나온다. 0시 전에 연 화면은 1.0을 보내 서버를 바꾸기 전까지 가입되며, 연 시점의 버전 1.0으로 기록된다. 기록은 어긋나지 않는다.
+4. Owner가 가입 공개를 승인하면 서버의 이메일 가입을 웹보다 먼저 연다. 웹을 먼저 공개하면 아이디 없는 가입 요청이 모두 400으로 거절된다. 여는 방법은 서버 버전에 따라 다르다. 두 서버 모두 `PLATFORM_IDENTITY_DEVAIAUTH_SIGNUPENABLED`가 `true`인지 확인한다.
+   - 이전 서버(이메일 스위치가 있는 버전): `PLATFORM_IDENTITY_DEVAIAUTH_EMAILLOGIN_ENABLED=true`와 `PLATFORM_IDENTITY_DEVAIAUTH_EMAILSIGNUP_ENABLED=true`를 함께 넣는다. 이메일 로그인이 꺼져 있으면 서버가 기동하지 않는다.
+   - RPL-673 서버(이메일 스위치를 없앤 버전): 위 두 값을 읽지 않고, 배포하는 순간 이메일 로그인과 이메일 가입이 열린다. **처리방침 1.1이 이미 시행된 환경에만 배포한다.** 1.1 시행 전인 환경에 먼저 배포하지 않는다. 이전 서버로 되돌릴 때 쓰이므로 예전 변수는 배포와 함께 지우지 않는다. 배포와 되돌리기 순서는 platform-services `docs/runbooks/dev-ai-auth-config.md`의 "Features that need no switch"를 따른다.
+5. 서버를 확인한 뒤, 시행일 당일 한국 시간 0시가 지나면 웹을 빌드해 공개한다. 공개 빌드는 시행일이 비어 있거나 형식이 틀리거나 오늘(한국 시간)보다 뒤이면 실패한다.
 
-되돌리거나 일부만 닫을 때:
+되돌릴 때는 바로 앞 Version을 다시 배포한다(6장). 서버 가입까지 닫아야 하면 아래 "신규 가입만 급히 멈춘다"를 따른다. 서버 고지 버전은 1.1로 두고, 처리방침 1.1은 내리지 않는다. 이메일로만 가입한 사람이 생긴 뒤에는 이메일 로그인을 끄지 않는다. 기존 가입자에게 재동의를 요구하는지는 아직 정하지 않았다(Owner와 법률 확인). 승인 값 등록과 공개는 가입 공개 승인 묶음에서 Owner가 한다.
 
-- 전체를 되돌린다: 바로 앞에 승격한, 주소 변수 3개만 넣은 Version을 다시 배포한다(6장). 새 빌드가 필요 없어 가장 빠르다. 이미 만든 계정은 지워지지 않는다. Google로 가입한 사람은 이전 화면에서 로그인할 수 없다.
-- Google 버튼만 숨긴다: `VITE_DEVAI_GOOGLE_BUTTON_ENABLED`를 지우고 다시 빌드해 새 Version을 승격한다. Google 화면이 남아 있어 이미 가입한 사람이 연결을 끊을 수 있다.
-- Google 화면까지 끈다: `VITE_DEVAI_GOOGLE_LOGIN_ENABLED`와 `VITE_DEVAI_GOOGLE_BUTTON_ENABLED`를 함께 지우고 다시 빌드한다. 이때는 Google로 가입한 사람이 스스로 연결을 끊을 화면도 없어진다.
-- 화면만 바꿔서는 서버가 닫히지 않는다. 사고로 막아야 하면 서버의 해당 기능을 먼저 끈다.
+처리방침 1.2와 이용약관 1.1(문서 허브의 웹 글 저장)은 `src/constants/document-hub-legal.ts`의 기록 하나로 함께 게시한다(RPL-633). 허브 화면을 열기 전에 예고할 수 있다. 서버 코드는 바꾸지 않고 설정 두 개만 바꾼다.
+
+1. 법률 확인이 끝나면 기록을 채우고 [확인 중] 문구를 확정한다. 변경 안내일은 실제 배포일과 같아야 하고, 시행일 7일 전까지여야 한다(불리하거나 중요한 변경이면 30일 전까지이고 이메일로도 알린다. 이용약관 제7조). 승인 값을 새로 등록한 뒤(11.8) 배포한다. 예고 기간의 가입 요청은 약관 1.0과 처리방침 1.1을 보낸다.
+2. 예고 화면을 배포해 확인한 뒤, 시행일 전에 서버 설정 `PLATFORM_IDENTITY_DEVAIAUTH_TERMS`의 끝에 `;1.1|<시행일>|<reagree 또는 notice>`를 더한다. 1.0 항목은 지우지 않는다. 서버가 시행일 한국 시간 0시에 재기동 없이 1.1로 바꾼다. 웹보다 먼저 시행일이 오면 모든 가입이 409로 멈춘다. 반대로 시행일까지 이 목록에 1.1이 없어도, 웹은 1.1을 보내므로 신규 가입이 멈춘다. `reagree`면 1.0에 동의한 Google 이용자가 다음 로그인 때 기존 재동의 화면을 본다. 어느 쪽인지는 법률 확인으로 정한다.
+3. 시행일 0시가 지나면 서버 설정 `PLATFORM_IDENTITY_DEVAIAUTH_PRIVACYNOTICEVERSION`을 `1.2`로 바꾼다. 이 값은 스스로 바뀌지 않는다. 0시부터 바꿀 때까지 새 가입은 409 TERMS_CHANGED로 멈춘다. 0시 전에 바꾸면 그때부터 0시까지 멈춘다. 재동의를 받을 때 서버는 화면이 보여 준 버전이 아니라 이 설정값을 기록한다. 그래서 0시 직후 다른 일보다 먼저 바꾼다.
+4. 시행 뒤에는 1.0만 아는 이전 웹으로 되돌리지 않는다. 가입이 모두 409로 멈춘다. `reagree`로 정했다면 재동의도 끝낼 수 없어, 아직 다시 동의하지 않은 기존 Google 이용자의 로그인까지 막힌다. 문제가 있으면 고친 버전을 새로 배포한다. 시행 전에 예고를 거두면 서버 목록의 1.1 항목도 시행일 전에 뺀다.
+5. 문서 허브는 시행일 이후에 연다. 서버의 문서 허브 경로를 먼저 열어 확인하고, 3번을 마친 뒤 웹을 다시 빌드한다. 이미 배포한 예고 빌드는 시행일이 와도 스스로 허브를 열지 않는다. 시행일 뒤에는 다른 이유로 만든 `dev` 빌드도 허브를 열므로, 서버 경로를 시행일 전에 준비하지 못하면 시행일을 미루거나 그때까지 `dev`에 병합하지 않는다. 허브만 닫아야 하면 허브가 없는 1.1 Version(시행 전 예고 빌드)을 다시 배포한다.
+
+되돌리거나 일부만 닫을 때(웹에는 기능을 끄는 변수가 없다):
+
+- 웹을 되돌린다: 바로 앞에 승격한 Version을 다시 배포한다(6장). 새 빌드가 필요 없어 가장 빠르다. 이미 만든 계정은 지워지지 않는다. 화면만 바뀌고 서버는 닫히지 않으므로, 사고로 막아야 하면 서버의 해당 기능을 먼저 끈다.
+- 신규 가입만 급히 멈춘다: 서버 설정 `PLATFORM_IDENTITY_DEVAIAUTH_SIGNUPENABLED=false`로 바꾼다. 웹을 다시 빌드하지 않는다. 가입 화면에는 "지금은 가입을 처리할 수 없어요"가 나온다. Google 신규 가입과 인증번호 재발송도 함께 멈추고, 이미 가입한 사람의 로그인은 그대로다. 이미 받은 인증번호는 유효 시간 안에 쓸 수 있다. 이 설정은 이전 서버와 RPL-673 서버에서 똑같이 듣는다. `PLATFORM_IDENTITY_DEVAIAUTH_EMAILSIGNUP_ENABLED`는 이 용도로 쓰지 않는다. RPL-673 서버는 이 값을 읽지 않아 아무것도 멈추지 않는다. 이전 서버에서 끄면 인증을 기다리는 사람이 마칠 수 없고, 화면에는 입력이 틀렸다는 안내가 나온다. 서버 설정 변경은 Owner 확인을 받고 운영 세션에서 한다.
+- Google만 급히 멈춘다: 서버 설정 `PLATFORM_IDENTITY_DEVAIAUTH_GOOGLE_ENABLED=false`로 바꾼다. 웹을 다시 빌드하지 않는다. 버튼은 남는다. 서버가 실패 복귀(`/login/google/complete?error=general_error`)로 돌려보내면 "Google 로그인을 마치지 못했어요" 안내와 로그인 화면 링크가 나온다. 이 복귀를 넣은 서버(RPL-673)를 배포하기 전에는 앱 밖의 빈 404가 나온다. Google로만 가입한 사람은 그동안 로그인할 수 없고, 연결을 스스로 끊을 수도 없다.
+- 비밀번호 재설정만 급히 닫는다: 닫으면 404가 오고 화면은 "지금은 처리할 수 없어요"를 보인다. 로그인과 가입은 그대로다. 방법은 서버 버전에 따라 다르다.
+  - RPL-673 서버: `PLATFORM_IDENTITY_DEVAIAUTH_PASSWORDRESET_DAILYMAILLIMIT`(하루 메일 한도)를 비운다. `PLATFORM_IDENTITY_DEVAIAUTH_PASSWORDRESET_ENABLED`는 읽지 않으므로 `false`로 바꿔도 닫히지 않는다.
+  - 그 이전 서버: `PLATFORM_IDENTITY_DEVAIAUTH_PASSWORDRESET_ENABLED=false`로 바꾼다. 이 스위치를 켠 채 한도를 비우면 서버가 기동하지 않아 로그인까지 멈춘다.
+  - 그래서 한도를 비운 채 이전 서버로 되돌리면 안 된다. 되돌리기 전에 할 일은 platform-services `docs/runbooks/dev-ai-password-reset.md`의 "열기 전 확인" 끝부분을 따른다.
+- 연결 해제만 닫는다: 서버 설정 `PLATFORM_IDENTITY_DISCONNECT_ENABLED`를 끄면 404가 오고 화면은 "지금은 연결 해제를 시작할 수 없어요"를 보인다. 두 서버가 같다.
 
 ### 빌드별 주의
 
-- 로그인·연결만 여는 빌드는 승격 전에 `DEVAI_LOGIN_ONLY_E2E=1 pnpm test:e2e`로 확인한다(가짜 API, 실제 서버를 부르지 않는다). 이 값을 빼면 이 빌드 전용 시험을 건너뛴다. 전체 명령은 README의 Verification에 있다.
-- 막는 조합: `VITE_DEVAI_SIGNUP_OPEN=true`인데 승인된 API 주소가 없으면 실패한다. 가입이 닫힌 채 `VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true`여도 실패한다(Google 로그인이 새 가입으로 이어질 수 있다). Google을 켰는데 `VITE_DEVAI_DISCONNECT_ENABLED`가 `true`가 아니어도 실패한다(스스로 연결을 끊을 화면이 없다).
-- Google 로그인은 스위치가 두 개다. 기본은 둘 다 꺼짐이고, 값이 정확히 `true`일 때만 켜진다.
-
-| `VITE_DEVAI_GOOGLE_LOGIN_ENABLED` | `VITE_DEVAI_GOOGLE_BUTTON_ENABLED` | 화면에서 되는 일                                                                                                                                         | 빌드 결과                                     |
-| --------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| 비움                              | 비움                               | Google 화면과 버튼이 없다                                                                                                                                | 통과                                          |
-| `true`                            | 비움                               | 로그인 완료·가입 확인·연결 해제 화면이 동작한다. 홈·로그인·가입 화면에는 Google 버튼과 안내가 없다. 연결 화면의 'Google로 로그인하고 연결 끊기'는 보인다 | '전체 공개 빌드 변수' 표의 조건을 지켜야 통과 |
-| `true`                            | `true`                             | 위 전부 + 'Google로 계속하기' 버튼과 Google 가입 안내                                                                                                    | 위와 같음                                     |
-| 비움                              | `true`                             | 없음(눌러도 로그인을 마칠 수 없다)                                                                                                                       | 실패                                          |
-
-- 버튼을 숨기는 것은 화면 표시만 바꾼다. 서버의 Google 시작 주소를 막지 않으므로 접근 제한으로 쓰지 않는다.
-- 비밀번호 재설정 화면과 로그인 화면의 링크는 `VITE_DEVAI_PASSWORD_RESET_ENABLED=true`일 때만 나온다. 서버의 재설정 기능이 열린 뒤에만 넣는다. 끄면 준비 중 안내만 보인다.
-- 연결 해제 시작 버튼은 `VITE_DEVAI_DISCONNECT_ENABLED=true`일 때만 나온다. 서버의 해제 기능이 열린 뒤에만 넣는다. 끄면 Claude에서 커넥터를 제거하는 방법과 문의 주소를 안내한다.
+- API 주소가 승인 값과 한 글자라도 다르면 `pnpm build`는 통과하고 화면이 준비 중으로 나온다. 배포는 이를 실패로 막는 `deploy:build`로만 한다.
+- 웹은 서버 기능이 꺼져 있어도 버튼과 화면을 보인다. 그래서 서버 기능을 먼저 켜고 웹을 공개한다. 화면 표시는 접근 제한이 아니며, 막는 일은 서버가 한다.
 - 로그인·연결에 쓰는 세 변수의 뜻은 아래와 같다.
   - `VITE_BETA_API_ORIGIN`: 이메일 인증·로그인·동의 API. 비면 모두 준비 중이다.
   - `VITE_MCP_SERVER_URL`: 연결 화면의 서버 주소. 비면 서버 주소와 클라이언트 ID가 모두 준비 중이고 복사할 수 없다.
   - `VITE_OAUTH_ISSUER_ORIGIN`: 동의 확정 뒤 Claude로 돌아가는 이동 주소(`OAuthPages.tsx`의 `finishWithNonce`). 비면 서버 확정까지 끝난 뒤 이동하지 못하고 실패하므로 실제 OAuth 시험 전에 반드시 넣는다.
-- 가입을 여는 빌드는 `src/constants/legal-owner-fields.ts`에 빈칸이 있거나 처리방침·이용약관 본문에 대괄호로 표시한 임시 값(`[130]` 등)이 남아 있으면 실패한다(`scripts/legal-fields-gate.ts`). 가입이 닫힌 빌드는 통과한다. 빈칸이나 임시 값이 있으면 처리방침·이용약관이 초안 표시로 나온다. 지정 계정 시험용 닫힌 빌드는 Owner가 승격 때 승인하면 올릴 수 있다. 화면 시험만 할 때는 배포 폴더를 쓰지 않는 `pnpm build:e2e-mock`을 쓴다.
-- 나머지는 출시 빌드에 필요 없다. `VITE_LOGIN_URL`, `VITE_LOGIN_ENABLED`, `VITE_CONSENT_TOKEN_URL`, `VITE_CONSENT_CONFIRM_URL`은 Dev AI 인증이 꺼진 이전 경로용이고, `VITE_APP_ORIGIN`은 아직 쓰는 화면이 없다. 두 Google 스위치는 위 표대로 Google 로그인을 켤 때만 `true`로 넣는다. `src/constants/google-server-check.ts`가 `false`면 `true`를 넣은 운영 빌드가 실패한다. 지금은 `true`이므로, 서버가 Google 신규 가입의 만 14세 확인과 약관 동의를 강제하는 것을 실제로 확인한 뒤에만 두 Google 스위치를 넣는다.
+- 공개 빌드는 `src/constants/legal-owner-fields.ts`에 빈칸이 있거나 처리방침·이용약관 본문에 대괄호로 표시한 임시 값(`[130]` 등)이 남아 있으면 실패한다(`scripts/legal-fields-gate.ts`). 승인된 API 주소가 없는 빌드는 통과한다. 빈칸이나 임시 값이 있으면 처리방침·이용약관이 초안 표시로 나온다. 화면 시험만 할 때는 배포 폴더를 쓰지 않는 `pnpm build:e2e-mock`을 쓴다.
+- 나머지는 출시 빌드에 필요 없다. `VITE_LOGIN_URL`, `VITE_LOGIN_ENABLED`, `VITE_CONSENT_TOKEN_URL`, `VITE_CONSENT_CONFIRM_URL`은 Dev AI 인증이 꺼진 이전 경로용이고, `VITE_APP_ORIGIN`은 아직 쓰는 화면이 없다. `src/constants/google-server-check.ts`가 `false`면 공개 빌드가 실패한다. 지금은 `true`다. 서버가 Google 신규 가입의 만 14세 확인과 약관 동의를 더는 강제하지 않게 되면 `false`로 되돌린다.
 - Cloudflare Web Analytics는 꺼진 상태를 기준으로 한다. 켜려면 `VISIT_STATISTICS_ENABLED`를 `true`로 바꿔 안내 문구를 먼저 내보낸다.
 - Production 브랜치: `main` 유지. Preview Builds와 Version URL은 OFF다.
 - 배포 방식은 `versions upload`로 확정했다(Owner 결정). 이 결정은 자동 배포로 바꾸기 전까지 적용한다. 전환 뒤에는 11장을 따른다. Git 연동 Deploy command는 `pnpm dlx wrangler@4.173.1 versions upload`다. `main` 병합은 Worker 버전을 등록만 하고 운영에 반영하지 않는다.
@@ -119,14 +118,13 @@
 이 웹은 가입 요청에 `ageConfirmed`·`termsAgreed`·`termsVersion`을, Claude 연결 요청에서 온 로그인에 `interactionUid`를 함께 보낸다. 서버는 모르는 필드를 400으로 거절하므로, 이 필드를 받는 서버가 없으면 가입과 연결용 로그인이 실패한다.
 
 1. 위 필드를 받는 서버를 배포하고 응답을 확인한다. 그전에는 이 웹 버전을 운영으로 승격하지 않는다(`main` 병합과 버전 등록만으로는 운영이 바뀌지 않는다).
-2. 이어서 바로 웹 버전을 승격한다. 서버 배포와 새 웹 승격 사이에는 새 Claude 연결이 거부되므로 두 작업 사이를 비우지 않는다. 승격할 Version과 되돌릴 Version(6장)을 서버 배포 전에 준비해 둔다. 이때 `VITE_DEVAI_PASSWORD_RESET_ENABLED`는 비워 둔다.
-3. 서버의 비밀번호 재설정 기능이 열린 것을 확인한 뒤 스위치를 `true`로 넣어 다시 빌드하고 승격한다.
+2. 이어서 바로 웹 버전을 승격한다. 서버 배포와 새 웹 승격 사이에는 새 Claude 연결이 거부되므로 두 작업 사이를 비우지 않는다. 승격할 Version과 되돌릴 Version(6장)을 서버 배포 전에 준비해 둔다. 서버의 비밀번호 재설정, 연결 해제, Google 기능도 이때 이미 열려 있어야 한다.
 
-Google 로그인(`VITE_DEVAI_GOOGLE_LOGIN_ENABLED`, `VITE_DEVAI_GOOGLE_BUTTON_ENABLED`)은 위 순서와 별개이며 아래가 모두 끝나기 전에는 켜지 않는다. `src/constants/google-server-check.ts`가 `true`이므로 빌드 검사는 이 순서를 대신 막아 주지 않는다.
+Google 로그인은 공개 빌드에 언제나 나오므로 아래가 모두 끝나기 전에는 공개하지 않는다. `src/constants/google-server-check.ts`가 `true`이므로 빌드 검사는 이 순서를 대신 막아 주지 않는다.
 
 - 서버가 Google 신규 가입의 연령 확인과 약관 동의를 강제하고, `/login/google/confirm`으로 돌려보내는 것을 확인한다.
 - 개인정보 처리방침의 Google 항목이 실제 서버와 같은지 다시 확인하고 법률 확인을 받는다.
-- Google로 가입한 사람이 스스로 Claude 연결을 끊을 수 있음을 실제 서버에서 확인한다. 화면은 `VITE_DEVAI_DISCONNECT_ENABLED`와 Google 스위치를 모두 켠 빌드에만 나온다.
+- Google로 가입한 사람이 스스로 Claude 연결을 끊을 수 있음을 실제 서버에서 확인한다.
 
 - 문제가 생기면 웹을 이전 버전으로 먼저 되돌린 뒤 서버를 되돌린다. 서버를 먼저 되돌리면 새 웹의 가입과 연결용 로그인이 실패한다. 웹만 되돌린 동안에도 새 Claude 연결은 거부되므로, 이어서 서버를 되돌리거나 고친 웹을 다시 승격한다.
 - 서버의 약관 버전은 `src/constants/terms-version.ts`와 같아야 한다. 다르면 모든 가입이 "약관이나 개인정보 처리방침이 바뀌었습니다"에서 멈춘다. 처리방침 버전만 달라도 새 가입이 멈춘다.
@@ -271,7 +269,7 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 | Production branch   | `main`                                      | `dev`                                                                                                                  | 확인 필요          |
 | Build command       | 확인 필요 (저장소에 정의 없음)              | `pnpm install --frozen-lockfile && pnpm deploy:build`                                                                  | 확인 필요          |
 | Deploy command      | `pnpm dlx wrangler@4.173.1 versions upload` | `pnpm dlx wrangler@4.173.1 deploy`                                                                                     | 확인 필요          |
-| 빌드 변수           | 지금 공개 빌드의 변수 8개                   | 공개 변수 8개는 바꾸지 않는다(11.4의 이름·값과 같은지 확인). 승인 값 `DEVAI_LEGAL_APPROVED_SHA256`만 새로 넣는다(11.8) | 확인 필요          |
+| 빌드 변수           | 지금 공개 빌드의 변수                       | 주소 변수 3개는 바꾸지 않는다(11.4의 이름·값과 같은지 확인). 승인 값 `DEVAI_LEGAL_APPROVED_SHA256`만 새로 넣는다(11.8) | 확인 필요          |
 | Preview·workers.dev | OFF (`wrangler.jsonc`)                      | OFF                                                                                                                    | 확인 필요          |
 
 - `deploy:build`는 format·lint·typecheck·test를 공개 변수를 뺀 환경에서 돌린다. 배포할 `dist`는 원래 변수로 만든 뒤 `verify:leakage`를 돌린다. 어느 단계든 실패하면 0이 아닌 코드로 끝나 배포가 멈춘다. 공개 변수가 있는 환경에서 `pnpm verify`를 그대로 쓰면 시험이 실패하므로 Build command에는 `pnpm deploy:build`를 넣는다.
@@ -284,60 +282,49 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 2. Production branch를 `dev`로 바꾼다.
 3. Deploy command를 `pnpm dlx wrangler@4.173.1 deploy`로 바꾼다. 한 단계로 공개되고, 출력된 Version ID를 6장·8장에 적는다.
 
-공개 변수 8개는 바꾸지 않는다. Preview와 workers.dev는 OFF 그대로다. 전환 전에 지금 공개 중인 Version ID를 8장에 적는다. 되돌릴 때 쓴다.
+주소 변수 3개는 바꾸지 않는다. Preview와 workers.dev는 OFF 그대로다. 전환 전에 지금 공개 중인 Version ID를 8장에 적는다. 되돌릴 때 쓴다.
 
 ### 11.3 위험과 막는 방법
 
-| #   | 위험                                                                                                                                                          | 막는 방법                                                                                                                                                                                                                                                   | 상태                                                            |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| 1   | 검사가 실패한 커밋이 공개된다. Workers Builds는 GitHub CI를 기다리지 않는다. `pr-verify.yml`의 `push`는 `main`만 대상이라 dev 병합 커밋에는 검사 기록이 없다. | Build command에 `pnpm deploy:build`를 넣어 실패하면 배포를 멈춘다. `dev` push를 워크플로에 추가하는 것은 11.5 제안.                                                                                                                                         | Owner 설정 필요                                                 |
-| 2   | 공개 변수가 빠지면 4개는 빌드가 실패하고, 4개는 빌드가 통과하면서 그 기능만 조용히 빠진다. 변수는 대시보드에만 있어 저장소가 알 수 없다.                      | `deploy:build`가 8개 중 하나라도 없으면 빠진 이름만 알리고 실패한다(값은 출력하지 않는다). 검사가 실패해도 변수는 지우지 않는다. 원인을 고친 뒤 다시 실행한다. 켜기 전에 11.4의 확인 목록을 본다.                                                           | 검사 구현됨, Owner 설정 확인 필요                               |
-| 3   | 허브 변수가 들어가면 미완성 기능이 공개된다.                                                                                                                  | `deploy:build`는 허브 변수가 하나라도 있으면 실패한다. `pnpm build`만 쓰면 `scripts/document-hub-gate.ts`가 스위치가 켜진 빌드를 거부하고, `check-hub-off-bundle`이 꺼진 빌드의 후보 문구를 센다. API 변수만 넣으면 빌드는 통과하지만 허브는 열리지 않는다. | 검사 구현됨                                                     |
-| 4   | 공개 후 문제가 나면 되돌려야 한다. 되돌리면 이용자 화면이 바로 바뀐다.                                                                                        | 8장에 적은 전환 직전 Version ID로 `versions deploy <ID>`를 쓴다. 되돌리기 순서는 11.6.                                                                                                                                                                      | 절차 있음, 실행은 NOT_RUN                                       |
-| 5   | 되돌린 뒤 다음 `dev` 병합이 다시 공개해 되돌림을 덮는다.                                                                                                      | 자동 공개를 멈추는 공식 방법은 Deploy command를 `versions upload`로 바꾸는 것이다. 되돌리기 순서 2단계에서 진행 중인 빌드를 끝내거나 취소한다. 원인을 고친 뒤 다시 켠다.                                                                                    | 확인 필요                                                       |
-| 6   | 아직 서버에 없는 새 기능 화면이 `dev`에 병합되면 바로 공개된다. 웹이 서버보다 먼저 나간다(4장 "서버를 먼저 배포한다").                                        | 새 기능은 스위치를 끈 상태로 병합한다. 서버 배포와 확인 뒤 Owner가 해당 변수를 추가해 켠다. 변수 추가는 별도 Owner 승인 항목이다.                                                                                                                           | 절차로만 막음                                                   |
-| 7   | 병합 승인이 standing이라 `dev` 병합이 Owner 확인 없이 이용자 화면을 바꿀 수 있다.                                                                             | 병합 전에 11.4의 확인 목록을 본다.                                                                                                                                                                                                                          | 절차로만 막음                                                   |
-| 8   | 개인정보 처리방침·이용약관·시행일이 병합만으로 발효된다.                                                                                                      | 배포 빌드가 법률 문구 지문(11.8)을 승인 값과 대조한다. 값이 다르거나 없으면 빌드가 실패해 공개되지 않는다. 승인 값을 Owner가 넣기 전까지 자동 공개는 켜지 않는다.                                                                                           | 구현됨(`deploy:build`). 변수 설정과 승인 절차는 Owner 확인 필요 |
+| #   | 위험                                                                                                                                                          | 막는 방법                                                                                                                                                                                         | 상태                                                            |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| 1   | 검사가 실패한 커밋이 공개된다. Workers Builds는 GitHub CI를 기다리지 않는다. `pr-verify.yml`의 `push`는 `main`만 대상이라 dev 병합 커밋에는 검사 기록이 없다. | Build command에 `pnpm deploy:build`를 넣어 실패하면 배포를 멈춘다. `dev` push를 워크플로에 추가하는 것은 11.5 제안.                                                                               | Owner 설정 필요                                                 |
+| 2   | 주소 변수가 빠져도 `pnpm build`는 통과하면서 기능이 조용히 빠진다. 변수는 대시보드에만 있어 저장소가 알 수 없다.                                              | `deploy:build`가 3개 중 하나라도 없으면 빠진 이름만 알리고 실패한다(값은 출력하지 않는다). 검사가 실패해도 변수는 지우지 않는다. 원인을 고친 뒤 다시 실행한다. 켜기 전에 11.4의 확인 목록을 본다. | 검사 구현됨, Owner 설정 확인 필요                               |
+| 3   | 문서 허브가 시행일이나 법률 확인 전에 공개된다.                                                                                                               | 켜는 변수가 없다. `scripts/document-hub-gate.ts`가 조건을 계산하고, 결과물에 들어간 파일이 판정과 다르면 빌드를 실패시킨다. `check-hub-off-bundle`이 문구도 센다.                                 | 검사 구현됨                                                     |
+| 4   | 공개 후 문제가 나면 되돌려야 한다. 되돌리면 이용자 화면이 바로 바뀐다.                                                                                        | 8장에 적은 전환 직전 Version ID로 `versions deploy <ID>`를 쓴다. 되돌리기 순서는 11.6.                                                                                                            | 절차 있음, 실행은 NOT_RUN                                       |
+| 5   | 되돌린 뒤 다음 `dev` 병합이 다시 공개해 되돌림을 덮는다.                                                                                                      | 자동 공개를 멈추는 공식 방법은 Deploy command를 `versions upload`로 바꾸는 것이다. 되돌리기 순서 2단계에서 진행 중인 빌드를 끝내거나 취소한다. 원인을 고친 뒤 다시 켠다.                          | 확인 필요                                                       |
+| 6   | 아직 서버에 없는 새 기능 화면이 `dev`에 병합되면 바로 공개된다. 웹이 서버보다 먼저 나간다(4장 "서버를 먼저 배포한다").                                        | 서버를 먼저 배포하고 확인한 뒤 새 화면을 `dev`에 병합한다. 문서 허브는 시행일 전까지 빌드가 뺀다. 시행일이 지나면 `dev`의 다음 빌드가 허브를 열므로 서버 경로를 그 전에 준비한다.                 | 절차로만 막음                                                   |
+| 7   | 병합 승인이 standing이라 `dev` 병합이 Owner 확인 없이 이용자 화면을 바꿀 수 있다.                                                                             | 병합 전에 11.4의 확인 목록을 본다.                                                                                                                                                                | 절차로만 막음                                                   |
+| 8   | 개인정보 처리방침·이용약관·시행일이 병합만으로 발효된다.                                                                                                      | 배포 빌드가 법률 문구 지문(11.8)을 승인 값과 대조한다. 값이 다르거나 없으면 빌드가 실패해 공개되지 않는다. 승인 값을 Owner가 넣기 전까지 자동 공개는 켜지 않는다.                                 | 구현됨(`deploy:build`). 변수 설정과 승인 절차는 Owner 확인 필요 |
 
 ### 11.4 켜기 전과 첫 공개 뒤 확인
 
 켜기 전(Cloudflare 대시보드와 로컬에서 확인한다):
 
-- 빌드 변수 8개의 이름과 값이 아래 표와 같다. 값은 공개 주소와 스위치이며 비밀값이 아니지만, 로그나 PR 본문에 옮기지 않는다.
-- 문서 허브 변수 두 개(`VITE_DEVAI_DOCUMENT_HUB_ENABLED`, `VITE_DEVAI_DOCUMENT_HUB_API`)가 대시보드에 없다.
+- 빌드 변수 3개의 이름과 값이 4장 "공개 빌드 변수" 표와 같다. 값은 공개 주소이며 비밀값이 아니지만, 로그나 PR 본문에 옮기지 않는다.
+- 예전 문서 허브 변수 두 개(`VITE_DEVAI_DOCUMENT_HUB_ENABLED`, `VITE_DEVAI_DOCUMENT_HUB_API`)가 대시보드에 없다.
 - 법률 승인 값 `DEVAI_LEGAL_APPROVED_SHA256`이 대시보드에 있고, 승인된 문구 리비전에서 `pnpm legal:hash`로 나온 값과 같다(11.8).
 - `git diff --name-only origin/main origin/dev`로 변경 파일을 본다. 법률 파일(`scripts/legal-hash.mjs`의 `LEGAL_FILES` 목록에 있는 파일)이 변경 목록에 있으면 중단하고 Owner에게 확인받는다.
 - 이용자가 보는 화면 변경을 Owner에게 목록으로 보인다.
 
-| 변수                                | 값                                      | `pnpm build`만 썼을 때 없으면                                                                                                         | `deploy:build`(자동 배포) |
-| ----------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `VITE_BETA_API_ORIGIN`              | `https://api.devai.ranikunlabs.com`     | `VITE_DEVAI_SIGNUP_OPEN=true`이면 빌드 실패(`[signup-gate]`). 아니면 통과하고 로그인·인증이 준비 중으로 바뀐다(조용히 빠짐)           | 실패                      |
-| `VITE_MCP_SERVER_URL`               | `https://mcp.devai.ranikunlabs.com/mcp` | 통과. 연결 화면에서 서버 주소를 복사할 수 없다(조용히 빠짐)                                                                           | 실패                      |
-| `VITE_OAUTH_ISSUER_ORIGIN`          | `https://oauth.devai.ranikunlabs.com`   | 통과. 허용 뒤 Claude로 돌아가지 못한다(조용히 빠짐)                                                                                   | 실패                      |
-| `VITE_DEVAI_SIGNUP_OPEN`            | `true`                                  | `VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true`이면 빌드 실패(`[signup-gate]`). 아니면 통과하고 가입이 준비 중이다(조용히 빠짐)                | 실패                      |
-| `VITE_DEVAI_DISCONNECT_ENABLED`     | `true`                                  | `VITE_DEVAI_GOOGLE_LOGIN_ENABLED=true`이면 빌드 실패(`[google-gate]`). 아니면 통과하고 연결 해제 대신 제거 안내가 나온다(조용히 빠짐) | 실패                      |
-| `VITE_DEVAI_PASSWORD_RESET_ENABLED` | `true`                                  | 통과. 재설정 화면이 준비 중으로 나온다(조용히 빠짐)                                                                                   | 실패                      |
-| `VITE_DEVAI_GOOGLE_LOGIN_ENABLED`   | `true`                                  | `VITE_DEVAI_GOOGLE_BUTTON_ENABLED=true`이면 빌드 실패(`[google-gate]`). 아니면 통과하고 Google 화면이 없다(조용히 빠짐)               | 실패                      |
-| `VITE_DEVAI_GOOGLE_BUTTON_ENABLED`  | `true`                                  | 통과. Google 버튼만 숨는다(조용히 빠짐)                                                                                               | 실패                      |
-
-- 8개가 모두 빠져도 `pnpm build`는 통과한다. 그래서 `deploy:build`가 8개를 먼저 확인한다. 주소 3개는 승인 값(`src/lib/beta-api/origin.ts`)과 같은지도 확인한다.
+- 3개가 모두 빠져도 `pnpm build`는 통과한다. 그래서 `deploy:build`가 먼저 확인한다. 값이 승인 값(`src/lib/beta-api/origin.ts`)과 같은지도 확인한다.
 - 첫 공개 뒤 확인(9장 smoke와 함께 본다):
   - `/privacy`와 `/terms`: 각각 처리방침과 이용약관 문서가 열린다(두 경로가 서로 바뀌지 않았는지 본다).
   - `/beta/signup`: 이메일 입력 칸이 보인다.
   - `/login`: Google 단추와 비밀번호 재설정 링크가 보인다.
   - `/connect`: 서버 주소를 복사할 수 있고 연결 해제 시작 버튼이 보인다.
-  - `/documents`: '페이지를 찾을 수 없어요'가 나온다. 허브 스위치가 꺼진 빌드에서는 이 경로가 붙지 않아 `src/app/AppRouter.tsx`의 404 화면이 나온다.
+  - `/documents`(허브를 열기 전): '페이지를 찾을 수 없어요'가 나온다. 허브가 닫힌 빌드에서는 이 경로가 붙지 않아 `src/app/AppRouter.tsx`의 404 화면이 나온다.
 
 ### 11.8 법률 문구 승인 값 (`DEVAI_LEGAL_APPROVED_SHA256`)
 
 - 변수 이름은 `DEVAI_LEGAL_APPROVED_SHA256`이다. `VITE_`로 시작하지 않으므로 화면 번들에 들어가지 않는다. 값은 SHA-256 64자리 소문자 16진수다.
-- 해시 대상은 `scripts/legal-hash.mjs`의 `LEGAL_FILES` 18개 파일이다. 처리방침·이용약관 문구, 시행일, 버전, 문서 허브 후보 문구, 법률 화면이 쓰는 표시 규칙을 포함한다. 목록 빠짐은 `scripts/legal-hash.test.mjs`가 법률 화면 진입 파일부터 정적 import, 다시 내보내기, 동적 import, json 가져오기를 따라가 막는다. 저장소 안 import를 찾지 못하면 시험이 실패한다. 제외한 파일(`routes.ts`)은 이유와 함께 `LEGAL_EXCLUDED`에 적는다.
+- 해시 대상은 `scripts/legal-hash.mjs`의 `LEGAL_FILES` 20개 파일이다. 처리방침·이용약관 문구, 시행일, 버전, 문서 허브 후보 문구, 법률 화면이 쓰는 표시 규칙을 포함한다. 목록 빠짐은 `scripts/legal-hash.test.mjs`가 법률 화면 진입 파일부터 정적 import, 다시 내보내기, 동적 import, json 가져오기를 따라가 막는다. 저장소 안 import를 찾지 못하면 시험이 실패한다. 제외한 파일(`routes.ts`)은 이유와 함께 `LEGAL_EXCLUDED`에 적는다.
 - 승인 절차:
   1. 약관·처리방침 변경을 Owner가 승인한다.
   2. 승인된 커밋에서 `pnpm legal:hash`를 실행해 64자리 값을 얻는다. 이 명령은 읽기 전용이다.
   3. Owner가 Cloudflare 빌드 변수 `DEVAI_LEGAL_APPROVED_SHA256`에 그 값을 넣는다. 값은 PR 본문과 로그에 옮기지 않는다.
   4. 그 뒤 빌드(자동 배포 또는 수동)를 진행한다.
-- 이메일 가입 스위치가 꺼진 `pnpm build`에는 이 검사가 없다. 스위치를 켠 빌드는 `pnpm build`에서도 승인 값과 안내 검사를 한다. 자동 배포의 Build command는 `pnpm deploy:build`여야 한다.
+- 승인된 API 주소가 있으면 `pnpm build`에서도 승인 값과 안내 검사를 한다. 주소가 없는 `pnpm build`에는 이 검사가 없다. PR 검사(`pr-verify.yml`)는 승인 값 없이 주소만 넣은 공개 빌드가 승인 값 누락으로만 실패하는지 확인하고, 열린 화면은 화면 시험용 빌드로 컴파일한다. 자동 배포의 Build command는 `pnpm deploy:build`여야 한다.
 - 해시는 비밀값이 아니지만, 승인 기준을 Cloudflare 한 곳에 두려고 PR과 빌드 로그에 적지 않는다.
 - 주석이나 서식만 바꿔도 해시가 바뀐다. 그때도 새 승인 값이 필요하다.
 - 값이 없거나 형식이 틀리거나 법률 파일을 읽지 못하면 `deploy:build`가 다른 검사보다 먼저 실패한다. 값이 다르면 실패한다. 실패 메시지는 해결 방법만 말하고 값은 출력하지 않는다.
@@ -363,6 +350,6 @@ grep -rhoE 'https?://[^"'"'"' )<>`]+' dist | sort -u \
 
 ### 11.7 확인 못 한 것 (NOT_RUN)
 
-- Cloudflare 실제 값 전부: 대상 Worker 설정, 3개 설정의 현재 값, 빌드 변수 8개의 실제 대시보드 값, 지금 공개 중인 Version ID.
+- Cloudflare 실제 값 전부: 대상 Worker 설정, 3개 설정의 현재 값, 빌드 변수의 실제 대시보드 값, 지금 공개 중인 Version ID.
 - Workers Builds의 빌드 환경(Node·pnpm 설정 방식)과 진행 중 빌드 취소 방법.
 - 실제 배포, 되돌리기 명령 실행, 9장 smoke, 11.4의 첫 공개 뒤 확인.

@@ -7,6 +7,8 @@ const env = (globalThis as { process?: { env?: Record<string, string | undefined
 const ENABLED = env?.DEVAI_MOCK_E2E === '1';
 const API = 'https://api.devai.ranikunlabs.com';
 const PASSWORD = 'synthetic-pw-123';
+const EMAIL = 'synthetic01@example.test';
+const MARKER = 'synthetic-marker-0123456789';
 
 test.skip(!ENABLED, 'DEVAI_MOCK_E2E=1과 승인 Origin 빌드가 있을 때만 돈다.');
 
@@ -23,7 +25,7 @@ test('가입 → 이메일 인증 → 로그인 → 로그인 실패 안내 (API
     const json = (status: number, body: string) =>
       route.fulfill({ status, contentType: 'application/json', body });
     if (url.pathname.endsWith('/dev-ai/signup'))
-      return json(201, '{"status":"verification_required"}');
+      return json(201, `{"status":"verification_required","signupMarker":"${MARKER}"}`);
     // 가입 직후 첫 인증번호 요청(202 접수). 발송을 확정하지 않는다.
     if (url.pathname.endsWith('/email-verification/request'))
       return json(202, '{"status":"accepted"}');
@@ -38,20 +40,21 @@ test('가입 → 이메일 인증 → 로그인 → 로그인 실패 안내 (API
   await expect(page.locator('main')).not.toContainText(/준비 중|신청/);
   await page.getByRole('main').getByRole('link', { name: '회원가입' }).click();
   await expect(page).toHaveURL(/\/beta\/signup$/);
-  // 주소가 화면보다 먼저 바뀐다. 로그인 화면에도 아이디 칸이 있어 가입 화면이 나온 뒤에 입력한다.
+  // 주소가 화면보다 먼저 바뀐다. 로그인 화면에도 이메일 칸이 있어 가입 화면이 나온 뒤에 입력한다.
   await expect(page.getByRole('heading', { level: 1, name: '계정 만들기' })).toBeVisible();
-  await page.getByLabel('아이디', { exact: true }).fill('synthetic01');
-  await page.getByLabel('이메일', { exact: true }).fill('synthetic01@example.test');
+  await expect(page.getByLabel('아이디', { exact: true })).toHaveCount(0);
+  await page.getByLabel('이메일', { exact: true }).fill(EMAIL);
   await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD);
   await page.getByLabel('비밀번호 확인', { exact: true }).fill(PASSWORD);
   await page.getByRole('checkbox', { name: /만 14세 이상/ }).check();
   await page.getByRole('checkbox', { name: /이용약관/ }).check();
   await page.getByRole('button', { name: '가입하기' }).click();
 
-  await expect(page).toHaveURL(/\/beta\/verify-email$/);
+  await expect(page).toHaveURL(/\/beta\/signup\/code$/);
+  await expect(page.getByText(`입력한 이메일: ${EMAIL}`)).toBeVisible();
   await expect(page.getByLabel('아이디', { exact: true })).toHaveCount(0);
   await page.getByLabel('인증번호 6자리').fill('123456');
-  await page.getByRole('button', { name: '인증하기' }).click();
+  await page.getByRole('button', { name: '인증 확인하기' }).click();
   await expect(page.getByText('이메일 인증이 끝났어요')).toBeVisible();
   await page.getByRole('link', { name: 'Claude에 연결하기' }).click();
   await expect(page).toHaveURL(/\/connect$/);
@@ -78,16 +81,17 @@ test('가입 → 이메일 인증 → 로그인 → 로그인 실패 안내 (API
   ]);
   // 본문은 계약 필드만 있고, URL에는 비밀번호·코드가 없다.
   expect(Object.keys(JSON.parse(bodies[0]))).toEqual([
-    'loginId',
     'email',
     'password',
     'ageConfirmed',
     'termsAgreed',
     'termsVersion',
+    'privacyNoticeVersion',
   ]);
   expect(Object.keys(JSON.parse(bodies[3]))).toEqual(['loginId', 'password']);
-  expect(Object.keys(JSON.parse(bodies[1]))).toEqual(['loginId']);
-  expect(Object.keys(JSON.parse(bodies[2]))).toEqual(['loginId', 'code']);
+  // 가입 응답의 표식이 인증번호 요청과 확인까지 그대로 이어진다.
+  expect(JSON.parse(bodies[1])).toEqual({ email: EMAIL, signupMarker: MARKER });
+  expect(JSON.parse(bodies[2])).toEqual({ email: EMAIL, signupMarker: MARKER, code: '123456' });
   expect(page.url()).not.toContain(PASSWORD);
   expect(page.url()).not.toContain('123456');
 });

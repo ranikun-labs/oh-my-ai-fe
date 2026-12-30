@@ -21,9 +21,9 @@ import { LoginPage } from '@/pages/beta/LoginPage';
 import { GoogleLoginCompletePage } from '@/pages/beta/GoogleLoginCompletePage';
 import { GoogleSignupConfirmPage } from '@/pages/beta/GoogleSignupConfirmPage';
 import { OAuthConsentPage } from '@/pages/beta/OAuthPages';
-import { EMAIL_SIGNUP_OPEN } from '@/constants/email-signup-open';
+import { SERVICE_OPEN } from '@/constants/service-open';
 import { EmailOnlySignupCodePage, EmailOnlySignupForm } from '@/pages/beta/EmailOnlySignupPage';
-import { EmailSignupPage } from '@/pages/beta/EmailSignupPage';
+import { SignupClosedPage } from '@/pages/beta/SignupClosedPage';
 import { EmailVerificationPage } from '@/pages/beta/EmailVerificationPage';
 import { PasswordResetPage } from '@/pages/beta/PasswordResetPage';
 import { PrivacyPolicyPage } from '@/pages/beta/PrivacyPolicyPage';
@@ -31,7 +31,7 @@ import { TermsPage } from '@/pages/beta/TermsPage';
 
 // 문서 허브(RPL-633). DOCUMENT_HUB_OPEN과 같은 조건이지만 여기에 직접 써야 꺼진 빌드의 결과물에서 화면 코드가 통째로 빠진다.
 const DocumentHub =
-  import.meta.env.VITE_DEVAI_DOCUMENT_HUB_ENABLED === 'true'
+  import.meta.env.DOCUMENT_HUB_OPEN === 'true'
     ? lazy(() => import('@/pages/document-hub/entry'))
     : null;
 
@@ -62,12 +62,12 @@ export function AppRouter() {
         <Route path={BETA_ROUTE_PATHS.googleSignupConfirm} element={<GoogleSignupConfirmPage />} />
         <Route
           path={BETA_ROUTE_PATHS.signup}
-          element={EMAIL_SIGNUP_OPEN ? <EmailOnlySignupForm /> : <EmailSignupPage />}
+          element={SERVICE_OPEN ? <EmailOnlySignupForm /> : <SignupClosedPage />}
         />
         <Route
           path={BETA_ROUTE_PATHS.signupCode}
           element={
-            EMAIL_SIGNUP_OPEN ? (
+            SERVICE_OPEN ? (
               <EmailOnlySignupCodePage />
             ) : (
               <Navigate to={BETA_ROUTE_PATHS.signup} replace />

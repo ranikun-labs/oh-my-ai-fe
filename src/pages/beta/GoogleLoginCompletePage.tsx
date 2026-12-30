@@ -7,7 +7,7 @@ import { GoogleDisconnectStart } from '@/components/beta/GoogleDisconnectStart';
 import { GoogleRelogin } from '@/components/beta/GoogleDisconnectConfirm';
 import { SignedInPanel } from '@/components/beta/SignedInPanel';
 import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
-import { SIGNUP_OPEN } from '@/constants/signup-open';
+import { SERVICE_OPEN } from '@/constants/service-open';
 import { parseConsentEntry, reauthState } from '@/lib/beta-api/consent-entry';
 import {
   STORAGE_BLOCKED_COPY,
@@ -178,7 +178,7 @@ export function GoogleLoginCompletePage({
       {outcome === 'not_granted' ? (
         <>
           <AuthStatusGuidance kind="DEV_AI_NOT_GRANTED" />
-          {SIGNUP_OPEN ? (
+          {SERVICE_OPEN ? (
             <p className="auth-center">
               <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
                 이메일로 회원가입
@@ -188,21 +188,22 @@ export function GoogleLoginCompletePage({
         </>
       ) : null}
       {outcome === 'error' ? (
-        // 취소·만료·가입 닫힘·지원하지 않는 이메일·서버 장애가 모두 여기로 온다. 원인을 단정하지 않는다.
+        // 취소·만료·Google 중지·가입 중지·지원하지 않는 이메일·서버 장애가 모두 여기로 온다. 원인을 단정하지 않는다.
         <div className="beta-alert beta-alert-danger" role="alert">
           <p>
             <strong>Google 로그인을 마치지 못했어요</strong>
           </p>
           <p>
-            로그인 화면에서 다시 시도해 주세요. 계속 안 되면 지금 새 가입을 받지 않거나, 지원하지
-            않는 이메일이거나, 일시적인 문제일 수 있어요.
+            로그인 화면에서 다시 시도해 주세요. 계속 안 되면 Google 로그인이 잠시 멈췄거나, 지금 새
+            가입을 받지 않거나, 지원하지 않는 이메일이거나, 일시적인 문제일 수 있어요.
           </p>
+          <p>이메일로 가입했다면 로그인 화면에서 이메일과 비밀번호로 로그인할 수 있어요.</p>
           <p>AI 앱에서 연결하던 중이었다면 AI 앱에서 연결을 처음부터 다시 시작해 주세요.</p>
           <div className="beta-row">
             <Link className="beta-link" to={BETA_ROUTE_PATHS.login}>
               로그인 화면으로
             </Link>
-            {SIGNUP_OPEN ? (
+            {SERVICE_OPEN ? (
               <Link className="beta-link" to={BETA_ROUTE_PATHS.signup}>
                 이메일로 회원가입
               </Link>
