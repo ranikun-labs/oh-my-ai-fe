@@ -38,6 +38,8 @@ interface DocumentHubAppProps {
   onCloseKept?: () => void;
   // 저장 안내를 이미 확인한 상태로 시작할지. 화면 시험에서만 쓴다. 제품은 늘 확인 전에서 시작한다.
   noticeSeen?: boolean;
+  // 저장 안내 확인 표시의 키. 계정을 모르면 null이고 그때는 이 화면 안에서만 기억한다(RPL-633).
+  noticeKey?: () => string | null;
 }
 
 export function DocumentHubApp(props: DocumentHubAppProps) {

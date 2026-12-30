@@ -97,5 +97,12 @@ function AccountHub({ origin, auth, onEnded, onClose, restoreOnStart }: AccountH
     }),
   );
   useEffect(() => session.watch(onEnded), [session, onEnded]);
-  return <DocumentHubApp client={session.client} onResume={session.resume} onCloseKept={onClose} />;
+  return (
+    <DocumentHubApp
+      client={session.client}
+      onResume={session.resume}
+      onCloseKept={onClose}
+      noticeKey={session.noticeKey}
+    />
+  );
 }
