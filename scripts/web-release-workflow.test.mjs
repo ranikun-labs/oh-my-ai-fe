@@ -73,7 +73,7 @@ describe('build와 deploy 분리(RPL-393 보완)', () => {
     expect(block).toMatch(/id-token: write/);
     expect(block).not.toMatch(/pnpm install/);
     expect(block).not.toMatch(/deploy:build/);
-    expect(block).toMatch(/needs: \[check, build\]/);
+    expect(block).toMatch(/needs: \[check, build, legal-approval\]/);
   });
 
   it('dist는 artifact로 넘기고, deploy는 build의 결과가 성공일 때만 돈다', () => {
@@ -119,5 +119,64 @@ describe('설정 값(RPL-393 보완)', () => {
 
   it('자격증명 토큰은 step 환경으로만 전달하고 입력을 셸에 직접 넣지 않는다', () => {
     expect(TEXT).not.toMatch(/run:[^\n]*\$\{\{ *inputs\./);
+  });
+});
+
+describe('법률 승인 게이트(RPL-393, Owner 2026-12-30 추가 요구)', () => {
+  const block = (name) => {
+    const start = TEXT.indexOf(`\n  ${name}:\n`);
+    expect(start, `${name} job 없음`).toBeGreaterThan(-1);
+    const rest = TEXT.slice(start + 1);
+    const next = rest.slice(1).search(/\n {2}(#|[a-z-]+:\n)/);
+    return next === -1 ? rest : rest.slice(0, next + 1);
+  };
+
+  it('check는 배포 기록 읽기 권한과 법률 판정 결과를 가진다', () => {
+    const check = block('check');
+    expect(check).toMatch(/permissions:\n\s+contents: read\n\s+deployments: read/);
+    expect(check).toContain('legal_changed: ${{ steps.legal.outputs.legal_changed }}');
+    expect(check).toContain('fetch-depth: 0');
+  });
+
+  it('법률 판정은 기준 배포를 environment devai-web에서 읽고 수동 release는 항상 승인 필요다', () => {
+    const check = block('check');
+    expect(check).toContain('deployments?environment=devai-web');
+    expect(check).toContain(
+      "MANUAL_RELEASE: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}",
+    );
+    expect(check).toContain('legalGateDecision');
+  });
+
+  it('법률 승인 job은 devai-web-legal 환경만 쓰고 자격증명·id-token이 없다', () => {
+    const job = block('legal-approval');
+    expect(job).toContain('environment: devai-web-legal');
+    expect(job).not.toContain('id-token');
+    expect(job).not.toContain('DEPLOY_ROLE_ARN');
+    expect(job).not.toContain('CLOUDFLARE');
+    expect(job).toContain("needs.check.outputs.legal_changed == 'true'");
+  });
+
+  it('배포는 승인 job이 success이거나 법률 변경이 없어 skipped일 때만 돈다', () => {
+    const deploy = block('deploy');
+    expect(deploy).toMatch(/needs: \[check, build, legal-approval\]/);
+    expect(deploy).toContain("needs.legal-approval.result == 'success'");
+    expect(deploy).toContain(
+      "needs.legal-approval.result == 'skipped' && needs.check.outputs.legal_changed == 'false'",
+    );
+    expect(deploy).toContain("needs.build.result == 'success'");
+    expect(deploy).toContain('LEGAL_RESULT: ${{ needs.legal-approval.result }}');
+  });
+
+  it('배포 단계는 직전 공개 SHA 대비 법률 변경을 업로드 전에 다시 판정한다', () => {
+    const deploy = block('deploy');
+    expect(deploy.indexOf('live_decision=')).toBeGreaterThan(-1);
+    expect(deploy.indexOf('live_decision=')).toBeLessThan(deploy.indexOf('$WR versions upload'));
+    expect(deploy).toContain('"$LEGAL_RESULT" != "success"');
+  });
+
+  it('법률 판정 단계는 기준 커밋의 코드를 실행하지 않고 텍스트로만 읽는다', () => {
+    const check = block('check');
+    expect(check).toContain('"$base:scripts/legal-hash.mjs"');
+    expect(check).not.toMatch(/\.mjs"\s*\|\s*node/);
   });
 });

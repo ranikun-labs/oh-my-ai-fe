@@ -42,9 +42,16 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      deployments: read
     outputs:
       proceed: ${{ steps.main.outputs.proceed }}
+      legal_changed: ${{ steps.legal.outputs.legal_changed }}
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
       - name: 이 SHA가 아직 main 끝인지 확인
         id: main
         env:
@@ -59,6 +66,90 @@ jobs:
             echo "proceed=false" >> "$GITHUB_OUTPUT"
             echo "::notice::이 실행의 SHA는 main 끝이 아니므로 배포하지 않습니다."
           fi
+
+      # 법률 승인 판정: 기준 = 환경 devai-web의 마지막 success 배포 SHA. 읽기 실패·기준 모름은 모두 승인 필요다.
+      # 기준 커밋의 코드는 실행하지 않는다(법률 목록은 텍스트로만 읽는다). 수동 release는 항상 승인 필요다.
+      - name: 법률 승인 필요 여부 판정
+        id: legal
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          MANUAL_RELEASE: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/legal-gate"
+          rm -rf "$work"
+          mkdir -p "$work"
+          gh api "repos/${REPO}/deployments?environment=devai-web&per_page=20" > "$work/deployments.json" 2>/dev/null || echo '[]' > "$work/deployments.json"
+          : > "$work/states.tsv"
+          for id in $(jq -r '.[].id' "$work/deployments.json"); do
+            st="$(gh api "repos/${REPO}/deployments/${id}/statuses?per_page=1" --jq '.[0].state // ""' 2>/dev/null)" || st="?"
+            printf '%s\t%s\n' "$id" "$st" >> "$work/states.tsv"
+          done
+          base="$(DEPS="$work/deployments.json" STATES="$work/states.tsv" node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          import { latestSuccessSha } from './scripts/web-release-policy.mjs';
+          const deps = JSON.parse(readFileSync(process.env.DEPS, 'utf8'));
+          const states = Object.fromEntries(
+            readFileSync(process.env.STATES, 'utf8').split('\n').filter(Boolean).map((l) => l.split('\t')),
+          );
+          process.stdout.write(latestSuccessSha(deps, states) ?? '');
+          JS
+          )"
+          is_anc=false
+          if [ -n "$base" ] && git merge-base --is-ancestor "$base" "$SHA"; then is_anc=true; fi
+          changed_ok=false
+          : > "$work/changed.txt"
+          if [ "$is_anc" = true ] && git diff --name-only "$base" "$SHA" > "$work/changed.txt" 2>/dev/null; then changed_ok=true; fi
+          base_src=""
+          if [ -n "$base" ] && git show "$base:scripts/legal-hash.mjs" > "$work/base-legal.mjs" 2>/dev/null; then base_src="$work/base-legal.mjs"; fi
+          cp scripts/legal-hash.mjs "$work/head-legal.mjs"
+          decision="$(MANUAL="$MANUAL_RELEASE" BASE="$base" IS_ANC="$is_anc" CHANGED_OK="$changed_ok" CHANGED_FILE="$work/changed.txt" BASE_SRC="$base_src" HEAD_SRC="$work/head-legal.mjs" node --input-type=module <<'JS'
+          import { existsSync, readFileSync } from 'node:fs';
+          import { legalGateDecision, parseChangedFiles } from './scripts/web-release-policy.mjs';
+          const rd = (p) => (p && existsSync(p) ? readFileSync(p, 'utf8') : null);
+          const d = legalGateDecision({
+            manualRelease: process.env.MANUAL === 'true',
+            baseSha: process.env.BASE || null,
+            isAncestor: process.env.IS_ANC === 'true',
+            changedFiles: process.env.CHANGED_OK === 'true' ? parseChangedFiles(rd(process.env.CHANGED_FILE)) : null,
+            baseSource: rd(process.env.BASE_SRC),
+            headSource: rd(process.env.HEAD_SRC),
+          });
+          process.stdout.write(JSON.stringify(d));
+          JS
+          )"
+          legal="$(jq -r '.legalChanged' <<< "$decision")"
+          reason="$(jq -r '.reason' <<< "$decision")"
+          echo "legal_changed=${legal}" >> "$GITHUB_OUTPUT"
+          {
+            echo "### 법률 승인 판정"
+            echo "- 기준 배포 SHA: ${base:-모름}"
+            echo "- 이번 커밋 SHA: ${SHA}"
+            echo "- 판정 사유: ${reason}"
+            if [ "$legal" = "true" ]; then
+              echo "- 법률 승인 필요: 환경 devai-web-legal 승인 뒤 배포합니다. 일반 변경은 main 병합이 승인을 겸합니다."
+              if [ -n "$base" ]; then echo "- 비교: https://github.com/${REPO}/compare/${base}...${SHA}"; fi
+              jq -r '.files[]? | "- 바뀐 법률 파일: " + .' <<< "$decision"
+            else
+              echo "- 법률 승인 불필요(일반 변경)"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # 법률 문구 변경만 Owner 승인 환경을 거친다. 자격증명·id-token 없음. 승인 전 요약은 check job에서 본다.
+  legal-approval:
+    needs: check
+    if: vars.DEVAI_WEB_RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main' && needs.check.result == 'success' && needs.check.outputs.proceed == 'true' && needs.check.outputs.legal_changed == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'rollback')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: devai-web-legal
+    permissions:
+      contents: read
+    steps:
+      - name: 법률 승인 확인(환경 승인 통과 뒤 실행)
+        run: |
+          echo "법률 문구 변경 배포가 Owner 승인(devai-web-legal)을 통과했습니다. 배포 job이 이 결과를 확인합니다."
 
   # 자격증명이 없는 빌드다. environment도 id-token 권한도 없다. 설치 스크립트가 배포 토큰에 닿지 않게 한다.
   build:
@@ -141,9 +232,11 @@ jobs:
           retention-days: 3
 
   # 설치를 하지 않는다. 자격증명은 배포 step 안에서만 요청한다. dist는 build의 artifact만 쓴다.
+  # always()는 법률 승인 job을 건너뛰어도 배포가 돌게 하려는 것이다. 그래서 build·check·승인 결과를 모두 명시한다.
+  # 승인 job이 success이거나, 법률 변경이 없어 승인 job이 skipped인 경우에만 배포한다. build 실패·취소는 통과하지 않는다.
   deploy:
-    needs: [check, build]
-    if: vars.DEVAI_WEB_RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main' && needs.check.outputs.proceed == 'true' && needs.build.result == 'success' && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'rollback')
+    needs: [check, build, legal-approval]
+    if: always() && vars.DEVAI_WEB_RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main' && needs.check.result == 'success' && needs.check.outputs.proceed == 'true' && needs.build.result == 'success' && (needs.legal-approval.result == 'success' || (needs.legal-approval.result == 'skipped' && needs.check.outputs.legal_changed == 'false')) && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'rollback')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: devai-web
@@ -156,6 +249,7 @@ jobs:
       AWS_REGION: ap-northeast-2
       SHA: ${{ github.sha }}
       MANUAL_RELEASE: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
+      LEGAL_RESULT: ${{ needs.legal-approval.result }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -240,6 +334,35 @@ jobs:
           if [ "$skip" = "skip" ]; then
             summary "- 결과: 같은 SHA가 이미 공개 중이라 건너뜀"
             exit 0
+          fi
+
+          # 4b) 되돌리기 뒤의 어긋남을 막는다: 직전 공개 SHA(live_tag) 대비 법률이 바뀌었는데 이번 실행의 법률 승인이 success가 아니면 업로드 전에 멈춘다.
+          #     기준을 모르면(live_tag 없음) 법률 변경으로 본다. 해결은 수동 release로 승인을 거치는 것이다.
+          cp scripts/legal-hash.mjs "$work/head-legal.mjs"
+          live_base_src=""
+          if [ -n "$live_tag" ] && git show "$live_tag:scripts/legal-hash.mjs" > "$work/live-legal.mjs" 2>/dev/null; then live_base_src="$work/live-legal.mjs"; fi
+          live_is_anc=false
+          if [ -n "$live_tag" ] && git merge-base --is-ancestor "$live_tag" "$SHA"; then live_is_anc=true; fi
+          live_changed_ok=false
+          : > "$work/live-changed.txt"
+          if [ "$live_is_anc" = true ] && git diff --name-only "$live_tag" "$SHA" > "$work/live-changed.txt" 2>/dev/null; then live_changed_ok=true; fi
+          live_decision="$(BASE="$live_tag" IS_ANC="$live_is_anc" CHANGED_OK="$live_changed_ok" CHANGED_FILE="$work/live-changed.txt" BASE_SRC="$live_base_src" HEAD_SRC="$work/head-legal.mjs" node --input-type=module <<'JS'
+          import { existsSync, readFileSync } from 'node:fs';
+          import { legalGateDecision, parseChangedFiles } from './scripts/web-release-policy.mjs';
+          const rd = (p) => (p && existsSync(p) ? readFileSync(p, 'utf8') : null);
+          const d = legalGateDecision({
+            baseSha: process.env.BASE || null,
+            isAncestor: process.env.IS_ANC === 'true',
+            changedFiles: process.env.CHANGED_OK === 'true' ? parseChangedFiles(rd(process.env.CHANGED_FILE)) : null,
+            baseSource: rd(process.env.BASE_SRC),
+            headSource: rd(process.env.HEAD_SRC),
+          });
+          process.stdout.write(JSON.stringify(d));
+          JS
+          )"
+          if [ "$(jq -r '.legalChanged' <<< "$live_decision")" = "true" ] && [ "$LEGAL_RESULT" != "success" ]; then
+            summary "- 중단: 직전 공개 SHA 대비 법률 변경 또는 기준 불명(사유: $(jq -r '.reason' <<< "$live_decision")). 이번 실행의 법률 승인(devai-web-legal)이 없어 업로드하지 않았다. 수동 release로 승인을 거친다."
+            exit 1
           fi
 
           # 5) 업로드 → 배포 → 확인. 새 version ID는 WRANGLER_OUTPUT_FILE_PATH의 version-upload 기록에서 읽는다.

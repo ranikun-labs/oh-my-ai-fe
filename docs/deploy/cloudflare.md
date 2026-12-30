@@ -382,10 +382,11 @@ Owner 결정(2026-12-30, RPL-393): 공개 웹의 배포 기준은 `main`이다. 
 ### 12.2 배포 순서(한 번 실행할 때)
 
 1. main 끝인지 확인한다. 아니면 건너뛴다.
+   1a. 법률 판정(`check`): 기준은 환경 `devai-web`의 마지막 success 배포 SHA다. 그 SHA와 이번 SHA 사이에서 법률 목록 파일(`LEGAL_FILES`), `scripts/legal-hash.mjs`, `scripts/legal-approved.json` 중 하나라도 바뀌었으면 `legal-approval` job이 환경 `devai-web-legal`의 Owner 승인을 기다린다. 기준이 없거나 읽지 못하거나 조상이 아니면 바뀐 것으로 본다. 수동 release는 항상 승인을 거친다. 법률 판정은 기준 커밋의 코드를 실행하지 않고 목록을 텍스트로만 읽는다.
 2. build: `pnpm verify`로 전체 검사를 먼저 하고, 그 뒤 `pnpm deploy:build`로 공개 dist를 만든다. 민감정보 검사(7.1)와 번들 주소 허용 목록 검사(7.2)를 같이 돈다. 검사가 하나라도 실패하면 dist는 artifact로 올라가지 않는다.
-3. deploy: 설치 없이 artifact의 dist를 받고, 배포 직전 main 끝을 다시 확인한다. 문서 허브 API는 빌드 로그와 무관하게 항상 미인증 401인지 본다. 401이 아니면 중단한다(허브 열림 여부는 실행 시각 기준으로 바뀔 수 있다).
+3. deploy: 승인 job이 success이거나, 법률 변경이 없어 승인 job이 skipped일 때만 돈다. build 실패나 취소는 통과하지 않는다. 설치 없이 artifact의 dist를 받고, 배포 직전 main 끝을 다시 확인한다. 문서 허브 API는 빌드 로그와 무관하게 항상 미인증 401인지 본다. 401이 아니면 중단한다(허브 열림 여부는 실행 시각 기준으로 바뀔 수 있다).
 4. 지금 공개 중인 version과 tag(main SHA)를 `deployments status`와 `versions view`로 기록한다. 하나가 100%가 아니거나 tag를 못 읽으면 "모름"으로 적는다.
-5. 같은 SHA가 이미 공개 중이고 수동 release가 아니면 건너뛴다.
+5. 같은 SHA가 이미 공개 중이고 수동 release가 아니면 건너뛴다. 건너뛰지 않으면 직전 공개 SHA 대비 법률 변경을 한 번 더 판정한다. 기준을 모르거나 법률이 바뀌었는데 이번 승인(`legal-approval`)이 success가 아니면 업로드하지 않고 멈춘다. 되돌리기 뒤 기준이 어긋나는 경우를 막는 장치다. 해결은 수동 release로 승인을 거치는 것이다.
 6. `versions upload --tag <SHA>` → 출력의 `version_id`(UUID 검사) → `versions deploy <id>@100 --yes`.
 7. `scripts/web-smoke.mjs --dist dist`로 확인한다. 공개 index의 자산 경로가 방금 만든 dist와 같아야 한다.
 8. 확인이 실패하면 아래 자동 되돌리기 규칙을 본다. 되돌리든 말든 run은 실패로 끝난다.
@@ -408,14 +409,18 @@ Owner 결정(2026-12-30, RPL-393): 공개 웹의 배포 기준은 `main`이다. 
 ### 12.4 켜는 순서(아직 하지 않음)
 
 1. 법률 기준 파일 비교가 현재 문구와 맞는지 확인한다(`scripts/legal-approved.json`, 11.8). 이 비교로 자동 배포를 켤 수 있다. 법률 문구가 바뀌었다면 같은 PR에서 파일을 맞춘 뒤에 켠다. 검사를 우회하거나 값을 자동으로 채우지 않는다.
-2. 환경 `devai-web`을 만든다. 승인자는 두지 않고(main 병합 승인이 배포 승인을 겸한다, AGENTS.md), 배포 브랜치는 `main`만 허용한다. 배포 역할 이름은 `dev-devai-web-deploy`이며 그 ARN을 `vars.DEVAI_WEB_DEPLOY_ROLE_ARN`에 넣는다. SSM 토큰 이름은 `/ranikun/dev/devai-web/cloudflare-deploy-token`이다. 역할 신뢰 정책은 `main` ref만 허용한다. 이 설정은 운영 세션 한 곳에서 한다(DEC-085, RPL-400). 이 PR은 설정을 바꾸지 않는다.
+2. 환경 `devai-web`(승인자 없음, 배포 브랜치 `main`만)과 환경 `devai-web-legal`(Owner 승인 필수, 자격증명 없음)을 만든다. 일반 변경은 main 병합 승인이 배포 승인을 겸한다(AGENTS.md). 법률 변경은 main 병합만으로 공개되지 않고 `devai-web-legal` 승인이 있어야 한다. 첫 자동 배포는 기준 배포가 없어 승인이 한 번 필요하다. 배포 역할 이름은 `dev-devai-web-deploy`이며 그 ARN을 `vars.DEVAI_WEB_DEPLOY_ROLE_ARN`에 넣는다. SSM 토큰 이름은 `/ranikun/dev/devai-web/cloudflare-deploy-token`이다. 배포 역할의 신뢰 정책은 환경 `devai-web` 하나만 허용하고, 그 환경이 `main` 브랜치만 허용한다(`main` ref를 직접 허용하는 방식이 아니다). 이 설정은 운영 세션 한 곳에서 한다(DEC-085, RPL-400). 이 PR은 설정을 바꾸지 않는다.
 3. 저장소 변수 `DEVAI_CLOUDFLARE_ACCOUNT_ID`에 계정 ID를 넣는다(값은 운영 세션에서만. 12.5 참고).
 4. 스위치 `DEVAI_WEB_RELEASE_ENABLED=true`를 켠다. Owner 승인 뒤에만.
 5. 실제 배포 1회와 되돌리기 1회(`rollback`)를 확인하고 8장에 기록한다.
-6. Cloudflare 대시보드의 Git 연동(Build·Deploy command, Production branch)을 해제하고 옛 변수를 정리한다.
+6. Cloudflare 대시보드의 Git 연동(Build·Deploy command, Production branch)을 해제한다. 옛 변수(`DEVAI_LEGAL_APPROVED_SHA256` 등)는 첫 자동 배포와 되돌리기가 성공한 뒤에만 지운다.
 7. 확인이 끝나면 임시 스위치 설명을 이 절에서 지운다.
 
 ### 12.5 한계와 확인하지 못한 것(NOT_RUN)
+
+- 한계(Owner 확인): `web-release.yml` 자체를 바꾸는 PR은 이 법률 판정도 바꿀 수 있다. 그래서 워크플로 변경은 신뢰 루트로 보고 main 병합 때 Owner가 확인한다.
+- 한계: 기준은 GitHub Deployments의 최신 success 배포다. 되돌리기 실행도 같은 환경을 쓰므로 그 배포 기록이 기준을 흐릴 수 있다. 그 경우도 배포 단계의 직전 공개 SHA 재판정이 막는다.
+- 한계: 직전 공개 SHA를 tag로 읽지 못하면 법률 변경으로 본다. tag가 없는 이전 version을 되돌린 뒤에는 수동 release 승인이 한 번 필요하다.
 
 - 실제 실행: AWS 역할, SSM 값, Cloudflare 호출, GitHub 환경과 변수는 이 PR에서 호출하지 않았다. 워크플로 실행은 NOT_RUN이다.
 - wrangler 4.173.1 소스(npm 패키지를 새 폴더에 받아 읽기만, 실행하지 않음)로 확인한 출력 구조:
