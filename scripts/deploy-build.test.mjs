@@ -9,6 +9,7 @@ import {
   CANONICAL_FILE,
   REQUIRED_PUBLIC_VARS,
   failureMessages,
+  fillMissingPublicVars,
   publicEnvProblems,
   readCanonicalAddresses,
   runDeployBuild,
@@ -99,19 +100,44 @@ describe('deploy:build 공개 변수 검사', () => {
     },
   );
 
-  it.each(REQUIRED_PUBLIC_VARS)('%s가 없으면 실패하고, 빌드·검사는 돌지 않는다', (name) => {
-    const env = full();
-    delete env[name];
+  it.each(REQUIRED_PUBLIC_VARS)(
+    '%s가 없으면 승인 값으로 채워 빌드하고, 검사와 빌드 단계는 그대로 돈다(RPL-393)',
+    (name) => {
+      const env = full();
+      delete env[name];
+      const { calls, run } = fakeRun();
+      const result = runDeployBuild({ env, run, canonical: CANON, legal: LEGAL });
+      expect(result).toEqual({ ok: true });
+      expect(calls.map((call) => call.name)).toContain('verify:leakage');
+      const build = calls.find((call) => call.name === 'build');
+      expect(build.env[name]).toBe(VALUES[name]);
+    },
+  );
+
+  it('주소 변수가 모두 빠지면 승인 값 3개로 채워 빌드하고, 결과에는 값이 없다', () => {
     const { calls, run } = fakeRun();
-    const result = runDeployBuild({ env, run, canonical: CANON, legal: LEGAL });
-    expect(result).toMatchObject({ ok: false, stage: 'env', problems: { missing: [name] } });
-    expect(calls).toEqual([]);
+    const result = runDeployBuild({
+      env: { PATH: '/bin', DEVAI_LEGAL_APPROVED_SHA256: LEGAL_OK },
+      run,
+      canonical: CANON,
+      legal: LEGAL,
+    });
+    expect(result).toEqual({ ok: true });
+    const build = calls.find((call) => call.name === 'build');
+    expect(build.env).toMatchObject(VALUES);
+    expect(JSON.stringify(result)).not.toContain('api.devai.ranikunlabs.com');
   });
 
-  it('모두 빠져도 이름만 알리고 값은 결과에 넣지 않는다', () => {
-    const result = go({ PATH: '/bin', DEVAI_LEGAL_APPROVED_SHA256: LEGAL_OK });
-    expect(result.problems.missing).toEqual(REQUIRED_PUBLIC_VARS);
-    expect(JSON.stringify(result)).not.toContain('api.devai.ranikunlabs.com');
+  it('승인 값을 채울 때 값이 이미 있는 변수는 바꾸지 않는다', () => {
+    const filled = fillMissingPublicVars({ VITE_BETA_API_ORIGIN: CANON.api }, CANON, [
+      'VITE_MCP_SERVER_URL',
+      'VITE_OAUTH_ISSUER_ORIGIN',
+    ]);
+    expect(filled).toEqual({
+      VITE_BETA_API_ORIGIN: CANON.api,
+      VITE_MCP_SERVER_URL: VALUES.VITE_MCP_SERVER_URL,
+      VITE_OAUTH_ISSUER_ORIGIN: VALUES.VITE_OAUTH_ISSUER_ORIGIN,
+    });
   });
 
   it.each([
@@ -316,12 +342,15 @@ describe('deploy:build 빌드 전 실패 경계 (RPL-647)', () => {
     expect(child.stdout).not.toContain('[deploy:build] format:check');
   });
 
-  it('승인 해시가 맞아도 필수 공개 변수가 빠지면 빌드 전에 0이 아닌 코드로 끝난다', () => {
-    const env = base();
-    delete env.VITE_MCP_SERVER_URL;
-    const child = exec(env);
-    expect(child.status).not.toBe(0);
-    expect(child.stderr).toContain('VITE_MCP_SERVER_URL');
-    expect(child.stdout).not.toContain('[deploy:build] format:check');
+  it('법률 해시가 틀리면 주소 변수가 빠져 있어도 법률 단계에서 먼저 멈춘다', () => {
+    const { calls, run } = fakeRun();
+    const result = runDeployBuild({
+      env: { PATH: '/bin', DEVAI_LEGAL_APPROVED_SHA256: 'cd'.repeat(32) },
+      run,
+      canonical: CANON,
+      legal: LEGAL,
+    });
+    expect(result).toMatchObject({ ok: false, stage: 'legal', kind: 'mismatch' });
+    expect(calls).toEqual([]);
   });
 });

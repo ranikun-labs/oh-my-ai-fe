@@ -61,6 +61,23 @@ export function publicEnvProblems(env, canonical) {
   };
 }
 
+// 승인 주소 3개(정본 파일 기준). 빠진 변수만 이 값으로 채운다. 값은 로그에 출력하지 않는다.
+export function approvedPublicValues(canonical) {
+  return {
+    VITE_BETA_API_ORIGIN: canonical.api,
+    VITE_MCP_SERVER_URL: `https://${canonical.mcpHost}/mcp`,
+    VITE_OAUTH_ISSUER_ORIGIN: canonical.oauth,
+  };
+}
+
+// 값이 있는 변수는 그대로 둔다(다르면 앞에서 이미 막았다). 빠진 이름만 승인 값으로 넣는다.
+export function fillMissingPublicVars(env, canonical, missing) {
+  const values = approvedPublicValues(canonical);
+  const out = { ...env };
+  for (const name of missing) out[name] = values[name];
+  return out;
+}
+
 export const withoutViteVars = (env) =>
   Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith('VITE_')));
 
@@ -86,15 +103,16 @@ export function runDeployBuild({ env, run, canonical, legal }) {
     return { ok: false, stage: 'canonical' };
   }
   const problems = publicEnvProblems(env, canonical);
-  const envFailed = problems.missing.length > 0 || problems.address.length > 0;
-  if (envFailed) return { ok: false, stage: 'env', problems };
+  // 승인 주소와 다른 값만 막는다. 빠진 주소 변수는 승인 값으로 채운다(RPL-393). 주소는 공개 값이다.
+  if (problems.address.length > 0) return { ok: false, stage: 'env', problems };
+  const buildEnv = fillMissingPublicVars(env, canonical, problems.missing);
   const plain = withoutViteVars(env);
   for (const step of CHECK_STEPS) {
     const code = run(step, 'pnpm', [step], plain);
     if (code !== 0) return { ok: false, stage: step, code };
   }
   for (const step of BUILD_STEPS) {
-    const code = run(step, 'pnpm', [step], env);
+    const code = run(step, 'pnpm', [step], buildEnv);
     if (code !== 0) return { ok: false, stage: step, code };
   }
   return { ok: true };
@@ -153,6 +171,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const result = spawnSync(command, args, { stdio: 'inherit', env });
     return result.status ?? 1;
   };
+  if (canonical?.api && canonical.oauth && canonical.mcpHost) {
+    const filled = publicEnvProblems(process.env, canonical).missing;
+    if (filled.length > 0)
+      console.log(`[deploy:build] 승인 값으로 채움(값은 출력하지 않음): ${filled.join(', ')}`);
+  }
   const result = runDeployBuild({ env: process.env, run, canonical, legal });
   if (!result.ok) {
     for (const line of failureMessages(result)) console.error(line);
