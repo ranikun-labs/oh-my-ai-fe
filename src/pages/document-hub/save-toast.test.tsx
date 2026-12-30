@@ -1,8 +1,8 @@
 // 저장 성공 알림(Toast)은 서버가 성공을 돌려준 뒤에만 뜨고, 주소 기록에 남지 않는다(RPL-633).
 import { useEffect } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createMockDocumentHub } from '@/lib/document-hub/mock';
 
@@ -102,6 +102,35 @@ describe('저장 성공 알림', () => {
     // 응답을 못 받은 실패는 '저장됐는지 확인하지 못했어요'로 알린다. 오류 안내는 경고 상자로 남는다.
     expect(await screen.findByRole('alert')).toHaveTextContent('쓴 글은 이 화면에 그대로 있어요');
     expect(update).toHaveBeenCalledTimes(1);
+    expect(toastText()).toBe('');
+  });
+});
+
+describe('저장 알림의 시간', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('4초 뒤 투명해지고, 120ms 뒤 글자가 비워진다', async () => {
+    mount('/documents/new');
+    await write('시계 글');
+    // 설정이 끝난 뒤부터 가짜 시계를 쓴다. 저장 응답 지연(200ms)도 이 시계로 넘긴다.
+    vi.useFakeTimers();
+    const advance = (ms: number) =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+    press('저장하기');
+    await advance(500);
+    const box = () => document.querySelector('.dh-toast-text');
+    expect(toastText()).toBe('저장했어요.');
+    expect(box()?.getAttribute('data-shown')).toBe('true');
+    await advance(3999);
+    expect(box()?.getAttribute('data-shown')).toBe('true');
+    expect(toastText()).toBe('저장했어요.');
+    await advance(1);
+    expect(box()?.getAttribute('data-shown')).toBe('false');
+    // 내려가는 동안에는 글자가 남고, 120ms 뒤에 비워진다.
+    expect(toastText()).toBe('저장했어요.');
+    await advance(120);
     expect(toastText()).toBe('');
   });
 });
