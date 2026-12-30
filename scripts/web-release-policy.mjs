@@ -150,3 +150,45 @@ export function legalGateDecision({
   if (files.length > 0) return { legalChanged: true, reason: 'legal-file-changed', files };
   return { legalChanged: false, reason: 'no-legal-change', files: [] };
 }
+
+// ── 되돌리기 법률 적합성(MAJOR-01, RPL-393) ──
+// 수동 되돌리기는 대상 version의 법률 문구가 현재 공개 SHA와 같을 때만 공개한다(현재 공개가 서버 동의 버전과 맞다는 전제).
+// 모르거나 조회에 실패하면 차단한다(fail-closed). 우회 입력은 없다.
+export function hasSuccessRecord(deployments, latestStateById, sha) {
+  return (Array.isArray(deployments) ? deployments : []).some(
+    (d) => d.sha === sha && latestStateById?.[String(d.id)] === 'success',
+  );
+}
+
+// 두 SHA의 법률 문구를 파일 내용으로 비교한다. 양쪽 목록의 합집합을 본다.
+// 한쪽에만 있는 파일이나 읽지 못한 파일이 있으면 unknown(차단)이다.
+export function legalContentMatch(listA, filesA, listB, filesB) {
+  const names = new Set([...(listA ?? []), ...(listB ?? [])]);
+  if (names.size === 0) return 'unknown';
+  for (const name of names) {
+    const a = filesA?.[name];
+    const b = filesB?.[name];
+    if (typeof a !== 'string' || typeof b !== 'string') return 'unknown';
+    if (a !== b) return 'mismatch';
+  }
+  return 'match';
+}
+
+// 되돌리기 허용 판정. 순서대로 확인하고 처음 실패한 사유를 돌려준다.
+export function rollbackDecision({
+  versionFound,
+  targetTag,
+  isAncestor,
+  hasSuccessRecord: successRecord,
+  liveTag,
+  legalMatch,
+}) {
+  if (versionFound !== true) return { allowed: false, reason: 'version-missing' };
+  if (!isFullSha(targetTag)) return { allowed: false, reason: 'tag-invalid' };
+  if (isAncestor !== true) return { allowed: false, reason: 'not-ancestor' };
+  if (successRecord !== true) return { allowed: false, reason: 'no-success-record' };
+  if (!isFullSha(liveTag)) return { allowed: false, reason: 'live-unknown' };
+  if (legalMatch === 'mismatch') return { allowed: false, reason: 'legal-mismatch' };
+  if (legalMatch !== 'match') return { allowed: false, reason: 'legal-unknown' };
+  return { allowed: true, reason: 'ok' };
+}

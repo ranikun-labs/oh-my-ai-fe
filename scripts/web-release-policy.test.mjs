@@ -4,6 +4,9 @@ import { LEGAL_FILES } from './legal-hash.mjs';
 import {
   legalFilesFromSource,
   latestSuccessSha,
+  rollbackDecision,
+  hasSuccessRecord,
+  legalContentMatch,
   legalGateDecision,
 } from './web-release-policy.mjs';
 import {
@@ -274,5 +277,103 @@ describe('법률 승인 판정(legalGateDecision)', () => {
   });
   it('되돌리기 뒤처럼 기준이 없으면 승인 필요', () => {
     expect(gate({ baseSha: null, changedFiles: [] }).legalChanged).toBe(true);
+  });
+});
+
+describe('되돌리기 법률 적합성 판정(MAJOR-01, RPL-393)', () => {
+  const T = 'b'.repeat(40); // 되돌릴 대상 SHA
+  const L = 'c'.repeat(40); // 현재 공개 SHA
+  const ok = {
+    versionFound: true,
+    targetTag: T,
+    isAncestor: true,
+    hasSuccessRecord: true,
+    liveTag: L,
+    legalMatch: 'match',
+  };
+  const decide = (over) => rollbackDecision({ ...ok, ...over });
+
+  it('정상 version은 통과한다', () => {
+    expect(decide({})).toEqual({ allowed: true, reason: 'ok' });
+  });
+  it('없는 version이면 차단', () => {
+    expect(decide({ versionFound: false })).toMatchObject({
+      allowed: false,
+      reason: 'version-missing',
+    });
+  });
+  it('태그가 없거나 형식이 틀리면 차단', () => {
+    expect(decide({ targetTag: null })).toMatchObject({ allowed: false, reason: 'tag-invalid' });
+    expect(decide({ targetTag: 'abc' })).toMatchObject({ allowed: false, reason: 'tag-invalid' });
+  });
+  it('main의 조상이 아니면 차단', () => {
+    expect(decide({ isAncestor: false })).toMatchObject({ allowed: false, reason: 'not-ancestor' });
+    expect(decide({ isAncestor: undefined })).toMatchObject({
+      allowed: false,
+      reason: 'not-ancestor',
+    });
+  });
+  it('devai-web 성공 배포 기록이 없으면(자동 배포 이전 옛 버전) 차단', () => {
+    expect(decide({ hasSuccessRecord: false })).toMatchObject({
+      allowed: false,
+      reason: 'no-success-record',
+    });
+  });
+  it('현재 공개 버전을 모르면 차단', () => {
+    expect(decide({ liveTag: null })).toMatchObject({ allowed: false, reason: 'live-unknown' });
+    expect(decide({ liveTag: 'xyz' })).toMatchObject({ allowed: false, reason: 'live-unknown' });
+  });
+  it('법률 문구가 현재 공개와 다르면 차단', () => {
+    expect(decide({ legalMatch: 'mismatch' })).toMatchObject({
+      allowed: false,
+      reason: 'legal-mismatch',
+    });
+  });
+  it('법률 비교를 못 하면(조회 실패·파일 없음) 차단', () => {
+    expect(decide({ legalMatch: 'unknown' })).toMatchObject({
+      allowed: false,
+      reason: 'legal-unknown',
+    });
+    expect(decide({ legalMatch: undefined })).toMatchObject({
+      allowed: false,
+      reason: 'legal-unknown',
+    });
+  });
+  it('조회 실패(version 조회 결과 없음)는 차단', () => {
+    expect(decide({ versionFound: undefined })).toMatchObject({
+      allowed: false,
+      reason: 'version-missing',
+    });
+  });
+  it('승인 근거 없음: 성공 기록의 SHA는 같은 SHA만 인정한다', () => {
+    const deps = [{ id: 1, sha: 'd'.repeat(40) }];
+    expect(hasSuccessRecord(deps, { 1: 'success' }, T)).toBe(false);
+    expect(hasSuccessRecord([{ id: 2, sha: T }], { 2: 'success' }, T)).toBe(true);
+    expect(hasSuccessRecord([{ id: 2, sha: T }], { 2: 'failure' }, T)).toBe(false);
+    expect(hasSuccessRecord([{ id: 2, sha: T }], {}, T)).toBe(false);
+  });
+});
+
+describe('법률 문구 내용 비교(legalContentMatch)', () => {
+  const list = ['a.ts', 'b.ts'];
+  it('같은 목록·같은 내용은 match', () => {
+    expect(
+      legalContentMatch(list, { 'a.ts': 'x', 'b.ts': 'y' }, list, { 'a.ts': 'x', 'b.ts': 'y' }),
+    ).toBe('match');
+  });
+  it('내용이 다르면 mismatch', () => {
+    expect(
+      legalContentMatch(list, { 'a.ts': 'x', 'b.ts': 'y' }, list, { 'a.ts': 'x', 'b.ts': 'z' }),
+    ).toBe('mismatch');
+  });
+  it('목록이 달라 한쪽에만 있는 파일이 있으면 unknown(차단)', () => {
+    expect(
+      legalContentMatch(['a.ts', 'b.ts'], { 'a.ts': 'x', 'b.ts': 'y' }, ['a.ts'], { 'a.ts': 'x' }),
+    ).toBe('unknown');
+  });
+  it('읽지 못한 파일이 있으면 unknown', () => {
+    expect(legalContentMatch(list, { 'a.ts': 'x' }, list, { 'a.ts': 'x', 'b.ts': 'y' })).toBe(
+      'unknown',
+    );
   });
 });
