@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { Link, matchPath, Outlet, useLocation } from 'react-router';
 
 import '@/styles/beta-landing.css';
@@ -9,7 +9,13 @@ import { DOCUMENT_HUB_OPEN } from '@/constants/document-hub-open';
 import { documentTitleFor } from '@/constants/page-titles';
 import { BETA_ROUTE_PATHS } from '@/constants/routes';
 import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
-import { useSignedIn } from '@/lib/beta-api/signed-in';
+import {
+  restoreQuietly,
+  restoresOn,
+  retryRestore,
+  useRestoreView,
+  useSignedIn,
+} from '@/lib/beta-api/signed-in';
 import { DocumentHubNavLink } from '@/components/beta/DocumentHubNavLink';
 import { HomeFooter, PublicNotice } from '@/components/beta/PublicNotice';
 
@@ -22,11 +28,19 @@ export function BetaLayout() {
   const loginPreparing = LOGIN_AVAILABILITY === 'preparing' && !devAiLoginReady;
   // 전문 개인정보 고지(수집 항목·보관 기간·동의 맥락)는 신청 화면에만 둔다. 다른 화면은 홈과 같은 바닥글을 쓴다.
   const { pathname, hash } = useLocation();
+  const view = useRestoreView();
+  const restorable = restoresOn(pathname);
   // matchPath는 끝 슬래시(/beta/)와 대소문자를 같은 경로로 본다. Workers가 /beta를 /beta/로 리다이렉트하므로 둘 다 전문 고지여야 한다.
   const fullNotice = matchPath({ path: BETA_ROUTE_PATHS.beta, end: true }, pathname) !== null;
   // 홈만 h2 모양의 머리글과 폭을 쓴다(styles/dev-home.css). 다른 화면은 기존 공용 틀 그대로다.
   const home = matchPath({ path: BETA_ROUTE_PATHS.landing, end: true }, pathname) !== null;
   const onLogin = matchPath({ path: BETA_ROUTE_PATHS.login, end: true }, pathname) !== null;
+
+  // 허용 화면에 처음 들어올 때 남은 로그인을 한 번 확인한다(RPL-446). 값이 바뀔 때만 돈다(화면 안 이동마다 다시 묻지 않는다).
+  // 첫 그리기 뒤가 아니라 그리기 전에 시작해 '로그인' 문구가 잠깐 보이지 않게 한다. StrictMode의 두 번째 실행은 같은 확인을 공유한다.
+  useLayoutEffect(() => {
+    if (restorable) void restoreQuietly();
+  }, [restorable]);
 
   // 탭 제목은 화면 주소를 따른다. 목록에 없는 주소(404 등)는 기본 제목으로 돌아간다.
   useEffect(() => {
@@ -78,12 +92,32 @@ export function BetaLayout() {
             </button>
           ) : null}
           {devAiLoginReady && (!onLogin || signedIn) ? (
-            <Link
-              className={signedIn ? 'beta-link' : 'beta-link beta-nav-login'}
-              to={BETA_ROUTE_PATHS.login}
-            >
-              {signedIn ? '내 계정' : '로그인'}
-            </Link>
+            <>
+              {view === 'checking' ? (
+                // 확인 중에는 로그인 상태를 단정하지 않는다. 결과가 나오면 아래 중 하나로 바뀐다.
+                <span className="beta-link beta-link-disabled" role="status">
+                  확인 중
+                </span>
+              ) : (
+                <Link
+                  className={signedIn ? 'beta-link' : 'beta-link beta-nav-login'}
+                  to={BETA_ROUTE_PATHS.login}
+                >
+                  {signedIn ? '내 계정' : '로그인'}
+                </Link>
+              )}
+              {view === 'failed' ? (
+                // 로그아웃이 아니라 확인하지 못한 것이다. 짧게 알리고 사용자가 누를 때만 다시 확인한다.
+                <>
+                  <span className="beta-status" role="status">
+                    로그인 상태를 확인하지 못했어요
+                  </span>
+                  <button type="button" className="beta-link" onClick={() => void retryRestore()}>
+                    다시 시도
+                  </button>
+                </>
+              ) : null}
+            </>
           ) : null}
         </nav>
       </header>
