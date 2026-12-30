@@ -1,6 +1,6 @@
-export const LEGAL_HASH_VAR: string;
+export const LEGAL_APPROVED_FILE: string;
 export function legalApprovalProblem(
-  env: Record<string, unknown>,
+  approved: unknown,
   currentHash: string | null | undefined,
 ): 'missing' | 'format' | 'file' | 'mismatch' | null;
 export function approvedPublicValues(canonical: {

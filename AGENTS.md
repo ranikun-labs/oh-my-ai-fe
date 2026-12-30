@@ -11,6 +11,7 @@
 - Source Merge 승인과 Production 배포 승인을 별도 Gate로 기록한다. PR 본문 작성만으로 Merge 승인을 간주하지 않는다.
   - 예외(공개 웹 자동 배포 스위치가 켜진 뒤에만, RPL-393 Owner 결정 2026-12-30): `DEVAI_WEB_RELEASE_ENABLED`가 켜진 저장소에서는 Owner의 main 병합 승인이 그 merge commit SHA 하나의 공개 배포 승인을 함께 뜻한다. 스위치가 꺼져 있으면 기존처럼 두 Gate를 따로 기록한다.
   - 이 승인에 들어가지 않는 것: 자동 배포 스위치를 처음 켜는 일, 배포 권한·토큰·도메인·route 변경, 서버 배포, 법률 문서의 시행. AI는 Owner 승인 없이 main에 병합하지 않는다.
+- 법률 문구 파일(`scripts/legal-hash.mjs`의 `LEGAL_FILES`)을 바꾼 PR은 Owner 승인 뒤 같은 PR에서 `scripts/legal-approved.json`의 `sha256`을 `pnpm legal:hash` 값으로 맞춘다(Owner 2026-12-30). 자동으로 파일을 고쳐 통과시키는 코드는 없다. 이 파일은 로그인 서버의 법률 목록으로 옮기면 삭제하는 임시 기준이다.
 - Secret, PII, 민감한 SQL 파라미터를 본문에 기록하지 않는다. 필요한 설명에는 비식별·마스킹한 예시만 사용한다.
 
 ## 시작 안내
