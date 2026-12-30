@@ -1,8 +1,13 @@
 // 이용약관 1.1(RPL-633). 1.0에 웹 글 저장을 더한 판이다.
-// 게시는 처리방침 1.2와 같은 법률 확인 기록(document-hub-legal.ts)으로 정하고 문서 허브 스위치와 무관하다. 기록이 확정되기 전에는 결과물에 들어가지 않는다.
+// 게시는 이용약관 1.1 기록(TERMS_HUB_LEGAL, document-hub-legal.ts)으로 정하고 문서 허브 스위치와 무관하다. 기록이 확정되기 전에는 결과물에 들어가지 않는다. 처리방침 1.2와 시행일을 함께 두지 않는다.
 // 지금 되는 일로는 웹에서 하는 일만 적는다. AI의 글 기능은 열린 뒤의 일로만 적는다.
 import { PUBLISHED_COPY, type CopyKey } from './document-hub-copy';
-import { DOCUMENT_HUB_LEGAL, HUB_LEGAL_BLANK, type HubLegalRecord } from './document-hub-legal';
+import {
+  HUB_LEGAL_BLANK,
+  hubEffectiveLabel,
+  TERMS_HUB_LEGAL,
+  type HubLegalRecord,
+} from './document-hub-legal';
 import type { LegalDocument } from './legal-document';
 import type { LegalOwnerFields } from './legal-owner-fields';
 import { buildTermsWith } from './terms';
@@ -22,7 +27,7 @@ const EXISTING_USERS_NOTE = '[확인 중: 이미 가입한 이용자에게 1.1�
 
 export function buildHubTerms(
   fields: LegalOwnerFields,
-  legal: HubLegalRecord = DOCUMENT_HUB_LEGAL,
+  legal: HubLegalRecord = TERMS_HUB_LEGAL,
 ): LegalDocument {
   const row = (label: string, key: keyof typeof HUB_TERMS_COPY) => [
     label,
@@ -34,7 +39,7 @@ export function buildHubTerms(
     { ...PUBLISHED_COPY, ...HUB_TERMS_COPY },
     {
       version: TERMS_VERSION_HUB,
-      effectiveDate: legal.effectiveDate ?? HUB_LEGAL_BLANK,
+      effectiveDate: hubEffectiveLabel(legal) ?? HUB_LEGAL_BLANK,
       noticeDate: legal.noticeDate ?? HUB_LEGAL_BLANK,
       intro: [
         { kind: 'text', text: CHANGE_NOTE },

@@ -1,7 +1,12 @@
 // 개인정보 처리방침 화면 문구의 단일 원본(RPL-626). 화면(PrivacyPolicyPage)은 이 파일만 읽는다.
 // 대괄호 숫자([130] 등)는 아직 확정하지 않은 기간이다. 값을 확정한 기록을 남긴 뒤 대괄호를 뺀다. 남아 있으면 초안 표시가 유지되고 가입이 열린 운영 빌드가 실패한다.
 // 운영자가 채우는 값은 여기에 적지 않고 legal-owner-fields.ts 한 곳에서 가져온다.
-import { DOCUMENT_HUB_LEGAL, hubPrivacyPublished, type HubLegalRecord } from './document-hub-legal';
+import {
+  hubEffectiveAt,
+  hubPrivacyPublished,
+  PRIVACY_HUB_LEGAL,
+  type HubLegalRecord,
+} from './document-hub-legal';
 import {
   EMAIL_PRIVACY_EFFECTIVE_DATE,
   EMAIL_PRIVACY_NOTICE_DATE,
@@ -74,19 +79,15 @@ export function koreaToday(now: Date = new Date()): string {
 }
 
 // 지금 적용 중인 처리방침 버전(RPL-673). 시행일이 한국 시간 오늘 이전 또는 당일이면 1.1, 없거나 미래면 1.0이다.
-// 1.2는 법률 확인 기록이 모두 확정되고 그 시행일이 됐을 때만 적용한다(RPL-633). 처리방침 화면과 같은 판정(hubPrivacyPublished)을 쓴다.
+// 1.2는 처리방침 1.2 기록(PRIVACY_HUB_LEGAL)이 게시 조건을 채우고 그 시행일이 됐을 때만 적용한다(RPL-633). 처리방침 화면과 같은 판정(hubPrivacyPublished)을 쓴다.
 // 예고 기간의 1.1 화면도 1.0을 보낸다. 서버 버전이 1.0인 동안 1.1을 보내면 가입이 409로 막히기 때문이다.
 // 가입 화면은 연 순간 한 번만 이 값을 정하고, 전송할 때 다시 계산하지 않는다(usePrivacyVersionAtOpen).
 export function appliedPrivacyVersion(
   date: string | null = EMAIL_PRIVACY_EFFECTIVE_DATE,
   now: Date = new Date(),
-  hub: HubLegalRecord = DOCUMENT_HUB_LEGAL,
+  hub: HubLegalRecord = PRIVACY_HUB_LEGAL,
 ): string {
-  if (
-    hubPrivacyPublished(hub) &&
-    hub.effectiveDate !== null &&
-    hub.effectiveDate <= koreaToday(now)
-  )
+  if (hubPrivacyPublished(hub) && (hubEffectiveAt(hub) ?? Infinity) <= now.getTime())
     return PRIVACY_VERSION_HUB;
   return emailPrivacyPublished(date) && date !== null && date <= koreaToday(now)
     ? PRIVACY_VERSION_EMAIL

@@ -4,14 +4,14 @@ import { findHubLegalGateError } from '../../scripts/legal-fields-gate';
 
 const build = { mode: 'production', root: '/repo', outDir: 'dist' };
 const mock = { ...build, mode: 'e2e-mock', outDir: 'node_modules/.cache/devai-e2e-mock' };
-const confirmed = { reviewed: true, effectiveDate: '2027-01-15' };
+const confirmed = { ownerFixed: true, effectiveDate: '2027-01-15' };
 
 describe('document hub legal gate (RPL-633)', () => {
   it('stops a production build that turns the hub on before legal review and effective date', () => {
     const error = findHubLegalGateError({
       ...build,
       hubFlag: 'true',
-      reviewed: false,
+      ownerFixed: false,
       effectiveDate: null,
     });
     expect(error).toMatch(/법률 확인과 시행일이 확정되지 않았습니다/);
@@ -20,7 +20,7 @@ describe('document hub legal gate (RPL-633)', () => {
   it('stops when the review is done but the effective date is missing or not a date', () => {
     for (const effectiveDate of [null, '', '2027-1-5', '2027-13-01', 'TBD']) {
       expect(
-        findHubLegalGateError({ ...build, hubFlag: 'true', reviewed: true, effectiveDate }),
+        findHubLegalGateError({ ...build, hubFlag: 'true', ownerFixed: true, effectiveDate }),
       ).not.toBeNull();
     }
   });
@@ -31,13 +31,18 @@ describe('document hub legal gate (RPL-633)', () => {
 
   it('passes when the switch is off, whatever the legal state', () => {
     expect(
-      findHubLegalGateError({ ...build, hubFlag: undefined, reviewed: false, effectiveDate: null }),
+      findHubLegalGateError({
+        ...build,
+        hubFlag: undefined,
+        ownerFixed: false,
+        effectiveDate: null,
+      }),
     ).toBeNull();
   });
 
   it('passes the screen-test build', () => {
     expect(
-      findHubLegalGateError({ ...mock, hubFlag: 'true', reviewed: false, effectiveDate: null }),
+      findHubLegalGateError({ ...mock, hubFlag: 'true', ownerFixed: false, effectiveDate: null }),
     ).toBeNull();
   });
 });
@@ -51,7 +56,7 @@ describe('document hub copy gate (RPL-633)', () => {
   const docs = [buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS), buildHubTerms(LEGAL_OWNER_FIELDS)];
   const copy = { ...build, hubFlag: 'true', termsVersion: '1.1', documents: docs };
 
-  it('regression: still fails with reviewed and a date set, because the candidate copy keeps 확인 중 marks', () => {
+  it('regression: still fails with ownerFixed and a date set, because the candidate copy keeps 확인 중 marks', () => {
     expect(findHubLegalGateError({ ...build, hubFlag: 'true', ...confirmed })).toBeNull();
     expect(findHubCopyGateError(copy)).toMatch(/확정 전 표시/);
   });

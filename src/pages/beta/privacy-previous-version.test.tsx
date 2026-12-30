@@ -5,6 +5,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({ date: null as string | null }));
 
+// 이 시험들은 처리방침 1.2와 이용약관 1.1을 게시하지 않은 화면을 본다. 실제 기록의 게시 판정은 privacy-policy-hub.test.tsx가 고정한다.
+vi.mock('@/constants/document-hub-legal', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('@/constants/document-hub-legal')>();
+  const privacy = { ...mod.PRIVACY_HUB_LEGAL, ownerFixed: false };
+  const terms = { ...mod.TERMS_HUB_LEGAL, ownerFixed: false };
+  return {
+    ...mod,
+    HUB_PRIVACY_OWNER_FIXED: false,
+    HUB_TERMS_OWNER_FIXED: false,
+    PRIVACY_HUB_LEGAL: privacy,
+    TERMS_HUB_LEGAL: terms,
+    hubPrivacyPublished: (legal = privacy) => mod.hubPrivacyPublished(legal),
+    hubTermsPublished: (legal = terms) => mod.hubTermsPublished(legal),
+  };
+});
+
 vi.mock('@/constants/legal-owner-fields', async (importOriginal) => {
   const mod = await importOriginal<typeof import('@/constants/legal-owner-fields')>();
   return {

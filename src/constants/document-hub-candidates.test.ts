@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { candidateLiterals } from '../../scripts/check-hub-off-bundle.mjs';
-import { DOCUMENT_HUB_LEGAL } from './document-hub-legal';
+import { PRIVACY_HUB_LEGAL } from './document-hub-legal';
 import { HUB_PRIVACY_COPY } from './privacy-policy-hub';
 import { buildHubTerms, HUB_TERMS_COPY } from './terms-hub';
 import { CANDIDATE_COPY, buildHubPrivacyPolicy, hubCandidate } from './document-hub-candidates';
@@ -21,11 +21,11 @@ const SOURCE = ['document-hub-candidates.ts', 'privacy-policy-hub.ts', 'terms-hu
   .join('\n');
 // 법률 확인으로 기간이 확정됐다고 가정한 기록. 문장이 확정값으로 읽히는지 볼 때만 쓴다.
 const CONFIRMED = {
-  ...DOCUMENT_HUB_LEGAL,
+  ...PRIVACY_HUB_LEGAL,
   periods: {
-    backup: { days: 35, confirmed: true },
-    withdrawal: { days: 5, confirmed: true },
-    deletionMark: { days: 40, confirmed: true },
+    backup: { days: 35, fixed: true },
+    withdrawal: { days: 5, fixed: true },
+    deletionMark: { days: 40, fixed: true },
   },
 };
 
@@ -61,11 +61,11 @@ describe('document hub candidate copy (RPL-633)', () => {
       ...Object.values(ALL_COPY),
       '24시간 뒤에는 새 요청으로 봅니다. 실제로 지워지기까지 며칠 더 걸릴 수 있습니다.',
       '문서 허브 호출 횟수 기록',
-      '탈퇴가 처리되면 바로 글을 볼 수 없게 합니다. 글, 카테고리, 사용량을 지우는 기한은 [확인 중]입니다. 지운 뒤 운영 백업에는 최대 {백업} 남을 수 있습니다. 백업을 복원하면 탈퇴한 이용자의 문서를 다시 지웁니다.',
+      '탈퇴 처리 뒤 지체 없이, 늦어도 5일 안에 지웁니다. 탈퇴가 처리되면 바로 글을 볼 수 없게 합니다. 지운 뒤 운영 백업에는 최대 {백업} 남을 수 있습니다. 백업을 복원하면 탈퇴한 이용자의 문서를 다시 지웁니다.',
       '문서를 웹에서 하나씩 지우면 화면에서 바로 볼 수 없게 되고, 문서 번호와 지운 시각만 담은 삭제 표시가 남습니다. 삭제 표시는 제목·본문 없이 {삭제표시} 보관합니다. 지운 문서는 운영 백업에 최대 {백업} 남습니다. 백업을 되살리면, 되살아난 문서 가운데 이미 지운 것은 지운 기록을 보고 다시 지웁니다. 이 방법은 {백업} 안의 백업에서 작동합니다.',
       '지운 카테고리도 운영 백업에 최대 {백업} 남습니다.',
-      '이용자가 글에 적은 다른 사람의 정보를 지우는 요청과 처리 방법은 [확인 중]입니다.',
-      '기존 이용자에게 이 안내를 확인받는 방법과 기록은 [확인 중]입니다.',
+      '글에 적은 다른 사람의 정보를 지워 달라는 요청은 문의 메일로 보내 주세요. 요청을 받으면 확인한 뒤 처리합니다.',
+      '글이나 카테고리 이름을 처음 저장하기 전에 저장 안내를 보여 주고 확인을 받습니다. 확인한 기록은 화면을 여는 동안 메모리에만 두며 서버나 브라우저 저장소에는 남기지 않습니다. 화면을 새로고침하거나 다시 열면 안내가 다시 나옵니다.',
     ];
     for (const value of must) expect(markers).toContain(value);
     expect(markers.length).toBeGreaterThanOrEqual(must.length);
@@ -75,7 +75,7 @@ describe('document hub candidate copy (RPL-633)', () => {
     const privacy = JSON.stringify(buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS));
     expect(privacy).toContain('문서 허브 호출 횟수 기록');
     expect(privacy).toContain(HUB_PRIVACY_COPY.toolBullet);
-    expect(privacy).toContain('시행일: [확인 중]');
+    expect(privacy).toContain('시행일: 2026-12-30 18:00');
     expect(JSON.stringify(buildHubTerms(LEGAL_OWNER_FIELDS))).toContain(HUB_TERMS_COPY.termsUse);
   });
 
@@ -97,10 +97,10 @@ describe('document hub candidate copy (RPL-633)', () => {
     expect(text).toContain('지운 카테고리도 운영 백업에 최대 35일 남습니다');
   });
 
-  it('makes no 5-day deletion promise and never calls the notice step 동의', () => {
+  it('states the 5-day deletion promise and never calls the notice step 동의', () => {
     const text = JSON.stringify([buildHubPrivacyPolicy(LEGAL_OWNER_FIELDS, CONFIRMED)]);
-    expect(text).not.toContain('5일 안에 지웁니다');
-    expect(text).toContain('지우는 기한은 [확인 중]입니다');
+    expect(text).toContain('늦어도 5일 안에 지웁니다');
+    expect(text).not.toContain('[확인 중]');
     expect(readFileSync(path.resolve(__dirname, 'privacy-policy-hub.ts'), 'utf8')).not.toContain(
       '동의',
     );

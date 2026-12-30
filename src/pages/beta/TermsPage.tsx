@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { LegalDocumentView, OtherVersion } from '@/components/beta/LegalDocumentView';
-import { HUB_LEGAL_REVIEWED, hubPrivacyPublished } from '@/constants/document-hub-legal';
+import { HUB_TERMS_OWNER_FIXED, hubTermsPublished } from '@/constants/document-hub-legal';
 import { listDocumentPlaceholders } from '@/constants/legal-document';
 import { LEGAL_OWNER_FIELDS, listBlankLegalFields } from '@/constants/legal-owner-fields';
 import { buildTerms } from '@/constants/terms';
@@ -10,17 +10,17 @@ import { appliedTermsVersion, TERMS_VERSION, TERMS_VERSION_HUB } from '@/constan
 
 // 이용약관(`/terms`). 문구는 constants/terms.ts에 있다. SPA 라우트로만 연다(prerender 대상 아님).
 // 약관에서 운영자가 채우는 칸은 시행일뿐이다.
-// 1.1은 처리방침 1.2와 같은 법률 확인 기록이 모두 확정됐을 때만 나온다(RPL-633).
+// 1.1은 이용약관 1.1 기록(document-hub-legal.ts)이 확정되고 게시 조건을 채웠을 때만 나온다(RPL-633). 처리방침 1.2와 따로 정한다.
 // 맨 위 문서는 언제나 지금 적용 중인 버전이고, 가입 화면이 보내는 버전과 같다. 시행 전의 1.1은 그 아래에 예고로 펼쳐 둔다.
 export function TermsPage() {
   const [applied] = useState(() => appliedTermsVersion());
   const current = buildTerms(LEGAL_OWNER_FIELDS);
-  // HUB_LEGAL_REVIEWED를 여기서 직접 봐야 확정 전 빌드의 결과물에서 1.1 본문이 빠진다.
+  // HUB_TERMS_OWNER_FIXED를 여기서 직접 봐야 확정 전 빌드의 결과물에서 1.1 본문이 빠진다.
   const next =
-    HUB_LEGAL_REVIEWED && hubPrivacyPublished() ? buildHubTerms(LEGAL_OWNER_FIELDS) : null;
+    HUB_TERMS_OWNER_FIXED && hubTermsPublished() ? buildHubTerms(LEGAL_OWNER_FIELDS) : null;
   const inEffect = next !== null && applied === TERMS_VERSION_HUB;
   const doc =
-    HUB_LEGAL_REVIEWED && next !== null
+    HUB_TERMS_OWNER_FIXED && next !== null
       ? inEffect
         ? next
         : withHubTermsNotice(current, next)
