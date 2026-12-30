@@ -19,6 +19,7 @@ import { MemoryRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';
 import { GOOGLE_DISCONNECT_STORAGE_KEY } from '@/lib/beta-api/google-disconnect';
+import { installWebLocks, removeWebLocks } from '@/test/web-locks.testhelper';
 
 const START = 'https://api.devai.ranikunlabs.com/api/v1/auth/dev-ai/google/start';
 const TOKEN = 'synthetic-google-access';
@@ -80,6 +81,8 @@ const click = (name: string) =>
 
 describe('Google 이용자의 연결 해제', () => {
   beforeEach(() => {
+    // Web Locks가 있는 브라우저를 흉내 낸다(RPL-446 E-01). 없는 경우는 web-session-restore 시험이 맡는다.
+    installWebLocks();
     mocks.assign.mockReset();
     sessionStorage.clear();
     server({});
@@ -87,6 +90,7 @@ describe('Google 이용자의 연결 해제', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    removeWebLocks();
     window.history.replaceState(null, '', '/');
   });
 
@@ -95,9 +99,11 @@ describe('Google 이용자의 연결 해제', () => {
     expect(button('연결 해제 시작')).toBeVisible();
     const link = screen.getByRole('link', { name: 'Google로 로그인하고 연결 끊기' });
     expect(link).toHaveAttribute('href', START);
+    // RPL-446: 연결 화면을 여는 것만으로 남은 로그인을 한 번 확인한다(새 동작). Google 링크를 누르는 것은 요청을 만들지 않는다.
+    expect(paths()).toEqual(['/session/refresh']);
     fireEvent.click(link);
     expect(sessionStorage.getItem(GOOGLE_DISCONNECT_STORAGE_KEY)).toMatch(/"step":"login"/);
-    expect(calls).toEqual([]);
+    expect(paths()).toEqual(['/session/refresh']);
     // 이메일 절차를 시작하면 남은 Google 표시를 지운다.
     await click('연결 해제 시작');
     expect(sessionStorage.getItem(GOOGLE_DISCONNECT_STORAGE_KEY)).toBeNull();

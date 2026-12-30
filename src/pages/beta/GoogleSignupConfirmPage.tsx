@@ -25,6 +25,7 @@ import {
 } from '@/lib/beta-api/google-disconnect';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 import { rateLimitTextOf } from '@/lib/beta-api/rate-limit';
+import { pendingRestore, withAuthStep } from '@/lib/beta-api/signed-in';
 import { devAiAuth } from '@/lib/devai-auth';
 import type { DevAiAuthFailure, GoogleSignupView } from '@/lib/devai-auth/client';
 
@@ -123,12 +124,18 @@ export function GoogleSignupConfirmPage() {
       return setStage('account_changed');
     if (now.termsVersion !== termsVersion) return setStage('terms_changed');
 
-    const result = await devAiAuth.confirmGoogleSignup({
-      ...(shown.ageRequired ? { ageConfirmed } : {}),
-      termsAgreed,
-      termsVersion,
-      // 신규 가입 확인에서만 처리방침 버전을 보낸다. 재동의는 보내지 않는다.
-      ...(shown.kind === 'signup' ? { privacyNoticeVersion: privacyVersion } : {}),
+    // 새 로그인 쿠키를 받기 전에 진행 중인 남은 로그인 확인을 끝낸다. 늦은 갱신 쿠키가 새 쿠키를 덮지 않게 한다(LoginPage와 같은 방식).
+    // 대기와 확정 요청을 한 인증 처리로 묶는다. 대기 중에도 새 복원이 시작되지 않는다(RPL-446 E-02).
+    const result = await withAuthStep(async () => {
+      const pending = pendingRestore();
+      if (pending !== null) await pending;
+      return devAiAuth.confirmGoogleSignup({
+        ...(shown.ageRequired ? { ageConfirmed } : {}),
+        termsAgreed,
+        termsVersion,
+        // 신규 가입 확인에서만 처리방침 버전을 보낸다. 재동의는 보내지 않는다.
+        ...(shown.kind === 'signup' ? { privacyNoticeVersion: privacyVersion } : {}),
+      });
     });
     if (result.kind === 'ok') {
       if (result.entry === undefined) return setStage('signed_in');
