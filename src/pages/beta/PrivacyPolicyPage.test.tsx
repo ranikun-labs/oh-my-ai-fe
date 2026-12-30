@@ -58,7 +58,8 @@ const currentOnly = () => {
   clone.querySelectorAll('details').forEach((d) => d.remove());
   return clone;
 };
-const currentTables = () => Array.from(main().querySelectorAll('table')).filter((t) => !t.closest('details'));
+const currentTables = () =>
+  Array.from(main().querySelectorAll('table')).filter((t) => !t.closest('details'));
 
 const PAGES = [
   // 서버 응답이 없을 때 화면이 보이는 1.2 스냅샷(src/legal/privacy-1.2.json)이 기준이다.
@@ -190,7 +191,9 @@ describe('개인정보 처리방침과 이용약관 화면', () => {
     renderAt('/privacy');
     const tables = currentTables();
     // 표 개수는 게시한 1.2 문서에서 센다(문서가 바뀌면 같이 바뀐다).
-    expect(tables).toHaveLength(JSON.stringify(PRIVACY_DOCUMENT_1_2.build()).split('"kind":"table"').length - 1);
+    expect(tables).toHaveLength(
+      JSON.stringify(PRIVACY_DOCUMENT_1_2.build()).split('"kind":"table"').length - 1,
+    );
     for (const table of tables) {
       const region = table.parentElement as HTMLElement;
       expect(region).toHaveAttribute('tabindex', '0');
@@ -201,7 +204,10 @@ describe('개인정보 처리방침과 이용약관 화면', () => {
   it.each(PAGES)('%s에 개발 상태·내부 표현과 옛 신청 안내가 없다', (path) => {
     renderAt(path);
     // '처리할 수 있'은 운영자가 하는 일을 흐리는 말이라 막는다. Google이 메일을 다루는 방식을 알리는 이 문장만 예외다.
-    const text = (currentOnly().textContent ?? '').replace('메일 내용을 자동으로 처리할 수 있습니다.', '');
+    const text = (currentOnly().textContent ?? '').replace(
+      '메일 내용을 자동으로 처리할 수 있습니다.',
+      '',
+    );
     for (const phrase of [
       '확인 필요',
       '구현',

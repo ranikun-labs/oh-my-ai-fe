@@ -18,7 +18,9 @@ const LEGAL_DOCUMENT_FILES = {
 const LEGAL_DOCUMENT_SHA256 = Object.fromEntries(
   Object.entries(LEGAL_DOCUMENT_FILES).map(([key, file]) => [
     key,
-    createHash('sha256').update(readFileSync(path.resolve(__dirname, file))).digest('hex'),
+    createHash('sha256')
+      .update(readFileSync(path.resolve(__dirname, file)))
+      .digest('hex'),
   ]),
 );
 

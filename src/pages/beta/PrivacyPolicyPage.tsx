@@ -10,7 +10,7 @@ import { PRIVACY_DOCUMENT_1_1 } from '@/constants/legal-versions/privacy-1.1';
 import { PRIVACY_DOCUMENT_1_2 } from '@/constants/legal-versions/privacy-1.2';
 import { useLegalCurrentResult } from '@/lib/legal-current-state';
 
-// 게시한 처리방침 파일(src/legal/*.json, 스냅샷)만 보여 준다. 어떤 버전을 보일지는 서버 응답의 유효 처리방침이 정한다.
+// 게시한 처리방침 파일(src/legal/*.json, 스냅샷)만 보여 준다. 보이는 버전은 서버 응답의 유효 처리방침이 정한다.
 // 서버 응답을 얻지 못하면 가장 최근에 게시한 1.2를 보인다. 웹은 시각으로 버전을 고르지 않는다(RPL-393).
 // 방문 통계 문구가 문서에 들어 있는지 가리키는 문장(public-notice.ts의 고지와 같은 서비스 이름).
 const ANALYTICS_SENTENCE = 'Cloudflare Web Analytics';

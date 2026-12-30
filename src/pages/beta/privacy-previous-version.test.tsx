@@ -13,8 +13,17 @@ vi.mock('@/lib/legal-current-state', () => ({
           kind: 'ok',
           current: {
             serverTime: '2026-12-30T08:00:00Z',
-            terms: { version: '1.0', effectiveAt: '2026-01-01T00:00:00Z', sha256: '0'.repeat(64), reagree: false },
-            privacy: { version: state.version, effectiveAt: '2026-01-01T00:00:00Z', sha256: '0'.repeat(64) },
+            terms: {
+              version: '1.0',
+              effectiveAt: '2026-01-01T00:00:00Z',
+              sha256: '0'.repeat(64),
+              reagree: false,
+            },
+            privacy: {
+              version: state.version,
+              effectiveAt: '2026-01-01T00:00:00Z',
+              sha256: '0'.repeat(64),
+            },
             upcoming: [],
           },
         },

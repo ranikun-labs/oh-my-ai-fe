@@ -14,7 +14,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-
 describe('가입 요청 privacyNoticeVersion 전송 범위', () => {
   const ORIGIN = APPROVED_BETA_API_ORIGIN;
   const MARKER = 'synthetic-marker-0123456789';

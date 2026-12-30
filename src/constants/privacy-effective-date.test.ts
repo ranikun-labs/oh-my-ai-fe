@@ -15,7 +15,6 @@ describe('처리방침 1.1 실제 시행일', () => {
     expect(EMAIL_PRIVACY_EFFECTIVE_DATE).toBe('2026-12-30');
     expect(emailPrivacyPublished(EMAIL_PRIVACY_EFFECTIVE_DATE)).toBe(true);
   });
-
 });
 
 describe('처리방침 1.1 변경 안내일', () => {

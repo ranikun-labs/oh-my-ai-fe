@@ -11,8 +11,17 @@ const SHA = 'c'.repeat(64);
 function okWith(terms: string, privacy: string): LegalCurrentResult {
   const current = parseLegalCurrent({
     serverTime: '2026-12-30T08:00:00Z',
-    terms: { version: terms, effectiveAt: '2026-01-01T00:00:00Z', sha256: webSha256('terms', terms) ?? SHA, reagree: false },
-    privacy: { version: privacy, effectiveAt: '2026-12-30T08:00:00Z', sha256: webSha256('privacy', privacy) ?? SHA },
+    terms: {
+      version: terms,
+      effectiveAt: '2026-01-01T00:00:00Z',
+      sha256: webSha256('terms', terms) ?? SHA,
+      reagree: false,
+    },
+    privacy: {
+      version: privacy,
+      effectiveAt: '2026-12-30T08:00:00Z',
+      sha256: webSha256('privacy', privacy) ?? SHA,
+    },
     upcoming: [],
   });
   if (current === null) throw new Error('fixture must parse');

@@ -40,22 +40,22 @@ vi.mock('@/lib/devai-auth', async (importOriginal) => ({
       // 웹이 게시한 파일의 해시와 같은 값을 준다(가입은 해시가 같을 때만 열린다).
       const { webSha256 } = await import('@/lib/legal-current');
       return {
-      kind: 'ok',
-      current: {
-        serverTime: '2026-12-30T08:00:00Z',
-        terms: {
-          version: state.terms,
-          effectiveAt: '2026-01-01T00:00:00Z',
-          sha256: webSha256('terms', state.terms) ?? '',
-          reagree: false,
+        kind: 'ok',
+        current: {
+          serverTime: '2026-12-30T08:00:00Z',
+          terms: {
+            version: state.terms,
+            effectiveAt: '2026-01-01T00:00:00Z',
+            sha256: webSha256('terms', state.terms) ?? '',
+            reagree: false,
+          },
+          privacy: {
+            version: state.privacy,
+            effectiveAt: '2026-01-01T00:00:00Z',
+            sha256: webSha256('privacy', state.privacy) ?? '',
+          },
+          upcoming: [],
         },
-        privacy: {
-          version: state.privacy,
-          effectiveAt: '2026-01-01T00:00:00Z',
-          sha256: webSha256('privacy', state.privacy) ?? '',
-        },
-        upcoming: [],
-      },
       };
     },
     getGoogleSignup: async () => ({

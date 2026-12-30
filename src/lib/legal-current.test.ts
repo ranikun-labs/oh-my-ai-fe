@@ -5,7 +5,12 @@ import { PRIVACY_VERSION_HUB } from '@/constants/privacy-policy';
 import { TERMS_VERSION } from '@/constants/terms-version';
 import { APPROVED_BETA_API_ORIGIN } from '@/lib/beta-api/origin';
 import { createDevAiAuthClient } from '@/lib/devai-auth/client';
-import { parseLegalCurrent, signupVersionsFrom, webSha256, type LegalCurrent } from '@/lib/legal-current';
+import {
+  parseLegalCurrent,
+  signupVersionsFrom,
+  webSha256,
+  type LegalCurrent,
+} from '@/lib/legal-current';
 
 const SHA = 'a'.repeat(64);
 const VALID = {
@@ -85,7 +90,11 @@ describe('signupVersionsFrom', () => {
   const current = (terms: string, privacy: string, termsSha?: string): LegalCurrent =>
     parseLegalCurrent({
       ...VALID,
-      terms: { ...VALID.terms, version: terms, sha256: termsSha ?? webSha256('terms', terms) ?? SHA },
+      terms: {
+        ...VALID.terms,
+        version: terms,
+        sha256: termsSha ?? webSha256('terms', terms) ?? SHA,
+      },
       privacy: { ...VALID.privacy, version: privacy, sha256: webSha256('privacy', privacy) ?? SHA },
     }) as LegalCurrent;
 
@@ -97,7 +106,9 @@ describe('signupVersionsFrom', () => {
   });
 
   it('웹 파일과 해시가 다르면 null이다(새 가입 차단)', () => {
-    expect(signupVersionsFrom(current(TERMS_VERSION, PRIVACY_VERSION_HUB, 'f'.repeat(64)))).toBeNull();
+    expect(
+      signupVersionsFrom(current(TERMS_VERSION, PRIVACY_VERSION_HUB, 'f'.repeat(64))),
+    ).toBeNull();
   });
 
   it('웹에 없는 약관 버전이면 null이다(새 가입 차단)', () => {

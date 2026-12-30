@@ -18,7 +18,11 @@ const LEGAL_CURRENT_OK = parseLegalCurrent({
     sha256: webSha256('terms', '1.0') ?? '',
     reagree: false,
   },
-  privacy: { version: '1.1', effectiveAt: '2026-01-01T00:00:00Z', sha256: webSha256('privacy', '1.1') ?? '' },
+  privacy: {
+    version: '1.1',
+    effectiveAt: '2026-01-01T00:00:00Z',
+    sha256: webSha256('privacy', '1.1') ?? '',
+  },
   upcoming: [],
 }) as LegalCurrent;
 

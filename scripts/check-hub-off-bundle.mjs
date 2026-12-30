@@ -104,16 +104,27 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   // 처리방침 1.2는 게시 스냅샷 전체 문자열을 기준으로 센다(확정 상수와 무관, 하나라도 빠지면 실패).
   const publishedLiterals = snapshotLiterals(readFileSync(PUBLISHED_PRIVACY_1_2, 'utf8'));
   const publishedFound = findCandidates(dir, publishedLiterals).length;
-  const publishedProblem = publishedBundleProblem('처리방침 1.2', publishedFound, publishedLiterals.length);
+  const publishedProblem = publishedBundleProblem(
+    '처리방침 1.2',
+    publishedFound,
+    publishedLiterals.length,
+  );
   if (publishedProblem !== null) {
     console.error(publishedProblem);
     process.exit(1);
   }
-  console.log(`[hub-bundle] 게시 처리방침 1.2 문구 ${publishedFound}/${publishedLiterals.length}개`);
+  console.log(
+    `[hub-bundle] 게시 처리방침 1.2 문구 ${publishedFound}/${publishedLiterals.length}개`,
+  );
   // 이용약관 1.1 문구는 기존 확정 상수 규칙을 그대로 쓴다.
   const termsFixed = readOwnerFixed(legal, 'HUB_TERMS_OWNER_FIXED');
   const termsFound = findCandidates(dir, termsLiterals).length;
-  const termsProblem = privacyBundleProblem('이용약관 1.1', termsFixed, termsFound, termsLiterals.length);
+  const termsProblem = privacyBundleProblem(
+    '이용약관 1.1',
+    termsFixed,
+    termsFound,
+    termsLiterals.length,
+  );
   if (termsProblem !== null) {
     console.error(termsProblem);
     process.exit(1);
