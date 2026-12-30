@@ -99,6 +99,9 @@ describe('Google 가입 확인', () => {
     mocks.loadAccount.mockReset().mockResolvedValue(undefined);
     mocks.issue.mockReset().mockReturnValue(null);
   });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it.each([
     [{ kind: 'error', reason: 'rate_limited', retryAfter: 90 }, /약 2분 뒤 다시 시도해 주세요/],
@@ -124,7 +127,12 @@ describe('Google 가입 확인', () => {
     expect(mocks.view).not.toHaveBeenCalled();
   });
 
-  it('가린 이메일과 꺼진 확인란 2개를 보이고, 모두 확인해야 보낸다', async () => {
+  // 보내는 처리방침 버전은 화면을 연 시각이 정한다. 1.2 시행(2026-12-30 17:00 KST) 직전과 정각을 고정해 본다.
+  it.each([
+    ['2026-12-30T16:59:59+09:00', '1.0'],
+    ['2026-12-30T17:00:00+09:00', '1.2'],
+  ])('가린 이메일과 꺼진 확인란 2개를 보이고, 모두 확인해야 보낸다(%s)', async (at, notice) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(at) });
     await open();
     expect(mocks.view).toHaveBeenCalledTimes(1);
     expect(screen.getByText(EMAIL)).toBeVisible();
@@ -142,7 +150,14 @@ describe('Google 가입 확인', () => {
     fireEvent.click(terms());
     await press('가입하기');
     expect(mocks.confirm.mock.calls).toEqual([
-      [{ ageConfirmed: true, termsAgreed: true, termsVersion: '1.0', privacyNoticeVersion: '1.0' }],
+      [
+        {
+          ageConfirmed: true,
+          termsAgreed: true,
+          termsVersion: '1.0',
+          privacyNoticeVersion: notice,
+        },
+      ],
     ]);
     expect(screen.getByRole('heading', { level: 1, name: '로그인했어요' })).toHaveFocus();
     expect(screen.getByText(/^a\*\*\*@example\.test 계정이에요/)).toBeVisible();
