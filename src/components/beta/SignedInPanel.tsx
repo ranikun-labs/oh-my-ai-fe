@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { AuthFrame } from '@/components/beta/AuthFrame';
+import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
 import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
 import { canLogOut, logOut, signedInAccount } from '@/lib/beta-api/signed-in';
 
@@ -94,6 +95,17 @@ export function SignedInPanel({ account }: { account?: string }) {
           <ConnectionNote />
         </>
       ) : null}
+      {/* 바닥글이 없는 화면에서도 처리방침·약관·문의에 갈 수 있게 한다(RPL-633). 문의 주소는 바닥글과 같은 값·문구다. */}
+      <p className="auth-center">
+        <Link className="beta-link" to={BETA_ROUTE_PATHS.privacy}>
+          개인정보 처리방침
+        </Link>{' '}
+        ·{' '}
+        <Link className="beta-link" to={BETA_ROUTE_PATHS.terms}>
+          이용약관
+        </Link>
+      </p>
+      <p className="auth-center">문의 {PRIVACY_NOTICE.generalContactChannel ?? PENDING_LABEL}</p>
     </AuthFrame>
   );
 }

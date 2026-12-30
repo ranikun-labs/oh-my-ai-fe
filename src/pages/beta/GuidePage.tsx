@@ -18,7 +18,7 @@ import {
 import { hubCandidate } from '@/constants/document-hub-candidates';
 import { PUBLISHED_COPY } from '@/constants/document-hub-copy';
 import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
-import { BETA_ROUTE_PATHS, buildBetaNoticePath, buildConnectSectionPath } from '@/constants/routes';
+import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
 import { SERVICE_OPEN } from '@/constants/service-open';
 import { DISCONNECT_CONFIG, isDisconnectReady } from '@/lib/beta-api/disconnect-handoff';
 import '@/styles/guide-look.css';
@@ -347,8 +347,11 @@ export function GuidePage() {
             <p>문의 주소: {PRIVACY_NOTICE.generalContactChannel ?? PENDING_LABEL}</p>
             <p>{PRIVACY_NOTICE.deletionProcessingText}</p>
             <div className="beta-row">
-              <Link className="beta-btn beta-btn-second" to={buildBetaNoticePath()}>
-                개인정보 안내 보기
+              <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.privacy}>
+                개인정보 처리방침
+              </Link>
+              <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.terms}>
+                이용약관
               </Link>
             </div>
           </section>

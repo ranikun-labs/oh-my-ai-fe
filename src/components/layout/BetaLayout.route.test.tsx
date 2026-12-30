@@ -60,8 +60,18 @@ describe('beta notice: trailing slash, hash target, and links', () => {
     },
   );
 
+  // 바닥글은 홈에만 있다(RPL-633). 홈 바닥글은 처리방침·약관 링크와 문의 주소를 한 번씩 보인다.
+  it('the footer on the home page shows contact, privacy policy, and terms exactly once', () => {
+    renderAt('/');
+    const footer = within(screen.getByRole('contentinfo'));
+    expect(footer.getAllByRole('link').map((el) => el.getAttribute('href'))).toEqual([
+      '/privacy',
+      '/terms',
+    ]);
+    expect(footer.getAllByText('support@ranikunlabs.com')).toHaveLength(1);
+  });
+
   it.each([
-    '/',
     '/guide',
     '/connect',
     '/login',
@@ -74,18 +84,13 @@ describe('beta notice: trailing slash, hash target, and links', () => {
     '/invite',
     '/privacy',
     '/terms',
-  ])('the footer on %s shows contact, privacy policy, and terms exactly once', (path) => {
+  ])('shows no footer on %s', (path) => {
     renderAt(path);
-    const footer = within(screen.getByRole('contentinfo'));
-    expect(footer.getAllByRole('link').map((el) => el.getAttribute('href'))).toEqual([
-      '/privacy',
-      '/terms',
-    ]);
-    expect(footer.getAllByText('support@ranikunlabs.com')).toHaveLength(1);
+    expect(screen.queryByRole('contentinfo')).toBeNull();
   });
 
-  it.each(['/', '/guide', '/connect'])('the footer on %s opens the privacy policy', (path) => {
-    renderAt(path);
+  it('the footer on the home page opens the privacy policy', () => {
+    renderAt('/');
     const link = within(screen.getByRole('contentinfo')).getByRole('link', {
       name: '개인정보 처리방침',
     });

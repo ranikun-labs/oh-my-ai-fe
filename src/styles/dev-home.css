@@ -36,6 +36,11 @@
   color-scheme: dark;
 }
 
+/* 홈 본문은 최소 한 화면(100dvh)을 채운다. 첫 화면에서는 바닥글이 보이지 않고 끝까지 내려야 보인다(RPL-633). */
+.dev-home main {
+  min-height: 100dvh;
+}
+
 .dev-home .home-phrase {
   display: inline-block;
 }
