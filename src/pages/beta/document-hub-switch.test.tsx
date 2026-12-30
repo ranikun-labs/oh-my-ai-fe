@@ -25,12 +25,7 @@ import { PUBLISHED_COPY } from '@/constants/document-hub-copy';
 import { HUB_PRIVACY_COPY } from '@/constants/privacy-policy-hub';
 import { HUB_TERMS_COPY } from '@/constants/terms-hub';
 
-// 실행 시각 조건은 document-hub-gate.test.ts가 고정한다. 여기서는 빌드 값별 문구만 본다.
-vi.mock('@/constants/document-hub-open', async (importOriginal) => {
-  const mod = await importOriginal<typeof import('@/constants/document-hub-open')>();
-  return { ...mod, documentHubOpenNow: () => true };
-});
-
+// 빌드 값별 문구만 본다(예약 공개 없음).
 const OFF_VALUES = ['', 'false', 'TRUE', 'true ', '1', ' true'];
 
 async function renderPage(name: 'privacy' | 'terms' | 'guide' | 'connect') {

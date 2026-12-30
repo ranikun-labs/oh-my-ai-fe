@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { PRIVACY_VERSION_EMAIL, PRIVACY_VERSION_HUB } from '@/constants/privacy-policy';
+import { PRIVACY_VERSION_EMAIL } from '@/constants/privacy-policy';
 import { TERMS_VERSION } from '@/constants/terms-version';
 import type { LegalCurrentResult } from '@/lib/devai-auth/client';
-import { gateOf, hubOpenOf } from '@/lib/legal-current-state';
+import { gateOf } from '@/lib/legal-current-state';
 import { parseLegalCurrent } from '@/lib/legal-current';
 
 const SHA = 'c'.repeat(64);
@@ -41,24 +41,5 @@ describe('gateOf: 새 가입을 열지 정한다', () => {
     ['형식 불일치', { kind: 'malformed' } as LegalCurrentResult],
   ])('%s이면 blocked다(새 가입만 막는다)', (_name, result) => {
     expect(gateOf(result)).toEqual({ kind: 'blocked' });
-  });
-});
-
-describe('hubOpenOf: 문서 허브를 여는지 정한다', () => {
-  it('서버 유효 처리방침이 1.2면 연다', () => {
-    expect(hubOpenOf(okWith(TERMS_VERSION, PRIVACY_VERSION_HUB), false)).toBe(true);
-  });
-
-  it('서버 유효 처리방침이 1.2가 아니면 시각과 상관없이 닫는다', () => {
-    expect(hubOpenOf(okWith(TERMS_VERSION, PRIVACY_VERSION_EMAIL), true)).toBe(false);
-  });
-
-  it.each([
-    ['조회 전', null],
-    ['404', { kind: 'not_found' } as LegalCurrentResult],
-    ['조회 실패', { kind: 'unavailable' } as LegalCurrentResult],
-  ])('%s에는 기존 시각 판정을 예비로 쓴다', (_name, result) => {
-    expect(hubOpenOf(result, true)).toBe(true);
-    expect(hubOpenOf(result, false)).toBe(false);
   });
 });

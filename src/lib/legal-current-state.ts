@@ -1,8 +1,6 @@
 // 서버의 현재 약관·처리방침 조회 상태(RPL-393). 화면은 이 모듈만 읽는다. 조회는 화면 어디서든 한 번만 나가고 결과를 같이 쓴다.
 import { useCallback, useEffect, useState } from 'react';
 
-import { DOCUMENT_HUB_OPEN, documentHubOpenNow } from '@/constants/document-hub-open';
-import { PRIVACY_VERSION_HUB } from '@/constants/privacy-policy';
 import { devAiAuth } from '@/lib/devai-auth';
 import type { LegalCurrentResult } from '@/lib/devai-auth/client';
 import { signupVersionsFrom, type SignupVersions } from '@/lib/legal-current';
@@ -68,28 +66,4 @@ export function useSignupGate(): [SignupGate, () => void] {
     void retryLegalCurrent().then(setResult);
   }, []);
   return [gateOf(result), retry];
-}
-
-// 문서 허브 메뉴·경로 판정. 서버가 유효 처리방침을 1.2로 알려 주면 연다.
-// 조회가 실패하면 이미 시행 시각이 지난 허브를 숨기지 않도록 기존 시각 판정(documentHubOpenNow)을 쓴다.
-// 서버 결과가 ok면 서버의 유효 처리방침으로 정하고, 그 밖(null, 실패, 404)은 지역 시각 판정을 쓴다.
-export function hubOpenOf(result: LegalCurrentResult | null, localOpen: boolean): boolean {
-  if (result === null || result.kind !== 'ok') return localOpen;
-  return result.current.privacy.version === PRIVACY_VERSION_HUB;
-}
-
-export function useDocumentHubOpen(): boolean {
-  const [result, setResult] = useState<LegalCurrentResult | null>(() => settled);
-  useEffect(() => {
-    // 허브 빌드가 아니면 조회하지 않는다(허브 메뉴와 경로는 빌드 조건으로 이미 빠진다).
-    if (!DOCUMENT_HUB_OPEN) return;
-    let alive = true;
-    void loadLegalCurrent().then((value) => {
-      if (alive) setResult(value);
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return hubOpenOf(result, documentHubOpenNow());
 }

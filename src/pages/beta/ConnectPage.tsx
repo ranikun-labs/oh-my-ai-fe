@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { documentHubOpenNow } from '@/constants/document-hub-open';
 import { Link, useLocation } from 'react-router';
 
 import { ClaudeConnectorNotes, ClaudeConnectorSteps } from '@/components/beta/ClaudeConnectorSteps';
@@ -217,7 +216,7 @@ export function ConnectPage() {
               <dt>Claude에서 제거</dt>
               <dd>
                 <p>
-                  {import.meta.env.DOCUMENT_HUB_OPEN === 'true' && documentHubOpenNow()
+                  {import.meta.env.DOCUMENT_HUB_OPEN === 'true'
                     ? hubCandidate('connectRemove')
                     : PUBLISHED_COPY.connectRemove}
                 </p>
