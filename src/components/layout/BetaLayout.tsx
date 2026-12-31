@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, matchPath, Outlet, useLocation } from 'react-router';
 
 import '@/styles/beta-landing.css';
@@ -31,6 +31,8 @@ export function BetaLayout() {
 
 function BetaLayoutContent() {
   const homeSession = useHomeSession();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   // Dev AI 로그인 클라이언트를 쓸 수 있으면(스위치 ON + 승인 Origin) 로그인 입구를 링크로 보인다. 아니면 기존 '준비 중' 표시를 그대로 둔다.
   const devAiLoginReady = DEVAI_LOGIN_TARGET !== null;
   // 이 탭의 메모리 상태만 본다. 화면을 열 때마다 서버에 묻지 않는다.
@@ -68,28 +70,18 @@ function BetaLayoutContent() {
       <a className="beta-sr-only" href="#beta-main">
         본문으로 건너뛰기
       </a>
-      <header>
+      <header
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && menuOpen && menuButton.current?.getClientRects().length) {
+            setMenuOpen(false);
+            menuButton.current?.focus();
+          }
+        }}
+      >
         <nav aria-label="주요 메뉴" className="beta-nav">
           <Link className="beta-nav-logo" to={BETA_ROUTE_PATHS.landing}>
             Dev AI
           </Link>
-          <Link className="beta-link" to={BETA_ROUTE_PATHS.guide}>
-            사용 가이드
-          </Link>
-          <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
-            AI 연결
-          </Link>
-          {DOCUMENT_HUB_OPEN ? (
-            homeSession ? (
-              homeSession.status === 'signed_in' ? (
-                <Link className="beta-link" to={DOCUMENT_HUB_PATHS.home}>
-                  문서 허브
-                </Link>
-              ) : null
-            ) : (
-              <DocumentHubNavLink />
-            )
-          ) : null}
           {loginPreparing && !onLogin ? (
             <button
               type="button"
@@ -117,6 +109,43 @@ function BetaLayoutContent() {
               {(homeSession ? homeSession.status === 'signed_in' : signedIn) ? '내 계정' : '로그인'}
             </Link>
           ) : null}
+          <button
+            ref={menuButton}
+            className="beta-menu-toggle"
+            type="button"
+            aria-label={menuOpen ? '메뉴 닫기' : '메뉴 열기'}
+            aria-expanded={menuOpen}
+            aria-controls="beta-nav-menu"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={menuOpen ? 'M6 6l12 12M18 6L6 18' : 'M4 7h16M4 12h16M4 17h16'} />
+            </svg>
+          </button>
+          <div
+            id="beta-nav-menu"
+            className="beta-nav-menu"
+            data-open={menuOpen}
+            onClick={() => setMenuOpen(false)}
+          >
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.guide}>
+              사용 가이드
+            </Link>
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
+              AI 연결
+            </Link>
+            {DOCUMENT_HUB_OPEN ? (
+              homeSession ? (
+                homeSession.status === 'signed_in' ? (
+                  <Link className="beta-link" to={DOCUMENT_HUB_PATHS.home}>
+                    문서 허브
+                  </Link>
+                ) : null
+              ) : (
+                <DocumentHubNavLink />
+              )
+            ) : null}
+          </div>
         </nav>
       </header>
       <main id="beta-main" className={home ? undefined : 'beta-wrap'}>

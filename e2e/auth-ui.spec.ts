@@ -1082,9 +1082,10 @@ for (const mode of ['none', 'browser', 'text'] as const) {
               if (x > 0.5 && y > 0.5) found.push(`겹침 ${one.name} / ${other.name}`);
             }
           });
-          // 로그인 화면 헤더에는 로그인 버튼이 없어 항목이 3개(로고·가이드·AI 연결)다.
-          const need = location.pathname.startsWith('/login') ? 3 : 4;
-          if (items.length < need) found.push('메뉴가 숨음');
+          if (!document.querySelector('.beta-nav-logo')?.getClientRects().length)
+            found.push('로고가 숨음');
+          if (!document.querySelector('.beta-menu-toggle')?.getClientRects().length)
+            found.push('메뉴 버튼이 숨음');
           return found;
         });
         expect.soft(problems, `${path} ${width}px`).toEqual([]);

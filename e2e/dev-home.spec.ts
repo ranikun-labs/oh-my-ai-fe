@@ -36,6 +36,7 @@ function measure() {
   const width = document.documentElement.clientWidth;
   for (const el of root.querySelectorAll<HTMLElement>('*')) {
     if (el.closest('.beta-sr-only')) continue;
+    if (el.getClientRects().length === 0) continue;
     const label = (el.textContent ?? '').trim();
     const ownText = Array.from(el.childNodes).some(
       (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== '',
@@ -57,7 +58,7 @@ function measure() {
     if (ratio < 4.5) low.push(`${ratio.toFixed(2)} ${label}`);
   }
   for (const el of root.querySelectorAll<HTMLElement>('a, button')) {
-    if (el.classList.contains('beta-sr-only')) continue;
+    if (el.classList.contains('beta-sr-only') || el.getClientRects().length === 0) continue;
     const { height } = el.getBoundingClientRect();
     if (height < 43.99) small.push(`${height} ${el.textContent}`);
   }
@@ -97,7 +98,9 @@ test('keyboard reaches every home link in reading order with a visible focus rin
   page,
 }) => {
   await page.goto('/');
-  const expected = await page.locator('.dev-home a').allTextContents();
+  const expected = await page
+    .locator('.dev-home a:visible, .dev-home button:visible:not(:disabled)')
+    .allTextContents();
   const reached: string[] = [];
   for (const label of expected) {
     await page.keyboard.press('Tab');
@@ -163,7 +166,11 @@ test('every home link opens a real page without a page error', async ({ page }) 
   await expect(page.locator('.dev-home a')).toHaveCount(targets.length + 2);
   for (const [area, name, url] of targets) {
     await page.goto('/');
-    await page.locator(area).getByRole('link', { name, exact: true }).click();
+    const link = page.locator(area).getByRole('link', { name, exact: true });
+    if (area === 'header' && !(await link.isVisible())) {
+      await page.getByRole('button', { name: '메뉴 열기' }).click();
+    }
+    await link.click();
     await expect(page).toHaveURL(url);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByText('페이지를 찾을 수 없어요')).toHaveCount(0);
