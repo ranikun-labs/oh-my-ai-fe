@@ -316,6 +316,12 @@
   background: var(--beta-card);
 }
 
+.document-hub .dh-menu li:has(> .dh-text-danger) {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--beta-line);
+}
+
 .document-hub .dh-menu li button {
   width: 100%;
   min-height: 48px;
