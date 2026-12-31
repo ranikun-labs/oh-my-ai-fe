@@ -35,6 +35,10 @@ function subscribe(listener: () => void): () => void {
 // 미리 만든 HTML과 첫 그리기는 항상 로그인 전 모양이다.
 export const useSignedIn = (): boolean => useSyncExternalStore(subscribe, isSignedIn, () => false);
 
+// 로그아웃 진행·실패는 로그인 여부가 그대로여도 따로 갱신한다.
+export const useLogoutUnsettled = (): boolean =>
+  useSyncExternalStore(subscribe, logoutUnsettled, () => false);
+
 // 지금 로그인한 계정의 가린 표시. 클라이언트가 이미 아는 값이 없으면 null이다.
 export function signedInAccount(): string | null {
   const token = devAiAuth.getAccessToken();

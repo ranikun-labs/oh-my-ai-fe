@@ -7,14 +7,30 @@ import { LOGIN_AVAILABILITY } from '@/constants/availability';
 
 import { DOCUMENT_HUB_OPEN } from '@/constants/document-hub-open';
 import { documentTitleFor } from '@/constants/page-titles';
-import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { SERVICE_OPEN } from '@/constants/service-open';
+import { BETA_ROUTE_PATHS, DOCUMENT_HUB_PATHS } from '@/constants/routes';
 import { DEVAI_LOGIN_TARGET } from '@/lib/beta-api/auth-session';
 import { useSignedIn } from '@/lib/beta-api/signed-in';
+import { HomeSessionProvider } from '@/components/beta/HomeSession';
+import { useHomeSession } from '@/components/beta/home-session-context';
 import { DocumentHubNavLink } from '@/components/beta/DocumentHubNavLink';
 import { HomeFooter, PublicNotice } from '@/components/beta/PublicNotice';
 
 // Dev AI 공개 홈페이지 공통 셸. 외부 저장소·설치 안내로 가는 링크는 두지 않는다.
 export function BetaLayout() {
+  const { pathname } = useLocation();
+  const home = matchPath({ path: BETA_ROUTE_PATHS.landing, end: true }, pathname) !== null;
+  return DOCUMENT_HUB_OPEN && SERVICE_OPEN && DEVAI_LOGIN_TARGET !== null && home ? (
+    <HomeSessionProvider>
+      <BetaLayoutContent />
+    </HomeSessionProvider>
+  ) : (
+    <BetaLayoutContent />
+  );
+}
+
+function BetaLayoutContent() {
+  const homeSession = useHomeSession();
   // Dev AI 로그인 클라이언트를 쓸 수 있으면(스위치 ON + 승인 Origin) 로그인 입구를 링크로 보인다. 아니면 기존 '준비 중' 표시를 그대로 둔다.
   const devAiLoginReady = DEVAI_LOGIN_TARGET !== null;
   // 이 탭의 메모리 상태만 본다. 화면을 열 때마다 서버에 묻지 않는다.
@@ -63,7 +79,17 @@ export function BetaLayout() {
           <Link className="beta-link" to={BETA_ROUTE_PATHS.connect}>
             AI 연결
           </Link>
-          {DOCUMENT_HUB_OPEN ? <DocumentHubNavLink /> : null}
+          {DOCUMENT_HUB_OPEN ? (
+            homeSession ? (
+              homeSession.status === 'signed_in' ? (
+                <Link className="beta-link" to={DOCUMENT_HUB_PATHS.home}>
+                  문서 허브
+                </Link>
+              ) : null
+            ) : (
+              <DocumentHubNavLink />
+            )
+          ) : null}
           {loginPreparing && !onLogin ? (
             <button
               type="button"
@@ -77,12 +103,18 @@ export function BetaLayout() {
               </span>
             </button>
           ) : null}
-          {devAiLoginReady && (!onLogin || signedIn) ? (
+          {devAiLoginReady &&
+          (!onLogin || signedIn) &&
+          (!homeSession || homeSession.status !== 'checking') ? (
             <Link
-              className={signedIn ? 'beta-link' : 'beta-link beta-nav-login'}
+              className={
+                (homeSession ? homeSession.status === 'signed_in' : signedIn)
+                  ? 'beta-link'
+                  : 'beta-link beta-nav-login'
+              }
               to={BETA_ROUTE_PATHS.login}
             >
-              {signedIn ? '내 계정' : '로그인'}
+              {(homeSession ? homeSession.status === 'signed_in' : signedIn) ? '내 계정' : '로그인'}
             </Link>
           ) : null}
         </nav>
