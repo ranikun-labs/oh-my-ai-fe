@@ -260,51 +260,51 @@
   color: var(--beta-secondary);
 }
 
-.dev-home .home-stair {
+.dev-home .home-story {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+  gap: var(--beta-space-16);
   margin-top: 32px;
+  padding: 0;
+  list-style: none;
+  counter-reset: scene;
 }
 
-.dev-home .home-stair li {
-  padding: 26px 22px 54px;
-  border-radius: 28px 28px 0 0;
+.dev-home .home-story li {
+  min-width: 0;
+  padding: var(--beta-space-24);
+  border: 1px solid var(--home-line);
+  border-radius: 24px;
+  background: var(--beta-card);
+  counter-increment: scene;
 }
 
-.dev-home .home-stair li + li {
-  margin-top: -30px;
-}
-
-.dev-home .home-stair li:nth-child(1) {
+.dev-home .home-story li:nth-child(3) {
   background: var(--product-lime);
   color: var(--product-ink);
 }
 
-.dev-home .home-stair li:nth-child(2) {
-  background: var(--product-green);
-  color: #ffffff;
-}
-
-.dev-home .home-stair li:nth-child(3) {
-  padding-bottom: 30px;
-  border-radius: 28px;
-  background: var(--home-deep);
-  color: var(--home-on-dark);
-}
-
-.dev-home .home-stair-title {
-  font-size: 0.9375rem;
-  font-weight: 700;
-}
-
-.dev-home .home-stair-request {
-  margin-top: 6px;
+.dev-home .home-story h3 {
   font-size: 1.375rem;
   line-height: 1.35;
-  letter-spacing: -0.03em;
   font-weight: 720;
 }
 
-.dev-home .home-stair-result {
-  margin-top: 10px;
+.dev-home .home-story h3::before {
+  content: counter(scene) '. ';
+}
+
+.dev-home .home-story p {
+  margin-top: 12px;
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.dev-home .home-story .home-story-save {
+  padding-top: 12px;
+  border-top: 1px solid currentColor;
 }
 
 /* 4 시작 방법 */
@@ -441,7 +441,7 @@
     font-size: 1.625rem;
   }
 
-  .dev-home .home-stair-request {
+  .dev-home .home-story h3 {
     font-size: 1.25rem;
   }
 }
@@ -637,55 +637,6 @@
 
   .dev-home .home-h2-big {
     font-size: 5.5rem;
-  }
-
-  .dev-home .home-stair {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: start;
-    margin-top: 56px;
-  }
-
-  .dev-home .home-stair li:nth-child(n) {
-    display: flex;
-    flex-direction: column;
-    margin-top: 0;
-    padding: 32px 30px;
-  }
-
-  .dev-home .home-stair li:nth-child(1) {
-    min-height: 15.5rem;
-    border-radius: 4px 0 0 32px;
-  }
-
-  .dev-home .home-stair li:nth-child(2) {
-    min-height: 20rem;
-    border-radius: 0 0 0 32px;
-  }
-
-  .dev-home .home-stair li:nth-child(3) {
-    min-height: 25rem;
-    border-radius: 0 32px 32px 32px;
-  }
-
-  .dev-home .home-stair .home-stair-request {
-    margin-top: 12px;
-    font-size: 1.5rem;
-  }
-
-  .dev-home .home-stair li:nth-child(2) .home-stair-request {
-    font-size: 1.75rem;
-  }
-
-  .dev-home .home-stair li:nth-child(3) .home-stair-request {
-    font-size: 2.25rem;
-    line-height: 1.25;
-  }
-
-  .dev-home .home-stair-result {
-    margin-top: auto;
-    padding-top: 20px;
-    font-size: 1.0625rem;
   }
 
   .dev-home .home-start {

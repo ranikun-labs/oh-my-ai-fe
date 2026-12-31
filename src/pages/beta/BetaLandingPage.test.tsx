@@ -75,15 +75,20 @@ describe('Dev AI home (h2, sign-up off, connection unverified)', () => {
   it('shows only the example requests that the server rules connect', () => {
     const { container } = renderLanding();
     expect(container.textContent!.match(/“[^”]+”/g)).toEqual([
-      '“우리 가게 예약 기능 만들어 줘.”',
+      '“이 계획에 빠진 위험이 있는지 검토해 줘.”',
       '“이 내용을 쉽게 풀어 줘.”',
       '“이 결정에 문제가 있는지 봐 줘.”',
       '“오늘 한 일을 이해하기 쉽게 정리해 줘.”',
-      '“행사 계획을 이해하기 쉽게 써 줘.”',
-      '“이 계획에 빠진 위험이 있는지 검토해 줘.”',
-      '“이대로 진행해도 될지 검토해 줘.”',
       '“Dev AI로 검토해 줘”',
     ]);
+  });
+
+  it('keeps the market example separate from unavailable hub actions', () => {
+    const { container } = renderLanding();
+    const story = within(section(container, 'deeper-title'));
+    expect(story.getByText('봄 벼룩시장 계획 · 가상의 예시')).toBeVisible();
+    expect(story.getAllByRole('listitem')).toHaveLength(3);
+    expect(story.queryByText(/웹 문서 허브|내년 봄/)).toBeNull();
   });
 
   it('keeps forbidden internal names and claims out of the home copy', () => {
@@ -186,6 +191,7 @@ describe('Dev AI home (states that change the copy)', () => {
   afterEach(() => {
     vi.doUnmock('@/lib/beta-api/auth-session');
     vi.doUnmock('@/constants/service-open');
+    vi.doUnmock('@/constants/document-hub-open');
     vi.doUnmock('@/lib/beta-api/google-login');
     vi.doUnmock('@/constants/availability');
     vi.resetModules();
@@ -207,6 +213,16 @@ describe('Dev AI home (states that change the copy)', () => {
       </MemoryRouter>,
     );
   }
+
+  it('shows manual saving and reuse only when the web hub is open', async () => {
+    vi.doMock('@/constants/document-hub-open', () => ({ DOCUMENT_HUB_OPEN: true }));
+    const { container } = await renderReady({});
+    const story = within(section(container, 'deeper-title'));
+    expect(story.getAllByRole('listitem')).toHaveLength(4);
+    expect(story.getByText(/직접 저장하세요/)).toBeVisible();
+    expect(story.getByText(/내년 봄/)).toBeVisible();
+    expect(story.queryByText(/자동 저장|Claude에서 저장/)).toBeNull();
+  });
 
   // 신청 접수가 열려 있어도 가입의 필수 입구로 보이면 안 된다(Open Beta).
   it.each(['preparing', 'available'] as const)(
