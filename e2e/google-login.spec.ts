@@ -276,7 +276,7 @@ test.describe('승인된 주소를 넣은 빌드', () => {
       {
         method: 'POST',
         path: `${SIGNUP}/confirm`,
-        body: '{"ageConfirmed":true,"termsAgreed":true,"termsVersion":"1.0","privacyNoticeVersion":"1.1"}',
+        body: '{"ageConfirmed":true,"termsAgreed":true,"termsVersion":"1.0","privacyNoticeVersion":"1.2"}',
       },
     ]);
     const stored = await page.evaluate(() =>

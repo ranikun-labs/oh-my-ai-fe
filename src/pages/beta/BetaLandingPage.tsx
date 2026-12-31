@@ -3,8 +3,9 @@ import { Link } from 'react-router';
 
 import { V01_FEATURE_AVAILABILITY } from '@/constants/availability';
 import { HOME_CONNECTION_COPY, homeSignupMethod } from '@/constants/home-copy';
-import { BETA_ROUTE_PATHS } from '@/constants/routes';
+import { BETA_ROUTE_PATHS, DOCUMENT_HUB_PATHS } from '@/constants/routes';
 import { SERVICE_OPEN } from '@/constants/service-open';
+import { useHomeSession } from '@/components/beta/home-session-context';
 import { googleLoginAvailable } from '@/lib/beta-api/google-login';
 
 // Dev AI 공개 홈(`/`). Owner가 채택한 h2 디자인이다(RPL-519). 섹션 순서는 고정이다:
@@ -61,6 +62,7 @@ function Phrases({ parts }: { parts: readonly string[] }) {
 export function BetaLandingPage() {
   // 가입이 열린 빌드에서만 가입으로 연결하고, 아니면 준비 중만 알린다.
   const signupReady = SERVICE_OPEN;
+  const session = useHomeSession();
   const copy = HOME_CONNECTION_COPY[V01_FEATURE_AVAILABILITY];
 
   return (
@@ -85,12 +87,38 @@ export function BetaLandingPage() {
                 ]}
               />
             </p>
-            <Link
-              className="beta-btn beta-btn-primary home-cta"
-              to={signupReady ? BETA_ROUTE_PATHS.signup : BETA_ROUTE_PATHS.guide}
-            >
-              {signupReady ? '무료로 시작하기' : '사용 가이드 보기'}
-            </Link>
+            {session?.status === 'checking' ? (
+              <span className="beta-btn home-cta" role="status">
+                확인 중
+              </span>
+            ) : session?.status === 'error' ? (
+              <>
+                <Link className="beta-btn beta-btn-primary home-cta" to={BETA_ROUTE_PATHS.login}>
+                  로그인하기
+                </Link>
+                <p>로그인 상태를 확인하지 못했어요. 로그인하거나 다시 확인해 주세요.</p>
+                <button type="button" onClick={session.retry}>
+                  다시 확인
+                </button>
+              </>
+            ) : (
+              <Link
+                className="beta-btn beta-btn-primary home-cta"
+                to={
+                  session?.status === 'signed_in'
+                    ? DOCUMENT_HUB_PATHS.home
+                    : signupReady
+                      ? BETA_ROUTE_PATHS.signup
+                      : BETA_ROUTE_PATHS.guide
+                }
+              >
+                {session?.status === 'signed_in'
+                  ? '문서 허브 열기'
+                  : signupReady
+                    ? '무료로 시작하기'
+                    : '사용 가이드 보기'}
+              </Link>
+            )}
             <p className="home-small home-hero-note">
               <Phrases
                 parts={signupReady ? copy.heroNote.signupOpen : copy.heroNote.signupClosed}
@@ -164,9 +192,21 @@ export function BetaLandingPage() {
         <ol className="home-start-steps">
           <li>
             <h3 className="home-start-step">
-              {signupReady ? <Link to={BETA_ROUTE_PATHS.signup}>가입하기</Link> : '가입 준비 중'}
+              {session && session.status !== 'guest' ? (
+                session.status === 'signed_in' ? (
+                  <Link to={DOCUMENT_HUB_PATHS.home}>문서 허브 열기</Link>
+                ) : session.status === 'error' ? (
+                  <Link to={BETA_ROUTE_PATHS.login}>로그인하기</Link>
+                ) : (
+                  '확인 중'
+                )
+              ) : signupReady ? (
+                <Link to={BETA_ROUTE_PATHS.signup}>가입하기</Link>
+              ) : (
+                '가입 준비 중'
+              )}
             </h3>
-            {signupReady ? (
+            {signupReady && (!session || session.status === 'guest') ? (
               <p className="home-start-text">{homeSignupMethod(googleLoginAvailable())}</p>
             ) : null}
           </li>

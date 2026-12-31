@@ -191,6 +191,7 @@ describe('로그인된 화면', () => {
     await open(`/login?${ENTRY}`);
     expect(field('이메일')).toBeEnabled();
     expect(screen.queryByText(/이미 로그인돼 있어요/)).toBeNull();
+    expect(screen.queryByRole('link', { name: '회원가입' })).toBeNull();
   });
 
   it('다른 공개 화면은 로그인을 확인하지 않는다', async () => {
@@ -233,6 +234,7 @@ describe('확인하는 동안의 입력', () => {
     await release(200, { accessToken: 'synthetic-access' });
     expect(field('이메일')).toHaveValue('other');
     expect(screen.getByText(/이미 로그인돼 있어요/)).toBeVisible();
+    expect(screen.queryByRole('link', { name: '회원가입' })).toBeNull();
     await press('지금 계정으로 계속하기');
     expectSignedIn();
   });

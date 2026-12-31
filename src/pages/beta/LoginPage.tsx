@@ -316,9 +316,11 @@ function LoginScreen({ submitTarget = defaultSubmitTarget, submit }: LoginPagePr
         </button>
       </form>
       {SERVICE_OPEN ? (
-        <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.signup}>
-          회원가입
-        </Link>
+        !signedIn ? (
+          <Link className="beta-btn beta-btn-second" to={BETA_ROUTE_PATHS.signup}>
+            회원가입
+          </Link>
+        ) : null
       ) : (
         <p className="auth-center">
           <span className="beta-status beta-status-preparing">가입 준비 중</span>
