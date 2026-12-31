@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { Link } from 'react-router';
 
 import { V01_FEATURE_AVAILABILITY } from '@/constants/availability';
+import { DOCUMENT_HUB_OPEN } from '@/constants/document-hub-open';
 import { HOME_CONNECTION_COPY, homeSignupMethod } from '@/constants/home-copy';
 import { BETA_ROUTE_PATHS, DOCUMENT_HUB_PATHS } from '@/constants/routes';
 import { SERVICE_OPEN } from '@/constants/service-open';
@@ -31,21 +32,23 @@ const MOMENTS = [
   },
 ] as const;
 
-const STEPS_DEEPER = [
+// 연결 시험 전에도 예시와 실제 웹 동작을 구분한다. 자동 저장은 안내하지 않는다.
+const MARKET_STEPS = [
   {
-    title: '처음에는 간단히',
-    request: ['“행사 계획을', '이해하기 쉽게 써 줘.”'],
-    result: ['결론이 먼저,', '남은 일은 따로 보입니다.'],
+    title: '계획 초안',
+    detail: '토요일 오전 10시, 동네 공원에서 열두 팀이 돗자리를 펴요. 안내문은 금요일에 올려요.',
   },
   {
-    title: '다음에는 빈틈까지',
-    request: ['“이 계획에 빠진 위험이', '있는지 검토해 줘.”'],
-    result: ['틀어졌을 때 되돌릴 방법도', '살핍니다.'],
+    title: '비가 오면요?',
+    detail: '장소와 시간은 분명하지만 비가 올 때의 계획이 빠졌어요. 전날에 알리면 준비할 시간도 짧아요.',
   },
   {
-    title: '그다음에는 판단까지',
-    request: ['“이대로 진행해도 될지', '검토해 줘.”'],
-    result: ['연결한 AI가 목표에 맞는지 살펴보고,', '그대로 진행할지, 고칠지 의견을 줍니다.'],
+    title: '고친 계획',
+    detail: '비가 오면 다음 주 토요일로 미뤄요. 수요일에 안내문을 올리고 바뀔 날짜도 함께 적어요.',
+  },
+  {
+    title: '내년 봄에 다시 꺼내기',
+    detail: '문서 허브에서 봄 벼룩시장 계획을 다시 열어 보세요. 작년 안내문을 복사해 올해 날짜와 장소를 바꾸면 돼요.',
   },
 ] as const;
 
@@ -129,12 +132,12 @@ export function BetaLandingPage() {
             <div className="home-bubble-3">
               <div className="home-bubble-2">
                 <p className="home-bubble-1">
-                  <Phrases parts={['“우리 가게 예약 기능', '만들어 줘.”']} />
+                  <Phrases parts={['“이 계획에 빠진 위험이', '있는지 검토해 줘.”']} />
                 </p>
-                <p className="home-bubble-2-text">무엇을 만들지 정하고,</p>
+                <p className="home-bubble-2-text">빠진 것을 먼저 짚고,</p>
               </div>
               <p className="home-bubble-3-text">
-                <Phrases parts={['만든 뒤에는', '테스트와 검수까지.']} />
+                <Phrases parts={['고칠 방법까지.']} />
               </p>
             </div>
             <p className="home-small home-bubbles-label">
@@ -167,19 +170,19 @@ export function BetaLandingPage() {
 
       <section className="home-wrap home-section" aria-labelledby="deeper-title">
         <h2 id="deeper-title" className="home-h2-big">
-          <Phrases parts={['쉽게 시작하고,', '더 깊게.']} />
+          <Phrases parts={['계획을 읽고,', '다시 쓰기까지.']} />
         </h2>
-        <p className="home-lead">예를 들어, 동네 행사를 준비한다면</p>
-        <ol className="home-stair">
-          {STEPS_DEEPER.map((step) => (
+        <p className="home-lead">봄 벼룩시장 계획 · 가상의 예시</p>
+        <ol className="home-story" role="list">
+          {MARKET_STEPS.slice(0, DOCUMENT_HUB_OPEN ? 4 : 3).map((step) => (
             <li key={step.title}>
               <h3 className="home-stair-title">{step.title}</h3>
-              <p className="home-stair-request">
-                <Phrases parts={step.request} />
-              </p>
-              <p className="home-stair-result">
-                <Phrases parts={step.result} />
-              </p>
+              <p>{step.detail}</p>
+              {step === MARKET_STEPS[2] && DOCUMENT_HUB_OPEN ? (
+                <p className="home-story-save">
+                  AI 답변을 복사해 웹 문서 허브의 새 문서에 붙여 넣고 직접 저장하세요.
+                </p>
+              ) : null}
             </li>
           ))}
         </ol>
