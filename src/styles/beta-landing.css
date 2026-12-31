@@ -104,6 +104,18 @@
   padding: var(--beta-space-12) var(--beta-space-32);
 }
 
+.beta-nav-menu {
+  display: contents;
+}
+
+.beta-nav > .beta-link {
+  order: 1;
+}
+
+.beta-menu-toggle {
+  display: none;
+}
+
 .beta-nav-logo {
   font-weight: 700;
   color: var(--beta-strong);
@@ -497,10 +509,57 @@ textarea.beta-input {
     padding: 0 var(--beta-space-20);
   }
 
-  /* 모바일 헤더는 한 줄(로고·가이드·AI 연결·로그인)이다. 글자를 키우거나 폭이 모자라면 겹치지 않고 다음 줄로 내린다. 신청 CTA는 헤더에서 숨기고 본문 CTA로 대신한다. */
+  /* 좁은 화면에서는 메뉴를 접어 로고와 계정 입구를 한 줄에 둔다. */
   .beta-nav {
     gap: 0 var(--beta-space-4, 4px);
     padding: var(--beta-space-8) var(--beta-space-20);
+  }
+
+  .beta-nav > .beta-link {
+    order: 0;
+  }
+
+  .beta-nav-menu {
+    display: none;
+    order: 3;
+    flex-basis: 100%;
+    padding: 4px 0 12px;
+  }
+
+  .beta-nav-menu[data-open='true'] {
+    display: grid;
+  }
+
+  .beta-nav .beta-nav-menu .beta-link {
+    justify-content: flex-start;
+    min-height: 48px;
+    padding: 0;
+    border-bottom: 1px solid var(--beta-line);
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .beta-menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--beta-touch-min);
+    height: var(--beta-touch-min);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--beta-strong);
+    cursor: pointer;
+  }
+
+  .beta-menu-toggle svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .beta-nav .beta-link {
