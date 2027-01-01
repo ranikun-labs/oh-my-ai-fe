@@ -7,7 +7,7 @@ import { hasSeenStorageNotice, markStorageNoticeSeen } from '@/lib/document-hub/
 import type { DocumentHubClient } from '@/lib/document-hub/types';
 
 import { CategoryDialog } from './CategoryDialog';
-import { CategoryNav, CategorySelect, UsageLine } from './CategoryPicker';
+import { CategoryNav, CategoryDrawer, UsageLine } from './CategoryPicker';
 import { DocumentList } from './DocumentList';
 import type { HubContext } from './hub-context';
 import { HubFailure, HubFrame, HubLoading } from './parts';
@@ -356,7 +356,7 @@ export function HubLayout({
                 search={search}
                 openId={openId || (previewId ?? '')}
                 lead={columns === 1}
-                picker={columns < 3 ? <CategorySelect {...picker} onPick={openCategory} /> : null}
+                picker={columns < 3 ? <CategoryDrawer {...picker} onPick={openCategory} /> : null}
                 onSearch={searchFor}
                 onRetry={refresh}
               />

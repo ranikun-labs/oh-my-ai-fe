@@ -50,10 +50,10 @@ const start = (scenario: MockScenario) => {
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const pick = (name: RegExp) =>
-  fireEvent.change(screen.getByLabelText('카테고리 고르기'), {
-    target: { value: screen.getByRole<HTMLOptionElement>('option', { name }).value },
-  });
+const pick = (name: RegExp) => {
+  press(/카테고리 고르기/);
+  press(name);
+};
 const manage = (name: string) => {
   press('관리');
   press(name);
@@ -169,7 +169,7 @@ describe('document hub screens', () => {
     // 돌아오면 새로 읽는다. 첫 쪽만이 아니라 펼쳤던 두 쪽을 모두 읽는다.
     await waitFor(() => expect(listDocuments.mock.calls.length).toBe(before + 2));
     expect(screen.getByRole('link', { name: /주간 회의 메모/ })).toBeVisible();
-    expect(screen.getByRole('option', { name: /^업무/ })).toHaveProperty('selected', true);
+    expect(screen.getByRole('button', { name: /카테고리 고르기/ })).toHaveTextContent('업무 2');
   });
 
   it('groups documents by day and trims Markdown from the first lines', () => {

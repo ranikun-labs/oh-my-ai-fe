@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 
 import type { Category, Usage } from '@/lib/document-hub/types';
 
 import { usageText } from './copy';
+import { HubDialog } from './parts';
 
 interface PickerProps {
   categories: Category[];
@@ -31,23 +33,62 @@ export function CategoryNav(
   );
 }
 
-// 한 칸, 두 칸일 때 찾기 아래에 접힌 모양.
-export function CategorySelect(props: PickerProps & { onPick: (id: string) => void }) {
-  const { categories, usage, categoryId, onPick } = props;
+// 좁은 화면에서는 현재 카테고리를 표시하고, 선택지는 필요할 때만 서랍에 연다.
+export function CategoryDrawer({
+  categories,
+  usage,
+  categoryId,
+  onPick,
+}: PickerProps & {
+  onPick: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const all = { id: '', name: '모든 카테고리', documentCount: usage.documentCount };
+  const selected = categories.find((category) => category.id === categoryId) ?? all;
+
   return (
-    <select
-      className="dh-select"
-      aria-label="카테고리 고르기"
-      value={categoryId}
-      onChange={(event) => onPick(event.target.value)}
-    >
-      <option value="">모든 카테고리 {usage.documentCount}</option>
-      {categories.map((category) => (
-        <option key={category.id} value={category.id}>
-          {category.name} {category.documentCount}
-        </option>
-      ))}
-    </select>
+    <>
+      <button
+        className="dh-select dh-category-trigger"
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      >
+        <span className="beta-sr-only">카테고리 고르기 · </span>
+        {selected.name} {selected.documentCount}
+        <span aria-hidden="true">⌄</span>
+      </button>
+      {open ? (
+        <HubDialog
+          titleId="dh-category-picker"
+          title="카테고리 고르기"
+          onClose={() => setOpen(false)}
+          sheet
+        >
+          <ul className="dh-category-choices">
+            {[all, ...categories].map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  aria-current={item.id === selected.id ? 'true' : undefined}
+                  data-first-focus={item.id === selected.id ? true : undefined}
+                  onClick={() => {
+                    setOpen(false);
+                    onPick(item.id);
+                  }}
+                >
+                  {item.name} {item.documentCount}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button className="beta-btn beta-btn-second" type="button" onClick={() => setOpen(false)}>
+            닫기
+          </button>
+        </HubDialog>
+      ) : null}
+    </>
   );
 }
 

@@ -80,10 +80,11 @@ interface HubDialogProps {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  sheet?: boolean;
 }
 
 // 브라우저 기본 dialog. 초점 가두기와 Esc 닫기를 브라우저가 맡는다. 닫히면 연 버튼으로 초점이 돌아간다.
-export function HubDialog({ titleId, title, onClose, children }: HubDialogProps) {
+export function HubDialog({ titleId, title, onClose, children, sheet = false }: HubDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   // 화면에서 빠지기 전에 닫아야 연 버튼으로 초점이 돌아간다.
   useLayoutEffect(() => {
@@ -99,7 +100,7 @@ export function HubDialog({ titleId, title, onClose, children }: HubDialogProps)
   return (
     <dialog
       ref={ref}
-      className="dh-dialog"
+      className={sheet ? 'dh-dialog dh-category-drawer' : 'dh-dialog'}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
