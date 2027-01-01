@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
 import { AppRouter } from '@/app/AppRouter';
+import { BETA_ROUTE_PATHS } from '@/constants/routes';
 
 // 라우터는 제품 라우트만 렌더한다. 직접 URL 접근(새로고침과 같은 진입)은 각 제품 화면을 그대로 보여 준다.
 function renderAt(path: string) {
@@ -24,6 +25,18 @@ describe('product routing', () => {
   ])('renders %s directly, as on a refresh', (path, text) => {
     renderAt(path);
     expect(screen.getByRole('heading', { level: 1, name: new RegExp(text) })).toBeVisible();
+  });
+
+  it('lists available product situations without offering the closed document hub', () => {
+    renderAt(BETA_ROUTE_PATHS.features);
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Dev AI로 무엇을 할 수 있나요?' }),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'AI 연결 방법 보기' })).toHaveAttribute(
+      'href',
+      BETA_ROUTE_PATHS.connect,
+    );
+    expect(screen.queryByRole('link', { name: '문서 허브 열기' })).not.toBeInTheDocument();
   });
 
   it('renders the connect page directly', () => {

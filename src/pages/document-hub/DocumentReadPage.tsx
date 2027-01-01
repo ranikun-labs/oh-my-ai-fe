@@ -97,10 +97,7 @@ export function DocumentReadPage({ documentId, preview = false }: DocumentReadPa
           onDownload={() => downloadMarkdown(info.title, content)}
           onDelete={() => open('delete')}
         />
-        <Link
-          className="beta-btn beta-btn-second"
-          to={`${buildDocumentEditPath(info.id)}${search}`}
-        >
+        <Link className="beta-btn dh-edit-action" to={`${buildDocumentEditPath(info.id)}${search}`}>
           수정
         </Link>
       </div>

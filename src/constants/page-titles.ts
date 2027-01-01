@@ -5,6 +5,7 @@ import { BETA_ROUTE_PATHS } from '@/constants/routes';
 export const BASE_DOCUMENT_TITLE = 'Dev AI | 무료 Open Beta';
 
 const PAGE_TITLES: Partial<Record<string, string>> = {
+  [BETA_ROUTE_PATHS.features]: '기능 소개 · Dev AI',
   [BETA_ROUTE_PATHS.connect]: 'Claude 연결 · Dev AI',
   [BETA_ROUTE_PATHS.guide]: '사용 가이드 · Dev AI',
   [BETA_ROUTE_PATHS.login]: '로그인 · Dev AI',

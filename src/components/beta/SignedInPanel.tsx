@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { AuthFrame } from '@/components/beta/AuthFrame';
+import { DOCUMENT_HUB_OPEN } from '@/constants/document-hub-open';
 import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
-import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
+import { BETA_ROUTE_PATHS, DOCUMENT_HUB_PATHS, buildConnectSectionPath } from '@/constants/routes';
 import { canLogOut, logOut, signedInAccount } from '@/lib/beta-api/signed-in';
 
 const TITLE_ID = 'signed-in-title';
@@ -68,7 +69,19 @@ export function SignedInPanel({ account }: { account?: string }) {
       }
       leadRole="status"
     >
-      <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.connect}>
+      {DOCUMENT_HUB_OPEN && state === 'idle' ? (
+        <Link className="beta-btn beta-btn-primary" to={DOCUMENT_HUB_PATHS.home}>
+          문서 허브 열기
+        </Link>
+      ) : null}
+      <Link
+        className={
+          DOCUMENT_HUB_OPEN && state === 'idle'
+            ? 'beta-btn beta-btn-second'
+            : 'beta-btn beta-btn-primary'
+        }
+        to={BETA_ROUTE_PATHS.connect}
+      >
         Claude에 연결하기
       </Link>
       <p className="auth-center">연결할 때는 안전을 위해 Dev AI에 한 번 더 로그인해요.</p>

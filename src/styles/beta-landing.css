@@ -1195,3 +1195,23 @@ textarea.beta-input {
 .beta-landing:not(.dev-home) {
   --beta-bg: var(--beta-card);
 }
+
+.beta-topic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  padding: 0;
+  margin: 1.5rem 0;
+  list-style: none;
+}
+
+.beta-topic-grid .beta-panel {
+  min-width: 0;
+  margin: 0;
+}
+
+.beta-topic-grid .beta-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}

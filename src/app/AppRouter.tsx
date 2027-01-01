@@ -15,6 +15,7 @@ import { BetaLandingPage } from '@/pages/beta/BetaLandingPage';
 import { BetaNotFoundPage } from '@/pages/beta/BetaNotFoundPage';
 import { BetaResultPage } from '@/pages/beta/BetaResultPage';
 import { ConnectPage } from '@/pages/beta/ConnectPage';
+import { FeaturesPage } from '@/pages/beta/FeaturesPage';
 import { GuidePage } from '@/pages/beta/GuidePage';
 import { InvitePage } from '@/pages/beta/InvitePage';
 import { LoginPage } from '@/pages/beta/LoginPage';
@@ -42,6 +43,7 @@ export function AppRouter() {
     <Routes>
       <Route element={<BetaLayout />}>
         <Route index element={<BetaLandingPage />} />
+        <Route path={BETA_ROUTE_PATHS.features} element={<FeaturesPage />} />
         <Route path={BETA_ROUTE_PATHS.connect} element={<ConnectPage />} />
         <Route path={BETA_ROUTE_PATHS.guide} element={<GuidePage />} />
         {/* 옛 신청 주소. Open Beta는 신청이 필요 없으므로 접수를 다시 열지 않는 한 가입 화면으로 보낸다. */}

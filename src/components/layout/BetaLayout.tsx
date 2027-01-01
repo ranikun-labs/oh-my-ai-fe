@@ -128,6 +128,9 @@ function BetaLayoutContent() {
             data-open={menuOpen}
             onClick={() => setMenuOpen(false)}
           >
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.features}>
+              기능 소개
+            </Link>
             <Link className="beta-link" to={BETA_ROUTE_PATHS.guide}>
               사용 가이드
             </Link>
