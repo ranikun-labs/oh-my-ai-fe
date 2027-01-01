@@ -128,7 +128,7 @@ export function GuidePage() {
         <PageToc label="가이드 목차" items={TOC} />
 
         <div className="beta-doc-body">
-          <section id="start" aria-labelledby="start-h" className="beta-panel">
+          <section id="start" tabIndex={-1} aria-labelledby="start-h" className="beta-panel">
             <h2 id="start-h" className="beta-h2">
               시작하기
             </h2>
@@ -231,7 +231,12 @@ export function GuidePage() {
             </p>
           </section>
 
-          <section id="developer" aria-labelledby="developer-h" className="beta-panel look-zone">
+          <section
+            id="developer"
+            tabIndex={-1}
+            aria-labelledby="developer-h"
+            className="beta-panel look-zone"
+          >
             <h2 id="developer-h" className="beta-h2">
               개발자
             </h2>
@@ -271,7 +276,7 @@ export function GuidePage() {
             <p>{FEATURE_COPY.developerNote}</p>
           </section>
 
-          <section id="features" aria-labelledby="features-h" className="beta-panel">
+          <section id="features" tabIndex={-1} aria-labelledby="features-h" className="beta-panel">
             <h2 id="features-h" className="beta-h2">
               기능별 설명·요청 예시 <span className="beta-badge">{FEATURE_COPY.badge}</span>
             </h2>
@@ -342,7 +347,12 @@ export function GuidePage() {
             </div>
           </section>
 
-          <section id="support" aria-labelledby="support-h" className="beta-panel look-zone">
+          <section
+            id="support"
+            tabIndex={-1}
+            aria-labelledby="support-h"
+            className="beta-panel look-zone"
+          >
             <h2 id="support-h" className="beta-h2">
               지원 범위·오류 해결
             </h2>
@@ -375,7 +385,7 @@ export function GuidePage() {
             </p>
           </section>
 
-          <section id="privacy" aria-labelledby="privacy-h" className="beta-panel">
+          <section id="privacy" tabIndex={-1} aria-labelledby="privacy-h" className="beta-panel">
             <h2 id="privacy-h" className="beta-h2">
               개인정보·고객 지원
             </h2>
