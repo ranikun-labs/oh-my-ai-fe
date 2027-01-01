@@ -1100,13 +1100,13 @@
   }
 }
 
-.dh-workspace-nav {
+.beta-landing:has(.document-hub) .dh-workspace-nav {
   display: grid;
   align-content: start;
   background: var(--beta-card);
 }
 
-.dh-workspace-nav a {
+.beta-landing:has(.document-hub) .dh-workspace-nav a {
   display: grid;
   place-items: center;
   min-height: var(--beta-touch-min);
@@ -1116,13 +1116,13 @@
   text-decoration: none;
 }
 
-.dh-workspace-nav a[aria-current],
-.dh-workspace-nav a:hover {
+.beta-landing:has(.document-hub) .dh-workspace-nav a[aria-current],
+.beta-landing:has(.document-hub) .dh-workspace-nav a:hover {
   background: var(--beta-violet-soft);
   color: var(--beta-accent);
 }
 
-.dh-workspace-nav a:focus-visible {
+.beta-landing:has(.document-hub) .dh-workspace-nav a:focus-visible {
   outline: 2px solid var(--beta-accent);
   outline-offset: -2px;
 }
@@ -1138,12 +1138,12 @@
 }
 
 @media (width < 48em) {
-  .dh-workspace {
+  .beta-landing:has(.document-hub) .dh-workspace {
     --dh-navigation-clearance: calc(4rem + env(safe-area-inset-bottom, 0px));
     padding-bottom: var(--dh-navigation-clearance);
   }
 
-  .dh-workspace-nav {
+  .beta-landing:has(.document-hub) .dh-workspace-nav {
     position: fixed;
     inset: auto 0 0;
     z-index: 15;
@@ -1152,23 +1152,26 @@
     border-top: 1px solid var(--beta-line);
   }
 
-  .dh-workspace .dh-toast {
+  .beta-landing:has(.document-hub) .dh-workspace .dh-toast {
     bottom: calc(var(--dh-navigation-clearance) + var(--beta-space-16));
   }
 
-  .dh-workspace .document-hub :is(a, button, input, textarea, select) {
+  .beta-landing:has(.document-hub)
+    .dh-workspace
+    .document-hub
+    :is(a, button, input, textarea, select) {
     scroll-margin-bottom: var(--dh-navigation-clearance);
   }
 }
 
 @media (min-width: 48em) {
-  .dh-workspace {
+  .beta-landing:has(.document-hub) .dh-workspace {
     display: grid;
     grid-template-columns: 5.5rem minmax(0, 1fr);
     gap: var(--beta-space-20);
   }
 
-  .dh-workspace-nav {
+  .beta-landing:has(.document-hub) .dh-workspace-nav {
     position: sticky;
     top: var(--beta-space-16);
     align-self: start;
@@ -1178,7 +1181,7 @@
 }
 
 @media (min-width: 75em) {
-  .dh-workspace {
+  .beta-landing:has(.document-hub) .dh-workspace {
     grid-template-columns: 7rem minmax(0, 1fr);
   }
 }
