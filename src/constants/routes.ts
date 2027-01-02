@@ -18,6 +18,7 @@ export const BETA_ROUTE_PATHS = {
   features: '/features',
   connect: '/connect',
   guide: '/guide',
+  settings: '/settings',
   beta: '/beta',
   betaResult: '/beta/result',
   inviteHome: '/invite',

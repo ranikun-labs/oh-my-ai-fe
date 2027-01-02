@@ -1,0 +1,97 @@
+.beta-landing.beta-neutral {
+  --beta-bg: var(--beta-card);
+}
+
+.workspace {
+  min-height: 100vh;
+  background: var(--beta-card);
+}
+
+.workspace-nav {
+  display: grid;
+  background: var(--beta-card);
+}
+
+.workspace-nav a {
+  display: flex;
+  align-items: center;
+  gap: var(--beta-space-8);
+  min-height: var(--beta-touch-min);
+  padding: var(--beta-space-12);
+  color: var(--beta-strong);
+  text-decoration: none;
+}
+
+.workspace-nav a[aria-current],
+.workspace-nav a:hover {
+  background: var(--beta-violet-soft);
+  color: var(--beta-accent);
+}
+
+.workspace-nav a:focus-visible {
+  outline: 2px solid var(--beta-accent);
+  outline-offset: -2px;
+}
+
+.workspace-content {
+  min-width: 0;
+  width: 100%;
+}
+
+@media (width < 48em) {
+  .workspace {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  }
+  .workspace-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 15;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-top: 1px solid var(--beta-line);
+  }
+  .workspace-nav a {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.125rem;
+    padding: 0.5rem 0.125rem;
+    font-size: 0.75rem;
+  }
+  .workspace .dh-toast {
+    bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px) + var(--beta-space-16));
+  }
+  .workspace :is(a, button, input, textarea, select) {
+    scroll-margin-bottom: 5rem;
+  }
+}
+
+@media (min-width: 48em) {
+  .workspace {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+  }
+  .workspace-nav {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    align-content: start;
+    border-right: 1px solid var(--beta-line);
+  }
+  .workspace-nav a {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    font-size: 0.8rem;
+  }
+}
+
+@media (min-width: 75em) {
+  .workspace {
+    grid-template-columns: 13rem minmax(0, 1fr);
+  }
+  .workspace-nav a {
+    flex-direction: row;
+    justify-content: flex-start;
+    font-size: 1rem;
+  }
+}

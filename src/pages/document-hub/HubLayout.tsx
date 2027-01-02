@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, matchPath, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router';
 
-import { BETA_ROUTE_PATHS, DOCUMENT_HUB_PATHS } from '@/constants/routes';
+import { DOCUMENT_HUB_PATHS } from '@/constants/routes';
 import type { ResumeResult } from '@/lib/document-hub/api-session';
 import { hasSeenStorageNotice, markStorageNoticeSeen } from '@/lib/document-hub/storage-notice';
 import type { DocumentHubClient } from '@/lib/document-hub/types';
@@ -277,17 +277,7 @@ export function HubLayout({
   );
 
   return (
-    <div className={kept || denied !== null ? undefined : 'dh-workspace'}>
-      {kept || denied !== null ? null : (
-        <nav className="dh-workspace-nav" aria-label="작업 공간">
-          <Link to={DOCUMENT_HUB_PATHS.home} aria-current={atHome ? 'page' : 'location'}>
-            문서 허브
-          </Link>
-          <Link to={BETA_ROUTE_PATHS.connect}>AI 연결</Link>
-          <Link to={BETA_ROUTE_PATHS.guide}>지원</Link>
-          <Link to={BETA_ROUTE_PATHS.login}>설정</Link>
-        </nav>
-      )}
+    <>
       <div ref={rootRef} className="document-hub" data-columns={columns}>
         {columns > 1 ? (
           <button
@@ -403,6 +393,6 @@ export function HubLayout({
           </p>
         </div>
       </div>
-    </div>
+    </>
   );
 }
