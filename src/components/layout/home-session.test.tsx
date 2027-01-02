@@ -83,7 +83,7 @@ describe('홈 세션 확인', () => {
     expect(screen.getAllByRole('link', { name: '문서 허브 열기' })).toHaveLength(2);
     expect(screen.getByRole('link', { name: '내 계정' })).toHaveAttribute(
       'href',
-      BETA_ROUTE_PATHS.login,
+      BETA_ROUTE_PATHS.settings,
     );
     expect(screen.queryByRole('link', { name: '가입하기' })).toBeNull();
   });

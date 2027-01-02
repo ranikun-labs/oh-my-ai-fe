@@ -15,8 +15,10 @@ export const PUBLIC_ROUTE_PATHS = {
 // 무료 Beta 임시 홈페이지 경로(후보, 브랜드 미승인). 공개 웹 `/:locale` 규약과 별도로 둔다.
 export const BETA_ROUTE_PATHS = {
   landing: '/',
+  features: '/features',
   connect: '/connect',
   guide: '/guide',
+  settings: '/settings',
   beta: '/beta',
   betaResult: '/beta/result',
   inviteHome: '/invite',

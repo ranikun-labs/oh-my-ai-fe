@@ -15,6 +15,7 @@ import { BetaLandingPage } from '@/pages/beta/BetaLandingPage';
 import { BetaNotFoundPage } from '@/pages/beta/BetaNotFoundPage';
 import { BetaResultPage } from '@/pages/beta/BetaResultPage';
 import { ConnectPage } from '@/pages/beta/ConnectPage';
+import { FeaturesPage } from '@/pages/beta/FeaturesPage';
 import { GuidePage } from '@/pages/beta/GuidePage';
 import { InvitePage } from '@/pages/beta/InvitePage';
 import { LoginPage } from '@/pages/beta/LoginPage';
@@ -27,6 +28,7 @@ import { SignupClosedPage } from '@/pages/beta/SignupClosedPage';
 import { EmailVerificationPage } from '@/pages/beta/EmailVerificationPage';
 import { PasswordResetPage } from '@/pages/beta/PasswordResetPage';
 import { PrivacyPolicyPage } from '@/pages/beta/PrivacyPolicyPage';
+import { SettingsPage } from '@/pages/beta/SettingsPage';
 import { TermsPage } from '@/pages/beta/TermsPage';
 
 // 문서 허브(RPL-633). 빌드 조건이 아니면 화면 코드가 결과물에서 빠진다. 실행 시각이 시행 전이면 주소는 404이고 허브 API를 부르지 않는다.
@@ -42,8 +44,10 @@ export function AppRouter() {
     <Routes>
       <Route element={<BetaLayout />}>
         <Route index element={<BetaLandingPage />} />
+        <Route path={BETA_ROUTE_PATHS.features} element={<FeaturesPage />} />
         <Route path={BETA_ROUTE_PATHS.connect} element={<ConnectPage />} />
         <Route path={BETA_ROUTE_PATHS.guide} element={<GuidePage />} />
+        <Route path={BETA_ROUTE_PATHS.settings} element={<SettingsPage />} />
         {/* 옛 신청 주소. Open Beta는 신청이 필요 없으므로 접수를 다시 열지 않는 한 가입 화면으로 보낸다. */}
         <Route
           path={BETA_ROUTE_PATHS.beta}

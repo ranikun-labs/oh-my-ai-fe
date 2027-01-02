@@ -2,14 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { AuthFrame } from '@/components/beta/AuthFrame';
+import { DOCUMENT_HUB_OPEN } from '@/constants/document-hub-open';
 import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
-import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
+import { BETA_ROUTE_PATHS, DOCUMENT_HUB_PATHS, buildConnectSectionPath } from '@/constants/routes';
 import { canLogOut, logOut, signedInAccount } from '@/lib/beta-api/signed-in';
 
 const TITLE_ID = 'signed-in-title';
 
 // 로그인된 사람에게 보이는 화면. 아이디 로그인, Google 로그인, Google 가입이 끝났을 때와 로그인한 채 `/login`을 열었을 때 함께 쓴다.
-export function SignedInPanel({ account }: { account?: string }) {
+export function SignedInPanel({
+  account,
+  settings = false,
+}: {
+  account?: string;
+  settings?: boolean;
+}) {
   // 로그아웃을 누르면 클라이언트가 계정을 잊는다. 처음 값을 그대로 보인다.
   const [shownAccount] = useState(() => account ?? signedInAccount());
   const [state, setState] = useState<'idle' | 'working' | 'failed' | 'done'>('idle');
@@ -59,16 +66,34 @@ export function SignedInPanel({ account }: { account?: string }) {
       title={
         state === 'failed' || (state === 'working' && failedBefore)
           ? '로그아웃하지 못했어요'
-          : '로그인했어요'
+          : settings
+            ? '설정'
+            : '로그인했어요'
       }
       lead={
-        shownAccount === null
-          ? 'Claude에 연결하면 Dev AI를 쓸 수 있어요.'
-          : `${shownAccount} 계정이에요. Claude에 연결하면 Dev AI를 쓸 수 있어요.`
+        settings
+          ? shownAccount === null
+            ? '계정과 연결을 관리해요.'
+            : `${shownAccount} 계정이에요. 계정과 연결을 관리해요.`
+          : shownAccount === null
+            ? 'Claude에 연결하면 Dev AI를 쓸 수 있어요.'
+            : `${shownAccount} 계정이에요. Claude에 연결하면 Dev AI를 쓸 수 있어요.`
       }
       leadRole="status"
     >
-      <Link className="beta-btn beta-btn-primary" to={BETA_ROUTE_PATHS.connect}>
+      {!settings && DOCUMENT_HUB_OPEN && state === 'idle' ? (
+        <Link className="beta-btn beta-btn-primary" to={DOCUMENT_HUB_PATHS.home}>
+          문서 허브 열기
+        </Link>
+      ) : null}
+      <Link
+        className={
+          settings || (DOCUMENT_HUB_OPEN && state === 'idle')
+            ? 'beta-btn beta-btn-second'
+            : 'beta-btn beta-btn-primary'
+        }
+        to={BETA_ROUTE_PATHS.connect}
+      >
         Claude에 연결하기
       </Link>
       <p className="auth-center">연결할 때는 안전을 위해 Dev AI에 한 번 더 로그인해요.</p>

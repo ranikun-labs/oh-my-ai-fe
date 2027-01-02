@@ -18,7 +18,11 @@ import {
 import { hubCandidate } from '@/constants/document-hub-candidates';
 import { PUBLISHED_COPY } from '@/constants/document-hub-copy';
 import { PENDING_LABEL, PRIVACY_NOTICE } from '@/constants/public-notice';
-import { BETA_ROUTE_PATHS, buildConnectSectionPath } from '@/constants/routes';
+import {
+  BETA_ROUTE_PATHS,
+  buildConnectSectionPath,
+  buildGuideSectionPath,
+} from '@/constants/routes';
 import { SERVICE_OPEN } from '@/constants/service-open';
 import { DISCONNECT_CONFIG, isDisconnectReady } from '@/lib/beta-api/disconnect-handoff';
 import '@/styles/guide-look.css';
@@ -88,11 +92,43 @@ export function GuidePage() {
         />
       </div>
 
+      <nav aria-label="지원 분야">
+        <ul className="beta-topic-grid">
+          <li className="beta-panel">
+            <Link className="beta-link" to={buildGuideSectionPath('start')}>
+              시작·사용법
+            </Link>
+            <p>계정 만들기부터 첫 요청까지 따라 해 보세요.</p>
+            <Link className="beta-link" to={BETA_ROUTE_PATHS.features}>
+              기능 소개
+            </Link>
+          </li>
+          <li className="beta-panel">
+            <Link className="beta-link" to={buildGuideSectionPath('developer')}>
+              개발자
+            </Link>
+            <p>개발 도구와 연결 범위를 확인하세요.</p>
+          </li>
+          <li className="beta-panel">
+            <Link className="beta-link" to={buildGuideSectionPath('support')}>
+              문제 해결
+            </Link>
+            <p>연결이나 요청이 잘 안될 때 확인할 내용을 찾아보세요.</p>
+          </li>
+          <li className="beta-panel">
+            <Link className="beta-link" to={buildGuideSectionPath('privacy')}>
+              개인정보·문의
+            </Link>
+            <p>처리방침, 이용약관, 문의 방법을 확인하세요.</p>
+          </li>
+        </ul>
+      </nav>
+
       <div className="beta-doc">
         <PageToc label="가이드 목차" items={TOC} />
 
         <div className="beta-doc-body">
-          <section id="start" aria-labelledby="start-h" className="beta-panel">
+          <section id="start" tabIndex={-1} aria-labelledby="start-h" className="beta-panel">
             <h2 id="start-h" className="beta-h2">
               시작하기
             </h2>
@@ -195,7 +231,12 @@ export function GuidePage() {
             </p>
           </section>
 
-          <section id="developer" aria-labelledby="developer-h" className="beta-panel look-zone">
+          <section
+            id="developer"
+            tabIndex={-1}
+            aria-labelledby="developer-h"
+            className="beta-panel look-zone"
+          >
             <h2 id="developer-h" className="beta-h2">
               개발자
             </h2>
@@ -235,7 +276,7 @@ export function GuidePage() {
             <p>{FEATURE_COPY.developerNote}</p>
           </section>
 
-          <section id="features" aria-labelledby="features-h" className="beta-panel">
+          <section id="features" tabIndex={-1} aria-labelledby="features-h" className="beta-panel">
             <h2 id="features-h" className="beta-h2">
               기능별 설명·요청 예시 <span className="beta-badge">{FEATURE_COPY.badge}</span>
             </h2>
@@ -306,7 +347,12 @@ export function GuidePage() {
             </div>
           </section>
 
-          <section id="support" aria-labelledby="support-h" className="beta-panel look-zone">
+          <section
+            id="support"
+            tabIndex={-1}
+            aria-labelledby="support-h"
+            className="beta-panel look-zone"
+          >
             <h2 id="support-h" className="beta-h2">
               지원 범위·오류 해결
             </h2>
@@ -339,7 +385,7 @@ export function GuidePage() {
             </p>
           </section>
 
-          <section id="privacy" aria-labelledby="privacy-h" className="beta-panel">
+          <section id="privacy" tabIndex={-1} aria-labelledby="privacy-h" className="beta-panel">
             <h2 id="privacy-h" className="beta-h2">
               개인정보·고객 지원
             </h2>

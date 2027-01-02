@@ -220,7 +220,7 @@ test.describe('켠 시험용 빌드', () => {
       await page.goto('/documents?mock=normal');
       const list = page.getByRole('region', { name: '문서 목록' });
       const nav = page.getByRole('navigation', { name: '문서 카테고리' });
-      const picker = page.getByLabel('카테고리 고르기');
+      const picker = page.getByRole('button', { name: /카테고리 고르기/ });
       await expect(list.getByRole('link', { name: /이사 전에/ })).toBeVisible();
       await expect(picker).toHaveCount(columns < 3 ? 1 : 0);
       await expect(nav).toHaveCount(columns < 3 ? 0 : 1);
@@ -273,7 +273,11 @@ test.describe('켠 시험용 빌드', () => {
     await page.getByRole('link', { name: '← 문서 목록' }).click();
     await expect.poll(top).toBe(kept);
 
-    await page.getByLabel('카테고리 고르기').selectOption({ label: '업무 2' });
+    await page.getByRole('button', { name: /카테고리 고르기/ }).click();
+    await page
+      .getByRole('dialog', { name: '카테고리 고르기' })
+      .getByRole('button', { name: '업무 2' })
+      .click();
     await page.getByLabel('제목으로 찾기').fill('회의');
     await expect(page.getByLabel('제목으로 찾기')).toHaveValue('회의');
     await expect(page.locator('.dh-list li')).toHaveCount(1);
@@ -284,7 +288,7 @@ test.describe('켠 시험용 빌드', () => {
     await page.goBack();
     await page.goBack();
     await expect(page.getByLabel('제목으로 찾기')).toHaveValue('회의');
-    await expect(page.getByLabel('카테고리 고르기').locator('option:checked')).toHaveText('업무 2');
+    await expect(page.getByRole('button', { name: /카테고리 고르기/ })).toContainText('업무 2');
     await expect(page.locator('.dh-list li')).toHaveCount(1);
   });
 
@@ -375,7 +379,13 @@ test.describe('켠 시험용 빌드', () => {
     await stays(() => page.getByRole('link', { name: /주간 회의/ }).click());
     await stays(() => page.getByRole('link', { name: /^업무/ }).click());
     await page.setViewportSize({ width: 1000, height: 800 });
-    await stays(() => page.getByLabel('카테고리 고르기').selectOption({ index: 1 }));
+    await stays(async () => {
+      await page.getByRole('button', { name: /카테고리 고르기/ }).click();
+      await page
+        .getByRole('dialog', { name: '카테고리 고르기' })
+        .getByRole('button', { name: /^업무/ })
+        .click();
+    });
     await page.getByRole('link', { name: /주간 회의/ }).click();
     await page.getByRole('button', { name: '버리고 나가기' }).click();
     await expect(page.getByRole('heading', { level: 1, name: /주간 회의/ })).toBeVisible();

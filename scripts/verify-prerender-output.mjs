@@ -11,6 +11,7 @@ export const APPROVED_PAGES = [
   { path: '/', outFile: 'index.html' },
   { path: '/connect', outFile: 'connect/index.html' },
   { path: '/guide', outFile: 'guide/index.html' },
+  { path: '/features', outFile: 'features/index.html' },
   { path: '/login', outFile: 'login/index.html' },
 ];
 export const PRODUCT_TITLE = 'Dev AI | 무료 Open Beta';

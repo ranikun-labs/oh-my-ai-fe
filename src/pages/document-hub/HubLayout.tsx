@@ -7,7 +7,7 @@ import { hasSeenStorageNotice, markStorageNoticeSeen } from '@/lib/document-hub/
 import type { DocumentHubClient } from '@/lib/document-hub/types';
 
 import { CategoryDialog } from './CategoryDialog';
-import { CategoryNav, CategorySelect, UsageLine } from './CategoryPicker';
+import { CategoryNav, CategoryDrawer, UsageLine } from './CategoryPicker';
 import { DocumentList } from './DocumentList';
 import type { HubContext } from './hub-context';
 import { HubFailure, HubFrame, HubLoading } from './parts';
@@ -277,120 +277,122 @@ export function HubLayout({
   );
 
   return (
-    <div ref={rootRef} className="document-hub" data-columns={columns}>
-      {columns > 1 ? (
-        <button
-          type="button"
-          className="dh-jump"
-          onClick={() =>
-            (
-              document.getElementById('dh-content') ?? document.getElementById('dh-doc-title')
-            )?.focus()
+    <>
+      <div ref={rootRef} className="document-hub" data-columns={columns}>
+        {columns > 1 ? (
+          <button
+            type="button"
+            className="dh-jump"
+            onClick={() =>
+              (
+                document.getElementById('dh-content') ?? document.getElementById('dh-doc-title')
+              )?.focus()
+            }
+          >
+            열린 글로 건너뛰기
+          </button>
+        ) : null}
+        {columns === 3 && denied === null ? (
+          <aside className="dh-side" aria-label="카테고리와 저장 공간">
+            <CategoryNav {...picker} pathOf={categoryPath} replace={atHome} />
+            {usageLine}
+          </aside>
+        ) : null}
+        {kept ? null : (
+          <section aria-label="문서 목록" className="dh-main" hidden={columns === 1 && !atHome}>
+            <div className="dh-head">
+              <HomeTitle id="dh-home-title" tabIndex={-1} className="beta-h3">
+                문서 허브
+              </HomeTitle>
+              {usage.state === 'full' ? (
+                // 다 쓴 글을 저장하지 못하는 일이 없도록 시작 전에 막는다. 이유는 아래 안내에 있다.
+                <button
+                  type="button"
+                  className="beta-btn beta-btn-primary"
+                  disabled
+                  aria-describedby="dh-full"
+                >
+                  새 문서
+                </button>
+              ) : empty || denied !== null ? null : (
+                <Link
+                  className="beta-btn beta-btn-primary"
+                  to={`${DOCUMENT_HUB_PATHS.create}${search}`}
+                >
+                  새 문서
+                </Link>
+              )}
+            </div>
+            {columns < 3 && denied === null ? usageLine : null}
+            {usage.state === 'full' ? (
+              <div id="dh-full" className="beta-alert beta-alert-danger">
+                <strong>저장 공간이 가득 찼어요.</strong> 지금 있는 문서는 그대로 읽을 수 있어요. 안
+                쓰는 문서를 삭제하면 다시 저장할 수 있어요.
+              </div>
+            ) : usage.state === 'near_limit' ? (
+              <div className="beta-alert beta-alert-warn">
+                저장 공간이 얼마 남지 않았어요. 안 쓰는 문서를 정리해 주세요.
+              </div>
+            ) : null}
+            {denied !== null ? (
+              <HubFailure code={denied} onRetry={refresh} />
+            ) : empty ? null : (
+              <DocumentList
+                client={client}
+                pages={pages}
+                categories={categories}
+                categoryId={categoryId}
+                q={q}
+                search={search}
+                openId={openId || (previewId ?? '')}
+                lead={columns === 1}
+                picker={columns < 3 ? <CategoryDrawer {...picker} onPick={openCategory} /> : null}
+                onSearch={searchFor}
+                onRetry={refresh}
+              />
+            )}
+          </section>
+        )}
+        <section
+          id="dh-detail"
+          className="dh-detail"
+          aria-label="문서"
+          hidden={columns === 1 && atHome && !empty}
+        >
+          <Outlet context={context} />
+        </section>
+
+        {managing && !kept ? (
+          <CategoryDialog
+            isNoticeSeen={isNoticeSeen}
+            confirmNotice={confirmNotice}
+            client={client}
+            categories={categories}
+            refreshing={overview.result === null}
+            onChanged={reloadOverview}
+            onShowDocuments={(id) => {
+              setManaging(false);
+              openCategory(id);
+            }}
+            onDeleted={(id) => {
+              if (id === categoryId) setParams({}, { replace: true });
+            }}
+            onClose={() => setManaging(false)}
+          />
+        ) : null}
+        {/* 빈 상자는 늘 있고 글자만 바뀐다. 고정 위치라 본문을 밀지 않는다. */}
+        <div
+          role="status"
+          className="dh-toast"
+          style={
+            toastSpan ? { left: toastSpan.left, width: toastSpan.width, right: 'auto' } : undefined
           }
         >
-          열린 글로 건너뛰기
-        </button>
-      ) : null}
-      {columns === 3 && denied === null ? (
-        <aside className="dh-side" aria-label="카테고리와 저장 공간">
-          <CategoryNav {...picker} pathOf={categoryPath} replace={atHome} />
-          {usageLine}
-        </aside>
-      ) : null}
-      {kept ? null : (
-        <section aria-label="문서 목록" className="dh-main" hidden={columns === 1 && !atHome}>
-          <div className="dh-head">
-            <HomeTitle id="dh-home-title" tabIndex={-1} className="beta-h3">
-              문서 허브
-            </HomeTitle>
-            {usage.state === 'full' ? (
-              // 다 쓴 글을 저장하지 못하는 일이 없도록 시작 전에 막는다. 이유는 아래 안내에 있다.
-              <button
-                type="button"
-                className="beta-btn beta-btn-primary"
-                disabled
-                aria-describedby="dh-full"
-              >
-                새 문서
-              </button>
-            ) : empty || denied !== null ? null : (
-              <Link
-                className="beta-btn beta-btn-primary"
-                to={`${DOCUMENT_HUB_PATHS.create}${search}`}
-              >
-                새 문서
-              </Link>
-            )}
-          </div>
-          {columns < 3 && denied === null ? usageLine : null}
-          {usage.state === 'full' ? (
-            <div id="dh-full" className="beta-alert beta-alert-danger">
-              <strong>저장 공간이 가득 찼어요.</strong> 지금 있는 문서는 그대로 읽을 수 있어요. 안
-              쓰는 문서를 삭제하면 다시 저장할 수 있어요.
-            </div>
-          ) : usage.state === 'near_limit' ? (
-            <div className="beta-alert beta-alert-warn">
-              저장 공간이 얼마 남지 않았어요. 안 쓰는 문서를 정리해 주세요.
-            </div>
-          ) : null}
-          {denied !== null ? (
-            <HubFailure code={denied} onRetry={refresh} />
-          ) : empty ? null : (
-            <DocumentList
-              client={client}
-              pages={pages}
-              categories={categories}
-              categoryId={categoryId}
-              q={q}
-              search={search}
-              openId={openId || (previewId ?? '')}
-              lead={columns === 1}
-              picker={columns < 3 ? <CategorySelect {...picker} onPick={openCategory} /> : null}
-              onSearch={searchFor}
-              onRetry={refresh}
-            />
-          )}
-        </section>
-      )}
-      <section
-        id="dh-detail"
-        className="dh-detail"
-        aria-label="문서"
-        hidden={columns === 1 && atHome && !empty}
-      >
-        <Outlet context={context} />
-      </section>
-
-      {managing && !kept ? (
-        <CategoryDialog
-          isNoticeSeen={isNoticeSeen}
-          confirmNotice={confirmNotice}
-          client={client}
-          categories={categories}
-          refreshing={overview.result === null}
-          onChanged={reloadOverview}
-          onShowDocuments={(id) => {
-            setManaging(false);
-            openCategory(id);
-          }}
-          onDeleted={(id) => {
-            if (id === categoryId) setParams({}, { replace: true });
-          }}
-          onClose={() => setManaging(false)}
-        />
-      ) : null}
-      {/* 빈 상자는 늘 있고 글자만 바뀐다. 고정 위치라 본문을 밀지 않는다. */}
-      <div
-        role="status"
-        className="dh-toast"
-        style={
-          toastSpan ? { left: toastSpan.left, width: toastSpan.width, right: 'auto' } : undefined
-        }
-      >
-        <p className="dh-toast-text" data-shown={toastShown ? 'true' : 'false'}>
-          {toast?.text ?? ''}
-        </p>
+          <p className="dh-toast-text" data-shown={toastShown ? 'true' : 'false'}>
+            {toast?.text ?? ''}
+          </p>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
