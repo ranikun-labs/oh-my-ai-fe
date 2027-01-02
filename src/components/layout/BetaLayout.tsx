@@ -99,7 +99,14 @@ function BetaLayoutContent() {
   }, [pathname, hash]);
   return (
     <div
-      className={`beta-landing${home ? 'dev-home' : ''}${workspace ? 'workspace' : ''}${neutral ? 'beta-neutral' : ''}`}
+      className={[
+        'beta-landing',
+        home && 'dev-home',
+        workspace && 'workspace',
+        neutral && 'beta-neutral',
+      ]
+        .filter(Boolean)
+        .join(' ')}
     >
       <a className="beta-sr-only" href="#beta-main">
         본문으로 건너뛰기

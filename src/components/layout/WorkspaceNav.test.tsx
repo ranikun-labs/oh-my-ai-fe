@@ -46,7 +46,8 @@ describe('workspace navigation', () => {
     [`${BETA_ROUTE_PATHS.guide}/`, '지원'],
     [`${BETA_ROUTE_PATHS.settings}/`, '설정'],
   ])('marks the current destination at %s', (path, label) => {
-    renderAt(path);
+    const { container } = renderAt(path);
+    expect(container.querySelector('.beta-landing')).toHaveClass('workspace', 'beta-neutral');
     const nav = screen.getByRole('navigation', { name: '작업 공간' });
     expect(within(nav).getAllByRole('link')).toHaveLength(4);
     expect(within(nav).getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page');
@@ -63,7 +64,8 @@ describe('workspace navigation', () => {
 
   it('shows the public shell to signed-out visitors', () => {
     auth.signedIn = false;
-    renderAt(BETA_ROUTE_PATHS.settings);
+    const { container } = renderAt(BETA_ROUTE_PATHS.settings);
+    expect(container.querySelector('.beta-landing')).not.toHaveClass('workspace');
     expect(screen.queryByRole('navigation', { name: '작업 공간' })).toBeNull();
     expect(screen.getByRole('navigation', { name: '주요 메뉴' })).toBeVisible();
   });
